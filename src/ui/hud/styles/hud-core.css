@@ -3,6 +3,7 @@
    ============================================================================ */
 
 @import './hud-tokens.css';
+@import './match-header.css';
 
 /* ========================================
    Base HUD Container
@@ -34,24 +35,30 @@
   z-index: var(--z-hud);
 }
 
-#hud-modern .hud-modern-bar {
-  position: fixed;
-  bottom: var(--hud-padding);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  pointer-events: auto;
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.85),
-    rgba(0, 0, 0, 0.6),
-    transparent
-  );
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
+ #hud-modern .hud-modern-bar {
+   position: fixed;
+   left: 50%;
+   bottom: 0;
+   transform: translateX(-50%);
+   display: flex;
+   align-items: center; /* center all child panels vertically */
+   gap: var(--space-md);
+   padding: var(--space-md);
+   pointer-events: auto;
+   background: linear-gradient(
+     to top,
+     rgba(0, 0, 0, 0.85),
+     rgba(0, 0, 0, 0.6),
+     transparent
+   );
+   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+ }
+
+ /* Ensure each direct child is centered along the same axis as vitals */
+ #hud-modern .hud-modern-bar > * {
+   align-self: center;
+ }
+
 
 /* Hide legacy HUD sections when modern HUD is active */
 #hud.hud-modern-active .hud-main-bar,

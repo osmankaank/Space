@@ -93,7 +93,7 @@ src/
 ├── types/
 │   └── index.ts             # All TypeScript interfaces and type definitions
 ├── ui/
-│   ├── HUD.ts               # Full HUD: health/shield bars, ammo, minimap, kill feed, etc.
+│   ├── HUD.ts               # Legacy/aux UI: loading screen, minimap, notifications, match end modal
 │   ├── MainMenu.ts          # Main menu (Create/Join Lobby)
 │   └── StarMap.ts           # Galaxy map overlay for sector navigation
 ├── utils/

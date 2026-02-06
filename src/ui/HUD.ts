@@ -441,6 +441,13 @@ export class HUDManager {
     private handleNotification(data: { message: string; type?: string }): void {
         if (!this.elements.notifications) return;
 
+        // Avoid duplicate consecutive messages
+        const first = this.elements.notifications.firstElementChild as HTMLElement | null;
+        if (first && first.textContent === data.message) {
+            // Already showing same message at top — skip
+            return;
+        }
+
         const notification = document.createElement('div');
         notification.className = `notification ${data.type || ''}`;
         notification.textContent = data.message;

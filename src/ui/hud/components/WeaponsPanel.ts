@@ -20,12 +20,13 @@ export class WeaponsPanel extends HUDComponent {
   // Cached state
   private cachedAmmo: Array<{ id: number; count: number; isInfinite: boolean }> = [];
   private cachedSelectedAmmo: number = 1;
-  private cachedRockets: number = 0;
-  private cachedHeavyRockets: number = 0;
+  private cachedRockets: Array<{ id: number; name: string; damage: number; cooldown: number; count: number }> = [];
 
   // DOM elements
   private ammoSlots: HTMLElement[] = [];
   private rocketSlots: HTMLElement[] = [];
+  private configToggle: HTMLElement | null = null;
+  private cachedConfigId: number = 1;
 
   init(): void {
     this.createDOM();
@@ -63,11 +64,18 @@ export class WeaponsPanel extends HUDComponent {
         ${this.createRocketSlotHTML(0, 'Q', 'Standard')}
         ${this.createRocketSlotHTML(1, 'W', 'Heavy')}
       </div>
+      <div class="weapons-panel__config-toggle">
+        <div class="config-toggle rocket-slot" id="config-toggle">
+          <div class="rocket-slot__keybind">C</div>
+          <div class="config-toggle__label">Assault</div>
+        </div>
+      </div>
     `;
 
     // Cache DOM references
     this.ammoSlots = Array.from(this.container.querySelectorAll('.ammo-slot'));
     this.rocketSlots = Array.from(this.container.querySelectorAll('.rocket-slot'));
+    this.configToggle = this.container.querySelector('#config-toggle');
 
     // Add click handlers for ammo selection
     this.ammoSlots.forEach((slot, index) => {
@@ -76,8 +84,19 @@ export class WeaponsPanel extends HUDComponent {
       });
     });
 
+    // Config toggle click
+    if (this.configToggle) {
+      this.configToggle.addEventListener('click', () => {
+        const next = this.cachedConfigId === 1 ? 2 : 1;
+        this.eventBus.emit(GameEvents.PLAYER_CONFIG_CHANGE, { configId: next });
+      });
+    }
+
     // Initial render
     this.markDirty();
+
+    // Ensure config label initial state
+    this.updateConfigLabel();
   }
 
   private createAmmoSlotHTML(index: number): string {
@@ -98,7 +117,6 @@ export class WeaponsPanel extends HUDComponent {
     return `
       <div class="rocket-slot" data-rocket-id="${index}">
         <div class="rocket-slot__keybind">${keybind}</div>
-        <div class="rocket-slot__icon">🚀</div>
         <div class="rocket-slot__count rocket-count">0</div>
         <div class="rocket-slot__label">${label}</div>
       </div>
@@ -112,6 +130,14 @@ export class WeaponsPanel extends HUDComponent {
     // Listen for player stats updates (contains ammo data)
     this.eventBus.on('ui:update_stats', this.handlePlayerStatsUpdate.bind(this));
     this.eventBus.on(GameEvents.PLAYER_STATS, this.handlePlayerStatsUpdate.bind(this));
+
+    // Listen for config changes to update label
+    this.eventBus.on(GameEvents.PLAYER_CONFIG_CHANGE, (data?: { configId: number }) => {
+      if (!data) return;
+      this.cachedConfigId = data.configId;
+      this.updateConfigLabel();
+      this.markDirty();
+    });
   }
 
   private handleAmmoChange(data: { ammoType: number }): void {
@@ -137,13 +163,14 @@ export class WeaponsPanel extends HUDComponent {
     }
 
     // Check rockets (if tracked)
-    if ((player as any).rockets !== undefined && (player as any).rockets !== this.cachedRockets) {
-      this.cachedRockets = (player as any).rockets;
+    if ((player as any).rockets !== undefined && JSON.stringify((player as any).rockets) !== JSON.stringify(this.cachedRockets)) {
+      this.cachedRockets = (player as any).rockets.map((r: any) => ({ ...r }));
       changed = true;
     }
 
-    if ((player as any).heavyRockets !== undefined && (player as any).heavyRockets !== this.cachedHeavyRockets) {
-      this.cachedHeavyRockets = (player as any).heavyRockets;
+    // Sync config id from player stats (initial state)
+    if ((player as any).currentConfig !== undefined && (player as any).currentConfig !== this.cachedConfigId) {
+      this.cachedConfigId = (player as any).currentConfig;
       changed = true;
     }
 
@@ -202,8 +229,38 @@ export class WeaponsPanel extends HUDComponent {
       const standardRocketCount = this.rocketSlots[0].querySelector('.rocket-count');
       const heavyRocketCount = this.rocketSlots[1].querySelector('.rocket-count');
 
-      if (standardRocketCount) standardRocketCount.textContent = formatNumber(this.cachedRockets);
-      if (heavyRocketCount) heavyRocketCount.textContent = formatNumber(this.cachedHeavyRockets);
+      const standardRocket = this.cachedRockets.find(r => r.id === 1);
+      const heavyRocket = this.cachedRockets.find(r => r.id === 2);
+
+      if (standardRocketCount && standardRocket) {
+        standardRocketCount.textContent = formatNumber(standardRocket.count);
+      }
+      if (heavyRocketCount && heavyRocket) {
+        heavyRocketCount.textContent = formatNumber(heavyRocket.count);
+      }
+    }
+
+    // Update config toggle label
+    this.updateConfigLabel();
+  }
+
+  private updateConfigLabel(): void {
+    if (!this.configToggle) return;
+
+    const labelEl = this.configToggle.querySelector('.config-toggle__label') as HTMLElement | null;
+    if (!labelEl) return;
+
+    labelEl.textContent = this.cachedConfigId === 1 ? 'Assault' : 'Speed';
+
+    // Visual active state
+    if (this.cachedConfigId === 1) {
+      this.configToggle.classList.add('active');
+      this.configToggle.style.borderColor = 'var(--team-earth)';
+      this.configToggle.style.boxShadow = '0 0 10px var(--team-earth-glow)';
+    } else {
+      this.configToggle.classList.remove('active');
+      this.configToggle.style.borderColor = 'transparent';
+      this.configToggle.style.boxShadow = 'none';
     }
   }
 
@@ -214,6 +271,9 @@ export class WeaponsPanel extends HUDComponent {
     this.ammoSlots.forEach(slot => {
       slot.replaceWith(slot.cloneNode(true)); // Remove all listeners
     });
+    if (this.configToggle) {
+      this.configToggle.replaceWith(this.configToggle.cloneNode(true));
+    }
 
     // Remove DOM
     if (this.container && this.container.parentElement) {

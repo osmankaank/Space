@@ -21,8 +21,7 @@ export class StatsPanel extends HUDComponent {
   // DOM elements
   private statSpeed!: HTMLElement;
   private statDamage!: HTMLElement;
-  private config1Button!: HTMLElement;
-  private config2Button!: HTMLElement;
+
 
   init(): void {
     this.createDOM();
@@ -66,32 +65,11 @@ export class StatsPanel extends HUDComponent {
           </div>
         </div>
       </div>
-      <div class="stats-panel__configs">
-        <button class="stats-panel__config-btn active" id="config-1" data-config="1">
-          <span class="config-keybind">C</span>
-          <span class="config-label">Assault</span>
-        </button>
-        <button class="stats-panel__config-btn" id="config-2" data-config="2">
-          <span class="config-keybind">C</span>
-          <span class="config-label">Speed</span>
-        </button>
-      </div>
     `;
 
     // Cache DOM references
     this.statSpeed = this.container.querySelector('#stat-speed')!;
     this.statDamage = this.container.querySelector('#stat-damage')!;
-    this.config1Button = this.container.querySelector('#config-1')!;
-    this.config2Button = this.container.querySelector('#config-2')!;
-
-    // Add click handlers for config buttons
-    this.config1Button.addEventListener('click', () => {
-      this.eventBus.emit(GameEvents.PLAYER_CONFIG_CHANGE, { configId: 1 });
-    });
-
-    this.config2Button.addEventListener('click', () => {
-      this.eventBus.emit(GameEvents.PLAYER_CONFIG_CHANGE, { configId: 2 });
-    });
 
     // Initial render
     this.markDirty();
@@ -159,20 +137,14 @@ export class StatsPanel extends HUDComponent {
     this.statDamage.textContent = this.cachedDamage.toString();
 
     // Update config button states
-    this.config1Button.classList.toggle('active', this.cachedConfigId === 1);
-    this.config2Button.classList.toggle('active', this.cachedConfigId === 2);
+    // Config buttons replaced by consolidated config toggle - no per-button classes to update here.
   }
 
   dispose(): void {
     // Remove event listeners (EventBus handles this automatically)
     
     // Remove click handlers
-    if (this.config1Button) {
-      this.config1Button.replaceWith(this.config1Button.cloneNode(true));
-    }
-    if (this.config2Button) {
-      this.config2Button.replaceWith(this.config2Button.cloneNode(true));
-    }
+    // No per-config buttons to clean up (consolidated control moved to WeaponsPanel)
 
     // Remove DOM
     if (this.container && this.container.parentElement) {

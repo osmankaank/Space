@@ -107,7 +107,8 @@ export class Player {
         configurationSystem.applyConfiguration(this.entity);
 
         // Set up event listeners (movement is handled by main.ts now)
-        eventBus.on(GameEvents.PLAYER_CONFIG_CHANGE, this.handleConfigChange.bind(this));
+        // Listen for config requests (keyboard or UI) and swap this player's configuration
+        eventBus.on(GameEvents.PLAYER_CONFIG_REQUEST, this.handleConfigChange.bind(this));
         eventBus.on(GameEvents.PLAYER_DAMAGE, this.handleDamage.bind(this));
         eventBus.on(GameEvents.PLAYER_AMMO_CHANGE, this.handleAmmoChange.bind(this));
 

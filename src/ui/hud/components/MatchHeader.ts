@@ -48,19 +48,18 @@ export class MatchHeader extends HUDComponent {
       }
     }
 
-    // Build HTML structure
+    // Build compact match header
     this.container.innerHTML = `
-      <div class="match-header__timer" id="match-timer">20:00</div>
-      <div class="match-header__tickets">
-        <div class="match-header__team match-header__team--earth">
-          <span class="match-header__team-label">EARTH</span>
-          <span class="match-header__team-value" id="earth-tickets">100</span>
-        </div>
-        <span class="match-header__separator">VS</span>
-        <div class="match-header__team match-header__team--mars">
-          <span class="match-header__team-label">MARS</span>
-          <span class="match-header__team-value" id="mars-tickets">100</span>
-        </div>
+      <div class="compact-match-header">
+        <span class="match-header__team earth">
+          <span class="team-label earth">EARTH</span>
+          <span class="ticket-count" id="earth-tickets">100</span>
+        </span>
+        <span class="match-header__timer" id="match-timer">20:00</span>
+        <span class="match-header__team mars">
+          <span class="team-label mars">MARS</span>
+          <span class="ticket-count" id="mars-tickets">100</span>
+        </span>
       </div>
     `;
 

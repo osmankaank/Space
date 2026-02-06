@@ -4,10 +4,10 @@
 
 .hud-weapons-panel {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: var(--space-sm);
-}
-
+  align-items: center;
+  flex-wrap: nowrap;
 /* ========================================
    Ammo Slots Container
    ======================================== */
@@ -124,14 +124,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 60px;
-  padding: var(--space-xs) var(--space-sm);
+  width: 60px;
+  height: 60px;
+  padding: var(--space-xs);
   background: var(--hud-bg-secondary);
-  border: 1px solid var(--hud-border-color);
+  border: 2px solid transparent;
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: all var(--anim-fast) var(--ease-out);
   box-shadow: var(--shadow-sm);
+  user-select: none;
 }
 
 .rocket-slot:hover {
@@ -182,6 +184,42 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-top: 2px;
+  font-weight: var(--font-weight-medium);
+}
+
+/* Ensure rocket count aligns visually with ammo counts */
+.rocket-slot__count {
+  display: block;
+  text-align: center;
+  line-height: 1;
+}
+
+/* Config toggle (rocket-sized) */
+.config-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  padding: var(--space-xs);
+  border-radius: var(--radius-md);
+  background: var(--hud-bg-secondary);
+  border: 2px solid transparent;
+  transition: all var(--anim-fast) var(--ease-out);
+}
+
+.config-toggle:hover {
+  background: var(--hud-bg-tertiary);
+  border-color: var(--hud-border-bright);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.config-toggle__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.9);
 }
 
 /* Low ammo warning */

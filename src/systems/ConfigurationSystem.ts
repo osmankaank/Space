@@ -32,7 +32,8 @@ export class ConfigurationSystem {
         if (now - this.lastConfigSwapTime < 250) return; // Debounce 250ms
 
         if (data.key === 'c') {
-            eventBus.emit(GameEvents.PLAYER_CONFIG_CHANGE);
+            // Emit a request event - the player instance will perform the swap for itself
+            eventBus.emit(GameEvents.PLAYER_CONFIG_REQUEST);
             this.lastConfigSwapTime = now;
         }
     }

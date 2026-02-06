@@ -97,6 +97,7 @@ export const GameEvents = {
     PLAYER_TARGET_LOCK: 'player:targetLock',
     PLAYER_TARGET_UNLOCK: 'player:targetUnlock',
     PLAYER_CONFIG_CHANGE: 'player:configChange',
+    PLAYER_CONFIG_REQUEST: 'player:configRequest',
     PLAYER_AMMO_CHANGE: 'player:ammoChange',
     PLAYER_DAMAGE: 'player:damage',
     PLAYER_HEAL: 'player:heal',
