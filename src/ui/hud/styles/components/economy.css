@@ -1,0 +1,157 @@
+/* ============================================================================
+   EconomyPanel - Credits, Uridium, and XP Bar styles
+   ============================================================================ */
+
+.hud-economy-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 200px;
+}
+
+/* ========================================
+   Currencies Container
+   ======================================== */
+.economy-panel__currencies {
+  display: flex;
+  gap: var(--space-md);
+  justify-content: flex-end;
+}
+
+.economy-panel__currency {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--hud-bg-secondary);
+  border: 1px solid var(--hud-border-color);
+  border-radius: var(--radius-md);
+  transition: all var(--anim-fast) var(--ease-out);
+}
+
+.economy-panel__currency:hover {
+  background: var(--hud-bg-tertiary);
+  border-color: var(--hud-border-bright);
+  box-shadow: var(--glow-sm);
+  transform: translateY(-1px);
+}
+
+/* Currency Icons */
+.economy-panel__icon {
+  font-size: 18px;
+  line-height: 1;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.3));
+}
+
+/* Currency Values */
+.economy-panel__value {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: #fff;
+  min-width: 60px;
+  text-align: right;
+}
+
+/* Currency Type-Specific Colors */
+.economy-panel__currency--credits {
+  border-color: rgba(241, 196, 15, 0.3);
+}
+
+.economy-panel__currency--credits:hover {
+  border-color: var(--currency-credits);
+  box-shadow: 0 0 10px rgba(241, 196, 15, 0.3);
+}
+
+.economy-panel__currency--credits .economy-panel__value {
+  color: var(--currency-credits);
+  text-shadow: 0 0 5px rgba(241, 196, 15, 0.4);
+}
+
+.economy-panel__currency--uridium {
+  border-color: rgba(155, 89, 182, 0.3);
+}
+
+.economy-panel__currency--uridium:hover {
+  border-color: var(--currency-uridium);
+  box-shadow: 0 0 10px rgba(155, 89, 182, 0.3);
+}
+
+.economy-panel__currency--uridium .economy-panel__value {
+  color: var(--currency-uridium);
+  text-shadow: 0 0 5px rgba(155, 89, 182, 0.4);
+}
+
+/* ========================================
+   XP Bar
+   ======================================== */
+.economy-panel__xp {
+  width: 100%;
+}
+
+.economy-panel__xp-bar-container {
+  position: relative;
+  width: 100%;
+  height: 18px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.economy-panel__xp-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, 
+    var(--currency-xp) 0%, 
+    rgba(52, 152, 219, 0.8) 100%
+  );
+  border-radius: var(--radius-sm);
+  transition: width var(--anim-medium) var(--ease-out);
+  box-shadow: 0 0 10px rgba(52, 152, 219, 0.6);
+}
+
+.economy-panel__xp-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  z-index: 2;
+  white-space: nowrap;
+}
+
+/* Animation for XP gain */
+@keyframes xp-gain-pulse {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(52, 152, 219, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(52, 152, 219, 0.9),
+                inset 0 0 10px rgba(255, 255, 255, 0.3);
+  }
+}
+
+.economy-panel__xp-bar--gaining {
+  animation: xp-gain-pulse 0.5s ease-out;
+}
+
+/* Responsive */
+@media (max-width: 1366px) {
+  .economy-panel__value {
+    font-size: var(--font-size-sm);
+    min-width: 50px;
+  }
+  
+  .economy-panel__xp-bar-container {
+    height: 16px;
+  }
+}

@@ -1,0 +1,229 @@
+/* ============================================================================
+   WeaponsPanel - Ammo slots and rocket indicators styles
+   ============================================================================ */
+
+.hud-weapons-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+/* ========================================
+   Ammo Slots Container
+   ======================================== */
+.weapons-panel__ammo {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+/* Individual Ammo Slot */
+.ammo-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  padding: var(--space-xs);
+  background: var(--hud-bg-secondary);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--anim-fast) var(--ease-out);
+  box-shadow: var(--shadow-sm);
+  user-select: none;
+}
+
+.ammo-slot:hover {
+  background: var(--hud-bg-tertiary);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.ammo-slot.active {
+  background: rgba(0, 0, 0, 0.7);
+  border-color: var(--ammo-color);
+  box-shadow: 0 0 10px var(--ammo-color), 
+              inset 0 0 10px rgba(255, 255, 255, 0.2);
+  transform: scale(1.1);
+}
+
+.ammo-slot.active::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  bottom: -3px;
+  border: 1px solid var(--ammo-color);
+  border-radius: var(--radius-md);
+  opacity: 0.5;
+  animation: ammo-active-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes ammo-active-pulse {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
+/* Ammo Slot Keybind Indicator */
+.ammo-slot__keybind {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Ammo Type Label (x1, x2, x3, x4) */
+.ammo-slot__label {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: inherit;
+  text-shadow: inherit;
+  margin-bottom: 2px;
+}
+
+/* Ammo Count */
+.ammo-slot__count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ========================================
+   Rockets Container
+   ======================================== */
+.weapons-panel__rockets {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+/* Individual Rocket Slot */
+.rocket-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--hud-bg-secondary);
+  border: 1px solid var(--hud-border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--anim-fast) var(--ease-out);
+  box-shadow: var(--shadow-sm);
+}
+
+.rocket-slot:hover {
+  background: var(--hud-bg-tertiary);
+  border-color: var(--hud-border-bright);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md), 0 0 8px rgba(255, 153, 0, 0.3);
+}
+
+/* Rocket Keybind */
+.rocket-slot__keybind {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Rocket Icon */
+.rocket-slot__icon {
+  font-size: 24px;
+  filter: drop-shadow(0 0 3px rgba(255, 153, 0, 0.5));
+  margin-bottom: 2px;
+}
+
+/* Rocket Count */
+.rocket-slot__count {
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: #ffa500;
+  text-shadow: 0 0 5px rgba(255, 153, 0, 0.6);
+}
+
+/* Rocket Label */
+.rocket-slot__label {
+  font-size: var(--font-size-xs);
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+/* Low ammo warning */
+.ammo-slot--low .ammo-slot__count,
+.rocket-slot--low .rocket-slot__count {
+  color: var(--status-warning);
+  animation: low-ammo-pulse 1s ease-in-out infinite;
+}
+
+@keyframes low-ammo-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Out of ammo */
+.ammo-slot--empty,
+.rocket-slot--empty {
+  opacity: 0.3;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Responsive */
+@media (max-width: 1366px) {
+  .ammo-slot {
+    width: 50px;
+    height: 50px;
+  }
+
+  .ammo-slot__label {
+    font-size: var(--font-size-sm);
+  }
+
+  .rocket-slot {
+    min-width: 50px;
+  }
+
+  .rocket-slot__icon {
+    font-size: 20px;
+  }
+}

@@ -4,7 +4,6 @@
 
 import type { Entity, EntityType, Vector3D } from '../types';
 import { generateId } from '../utils';
-import { eventBus } from './EventBus';
 
 export class EntityManager {
     private entities: Map<string, Entity> = new Map();

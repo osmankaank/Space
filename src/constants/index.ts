@@ -7,13 +7,10 @@ import type { AmmoType, RocketType, ConfigurationPreset } from '../types';
 // World Constants
 export const WORLD_SIZE = 10000;
 export const SECTOR_SIZE = 2000;
-export const SPAWN_DISTANCE = 500;
 
 // Game Balance
 export const MAX_TICKETS = 1000;
 export const MATCH_DURATION = 20 * 60; // 20 minutes in seconds
-export const TICKET_DRAIN_RATE = 1; // per second per station
-export const KILL_TICKET_COST = 5;
 
 // Ship Stats
 export const BASE_HEALTH = 100;
@@ -28,11 +25,6 @@ export const LASER_RANGE = 500;
 export const LASER_COOLDOWN = 0.15; // seconds
 export const ROCKET_SPEED = 400;
 export const ROCKET_COOLDOWN = 5; // seconds
-
-// Progression
-export const BASE_XP_REQUIREMENT = 100;
-export const XP_MULTIPLIER = 1.5;
-export const MAX_LEVEL = 20;
 
 // Default Ammo Types
 export const DEFAULT_AMMO: AmmoType[] = [
@@ -122,8 +114,5 @@ export const AI_SETTINGS = {
 };
 
 // Rendering
-export const MAX_STARS = 5000;
 export const MAX_PROJECTILES = 500;
-export const MAX_PARTICLES = 1000;
-export const CAMERA_HEIGHT = 800;
 export const CAMERA_ANGLE = 45;

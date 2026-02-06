@@ -12,6 +12,16 @@
     href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="/src/styles/main.css">
+  
+  <!-- New Modular HUD System -->
+  <link rel="stylesheet" href="/src/ui/hud/styles/hud-tokens.css">
+  <link rel="stylesheet" href="/src/ui/hud/styles/hud-core.css">
+  <link rel="stylesheet" href="/src/ui/hud/styles/components/vitals.css">
+  <link rel="stylesheet" href="/src/ui/hud/styles/components/stats.css">
+  <link rel="stylesheet" href="/src/ui/hud/styles/components/weapons.css">
+  <link rel="stylesheet" href="/src/ui/hud/styles/components/economy.css">
+  <link rel="stylesheet" href="/src/ui/hud/styles/components/target.css">
+  <link rel="stylesheet" href="/src/ui/hud/styles/components/match-header.css">
 </head>
 
 <body>
@@ -128,6 +138,11 @@
 
   <!-- HUD Overlay -->
   <div id="hud" class="hidden">
+    <!-- New Modular HUD Container -->
+    <div id="hud-modern">
+      <div class="hud-modern-bar"></div>
+    </div>
+
     <!-- Top Left - Notifications Log -->
     <div class="hud-notifications-log" id="notifications"></div>
 

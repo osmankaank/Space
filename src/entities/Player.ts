@@ -98,20 +98,6 @@ export class Player {
     }
 
     /**
-     * Update parent container (for sector isolation)
-     */
-    setParent(newParent: THREE.Object3D): void {
-        this.scene.remove(this.mesh);
-        if (this.trailLine) this.scene.remove(this.trailLine);
-        
-        // Note: We're keeping scene reference the same, just repositioning
-        // This method is deprecated in favor of global scene approach
-        
-        this.scene.add(this.mesh);
-        if (this.trailLine) this.scene.add(this.trailLine);
-    }
-
-    /**
      * Initialize player
      */
     init(): void {

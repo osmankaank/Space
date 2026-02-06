@@ -5,9 +5,8 @@
 import type { ShipEntity, PlayerEntity, ProjectileEntity, Vector3D, TeamType } from '../types';
 import { eventBus, GameEvents } from '../core/EventBus';
 import { entityManager } from '../core/EntityManager';
-import { inputManager } from '../core/InputManager';
 import { targetingSystem } from './TargetingSystem';
-import { generateId, normalizeVector3D, distanceXZ } from '../utils';
+import { normalizeVector3D, distanceXZ } from '../utils';
 import {
     LASER_SPEED,
     LASER_RANGE,

@@ -2,7 +2,6 @@
 // Targeting System - Lock-on Mechanics
 // ================================================
 
-import * as THREE from 'three';
 import type { Entity, ShipEntity, Vector3D } from '../types';
 import { eventBus, GameEvents } from '../core/EventBus';
 import { entityManager } from '../core/EntityManager';

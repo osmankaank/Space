@@ -8,11 +8,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { CAMERA_ANGLE } from '../constants';
-import { eventBus } from '../core/EventBus';
 
-// Camera zoom settings
 // Camera zoom settings
 const MIN_ZOOM = 50;  // Closest to ship
 const MAX_ZOOM = 350;  // Default far view
@@ -94,7 +91,6 @@ export class SceneManager {
 
         // NOTE: HDRI is no longer loaded here - each sector has its own environment
         // See SectorEnvironment.ts for sector-specific HDRI loading
-        // this.loadHDRI(); // REMOVED - handled by SectorEnvironment
 
         // Setup post-processing
         this.setupPostProcessing();
@@ -144,61 +140,6 @@ export class SceneManager {
      */
     setZoom(zoom: number): void {
         this.targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
-    }
-
-    /**
-     * Load HDRI environment map and create rotating skydome
-     */
-    private loadHDRI(): void {
-        // Create PMREMGenerator for environment reflections
-        this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-        this.pmremGenerator.compileEquirectangularShader();
-        
-        const rgbeLoader = new RGBELoader();
-        
-        // Load HDRI from assets folder
-        rgbeLoader.load(
-            '/assets/hdri/HDR_artificial_planet_close.hdr',
-            (texture) => {
-                // Setup texture for environment map
-                texture.mapping = THREE.EquirectangularReflectionMapping;
-                
-                // Create environment map for reflections
-                const renderTarget = this.pmremGenerator!.fromEquirectangular(texture);
-                const envMap = renderTarget.texture;
-                this.hdriTexture = envMap;
-                this.scene.environment = envMap;
-                
-                // Create a large skydome sphere for rotating background
-                // Use a sphere with inverted normals (render inside)
-                const skydomeGeometry = new THREE.SphereGeometry(this.hdriSize, 64, 32);
-                skydomeGeometry.scale(-1, 1, 1); // Invert to render inside
-                
-                const skydomeMaterial = new THREE.MeshBasicMaterial({
-                    map: texture,
-                    side: THREE.FrontSide,
-                    depthWrite: false,
-                });
-                
-                this.skydome = new THREE.Mesh(skydomeGeometry, skydomeMaterial);
-                this.skydome.position.copy(this.hdriPosition);
-                this.skydome.rotation.y = this.hdriInitialRotation;
-                this.hdriRotation = this.hdriInitialRotation;
-                
-                this.skydome.renderOrder = -1000; // Render first (behind everything)
-                this.scene.add(this.skydome);
-                
-                // Set scene background to null (skydome will be the background)
-                this.scene.background = null;
-                
-                console.log('[SceneManager] HDRI skydome created and rotating');
-            },
-            undefined,
-            (error) => {
-                console.error('[SceneManager] Failed to load HDRI:', error);
-                this.scene.background = new THREE.Color(0x020204);
-            }
-        );
     }
 
     /**

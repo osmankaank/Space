@@ -103,6 +103,7 @@ export const GameEvents = {
     PLAYER_DEATH: 'player:death',
     PLAYER_RESPAWN: 'player:respawn',
     PLAYER_LEVEL_UP: 'player:levelUp',
+    PLAYER_STATS: 'player:stats', // New: Unified player stats update event
 
     // Combat Events
     PROJECTILE_SPAWN: 'combat:projectileSpawn',
@@ -118,6 +119,7 @@ export const GameEvents = {
     MATCH_PAUSE: 'match:pause',
     MATCH_RESUME: 'match:resume',
     TICKETS_UPDATE: 'match:ticketsUpdate',
+    MATCH_TIMER_UPDATE: 'match:timerUpdate', // New: Match timer update event
 
     // Strategic Events
     STATION_CAPTURE_START: 'strategic:captureStart',

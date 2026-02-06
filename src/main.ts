@@ -39,7 +39,16 @@ import { sectorManager, getSectorConfig } from './world';
 import { Player } from './entities/Player';
 
 // UI
-import { hudManager } from './ui/HUD';
+import { hudManager } from './ui/HUD'; // Old system (for loading screen)
+import { HUDCoordinator } from './ui/hud/core/HUDCoordinator';
+import { 
+  VitalsPanel, 
+  StatsPanel, 
+  WeaponsPanel, 
+  EconomyPanel, 
+  TargetDisplay, 
+  MatchHeader 
+} from './ui/hud/components';
 import { mainMenu } from './ui/MainMenu';
 import { starMap } from './ui/StarMap';
 import './styles/starmap.css';
@@ -68,6 +77,9 @@ class Game {
     private lootSystem: LootSystem | null = null;
     private enemyHPBarManager: EnemyHPBarManager | null = null;
     private botSpawner: BotSpawner | null = null;
+    
+    // New HUD System
+    private hudCoordinator: HUDCoordinator | null = null;
 
     // Player resources
     private uridium: number = 0;
@@ -92,6 +104,18 @@ class Game {
         // Update loading progress
         hudManager.init();
         hudManager.updateLoading(10, 'Initializing renderer...');
+        
+        // Initialize new HUD system
+        console.log('⚡ Initializing modular HUD system...');
+        this.hudCoordinator = new HUDCoordinator(eventBus);
+        this.hudCoordinator.registerComponent(new VitalsPanel(eventBus), 'VitalsPanel');
+        this.hudCoordinator.registerComponent(new StatsPanel(eventBus), 'StatsPanel');
+        this.hudCoordinator.registerComponent(new WeaponsPanel(eventBus), 'WeaponsPanel');
+        this.hudCoordinator.registerComponent(new EconomyPanel(eventBus), 'EconomyPanel');
+        this.hudCoordinator.registerComponent(new TargetDisplay(eventBus), 'TargetDisplay');
+        this.hudCoordinator.registerComponent(new MatchHeader(eventBus), 'MatchHeader');
+        this.hudCoordinator.init();
+        console.log('✅ HUD system initialized:', this.hudCoordinator.getStats());
 
         // Initialize scene manager
         sceneManager.init(this.canvas);
@@ -337,7 +361,16 @@ class Game {
                 }
             }
 
-            // Update HUD
+            // Update HUD - New event-driven system
+            eventBus.emit(GameEvents.PLAYER_STATS, this.player.entity);
+            eventBus.emit(GameEvents.MATCH_TIMER_UPDATE, gameState.getRemainingTime());
+            
+            // Update HUD coordinator (batched rendering)
+            if (this.hudCoordinator) {
+                this.hudCoordinator.update(deltaTime);
+            }
+            
+            // Old HUD for minimap (will be migrated later)
             hudManager.updatePlayerStats(this.player.entity);
             hudManager.updateTimer(gameState.getRemainingTime());
 
@@ -527,6 +560,14 @@ class Game {
         sectorManager.dispose();
         combatSystem.dispose();
         configurationSystem.dispose();
+        
+        // Dispose new HUD coordinator
+        if (this.hudCoordinator) {
+            this.hudCoordinator.dispose();
+            this.hudCoordinator = null;
+        }
+        
+        // Dispose old HUD manager
         hudManager.dispose();
     }
 }

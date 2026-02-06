@@ -118,22 +118,6 @@ export interface ProjectileEntity extends Entity {
     maxLifetime: number;
 }
 
-// Space Station Entity
-export interface SpaceStationEntity extends Entity {
-    controllingTeam: TeamType | null;
-    captureProgress: number;
-    capturingTeam: TeamType | null;
-    ticketDrain: number;
-}
-
-// Warp Beacon Entity
-export interface WarpBeaconEntity extends Entity {
-    team: TeamType;
-    ownerId: string;
-    isActive: boolean;
-    cooldown: number;
-}
-
 // Game State
 export interface MatchState {
     isActive: boolean;
@@ -158,37 +142,3 @@ export interface InputState {
     lastClickTime: number;
 }
 
-// Camera State
-export interface CameraState {
-    position: Vector3D;
-    zoom: number;
-    rotation: number;
-}
-
-
-
-// Event Types
-export type GameEventType =
-    | 'ship_destroyed'
-    | 'station_captured'
-    | 'beacon_placed'
-    | 'level_up'
-    | 'match_start'
-    | 'match_end'
-    | 'config_changed'
-    | 'damage_occurred';
-
-export interface GameEvent {
-    type: GameEventType;
-    timestamp: number;
-    data: Record<string, unknown>;
-}
-
-// Collision Layer
-export type CollisionLayer =
-    | 'player'
-    | 'enemy'
-    | 'projectile_friendly'
-    | 'projectile_enemy'
-    | 'environment'
-    | 'pickup';

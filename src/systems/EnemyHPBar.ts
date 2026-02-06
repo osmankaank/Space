@@ -3,8 +3,7 @@
 // ================================================
 
 import * as THREE from 'three';
-import type { AIEntity, ShipEntity, TeamType } from '../types';
-import { TEAM_COLORS } from '../constants';
+import type { ShipEntity } from '../types';
 
 interface HPBar {
     entityId: string;

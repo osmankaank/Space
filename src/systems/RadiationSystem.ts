@@ -4,7 +4,6 @@
 
 import { eventBus, GameEvents } from '../core/EventBus';
 import type { ShipEntity } from '../types';
-import { SECTOR_SIZE } from '../constants';
 
 // Radiation zone settings
 const SAFE_ZONE_SIZE = 2500; // Size of the safe "1 square"

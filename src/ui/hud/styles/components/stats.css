@@ -1,0 +1,195 @@
+/* ============================================================================
+   StatsPanel - Speed, Damage, and Configuration styles
+   ============================================================================ */
+
+.hud-stats-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* ========================================
+   Stats Container
+   ======================================== */
+.stats-panel__stats {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.stats-panel__stat {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--hud-bg-secondary);
+  border: 1px solid var(--hud-border-color);
+  border-radius: var(--radius-md);
+  min-width: 100px;
+  transition: all var(--anim-fast) var(--ease-out);
+}
+
+.stats-panel__stat:hover {
+  background: var(--hud-bg-tertiary);
+  border-color: var(--hud-border-bright);
+  box-shadow: var(--glow-sm);
+  transform: translateY(-1px);
+}
+
+/* Stat Icon */
+.stats-panel__stat-icon {
+  font-size: 24px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+/* Stat Content */
+.stats-panel__stat-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stats-panel__stat-label {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.stats-panel__stat-value {
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: #fff;
+}
+
+/* Specific Stat Colors */
+.stats-panel__stat--speed .stats-panel__stat-value {
+  color: #3498db;
+  text-shadow: 0 0 5px rgba(52, 152, 219, 0.5);
+}
+
+.stats-panel__stat--damage .stats-panel__stat-value {
+  color: #e74c3c;
+  text-shadow: 0 0 5px rgba(231, 76, 60, 0.5);
+}
+
+/* ========================================
+   Configuration Buttons
+   ======================================== */
+.stats-panel__configs {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.stats-panel__config-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column; 
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-sm) var(--space-md);
+  min-width: 80px;
+  background: var(--hud-bg-secondary);
+  border: 2px solid var(--hud-border-color);
+  border-radius: var(--radius-md);
+  color: rgba(255, 255, 255, 0.8);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: all var(--anim-fast) var(--ease-out);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stats-panel__config-btn:hover {
+  background: var(--hud-bg-tertiary);
+  border-color: var(--hud-border-bright);
+  color: #fff;
+  box-shadow: var(--shadow-md), var(--glow-sm);
+  transform: translateY(-2px);
+}
+
+.stats-panel__config-btn:active {
+  transform: translateY(0);
+}
+
+.stats-panel__config-btn.active {
+  background: var(--team-earth);
+  border-color: var(--team-earth);
+  color: #fff;
+  box-shadow: var(--shadow-md), 0 0 15px var(--team-earth-glow);
+  transform: scale(1.05);
+}
+
+.stats-panel__config-btn.active::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  right: -4px;
+  bottom: -4px;
+  border: 1px solid var(--team-earth);
+  border-radius: var(--radius-md);
+  opacity: 0.5;
+  animation: config-active-pulse 2s ease-in-out infinite;
+}
+
+@keyframes config-active-pulse {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
+/* Config Keybind */
+.config-keybind {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Config Label */
+.config-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Responsive */
+@media (max-width: 1366px) {
+  .stats-panel__stat {
+    min-width: 80px;
+    gap: var(--space-xs);
+  }
+
+  .stats-panel__stat-icon {
+    font-size: 20px;
+  }
+
+  .stats-panel__stat-value {
+    font-size: var(--font-size-md);
+  }
+
+  .stats-panel__config-btn {
+    min-width: 70px;
+    padding: var(--space-xs) var(--space-sm);
+  }
+}
