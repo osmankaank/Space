@@ -211,8 +211,7 @@ export class HUDManager {
 
         eventBus.on(GameEvents.TICKETS_UPDATE, this.handleTicketsUpdate.bind(this));
         eventBus.on(GameEvents.CREDITS_CHANGE, this.handleCreditsChange.bind(this));
-        eventBus.on(GameEvents.PLAYER_TARGET_LOCK, this.handleTargetLock.bind(this));
-        eventBus.on(GameEvents.PLAYER_TARGET_UNLOCK, this.handleTargetUnlock.bind(this));
+        // Target display is managed by modular HUD component 'TargetDisplay' — keep it isolated.
         eventBus.on(GameEvents.PLAYER_CONFIG_CHANGE, this.handleConfigChange.bind(this));
         eventBus.on(GameEvents.PLAYER_AMMO_CHANGE, this.handleAmmoChange.bind(this));
         eventBus.on(GameEvents.UI_KILL_FEED, this.handleKillFeed.bind(this));
@@ -382,23 +381,8 @@ export class HUDManager {
         }
     }
 
-    private handleTargetLock(data: { target: { type: string, health?: number, maxHealth?: number } }): void {
-        if (this.elements.targetDisplay) {
-            this.elements.targetDisplay.innerHTML = `
-                <div class="target-locked-frame">
-                    <span class="target-name">${data.target.type.toUpperCase()}</span>
-                </div>
-            `;
-            this.elements.targetDisplay.classList.add('locked');
-        }
-    }
+    // Target lock/unlock handled by `TargetDisplay` component now — methods removed to avoid DOM conflicts.
 
-    private handleTargetUnlock(): void {
-        if (this.elements.targetDisplay) {
-            this.elements.targetDisplay.innerHTML = '<span class="no-target">NO TARGET</span>';
-            this.elements.targetDisplay.classList.remove('locked');
-        }
-    }
 
     private handleConfigChange(data?: { configId: number }): void {
         if (!data) return;

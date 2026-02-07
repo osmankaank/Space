@@ -75,6 +75,11 @@ export class TargetDisplay extends HUDComponent {
     this.targetType = data.target.type;
     this.targetHealth = data.target.health || 0;
     this.targetMaxHealth = data.target.maxHealth || 1;
+
+    // Re-cache content in case DOM was replaced externally
+    const content = this.container.querySelector('.target-display__content');
+    if (content) this.targetContent = content as HTMLElement;
+
     this.markDirty();
   }
 
@@ -83,6 +88,11 @@ export class TargetDisplay extends HUDComponent {
     this.targetType = '';
     this.targetHealth = 0;
     this.targetMaxHealth = 1;
+
+    // Re-cache content in case DOM was replaced externally
+    const content = this.container.querySelector('.target-display__content');
+    if (content) this.targetContent = content as HTMLElement;
+
     this.markDirty();
   }
 
