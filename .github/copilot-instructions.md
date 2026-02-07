@@ -13,6 +13,7 @@
 | **Genre** | Web-based Real-Time Tactical Space Shooter |
 | **Concept** | Multiplayer hybrid of **DarkOrbit** (isometric flight, lock-on combat, config switching) and **Squad/Battlefield** (team-based objective warfare) |
 | **Status** | Active Development — Single-player functional, multiplayer WebSocket relay with client-authoritative simulation |
+| **Stats** | All ships set to 100 HP (dev mode balance) |
 
 ### Core Game Loop
 

@@ -113,7 +113,14 @@ export class BotSpawner {
         const teamPrefix = team === 'earth' ? 'Earth' : 'Mars';
         const name = `${teamPrefix} ${names[totalBots % names.length]} [BOT]`;
 
-        const bot = new BotShip(sector.getContainer(), position, team, shipType, name);
+        const bot = new BotShip(
+            sector.getContainer(), 
+            position, 
+            team, 
+            shipType, 
+            name, 
+            this.config.sectorId
+        );
         bot.init();
 
         if (team === 'earth') {
@@ -154,7 +161,14 @@ export class BotSpawner {
         const teamPrefix = team === 'earth' ? 'Earth' : 'Mars';
         const name = `${teamPrefix} ${names[index % names.length]} [BOT]`;
 
-        const bot = new BotShip(sector.getContainer(), spawnPos, team, shipType, name);
+        const bot = new BotShip(
+            sector.getContainer(), 
+            spawnPos, 
+            team, 
+            shipType, 
+            name, 
+            this.config.sectorId
+        );
         bot.init();
 
         if (team === 'earth') {

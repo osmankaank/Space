@@ -62,7 +62,8 @@ export class BotShip {
         position: Vector3D,
         team: TeamType,
         shipTypeId: string = 'phoenix',
-        botName?: string
+        botName?: string,
+        sectorId?: string // [NEW] Link to sector
     ) {
         this.parent = parent;
         this.patrolCenter = { ...position };
@@ -77,6 +78,9 @@ export class BotShip {
 
         // Create bot entity (using AIEntity type for compatibility)
         this.entity = entityManager.createEntity<AIEntity>('ai_alien', {
+            id: undefined, // Let entityManager generate it
+            type: 'ai_alien',
+            sectorId: sectorId || '4-4', // Default to 4-4 if unknown
             position: { ...position },
             team,
             health: typeStats.health,

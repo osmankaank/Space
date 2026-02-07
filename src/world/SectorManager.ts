@@ -195,24 +195,35 @@ class SectorManagerClass {
             to: sectorId,
         });
 
-        // Activate the new sector
-        const success = await this.activateSector(sectorId);
-        if (!success) {
-            eventBus.emit('transition:failed', { sectorId });
-            return false;
+        // Ensure the new sector is loaded first
+        // We do this before moving the player or swapping visibility
+        let instance = this.sectors.get(sectorId);
+        if (!instance) {
+            instance = await this.loadSector(sectorId);
+            if (!instance) {
+                eventBus.emit('transition:failed', { sectorId });
+                return false;
+            }
         }
 
         // Get spawn position
         const config = getSectorConfig(sectorId)!;
         const spawn = spawnPosition || config.spawnPoint;
 
-        // Emit transition complete
+        // Emit transition complete - MOVES PLAYER
+        // We move the player *before* switching sector visibility.
+        // This prevents the "teleport glitch" where the player is momentarily 
+        // at the old coordinates in the new sector.
         eventBus.emit('transition:complete', {
             from: oldSectorId,
             to: sectorId,
             spawnPosition: spawn,
             config: config,
         });
+
+        // Activate the new sector (Switch visibility)
+        // Since we already loaded it manually, activateSector will be fast/sync-like
+        await this.activateSector(sectorId);
 
         return true;
     }

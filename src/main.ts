@@ -533,23 +533,36 @@ class Game {
                     ...lootBoxes.map(l => ({ x: l.position.x, z: l.position.z, team: 'earth' as TeamType, type: 'loot' })),
                 ];
 
+                const currentSectorId = sectorManager.getActiveSectorId();
+
                 if (isMultiplayer) {
-                    // Add remote players and mobs from entity manager
-                    const remoteShips = entityManager.getEntitiesByType<ShipEntity>('enemy_ship');
+                    // Add remote players and mobs from entity manager - Filtered by Sector!
+                    const remoteShips = entityManager.getEntitiesByType<ShipEntity>('enemy_ship')
+                        .filter(e => e.sectorId === currentSectorId);
+                    
                     minimapEntities.push(
                         ...remoteShips.map(s => ({ x: s.position.x, z: s.position.z, team: s.team, type: 'bot' }))
                     );
-                    const remoteMobs = entityManager.getEntitiesByType<ShipEntity>('ai_alien');
+                    
+                    const remoteMobs = entityManager.getEntitiesByType<ShipEntity>('ai_alien')
+                         .filter(e => e.sectorId === currentSectorId);
+
                     minimapEntities.push(
                         ...remoteMobs.map(s => ({ x: s.position.x, z: s.position.z, team: 'mars' as TeamType, type: 'ai_alien' }))
                     );
                 } else if (this.isFactionWarMode && this.botSpawner) {
+                    const activeBots = this.botSpawner.getAllActiveBots()
+                         .filter(b => b.entity.sectorId === currentSectorId);
+                    
                     minimapEntities.push(
-                        ...this.botSpawner.getAllActiveBots().map(b => ({ x: b.entity.position.x, z: b.entity.position.z, team: b.entity.team, type: 'bot' }))
+                        ...activeBots.map(b => ({ x: b.entity.position.x, z: b.entity.position.z, team: b.entity.team, type: 'bot' }))
                     );
                 } else if (this.mobSpawner) {
+                    // MobSpawner enemies are always in current sector (single player logic)
+                    // But we can filter to be safe if we change that later.
                     minimapEntities.push(
                         ...this.mobSpawner.getEnemiesInRadarRange(this.player.entity.position, RADAR_RANGE)
+                            .filter(ai => ai.entity.sectorId === currentSectorId)
                             .map(ai => ({ x: ai.entity.position.x, z: ai.entity.position.z, team: 'mars' as TeamType, type: 'ai_alien' }))
                     );
                 }

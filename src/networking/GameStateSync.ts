@@ -389,6 +389,7 @@ export class GameStateSync {
             // Update entity manager data
             const entity = entityManager.getEntity<ShipEntity>(existing.entityId);
             if (entity) {
+                entity.sectorId = state.sectorId;
                 entity.health = state.health;
                 entity.maxHealth = state.maxHealth;
                 entity.shield = state.shield;
@@ -424,6 +425,7 @@ export class GameStateSync {
         entityManager.registerEntity<ShipEntity>({
             id: entityId,
             type: 'enemy_ship',
+            sectorId: state.sectorId,
             team: state.team as TeamType,
             health: state.health,
             maxHealth: state.maxHealth,
@@ -765,6 +767,7 @@ export class GameStateSync {
 
                 const entity = entityManager.getEntity<ShipEntity>(ms.id);
                 if (entity) {
+                    entity.sectorId = ms.sectorId;
                     entity.health = ms.health;
                     entity.maxHealth = ms.maxHealth;
                     entity.shield = ms.shield;
@@ -780,7 +783,8 @@ export class GameStateSync {
                     if (existing.mesh.parent) existing.mesh.parent.remove(existing.mesh);
                     currentContainer.add(existing.mesh);
                 }
-            } else if (ms.sectorId === activeSector) {
+            } else {
+                // Create it even if sector doesn't match (it will be hidden by visibility check)
                 this.createRemoteMob(ms);
             }
         }
@@ -808,6 +812,7 @@ export class GameStateSync {
 
         entityManager.registerEntity<ShipEntity>({
             id: ms.id,
+            sectorId: ms.sectorId,
             type: 'ai_alien',
             team: 'neutral' as TeamType,
             health: ms.health,

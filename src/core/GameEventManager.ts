@@ -267,7 +267,8 @@ export class GameEventManager {
 
             // Spawn at base spawn point (from sector config)
             const activeSector = sectorManager.getActiveSector();
-            const spawnPoint = activeSector?.config?.spawnPoint || { x: 0, y: 0, z: 100 };
+            const config = activeSector?.config;
+            const spawnPoint = config?.spawnPoint || { x: 0, y: 0, z: 100 };
             this.player.respawn(spawnPoint);
 
             if (isMultiplayer) {
@@ -277,10 +278,9 @@ export class GameEventManager {
                     this.gameStateSync.setGameSystems(this.gameSystems);
                     this.gameStateSync.activate(isHost);
                 }
-                if (isHost) {
-                    // Host runs mob spawner locally
-                    const { mobSpawner } = this.gameSystems;
-                    mobSpawner?.setEnabled(true);
+                if (isHost && config) {
+                    // Host sets up spawners based on sector rules
+                    this.updateSpawnersForSector(config);
                 } else {
                     // Non-host disables local spawners (receives from host)
                     const { mobSpawner } = this.gameSystems;
@@ -344,6 +344,7 @@ export class GameEventManager {
         if (this.player) {
             this.player.entity.position = { ...spawnPosition };
             this.player.mesh.position.set(spawnPosition.x, 5, spawnPosition.z);
+            this.player.entity.sectorId = sectorId;
         }
         
         console.log(`[GameEventManager] Switched to sector ${sectorId}`);

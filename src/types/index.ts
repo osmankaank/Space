@@ -56,6 +56,7 @@ export interface Entity {
     position: Vector3D;
     rotation: number;
     isActive: boolean;
+    sectorId?: string; // [NEW] The sector this entity belongs to
 }
 
 export type EntityType =

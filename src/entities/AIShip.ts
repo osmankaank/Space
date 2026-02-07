@@ -14,6 +14,7 @@ import {
     BASE_SPEED,
     AI_SETTINGS
 } from '../constants';
+import { sectorManager } from '../world/SectorManager';
 import { randomRange, distanceXZ } from '../utils';
 
 export class AIShip {
@@ -40,13 +41,19 @@ export class AIShip {
         // Difficulty scaling
         const healthMult = 0.5 + difficulty * 0.25;
         // const damageMult = 0.5 + difficulty * 0.2; // Unused
+        
+        // Get active sector ID (Mobs always spawn in active sector)
+        const currentSectorId = sectorManager.getActiveSectorId() || '4-4';
 
         // Create AI entity
         this.entity = entityManager.createEntity<AIEntity>('ai_alien', {
+            id: undefined,
+            type: 'ai_alien',
+            sectorId: currentSectorId, // [NEW] Link to sector
             position: { ...position },
             team: 'neutral' as TeamType, // Aliens are neutral/hostile to all
-            health: BASE_HEALTH * healthMult,
-            maxHealth: BASE_HEALTH * healthMult,
+            health: 100,
+            maxHealth: 100,
             shield: BASE_SHIELD * healthMult * 0.5,
             maxShield: BASE_SHIELD * healthMult * 0.5,
             speed: BASE_SPEED * 0.5, // Slower (was 0.7)

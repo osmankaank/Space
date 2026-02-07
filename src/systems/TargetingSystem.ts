@@ -5,6 +5,7 @@
 import type { Entity, ShipEntity, Vector3D } from '../types';
 import { eventBus, GameEvents } from '../core/EventBus';
 import { entityManager } from '../core/EntityManager';
+import { sectorManager } from '../world/SectorManager';
 import { distanceXZ } from '../utils';
 import { LASER_RANGE } from '../constants';
 
@@ -22,7 +23,7 @@ export class TargetingSystem {
         if (this.isInitialized) return;
 
         // Listen for click events
-        eventBus.on(GameEvents.INPUT_CLICK, this.handleClick.bind(this));
+        eventBus.on(GameEvents.INPUT_CLICK, this.handleClick.bind(this)); 
         
         // Listen for sector transitions to clear target
         eventBus.on('transition:start', this.unlockTarget.bind(this));
@@ -37,22 +38,27 @@ export class TargetingSystem {
         worldPosition: Vector3D;
         ctrlKey: boolean;
     }): void {
-        // Ctrl+click or left click on enemy to target
-        if (data.ctrlKey) {
-            this.tryLockTarget(data.worldPosition);
-        }
+        // Try to target regardless of key state
+        // If we found a target, we lock it.
+        this.tryLockTarget(data.worldPosition);
     }
 
     /**
      * Try to lock onto a target near the click position
      */
     tryLockTarget(clickPosition: Vector3D): Entity | null {
-        const clickRadius = 30; // How close click needs to be
+        const clickRadius = 50; // Increased radius for easier clicking
+        const currentSectorId = sectorManager.getActiveSectorId();
 
         // Find potential targets
         const enemies = entityManager.getEntitiesByType('enemy_ship');
         const aliens = entityManager.getEntitiesByType('ai_alien');
-        const potentialTargets = [...enemies, ...aliens];
+        
+        // Filter by sector!
+        // Allow if sector matches OR if entity has no sectorId (failsafe for legacy/local objects)
+        const potentialTargets = [...enemies, ...aliens].filter(
+            e => !e.sectorId || e.sectorId === currentSectorId
+        );
 
         let nearestTarget: Entity | null = null;
         let nearestDistance = clickRadius;
@@ -153,7 +159,11 @@ export class TargetingSystem {
     isNearEnemy(position: Vector3D, radius: number = 30): boolean {
         const enemies = entityManager.getEntitiesByType('enemy_ship');
         const aliens = entityManager.getEntitiesByType('ai_alien');
-        const potentialTargets = [...enemies, ...aliens];
+        const currentSectorId = sectorManager.getActiveSectorId();
+        
+        const potentialTargets = [...enemies, ...aliens].filter(
+            e => !e.sectorId || e.sectorId === currentSectorId
+        );
 
         for (const target of potentialTargets) {
             if (!target.isActive) continue;

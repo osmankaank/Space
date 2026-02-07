@@ -23,8 +23,8 @@ export const SHIP_TYPES: Record<string, ShipStats> = {
     phoenix: {
         id: 'phoenix',
         name: 'Phoenix',
-        health: 4000,
-        maxHealth: 4000,
+        health: 100,
+        maxHealth: 100,
         shield: 0,
         maxShield: 4000,
         speed: 300,
@@ -39,8 +39,8 @@ export const SHIP_TYPES: Record<string, ShipStats> = {
     fighter: {
         id: 'fighter',
         name: 'Fighter',
-        health: 8000,
-        maxHealth: 8000,
+        health: 100,
+        maxHealth: 100,
         shield: 4000,
         maxShield: 6000,
         speed: 340,
@@ -55,8 +55,8 @@ export const SHIP_TYPES: Record<string, ShipStats> = {
     valkyrie: {
         id: 'valkyrie',
         name: 'Valkyrie',
-        health: 16000,
-        maxHealth: 16000,
+        health: 100,
+        maxHealth: 100,
         shield: 8000,
         maxShield: 10000,
         speed: 360,
@@ -71,8 +71,8 @@ export const SHIP_TYPES: Record<string, ShipStats> = {
     titan: {
         id: 'titan', // Big boy
         name: 'Titan', // Goliath equivalent
-        health: 256000,
-        maxHealth: 256000,
+        health: 100,
+        maxHealth: 100,
         shield: 100000,
         maxShield: 200000,
         speed: 300,
@@ -87,8 +87,8 @@ export const SHIP_TYPES: Record<string, ShipStats> = {
     spectre: {
         id: 'spectre', // Vengeance equivalent
         name: 'Spectre',
-        health: 180000,
-        maxHealth: 180000,
+        health: 100,
+        maxHealth: 100,
         shield: 50000,
         maxShield: 100000,
         speed: 380, // Fastest
