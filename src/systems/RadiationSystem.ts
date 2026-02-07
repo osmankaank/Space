@@ -4,9 +4,9 @@
 
 import { eventBus, GameEvents } from '../core/EventBus';
 import type { ShipEntity } from '../types';
+import { sectorManager } from '../world/SectorManager';
 
 // Radiation zone settings
-const SAFE_ZONE_SIZE = 2500; // Size of the safe "1 square"
 const WARNING_TIME = 10; // Seconds before damage
 const DAMAGE_PER_SECOND = 2000; // Damage when out of bounds
 
@@ -27,10 +27,14 @@ export class RadiationSystem {
     update(player: ShipEntity, deltaTime: number): void {
         if (!player || !player.isActive) return;
 
+        // Get sector size from config
+        const activeSector = sectorManager.getActiveSector();
+        const sectorSize = activeSector?.config.size || 5000;
+
         // Check bounds (assuming 0,0 is center of sector)
         const x = Math.abs(player.position.x);
         const z = Math.abs(player.position.z);
-        const halfSize = SAFE_ZONE_SIZE / 2;
+        const halfSize = sectorSize / 2;
 
         const isOut = x > halfSize || z > halfSize;
 

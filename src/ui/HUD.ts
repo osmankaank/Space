@@ -45,12 +45,6 @@ export class HUDManager {
         eventBus.emit(GameEvents.UI_NOTIFICATION, { message, type });
     }
 
-    // --- Legacy stubs (called from main.ts game loop — now no-ops) ---
-    updatePlayerStats(_player: PlayerEntity): void { /* handled by modular components */ }
-    updateTimer(_seconds: number): void { /* handled by MatchHeader component */ }
-    updateMinimap(): void { /* handled by MinimapPanel component */ }
-    setMinimapPortals(_portals: Array<{ x: number; z: number }>): void { /* handled by MinimapPanel */ }
-
     // --- Debug buttons ---
     private createDebugButtons(): void {
         const container = document.createElement('div');

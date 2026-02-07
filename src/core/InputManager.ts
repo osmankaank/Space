@@ -57,26 +57,28 @@ export class InputManager {
      */
     private bindEvents(): void {
         // Mouse events
-        this.canvas.addEventListener('mousedown', this.onMouseDown.bind(this));
+        this.canvas.addEventListener('mousedown', this.onMouseDown);
         
         // Window-level events to handle UI overlays and drag-out
-        window.addEventListener('mousemove', this.onMouseMove.bind(this));
-        window.addEventListener('mouseup', this.onMouseUp.bind(this));
+        window.addEventListener('mousemove', this.onMouseMove);
+        window.addEventListener('mouseup', this.onMouseUp);
         
-        this.canvas.addEventListener('contextmenu', this.onContextMenu.bind(this));
+        this.canvas.addEventListener('contextmenu', this.onContextMenu);
 
         // Keyboard events
-        window.addEventListener('keydown', this.onKeyDown.bind(this));
-        window.addEventListener('keyup', this.onKeyUp.bind(this));
+        window.addEventListener('keydown', this.onKeyDown);
+        window.addEventListener('keyup', this.onKeyUp);
 
         // Prevent default behaviors
-        this.canvas.addEventListener('selectstart', (e) => e.preventDefault());
+        this.canvas.addEventListener('selectstart', this.preventDefault);
     }
+
+    private preventDefault = (e: Event) => e.preventDefault();
 
     /**
      * Handle mouse move - also updates target when holding
      */
-    private onMouseMove(event: MouseEvent): void {
+    private onMouseMove = (event: MouseEvent) => {
         const rect = this.canvas.getBoundingClientRect();
         this.state.mousePosition = {
             x: event.clientX - rect.left,
@@ -99,7 +101,7 @@ export class InputManager {
                 ctrlKey: event.ctrlKey // Pass key state
             });
         }
-    }
+    };
     
     /**
      * Set cursor check callback (called from main.ts)
@@ -132,7 +134,7 @@ export class InputManager {
     /**
      * Handle mouse down
      */
-    private onMouseDown(event: MouseEvent): void {
+    private onMouseDown = (event: MouseEvent) => {
         if (event.button === 0) {
             this.state.isMouseDown = true;
             this.state.lastClickTime = Date.now();
@@ -173,7 +175,7 @@ export class InputManager {
                 worldPosition: worldPos,
             });
         }
-    }
+    };
 
     /**
      * Start hold-to-move interval
@@ -215,26 +217,26 @@ export class InputManager {
     /**
      * Handle mouse up
      */
-    private onMouseUp(event: MouseEvent): void {
+    private onMouseUp = (event: MouseEvent) => {
         if (event.button === 0) {
             this.state.isMouseDown = false;
             this.stopHoldToMove();
         } else if (event.button === 2) {
             this.state.isRightMouseDown = false;
         }
-    }
+    };
 
     /**
      * Handle context menu (prevent default)
      */
-    private onContextMenu(event: MouseEvent): void {
+    private onContextMenu = (event: MouseEvent) => {
         event.preventDefault();
-    }
+    };
 
     /**
      * Handle key down
      */
-    private onKeyDown(event: KeyboardEvent): void {
+    private onKeyDown = (event: KeyboardEvent) => {
         // Ignore if typing in input
         if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
             return;
@@ -262,12 +264,12 @@ export class InputManager {
         if (['space', ' ', 'tab', 'j'].includes(key)) {
             event.preventDefault();
         }
-    }
+    };
 
     /**
      * Handle key up
      */
-    private onKeyUp(event: KeyboardEvent): void {
+    private onKeyUp = (event: KeyboardEvent) => {
         const key = event.key.toLowerCase();
         this.state.keys.delete(key);
 
@@ -275,7 +277,7 @@ export class InputManager {
             key,
             code: event.code,
         });
-    }
+    };
 
     /**
      * Get world position from screen position
@@ -346,12 +348,12 @@ export class InputManager {
      */
     dispose(): void {
         this.stopHoldToMove();
-        this.canvas.removeEventListener('mousemove', this.onMouseMove.bind(this));
-        this.canvas.removeEventListener('mousedown', this.onMouseDown.bind(this));
-        this.canvas.removeEventListener('mouseup', this.onMouseUp.bind(this));
-        this.canvas.removeEventListener('contextmenu', this.onContextMenu.bind(this));
-        window.removeEventListener('keydown', this.onKeyDown.bind(this));
-        window.removeEventListener('keyup', this.onKeyUp.bind(this));
+        this.canvas.removeEventListener('mousemove', this.onMouseMove);
+        this.canvas.removeEventListener('mousedown', this.onMouseDown);
+        this.canvas.removeEventListener('mouseup', this.onMouseUp);
+        this.canvas.removeEventListener('contextmenu', this.onContextMenu);
+        window.removeEventListener('keydown', this.onKeyDown);
+        window.removeEventListener('keyup', this.onKeyUp);
     }
 }
 
