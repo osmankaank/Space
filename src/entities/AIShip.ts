@@ -44,7 +44,7 @@ export class AIShip {
         // Create AI entity
         this.entity = entityManager.createEntity<AIEntity>('ai_alien', {
             position: { ...position },
-            team: 'mars' as TeamType, // Aliens are enemies
+            team: 'neutral' as TeamType, // Aliens are neutral/hostile to all
             health: BASE_HEALTH * healthMult,
             maxHealth: BASE_HEALTH * healthMult,
             shield: BASE_SHIELD * healthMult * 0.5,

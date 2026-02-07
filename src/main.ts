@@ -26,7 +26,6 @@ import { MobSpawner } from './systems/MobSpawner';
 import { LootSystem } from './systems/LootSystem';
 import { EnemyHPBarManager } from './systems/EnemyHPBar';
 import { radiationSystem } from './systems/RadiationSystem';
-import { lobbySystem } from './systems/LobbySystem';
 import { damageNumberSystem } from './systems/DamageNumberSystem';
 import { ticketManager } from './systems/TicketManager';
 import { BotSpawner } from './systems/BotSpawner';
@@ -47,11 +46,18 @@ import {
   WeaponsPanel, 
   EconomyPanel, 
   TargetDisplay, 
-  MatchHeader 
+  MatchHeader,
+  MinimapPanel,
+  KillFeedPanel,
+  NotificationPanel 
 } from './ui/hud/components';
-import { mainMenu } from './ui/MainMenu';
 import { starMap } from './ui/StarMap';
 import './styles/starmap.css';
+import './styles/screens.css';
+
+// Screens & Networking
+import { screenManager, MainMenuScreen, LobbyBrowserScreen, RoomScreen, LoadingScreen, ScoreboardScreen } from './ui/screens';
+import { networkClient, GameStateSync } from './networking';
 
 // Constants
 import { WORLD_SIZE } from './constants';
@@ -80,6 +86,9 @@ class Game {
     
     // New HUD System
     private hudCoordinator: HUDCoordinator | null = null;
+
+    // Multiplayer State Sync
+    private gameStateSync: GameStateSync | null = null;
 
     // Player resources
     private uridium: number = 0;
@@ -114,6 +123,9 @@ class Game {
         this.hudCoordinator.registerComponent(new EconomyPanel(eventBus), 'EconomyPanel');
         this.hudCoordinator.registerComponent(new TargetDisplay(eventBus), 'TargetDisplay');
         this.hudCoordinator.registerComponent(new MatchHeader(eventBus), 'MatchHeader');
+        this.hudCoordinator.registerComponent(new MinimapPanel(eventBus), 'MinimapPanel');
+        this.hudCoordinator.registerComponent(new KillFeedPanel(eventBus), 'KillFeedPanel');
+        this.hudCoordinator.registerComponent(new NotificationPanel(eventBus), 'NotificationPanel');
         this.hudCoordinator.init();
         console.log('✅ HUD system initialized:', this.hudCoordinator.getStats());
 
@@ -144,7 +156,10 @@ class Game {
 
         // Initialize new modular sector manager (singleton)
         sectorManager.initialize(sceneManager.scene);
-        await sectorManager.activateSector('1-1'); // Start at Earth Base
+        // Do NOT auto-load Earth base. Load Neutral Zone 4-4 for lobby background or wait.
+        // Loading 4-4 ensures we don't bias the "start" to Earth.
+        // Also preloads the shared PvP zone.
+        await sectorManager.activateSector('4-4'); 
         hudManager.updateLoading(50, 'Setting up game systems...');
 
         // Initialize projectile renderer
@@ -178,13 +193,21 @@ class Game {
         radiationSystem.init();
         damageNumberSystem.init(sceneManager.camera);
 
-        // UI Systems
-        mainMenu.init();
-        lobbySystem.init();
+        // Initialize Screen System
+        screenManager.init();
+        screenManager.register(new MainMenuScreen());
+        screenManager.register(new LobbyBrowserScreen());
+        screenManager.register(new RoomScreen());
+        screenManager.register(new LoadingScreen());
+        screenManager.register(new ScoreboardScreen());
 
         // Initialize loot system
         this.lootSystem = new LootSystem(sceneManager.scene);
         this.lootSystem.init();
+
+        // Initialize multiplayer state sync
+        this.gameStateSync = new GameStateSync();
+        this.gameStateSync.init(sceneManager.scene);
 
         // Set loot collection callback for particle effects
         this.lootSystem.setOnCollectionStart((loot, shipMesh) => {
@@ -258,7 +281,8 @@ class Game {
             lootSystem: this.lootSystem,
             effectsManager: this.effectsManager,
             projectileRenderer: this.projectileRenderer,
-            enemyHPBarManager: this.enemyHPBarManager
+            enemyHPBarManager: this.enemyHPBarManager,
+            gameStateSync: this.gameStateSync,
         });
 
         // Start the game
@@ -267,11 +291,15 @@ class Game {
         // Short delay before showing game
         await new Promise(resolve => setTimeout(resolve, 500));
 
-        // Start Flow: Hide Loading -> Show Main Menu
+        // Start Flow: Hide Loading -> Connect to Server -> Show Main Menu
         const loadingScreen = document.getElementById('loading-screen');
         if (loadingScreen) loadingScreen.classList.add('hidden');
 
-        mainMenu.show();
+        // Connect to multiplayer server
+        networkClient.connect();
+
+        // Show new main menu screen
+        screenManager.switchTo('main-menu');
 
         // Note: gameState.startMatch() will be called by LobbySystem later
         // We start the loop so background rendering works
@@ -332,8 +360,19 @@ class Game {
         const deltaTime = Math.min((now - this.lastTime) / 1000, 0.1);
         this.lastTime = now;
 
-        // Update game state
-        gameState.updateTime(deltaTime);
+        // Check multiplayer mode
+        const isMultiplayer = this.gameStateSync?.active || false;
+        const isHost = isMultiplayer && (this.gameStateSync?.isHostClient || false);
+
+        // Update game state (host manages match timer in multiplayer)
+        if (!isMultiplayer || isHost) {
+            gameState.updateTime(deltaTime);
+        }
+
+        // Multiplayer: sync state
+        if (isMultiplayer && this.gameStateSync) {
+            this.gameStateSync.update(deltaTime);
+        }
 
         // Update player
         if (this.player) {
@@ -342,14 +381,13 @@ class Game {
             // Camera follow
             sceneManager.followTarget(this.player.getThreePosition());
 
-            // Update combat
+            // Combat always runs locally (client-authoritative)
             combatSystem.update(this.player.entity, deltaTime);
 
-            // Safe zone healing (using new sector manager)
+            // Safe zone healing (always local)
             if (sectorManager.isInSafeZone(this.player.entity.position)) {
                 const healRates = sectorManager.getHealingRate(this.player.entity.position, this.player.entity.team);
                 if (healRates.health > 0 || healRates.shield > 0) {
-                    // Apply healing
                     this.player.entity.health = Math.min(
                         this.player.entity.maxHealth,
                         this.player.entity.health + healRates.health * deltaTime
@@ -363,18 +401,16 @@ class Game {
 
             // Update HUD - New event-driven system
             eventBus.emit(GameEvents.PLAYER_STATS, this.player.entity);
-            eventBus.emit(GameEvents.MATCH_TIMER_UPDATE, gameState.getRemainingTime());
+            if (!isMultiplayer || isHost) {
+                eventBus.emit(GameEvents.MATCH_TIMER_UPDATE, gameState.getRemainingTime());
+            }
             
             // Update HUD coordinator (batched rendering)
             if (this.hudCoordinator) {
                 this.hudCoordinator.update(deltaTime);
             }
-            
-            // Old HUD for minimap (will be migrated later)
-            hudManager.updatePlayerStats(this.player.entity);
-            hudManager.updateTimer(gameState.getRemainingTime());
 
-            // Update radiation (map bounds)
+            // Update radiation (map bounds) — always local
             radiationSystem.update(this.player.entity, deltaTime);
         }
 
@@ -392,27 +428,35 @@ class Game {
             this.effectsManager.showTargetRing(lockedTarget.position);
         }
 
-        // Update AI systems based on mode
-        const playerPos = this.player?.getPosition();
-        
-        // Always update bots if they exist (for test spawning)
-        if (this.botSpawner && this.player) {
-            const allShips: ShipEntity[] = [
-                this.player.entity,
-                ...this.botSpawner.getAllBotEntities(),
-            ];
-            this.botSpawner.update(deltaTime, allShips);
+        // ---- AI & spawners ----
+        if (!isMultiplayer) {
+            const playerPos = this.player?.getPosition();
+
+            // Always update bots if they exist (for test spawning)
+            if (this.botSpawner && this.player) {
+                const allShips: ShipEntity[] = [
+                    this.player.entity,
+                    ...this.botSpawner.getAllBotEntities(),
+                ];
+                this.botSpawner.update(deltaTime, allShips);
+            }
+
+            // PvE Mode - Also update mob spawner when not in faction war
+            if (!this.isFactionWarMode && playerPos && this.mobSpawner) {
+                this.mobSpawner.update(deltaTime, playerPos);
+            }
+        } else if (isHost) {
+            // Host runs mob spawner in multiplayer
+            const playerPos = this.player?.getPosition();
+            if (playerPos && this.mobSpawner) {
+                this.mobSpawner.update(deltaTime, playerPos);
+            }
         }
 
-        // PvE Mode - Also update mob spawner when not in faction war
-        if (!this.isFactionWarMode && playerPos && this.mobSpawner) {
-            this.mobSpawner.update(deltaTime, playerPos);
-        }
-
-        // Update projectiles
+        // Projectiles always run locally (client-authoritative)
         combatSystem.updateProjectiles(deltaTime);
 
-        // Update projectile renderer
+        // Update projectile renderer (works for both modes — entities come from entityManager)
         const projectiles = [
             ...entityManager.getEntitiesByType<ProjectileEntity>('projectile'),
             ...entityManager.getEntitiesByType<ProjectileEntity>('rocket'),
@@ -426,12 +470,14 @@ class Game {
             }
         }
 
-        // Update loot system
-        this.lootSystem?.update(deltaTime);
+        // Update loot system (single-player and host)
+        if (!isMultiplayer || isHost) {
+            this.lootSystem?.update(deltaTime);
 
-        // Check loot collection (DarkOrbit style)
-        if (this.player && this.lootSystem) {
-            this.lootSystem.checkCollection(this.player.entity.position, this.player.mesh);
+            // Check loot collection (DarkOrbit style)
+            if (this.player && this.lootSystem) {
+                this.lootSystem.checkCollection(this.player.entity.position, this.player.mesh);
+            }
         }
 
         // Update damage numbers
@@ -442,11 +488,17 @@ class Game {
             // Combine bots and enemies for HP bars
             const allEnemies: ShipEntity[] = [];
             
-            if (this.botSpawner) {
-                allEnemies.push(...this.botSpawner.getAllBotEntities());
-            }
-            if (!this.isFactionWarMode && this.mobSpawner) {
-                allEnemies.push(...this.mobSpawner.getActiveEnemies().map(e => e.entity));
+            if (isMultiplayer) {
+                // In multiplayer, get entities from entityManager (synced by GameStateSync)
+                allEnemies.push(...entityManager.getEntitiesByType<ShipEntity>('ai_alien'));
+                allEnemies.push(...entityManager.getEntitiesByType<ShipEntity>('enemy_ship'));
+            } else {
+                if (this.botSpawner) {
+                    allEnemies.push(...this.botSpawner.getAllBotEntities());
+                }
+                if (!this.isFactionWarMode && this.mobSpawner) {
+                    allEnemies.push(...this.mobSpawner.getActiveEnemies().map(e => e.entity));
+                }
             }
             
             this.enemyHPBarManager.update(allEnemies);
@@ -464,69 +516,46 @@ class Game {
         // Update effects
         this.effectsManager?.update(deltaTime);
 
-        // Update minimap with fog of war
-        if (this.player) {
-            // Get portal positions from new sector manager
-            const activeSector = sectorManager.getActiveSector();
-            if (activeSector) {
-                const portals = activeSector.getPortals().map(p => ({
-                    x: p.position.x,
-                    z: p.position.z
-                }));
-                hudManager.setMinimapPortals(portals);
-            }
+        // Feed minimap component with entity data
+        if (this.player && this.hudCoordinator) {
+            const minimap = this.hudCoordinator.getComponent<MinimapPanel>('MinimapPanel');
+            if (minimap) {
+                // Gather portals from active sector
+                const activeSector = sectorManager.getActiveSector();
+                const portalPositions = activeSector
+                    ? activeSector.getPortals().map(p => ({ x: p.position.x, z: p.position.z }))
+                    : [];
 
-            // Add loot boxes to minimap
-            const lootBoxes = this.lootSystem?.getLootBoxes() || [];
-
-            let minimapEntities: { x: number; z: number; team: TeamType; type: string }[] = [
-                {
-                    x: this.player.entity.position.x,
-                    z: this.player.entity.position.z,
-                    team: this.player.entity.team,
-                    type: 'player',
-                },
-                ...lootBoxes.map(loot => ({
-                    x: loot.position.x,
-                    z: loot.position.z,
-                    team: 'earth' as TeamType,
-                    type: 'loot',
-                })),
-            ];
-
-            // Add bots or aliens based on mode
-            if (this.isFactionWarMode && this.botSpawner) {
-                const allBots = this.botSpawner.getAllActiveBots();
-                minimapEntities = [
-                    ...minimapEntities,
-                    ...allBots.map(bot => ({
-                        x: bot.entity.position.x,
-                        z: bot.entity.position.z,
-                        team: bot.entity.team,
-                        type: 'bot',
-                    })),
+                // Gather entities for minimap
+                const lootBoxes = (!isMultiplayer && this.lootSystem) ? this.lootSystem.getLootBoxes() : [];
+                let minimapEntities: { x: number; z: number; team: TeamType; type: string }[] = [
+                    { x: this.player.entity.position.x, z: this.player.entity.position.z, team: this.player.entity.team, type: 'player' },
+                    ...lootBoxes.map(l => ({ x: l.position.x, z: l.position.z, team: 'earth' as TeamType, type: 'loot' })),
                 ];
-            } else if (this.mobSpawner) {
-                const inRadarRange = this.mobSpawner.getEnemiesInRadarRange(
-                    this.player.entity.position,
-                    RADAR_RANGE
-                );
-                minimapEntities = [
-                    ...minimapEntities,
-                    ...inRadarRange.map(ai => ({
-                        x: ai.entity.position.x,
-                        z: ai.entity.position.z,
-                        team: 'mars' as TeamType,
-                        type: 'ai_alien',
-                    })),
-                ];
-            }
 
-            hudManager.updateMinimap(
-                this.player.entity.position,
-                minimapEntities,
-                WORLD_SIZE
-            );
+                if (isMultiplayer) {
+                    // Add remote players and mobs from entity manager
+                    const remoteShips = entityManager.getEntitiesByType<ShipEntity>('enemy_ship');
+                    minimapEntities.push(
+                        ...remoteShips.map(s => ({ x: s.position.x, z: s.position.z, team: s.team, type: 'bot' }))
+                    );
+                    const remoteMobs = entityManager.getEntitiesByType<ShipEntity>('ai_alien');
+                    minimapEntities.push(
+                        ...remoteMobs.map(s => ({ x: s.position.x, z: s.position.z, team: 'mars' as TeamType, type: 'ai_alien' }))
+                    );
+                } else if (this.isFactionWarMode && this.botSpawner) {
+                    minimapEntities.push(
+                        ...this.botSpawner.getAllActiveBots().map(b => ({ x: b.entity.position.x, z: b.entity.position.z, team: b.entity.team, type: 'bot' }))
+                    );
+                } else if (this.mobSpawner) {
+                    minimapEntities.push(
+                        ...this.mobSpawner.getEnemiesInRadarRange(this.player.entity.position, RADAR_RANGE)
+                            .map(ai => ({ x: ai.entity.position.x, z: ai.entity.position.z, team: 'mars' as TeamType, type: 'ai_alien' }))
+                    );
+                }
+
+                minimap.setData(this.player.entity.position, minimapEntities, WORLD_SIZE, portalPositions);
+            }
         }
 
         // Cleanup inactive entities periodically
@@ -557,6 +586,7 @@ class Game {
         this.player?.dispose();
         this.mobSpawner?.dispose();
         this.botSpawner?.dispose();
+        this.gameStateSync?.dispose();
         sectorManager.dispose();
         combatSystem.dispose();
         configurationSystem.dispose();

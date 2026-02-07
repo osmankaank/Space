@@ -12,16 +12,8 @@
     href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="/src/styles/main.css">
-  
-  <!-- New Modular HUD System -->
-  <link rel="stylesheet" href="/src/ui/hud/styles/hud-tokens.css">
-  <link rel="stylesheet" href="/src/ui/hud/styles/hud-core.css">
-  <link rel="stylesheet" href="/src/ui/hud/styles/components/vitals.css">
-  <link rel="stylesheet" href="/src/ui/hud/styles/components/stats.css">
-  <link rel="stylesheet" href="/src/ui/hud/styles/components/weapons.css">
-  <link rel="stylesheet" href="/src/ui/hud/styles/components/economy.css">
-  <link rel="stylesheet" href="/src/ui/hud/styles/components/target.css">
-  <link rel="stylesheet" href="/src/ui/hud/styles/components/match-header.css">
+  <link rel="stylesheet" href="/src/styles/screens.css">
+  <link rel="stylesheet" href="/src/ui/hud/styles/hud.css">
 </head>
 
 <body>
@@ -30,105 +22,14 @@
     <canvas id="game-canvas"></canvas>
   </div>
 
-  <!-- Main Menu Screen -->
-  <div id="main-menu">
-    <div class="menu-content">
-      <div class="menu-logo">SPACE SHOOTER</div>
-      <div class="menu-subtitle">TACTICAL COMBAT</div>
-      <div class="menu-buttons">
-        <button class="menu-btn" id="btn-create-lobby">CREATE LOBBY</button>
-        <button class="menu-btn" id="btn-join-lobby">JOIN LOBBY</button>
-      </div>
-    </div>
-  </div>
+  <!-- Screen Layer (populated by ScreenManager) -->
+  <div id="screen-layer"></div>
 
-  <!-- Lobby Screen -->
-  <div id="lobby-screen" class="hidden">
-    <div class="lobby-content">
-      <div class="lobby-header">
-        <h2>LOBBY</h2>
-        <div class="lobby-code">Code: <span id="lobby-code">------</span></div>
-        <button class="btn-back" id="btn-leave-lobby">← BACK</button>
-      </div>
-
-      <div class="lobby-teams">
-        <!-- Blue Team -->
-        <div class="team-column blue-team">
-          <div class="team-header">EARTH TEAM (BLUE)</div>
-          <div class="team-slots" id="blue-team-slots">
-            <div class="player-slot empty" data-slot="blue-1"><span>Empty Slot</span></div>
-            <div class="player-slot empty" data-slot="blue-2"><span>Empty Slot</span></div>
-            <div class="player-slot empty" data-slot="blue-3"><span>Empty Slot</span></div>
-            <div class="player-slot empty" data-slot="blue-4"><span>Empty Slot</span></div>
-            <div class="player-slot empty" data-slot="blue-5"><span>Empty Slot</span></div>
-          </div>
-        </div>
-
-        <!-- Red Team -->
-        <div class="team-column red-team">
-          <div class="team-header">MARS TEAM (RED)</div>
-          <div class="team-slots" id="red-team-slots">
-            <div class="player-slot empty" data-slot="red-1"><span>Empty Slot</span></div>
-            <div class="player-slot empty" data-slot="red-2"><span>Empty Slot</span></div>
-            <div class="player-slot empty" data-slot="red-3"><span>Empty Slot</span></div>
-            <div class="player-slot empty" data-slot="red-4"><span>Empty Slot</span></div>
-            <div class="player-slot empty" data-slot="red-5"><span>Empty Slot</span></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Ship Selection -->
-      <div class="ship-selection">
-        <div class="ship-selection-label">SELECT YOUR SHIP</div>
-        <div class="ship-options" id="ship-options">
-          <div class="ship-option selected" data-ship="phoenix">
-            <div class="ship-icon">🚀</div>
-            <div class="ship-name">PHOENIX</div>
-            <div class="ship-type">Balanced</div>
-          </div>
-          <div class="ship-option" data-ship="valkyrie">
-            <div class="ship-icon">⚔️</div>
-            <div class="ship-name">VALKYRIE</div>
-            <div class="ship-type">Fighter</div>
-          </div>
-          <div class="ship-option" data-ship="titan">
-            <div class="ship-icon">🛡️</div>
-            <div class="ship-name">TITAN</div>
-            <div class="ship-type">Tank</div>
-          </div>
-          <div class="ship-option" data-ship="spectre">
-            <div class="ship-icon">👻</div>
-            <div class="ship-name">SPECTRE</div>
-            <div class="ship-type">Scout</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="lobby-actions">
-        <button class="btn-start-game" id="btn-start-game">START GAME</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Join Lobby Modal -->
-  <div id="join-modal" class="modal hidden">
-    <div class="modal-content join-content">
-      <div class="modal-header">
-        <h2>JOIN LOBBY</h2>
-        <button class="modal-close" id="join-close">×</button>
-      </div>
-      <div class="join-body">
-        <input type="text" id="join-code-input" placeholder="Enter Lobby Code" maxlength="6">
-        <button class="btn-join" id="btn-confirm-join">JOIN</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Loading Screen -->
-  <div id="loading-screen" class="hidden">
+  <!-- Loading Screen (initial engine boot) -->
+  <div id="loading-screen">
     <div class="loading-content">
-      <div class="loading-logo">SPACE SHOOTER</div>
-      <div class="loading-subtitle">TACTICAL COMBAT</div>
+      <div class="loading-logo">ORBITAL COMMAND</div>
+      <div class="loading-subtitle">TACTICAL WARFARE</div>
       <div class="loading-bar-container">
         <div class="loading-bar"></div>
       </div>
@@ -136,55 +37,11 @@
     </div>
   </div>
 
-  <!-- HUD Overlay -->
-  <div id="hud" class="hidden">
-    <!-- New Modular HUD Container -->
-    <div id="hud-modern">
-      <div class="hud-modern-bar"></div>
-    </div>
-
-    <!-- Top Left - Notifications Log -->
-    <div class="hud-notifications-log" id="notifications"></div>
-
-    <!-- Bottom Right - Minimap (Dynamic Canvas) -->
-    <canvas id="minimap-canvas"></canvas>
-
-    <!-- Target Display -->
-    <div class="hud-target" id="target-display">
-      <span class="no-target">NO TARGET</span>
-    </div>
-
-    <!-- Kill Feed -->
-    <div class="kill-feed" id="kill-feed"></div>
-  </div>
-
-
+  <!-- HUD Overlay (components inject here programmatically) -->
+  <div id="hud" class="hidden"></div>
 
   <!-- Floating Damage Numbers Container -->
   <div id="damage-numbers"></div>
-
-  <!-- Match End Modal (Victory/Defeat) -->
-  <div id="match-end-modal" class="modal hidden">
-    <div class="modal-content match-end-content">
-      <div class="match-result" id="match-result">
-        <div class="result-title" id="result-title">VICTORY</div>
-        <div class="result-subtitle" id="result-subtitle">Earth Team Wins!</div>
-      </div>
-      <div class="match-stats">
-        <div class="stat-row">
-          <span class="stat-label">Final Score</span>
-          <div class="final-score">
-            <span class="earth-final" id="earth-final">10</span>
-            <span class="score-divider">-</span>
-            <span class="mars-final" id="mars-final">0</span>
-          </div>
-        </div>
-      </div>
-      <div class="match-end-actions">
-        <button class="btn-return-menu" id="btn-return-menu">RETURN TO MENU</button>
-      </div>
-    </div>
-  </div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

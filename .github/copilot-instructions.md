@@ -12,7 +12,7 @@
 | **Name** | Orbital Command |
 | **Genre** | Web-based Real-Time Tactical Space Shooter |
 | **Concept** | Multiplayer hybrid of **DarkOrbit** (isometric flight, lock-on combat, config switching) and **Squad/Battlefield** (team-based objective warfare) |
-| **Status** | Active Development — Single-player functional, multiplayer architecture planned |
+| **Status** | Active Development — Single-player functional, multiplayer WebSocket relay with client-authoritative simulation |
 
 ### Core Game Loop
 
@@ -24,7 +24,7 @@
 | Sector | ID | Owner | Rules | Role |
 |--------|-----|-------|-------|------|
 | Earth Base | `1-1` | `earth` | `safe_zone` | Earth spawn, healing, portal to PvP |
-| Battle Zone Alpha | `4-4` | `neutral` | `pvp` | Central combat arena, connects both bases |
+| Battle Zone Alpha | `4-4` | `neutral` | `pvp` | Central combat arena, lobby bg, connects bases |
 | Mars Base | `2-1` | `mars` | `safe_zone` | Mars spawn, healing, portal to PvP |
 
 ---
@@ -37,7 +37,8 @@
 | **Rendering** | Three.js | ^0.160 | 3D WebGL renderer |
 | **Build** | Vite | ^5.0 | Dev server on port 3000 |
 | **Architecture** | Modular Sector Instance system | — | No global spaghetti state |
-| **Runtime** | Browser (ES2020+) | — | No backend (yet) |
+| **Multiplayer** | WebSocket (ws) | ^8.16 | Server in `server/`, client in `src/networking/`. Client-authoritative: each client owns its player, host manages shared state (mobs, loot, tickets). Server is a pure relay + room manager |
+| **Runtime** | Browser (ES2020+) | — | Server: Node.js |
 
 ### Commands
 
@@ -45,6 +46,10 @@
 npm run dev      # Start dev server (localhost:3000)
 npm run build    # TypeScript check + Vite production build
 npm run preview  # Preview production build
+
+# Server (from /server directory)
+cd server && npm install
+npm run dev      # Start WebSocket server (localhost:3001)
 ```
 
 ---
@@ -94,8 +99,21 @@ src/
 │   └── index.ts             # All TypeScript interfaces and type definitions
 ├── ui/
 │   ├── HUD.ts               # Legacy/aux UI: loading screen, minimap, notifications, match end modal
-│   ├── MainMenu.ts          # Main menu (Create/Join Lobby)
-│   └── StarMap.ts           # Galaxy map overlay for sector navigation
+│   ├── MainMenu.ts          # Legacy adapter — redirects to new ScreenManager
+│   ├── StarMap.ts           # Galaxy map overlay for sector navigation
+│   └── screens/             # New screen-based UI system
+│       ├── ScreenManager.ts     # Screen lifecycle (show/hide/switchTo)
+│       ├── MainMenuScreen.ts    # Main menu (Create Room, Browse, Join by Code)
+│       ├── LobbyBrowserScreen.ts # Room browser with auto-refresh
+│       ├── RoomScreen.ts        # Room lobby (teams, ship select, chat, ready/start)
+│       ├── LoadingScreen.ts     # Mission briefing + loading transition
+│       ├── ScoreboardScreen.ts  # Post-match results and stats
+│       └── index.ts             # Barrel exports
+├── networking/              # Multiplayer client layer
+│   ├── NetworkProtocol.ts   # Shared message types — relay broadcasts (Client↔Server)
+│   ├── NetworkClient.ts     # WebSocket client singleton with reconnection
+│   ├── GameStateSync.ts     # Client-authoritative sync: relay broadcasts, interpolation, host shared state
+│   └── index.ts             # Barrel exports
 ├── utils/
 │   └── index.ts             # Utility functions (generateId, clamp, distance, format, etc.)
 ├── world/
@@ -105,7 +123,15 @@ src/
 │   └── SectorManager.ts    # Sector lifecycle singleton (load, activate, transition, cleanup)
 └── styles/
     ├── main.css             # Core game styles, HUD, menus, animations
+    ├── screens.css          # All multiplayer screen styles (menu, lobby, room, loading, scoreboard)
     └── starmap.css          # Star map overlay styles
+
+server/                      # WebSocket relay server (Node.js) — pure relay + room manager
+├── package.json
+├── tsconfig.json
+└── src/
+    ├── index.ts             # Server entry point
+    └── OrbitalServer.ts     # Room management, chat, relay broadcasting, game start logic
 
 public/
 └── assets/
@@ -152,6 +178,8 @@ The `GameEventManager` is the centralized event handler registry, replacing scat
 | Sector | `portal:enter`, `sector:requestChange`, `transition:complete`, `sector:activated` |
 | Economy | `economy:creditsChange`, `loot:collected` |
 | UI | `ui:notification`, `ui:killFeed`, `ui:updateHud` |
+| Multiplayer | `mp:connected`, `mp:disconnected`, `mp:roomJoined`, `mp:gameStart` |
+| Debug | `debug:spawn_bot` |
 
 ### 4.3 Sector Instance System
 
@@ -306,6 +334,8 @@ SpaceEnvironment (global parallax starfield, grid, ambient particles)
 | **Uridium** | Premium currency (alongside credits) |
 | **Mob** | PvE alien NPC spawned by `MobSpawner` |
 | **Bot** | Faction war AI pilot spawned by `BotSpawner` (uses player ship models) |
+| **ScreenManager** | UI screen lifecycle manager — switches between Menu, Lobby, Room, Loading, Scoreboard |
+| **NetworkClient** | WebSocket client singleton — manages server connection, room state, chat |
 | **HDRI** | High Dynamic Range Image used as a skybox/environment map per sector |
 | **InstancedMesh** | Three.js optimization for rendering many identical objects (projectiles) |
 | **FSM** | Finite State Machine — used by `BotShip` AI (patrol → acquire → dogfight → retreat) |
@@ -319,10 +349,12 @@ SpaceEnvironment (global parallax starfield, grid, ambient particles)
 | InputManager `dispose()` | `core/InputManager.ts` | Uses `.bind(this)` in `removeEventListener` — handlers are never actually removed |
 | Linear spatial queries | `core/EntityManager.ts` | `getEntitiesInRadius()` is O(n) — needs spatial partitioning for scale |
 | Hardcoded safe zone size | `systems/RadiationSystem.ts` | Uses hardcoded `2500` instead of reading from `SectorConfig` |
-| Single-player mock lobby | `systems/LobbySystem.ts` | Lobby codes are generated but no networking exists yet |
+| Single-player mock lobby | `systems/LobbySystem.ts` | Now a thin adapter over NetworkClient; full mock lobby removed |
 | Asset paths | `constants/models.ts` | Some model paths reference files that may not exist in `/assets/models/` |
 | Chunk size | Production build | Bundle is 781 KB — consider code-splitting with dynamic `import()` |
+| No delta compression | `networking/` | Full relay broadcast every tick (20 Hz × N clients) — consider delta encoding |
+| Deprecated server files | `server/src/game/` | `GameRoom.ts` and `ServerTypes.ts` are emptied stubs — can be deleted entirely |
 
 ---
 
-*Last updated: 2026-02-06*
+*Last updated: 2025-06-18*

@@ -1,5 +1,5 @@
 // ============================================================================
-// HUD System 2.0 - Main barrel export
+// HUD System 2.0 — Main barrel export
 // ============================================================================
 
 // Core system
@@ -15,7 +15,7 @@ export {
   VitalsPanel,
   TargetDisplay,
   MatchHeader,
+  MinimapPanel,
+  KillFeedPanel,
+  NotificationPanel,
 } from './components';
-
-// Integration helpers
-export { initializeHUD, updateHUD, disposeHUD } from '../hud-integration-demo';

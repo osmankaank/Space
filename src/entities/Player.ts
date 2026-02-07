@@ -36,6 +36,7 @@ export class Player {
     private trailUpdateTimer = 0;
     private lastPosition = new THREE.Vector3();
 
+
     constructor(scene: THREE.Scene, team: TeamType = 'earth', shipTypeId: string = 'phoenix') {
         this.scene = scene;
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// HUD Components - Barrel exports
+// HUD Components — Barrel exports
 // ============================================================================
 
 export { EconomyPanel } from './EconomyPanel';
@@ -8,5 +8,6 @@ export { StatsPanel } from './StatsPanel';
 export { VitalsPanel } from './VitalsPanel';
 export { TargetDisplay } from './TargetDisplay';
 export { MatchHeader } from './MatchHeader';
-
-// Note: ActivityFeed, Minimap, and MatchEndModal will be added as they're created
+export { MinimapPanel } from './MinimapPanel';
+export { KillFeedPanel } from './KillFeedPanel';
+export { NotificationPanel } from './NotificationPanel';

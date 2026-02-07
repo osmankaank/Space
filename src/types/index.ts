@@ -14,7 +14,7 @@ export interface Vector3D {
 }
 
 // Team Types
-export type TeamType = 'earth' | 'mars';
+export type TeamType = 'earth' | 'mars' | 'neutral';
 
 // Ship Configuration
 export interface ShipConfig {

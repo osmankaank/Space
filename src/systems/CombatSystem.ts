@@ -22,6 +22,7 @@ export class CombatSystem {
     private selectedAmmoType: number = 1;
     private isInitialized = false;
     private isFiring = false;
+    private hitInterceptor: ((projectile: ProjectileEntity, target: ShipEntity) => boolean) | null = null;
 
     constructor() { }
 
@@ -42,14 +43,17 @@ export class CombatSystem {
      * Handle key down
      */
     private handleKeyDown(data: { key: string; ctrlKey: boolean }): void {
-        // Fire control
+        // Fire control (works in both modes — multiplayer sends via GameStateSync)
         if (data.key === ' ') {
             this.isFiring = true;
         }
 
-        // Rocket bindings
+        // Ammo type selection (works in both modes)
+        if (data.key >= '1' && data.key <= '4') {
+            this.selectAmmoType(parseInt(data.key));
+        }
+
         // Rocket firing
-        // Use getEntitiesByType since ID is dynamic
         const players = entityManager.getEntitiesByType<PlayerEntity>('player');
         const player = players.find(p => (p as any).isSelf) || players[0];
 
@@ -60,11 +64,6 @@ export class CombatSystem {
         }
         if (data.key === 'w') {
             this.fireRocket(player, 2);
-        }
-
-        // Ammo type selection
-        if (data.key >= '1' && data.key <= '4') {
-            this.selectAmmoType(parseInt(data.key));
         }
     }
 
@@ -92,6 +91,17 @@ export class CombatSystem {
      */
     getSelectedAmmoType(): number {
         return this.selectedAmmoType;
+    }
+
+
+
+    /**
+     * Set a hit interceptor for networked combat.
+     * When set, the interceptor is called before applying damage.
+     * Return true to apply damage normally, false to skip (interceptor handled it).
+     */
+    setHitInterceptor(fn: ((projectile: ProjectileEntity, target: ShipEntity) => boolean) | null): void {
+        this.hitInterceptor = fn;
     }
 
     /**
@@ -241,16 +251,22 @@ export class CombatSystem {
     private checkProjectileCollisions(projectile: ProjectileEntity): void {
         const hitRadius = projectile.type === 'rocket' ? 15 : 8;
 
-        // Get potential targets based on projectile team
-        const targetTypes = projectile.team === 'earth'
-            ? ['enemy_ship', 'ai_alien']
-            : ['player'];
+        // Get all potential targets (players, bots, aliens)
+        // We check team alignment inside to prevent friendly fire
+        const targetTypes = ['player', 'ai_alien', 'enemy_ship'];
 
         for (const type of targetTypes) {
             const entities = entityManager.getEntitiesByType<ShipEntity>(type as any);
 
             for (const entity of entities) {
                 if (!entity.isActive) continue;
+                
+                // Prevent self-damage
+                if (entity.id === projectile.ownerId) continue;
+                
+                // Prevent friendly fire (same team)
+                // Note: Aliens are 'neutral' so this check passes (team !== neutral is true, but team === neutral is false)
+                if (entity.team === projectile.team && entity.team !== 'neutral') continue;
 
                 const distance = distanceXZ(projectile.position, entity.position);
                 if (distance < hitRadius) {
@@ -265,6 +281,11 @@ export class CombatSystem {
      * Handle projectile hitting a target
      */
     private handleProjectileHit(projectile: ProjectileEntity, target: ShipEntity): void {
+        // Check interceptor (used by GameStateSync for networked combat)
+        if (this.hitInterceptor && !this.hitInterceptor(projectile, target)) {
+            return; // Interceptor handled it (sent network relay, deactivated projectile)
+        }
+
         // Apply damage
         let damage = projectile.damage;
 

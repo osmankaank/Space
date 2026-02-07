@@ -139,6 +139,14 @@ export const GameEvents = {
     UI_KILL_FEED: 'ui:killFeed',
     UI_UPDATE_HUD: 'ui:updateHud',
 
+    // Multiplayer Events
+    MP_CONNECTED: 'mp:connected',
+    MP_DISCONNECTED: 'mp:disconnected',
+    MP_ROOM_JOINED: 'mp:roomJoined',
+    MP_ROOM_LEFT: 'mp:roomLeft',
+    MP_GAME_START: 'mp:gameStart',
+    MP_GAME_COUNTDOWN: 'mp:gameCountdown',
+
     // System Events
     GAME_INIT: 'system:init',
     GAME_READY: 'system:ready',

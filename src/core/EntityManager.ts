@@ -50,6 +50,18 @@ export class EntityManager {
     }
 
     /**
+     * Register an entity with a specific ID (for network-synced entities)
+     */
+    registerEntity<T extends Entity>(entity: T): T {
+        this.entities.set(entity.id, entity);
+        if (!this.entitiesByType.has(entity.type)) {
+            this.entitiesByType.set(entity.type, new Set());
+        }
+        this.entitiesByType.get(entity.type)!.add(entity.id);
+        return entity;
+    }
+
+    /**
      * Get entity by ID
      */
     getEntity<T extends Entity>(id: string): T | undefined {

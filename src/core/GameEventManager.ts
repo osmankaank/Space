@@ -5,17 +5,21 @@ import { eventBus, GameEvents } from './EventBus';
 import { gameState } from './GameState';
 import { movementSystem } from '../systems/MovementSystem';
 import { targetingSystem } from '../systems/TargetingSystem';
+import { combatSystem } from '../systems/CombatSystem';
 import { ticketManager } from '../systems/TicketManager';
 import { hudManager } from '../ui/HUD';
-import { mainMenu } from '../ui/MainMenu';
+import { screenManager } from '../ui/screens/ScreenManager';
 import { sectorManager } from '../world/SectorManager';
+import { networkClient } from '../networking/NetworkClient';
 import type { Player } from '../entities/Player';
 import type { ProjectileEntity, TeamType, ShipEntity } from '../types';
+import type { GameStateSync } from '../networking/GameStateSync';
 
 export class GameEventManager {
     private player: Player | null = null;
     private gameSystems: any = {}; // Reference to systems passed from Main
     private isFactionWarMode: boolean = false;
+    private gameStateSync: GameStateSync | null = null;
 
     constructor() {}
 
@@ -25,6 +29,7 @@ export class GameEventManager {
     init(player: Player, systems: any): void {
         this.player = player;
         this.gameSystems = systems;
+        this.gameStateSync = systems.gameStateSync || null;
         this.setupHandlers();
         console.log('[GameEventManager] Initialized handlers');
     }
@@ -165,7 +170,7 @@ export class GameEventManager {
                 uridium: (this.player as any).uridium
             });
 
-            hudManager.showNotification(`+${data.credits} C${data.uridium > 0 ? ` +${data.uridium} U` : ''}`);
+            eventBus.emit(GameEvents.UI_NOTIFICATION, { message: `+${data.credits} C${data.uridium > 0 ? ` +${data.uridium} U` : ''}` });
         });
 
         // ----------------------------------------------------------------
@@ -191,7 +196,7 @@ export class GameEventManager {
                 if (now - lastConfigNotification < 300) return;
                 lastConfigNotification = now;
                 const configName = this.player.entity.configurations[data.configId - 1]?.name;
-                hudManager.showNotification(`Config: ${configName || data.configId}`);
+                eventBus.emit(GameEvents.UI_NOTIFICATION, { message: `Config: ${configName || data.configId}` });
             }
         });
 
@@ -207,12 +212,12 @@ export class GameEventManager {
                 
                 if (nearbyPortal) {
                     this.gameSystems.effectsManager?.createTeleportEffect(nearbyPortal.position, 3000);
-                    hudManager.showNotification('Teleporting...', 'info');
+                    eventBus.emit(GameEvents.UI_NOTIFICATION, { message: 'Teleporting...', type: 'info' });
                     sectorManager.requestTransition(nearbyPortal);
                 } else {
                     // Check if we are close but maybe not close enough?
                     // Debug helpers
-                    hudManager.showNotification('No portal detected nearby. Get closer!');
+                    eventBus.emit(GameEvents.UI_NOTIFICATION, { message: 'No portal detected nearby. Get closer!' });
                 }
             }
         });
@@ -224,7 +229,7 @@ export class GameEventManager {
 
         // Handle Sector Change (notification & spawners)
         eventBus.on('sector:activated', (data: { sectorId: string; config: any }) => {
-            hudManager.showNotification(`Entered: ${data.config.name}`, 'info');
+            eventBus.emit(GameEvents.UI_NOTIFICATION, { message: `Entered: ${data.config.name}`, type: 'info' });
             this.updateSpawnersForSector(data.config);
         });
 
@@ -233,7 +238,7 @@ export class GameEventManager {
         // ----------------------------------------------------------------
 
         // Match Start - Spawn player at their team's base
-        eventBus.on(GameEvents.MATCH_START, async (data: { shipType?: string; team?: TeamType }) => {
+        eventBus.on(GameEvents.MATCH_START, async (data: { shipType?: string; team?: TeamType; matchConfig?: any }) => {
             if (!this.player) return;
 
             // Show HUD even if payload is partial
@@ -242,13 +247,16 @@ export class GameEventManager {
             const team = data.team ?? this.player.entity.team ?? 'earth';
             const shipType = data.shipType ?? this.player.entity.shipType;
 
+            // Check if this is a multiplayer match (has matchConfig from server)
+            const isMultiplayer = !!data.matchConfig && networkClient.isInGame;
+
             // Determine home sector based on team
             const homeSector = team === 'earth' ? '1-1' : '2-1';
             
-            // Transition to home sector if not already there
+            // Activate home sector immediately (instant spawn, no transition delay)
             if (sectorManager.getActiveSector()?.id !== homeSector) {
-                hudManager.showNotification(`Deploying to ${data.team === 'earth' ? 'Earth' : 'Mars'} Base...`, 'info');
-                await sectorManager.transitionToSector(homeSector);
+                console.log(`[GameEvent] Initial deployment to ${homeSector}`);
+                await sectorManager.activateSector(homeSector);
             }
 
             // Update player team and ship
@@ -262,16 +270,39 @@ export class GameEventManager {
             const spawnPoint = activeSector?.config?.spawnPoint || { x: 0, y: 0, z: 100 };
             this.player.respawn(spawnPoint);
 
-            // Normal PvE mode - NOT faction war by default
-            this.setFactionWarMode(false);
+            if (isMultiplayer) {
+                // ---- Multiplayer Mode (Client-Authoritative) ----
+                const isHost = networkClient.isHost();
+                if (this.gameStateSync) {
+                    this.gameStateSync.setGameSystems(this.gameSystems);
+                    this.gameStateSync.activate(isHost);
+                }
+                if (isHost) {
+                    // Host runs mob spawner locally
+                    const { mobSpawner } = this.gameSystems;
+                    mobSpawner?.setEnabled(true);
+                } else {
+                    // Non-host disables local spawners (receives from host)
+                    const { mobSpawner } = this.gameSystems;
+                    mobSpawner?.setEnabled(false);
+                    mobSpawner?.clearAllEnemies();
+                }
+                console.log(`[GameEvent] Multiplayer match started — ${isHost ? 'HOST' : 'CLIENT'} mode`);
+            } else {
+                // ---- Single-player Mode ----
+                this.setFactionWarMode(false);
+            }
             
-            hudManager.showNotification(`Welcome to ${team === 'earth' ? 'Earth' : 'Mars'} Base`, 'success');
+            eventBus.emit(GameEvents.UI_NOTIFICATION, { message: `Welcome to ${team === 'earth' ? 'Earth' : 'Mars'} Base`, type: 'success' });
         });
 
         // Return to Menu
         eventBus.on('match:returnToMenu', () => {
             this.setFactionWarMode(false);
-            mainMenu.show();
+            if (this.gameStateSync) {
+                this.gameStateSync.deactivate();
+            }
+            screenManager.switchTo('main-menu');
         });
 
         // ----------------------------------------------------------------

@@ -56,6 +56,13 @@ export class BotSpawner {
      */
     init(): void {
         if (this.isInitialized) return;
+        
+        // Listen for debug spawn events
+        // @ts-ignore - dynamic event
+        eventBus.on('debug:spawn_bot', (data: { team: TeamType, position: Vector3D }) => {
+            this.spawnSingleBot(data.team, data.position);
+        });
+
         this.isInitialized = true;
     }
 

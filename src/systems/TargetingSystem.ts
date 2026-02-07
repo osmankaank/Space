@@ -23,6 +23,9 @@ export class TargetingSystem {
 
         // Listen for click events
         eventBus.on(GameEvents.INPUT_CLICK, this.handleClick.bind(this));
+        
+        // Listen for sector transitions to clear target
+        eventBus.on('transition:start', this.unlockTarget.bind(this));
 
         this.isInitialized = true;
     }
