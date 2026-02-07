@@ -115,6 +115,17 @@ export interface PlayerRespawnBroadcast {
     sectorId: string;
 }
 
+export interface ProjectileSpawnBroadcast {
+    ownerId: string;
+    team: 'earth' | 'mars' | 'neutral';
+    type: 'projectile' | 'rocket';
+    variant: number;
+    position: { x: number; y: number; z: number };
+    direction: { x: number; y: number; z: number };
+    speed: number;
+    damage: number; // For visuals only if needed
+}
+
 export interface MatchEndBroadcast {
     matchResult: MatchResult;
 }
@@ -122,6 +133,7 @@ export interface MatchEndBroadcast {
 export type RelayPayload =
     | { sub: 'PLAYER_STATE'; state: PlayerStateBroadcast }
     | { sub: 'COMBAT_HIT'; data: CombatHitBroadcast }
+    | { sub: 'PROJECTILE_SPAWN'; data: ProjectileSpawnBroadcast } // Added
     | { sub: 'MOB_STATES'; mobs: MobStateBroadcast[] }
     | { sub: 'MOB_DAMAGE'; data: MobDamageBroadcast }
     | { sub: 'LOOT_STATES'; loots: LootStateBroadcast[] }

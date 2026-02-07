@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import type {
-    RelayPayload, PlayerStateBroadcast, CombatHitBroadcast,
+    RelayPayload, PlayerStateBroadcast, CombatHitBroadcast, ProjectileSpawnBroadcast, // Added
     MobStateBroadcast, LootStateBroadcast, MobDamageBroadcast,
     MatchStateBroadcast, KillEventBroadcast, EffectBroadcast,
     PlayerDeathBroadcast, PlayerRespawnBroadcast, MatchEndBroadcast,
@@ -127,6 +127,10 @@ export class GameStateSync {
             return this.onCombatHit(projectile, target);
         });
 
+        // Listen for local projectile spawns to broadcast
+        eventBus.on(GameEvents.PROJECTILE_SPAWN, this.onLocalProjectileSpawn);
+        eventBus.on(GameEvents.ROCKET_SPAWN, this.onLocalProjectileSpawn);
+
         console.log(`[GameStateSync] Activated — ${isHost ? 'HOST' : 'CLIENT'} mode`);
     }
 
@@ -137,6 +141,10 @@ export class GameStateSync {
         this.myClientId = '';
 
         combatSystem.setHitInterceptor(null);
+        
+        eventBus.off(GameEvents.PROJECTILE_SPAWN, this.onLocalProjectileSpawn);
+        eventBus.off(GameEvents.ROCKET_SPAWN, this.onLocalProjectileSpawn);
+
         console.log('[GameStateSync] Deactivated');
     }
 
@@ -305,6 +313,9 @@ export class GameStateSync {
             case 'COMBAT_HIT':
                 this.handleCombatHitRelay(fromClientId, relay.data);
                 break;
+            case 'PROJECTILE_SPAWN':
+                this.handleRemoteProjectileSpawn(relay.data);
+                break;
             case 'MOB_STATES':
                 if (!this._isHost) this.handleMobStates(relay.mobs);
                 break;
@@ -357,10 +368,22 @@ export class GameStateSync {
             existing.lastState = state;
 
             const visible = state.sectorId === localSectorId && state.isActive;
+            
+            // DEBUG: Log if visibility state changes or is unexpected
+            if (existing.mesh.visible !== visible) {
+                console.log(`[GameStateSync] remote ${state.name} visibility changed to ${visible}. Local: ${localSectorId}, Remote: ${state.sectorId}`);
+            }
+            
             existing.mesh.visible = visible;
 
-            if (visible && !existing.mesh.parent) {
-                this.getParentContainer().add(existing.mesh);
+            // FIX: Ensure mesh is attached to the CURRENT sector container
+            // If the sector changed, the old parent might be disposed/removed
+            const currentContainer = this.getParentContainer();
+            if (visible && existing.mesh.parent !== currentContainer) {
+                if (existing.mesh.parent) {
+                    existing.mesh.parent.remove(existing.mesh);
+                }
+                currentContainer.add(existing.mesh);
             }
 
             // Update entity manager data
@@ -382,7 +405,8 @@ export class GameStateSync {
     private createRemotePlayer(clientId: string, state: PlayerStateBroadcast): void {
         if (!this.scene) return;
 
-        const mesh = shipFactory.createShip(state.team as TeamType, state.shipType);
+        const safeShipType = state.shipType || 'phoenix'; // Logic fix for invisible ships
+        const mesh = shipFactory.createShip(state.team as TeamType, safeShipType);
         mesh.position.set(state.position.x, 5, state.position.z);
         mesh.rotation.y = state.rotation;
 
@@ -565,6 +589,59 @@ export class GameStateSync {
     }
 
     // ============================================================
+    // PROJECTILE SYNC
+    // ============================================================
+
+    private onLocalProjectileSpawn = (data: { projectile: ProjectileEntity }): void => {
+        if (!this.isActive) return;
+
+        // Broadcast only if the projectile's owner is the LOCAL PLAYER
+        const players = entityManager.getEntitiesByType<PlayerEntity>('player');
+        const localPlayer = players.find(p => (p as any).isSelf) || players[0];
+
+        // Check if I own this projectile (ownerId matches my local player entity ID)
+        // OR if I am the host and I own this mob projectile (requires mob logic, simplied to player only for now)
+        const isOwner = localPlayer && data.projectile.ownerId === localPlayer.id;
+
+        if (isOwner && !data.projectile.isRemote) {
+             const payload: ProjectileSpawnBroadcast = {
+                 ownerId: this.myClientId, // Send NETWORK ID as owner to remote clients so they know who fired
+                 team: data.projectile.team,
+                 type: data.projectile.type as 'projectile' | 'rocket',
+                 variant: data.projectile.variant,
+                 position: data.projectile.position,
+                 direction: data.projectile.direction,
+                 speed: data.projectile.speed,
+                 damage: data.projectile.damage
+             };
+             this.sendRelay({ sub: 'PROJECTILE_SPAWN', data: payload });
+        }
+    }
+
+    private handleRemoteProjectileSpawn(data: ProjectileSpawnBroadcast): void {
+        // Map network ID back to a remote entity ID check if needed, 
+        // but for projectiles we just need visual properties.
+        
+        const entity = entityManager.createEntity<ProjectileEntity>(data.type, {
+            ownerId: `remote_${data.ownerId}`, // Tag as remote
+            team: data.team,
+            variant: data.variant,
+            damage: data.damage,
+            speed: data.speed,
+            direction: data.direction,
+            position: { ...data.position },
+            lifetime: 0,
+            maxLifetime: data.type === 'rocket' ? 5000 : 3000, 
+            isRemote: true
+        });
+        
+        // Emitting event triggers GameEventManager -> ProjectileRenderer
+        // ProjectileRenderer handles visual mesh creation
+        const eventName = data.type === 'rocket' ? GameEvents.ROCKET_SPAWN : GameEvents.PROJECTILE_SPAWN;
+        eventBus.emit(eventName, { projectile: entity });
+    }
+
+    // ============================================================
     // LOCAL PLAYER DEATH & RESPAWN
     // ============================================================
 
@@ -695,7 +772,14 @@ export class GameStateSync {
                     entity.isActive = true;
                 }
 
-                existing.mesh.visible = ms.sectorId === activeSector;
+                const visible = ms.sectorId === activeSector;
+                existing.mesh.visible = visible;
+
+                const currentContainer = this.getParentContainer();
+                if (visible && existing.mesh.parent !== currentContainer) {
+                    if (existing.mesh.parent) existing.mesh.parent.remove(existing.mesh);
+                    currentContainer.add(existing.mesh);
+                }
             } else if (ms.sectorId === activeSector) {
                 this.createRemoteMob(ms);
             }
@@ -784,6 +868,13 @@ export class GameStateSync {
             } else {
                 const existing = this.remoteLoot.get(ls.id);
                 if (existing) {
+                    // Update parenting if sector changed
+                    const currentContainer = this.getParentContainer();
+                    if (existing.mesh.parent !== currentContainer && ls.sectorId === activeSector) {
+                        if (existing.mesh.parent) existing.mesh.parent.remove(existing.mesh);
+                        currentContainer.add(existing.mesh);
+                    }
+                    
                     existing.lastState = ls;
                     existing.mesh.visible = ls.sectorId === activeSector;
                 }

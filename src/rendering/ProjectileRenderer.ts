@@ -67,10 +67,10 @@ export class ProjectileRenderer {
         // Material with emissive glow effect
         const material = new THREE.MeshBasicMaterial({
             color: 0xffffff,
-            transparent: false, // User requested 100% opaque
+            transparent: true, // Transparent for bloom/glow
             opacity: 1.0,
             blending: THREE.AdditiveBlending, // Key for glow look
-            depthWrite: true, // Opaque needs depth write usually
+            depthWrite: false, // Prevent self-occlusion artifacts with additive blending
         });
 
         // Note: Actual color is set via instanceColor

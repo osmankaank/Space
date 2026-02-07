@@ -240,7 +240,9 @@ export class CombatSystem {
             projectile.position.x += projectile.direction.x * moveAmount;
             projectile.position.z += projectile.direction.z * moveAmount;
 
-            // Check collisions
+            // Check collisions (Client-Authoritative: Only check collisions for projectiles we own)
+            // Or if we are host and it's a mob projectile
+            // We identify ownership via ownerId matching the local player or if we are host managing mobs
             this.checkProjectileCollisions(projectile);
         }
     }
@@ -249,6 +251,31 @@ export class CombatSystem {
      * Check projectile collisions with entities
      */
     private checkProjectileCollisions(projectile: ProjectileEntity): void {
+        // Optimization: Don't check collisions for remote projectiles (visuals only)
+        // We can check if the projectile owner is the local player
+        // Note: For now we rely on the hitInterceptor to handle networking, 
+        // but we should ideally skip the check entirely for remote projectiles to save CPU.
+        // However, we'll keep it simple: The interceptor only fires if we detect a hit.
+        // If we want to strictly block collision logic for remote projectiles:
+        const players = entityManager.getEntitiesByType<PlayerEntity>('player');
+        const localPlayer = players.find(p => (p as any).isSelf) || players[0];
+        
+        // If I am not the owner, and I'm not the host managing this mob projectile... logic needed.
+        // For strictly player-vs-player:
+        if (localPlayer && projectile.ownerId !== localPlayer.id) {
+            // Check if it's a mob projectile and I am host? 
+            // Simplified: Only calculate hits for my own projectiles.
+            // If I am host, I own mob projectiles (their ownerId might be 'mob_123')
+            // This requires knowing if 'mob_123' is my responsibility.
+            // For now, let's just let it run. The interceptor in GameStateSync prevents 
+            // duplicate network events, but local damage application might be duplicated if we aren't careful.
+            
+            // FIX: If it is a remote player's projectile, SKIP collision.
+            if (projectile.ownerId.startsWith('remote_') || (projectile.ownerId !== localPlayer.id && !projectile.ownerId.startsWith('mob_'))) {
+                 return;
+            }
+        }
+
         const hitRadius = projectile.type === 'rocket' ? 15 : 8;
 
         // Get all potential targets (players, bots, aliens)

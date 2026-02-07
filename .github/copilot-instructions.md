@@ -122,10 +122,12 @@ Space/
 - **ECS-Lite:** Entities are **Plain Objects** (Interfaces) with inline data.
   - Do not use heavy classes for entities. Use `EntityManager` for queries.
 
-### 4.2 Sector Isolation
-- **Active Sector:** Only one `SectorInstance` is active. Others are paused/unloaded.
-- **Scene Graph:** `SectorInstance` owns the THREE.Scene. `SceneManager` handles the Camera/Renderer.
-- **Transition:** Portals trigger `sector:requestChange`.
+### 4.2 Sector Persistence
+- **Persistent Sectors:** All sectors are loaded once at startup via `sectorManager.loadAllSectors()` and **never unloaded** during gameplay.
+- **Visibility Toggle:** Only the active sector's container is visible; others are hidden but remain in the scene graph.
+- **Environment Switching:** `SectorEnvironment.attach()`/`detach()` swaps HDRI, lighting. No disposal.
+- **Continuous Simulation:** All sectors run `update()` every frame (portal animations, safe-zone pulses) regardless of which sector the player is in.
+- **Transition:** Portals trigger `sector:requestChange`. No sector unloading occurs.
 
 ### 4.3 Multiplayer Architecture
 - **Client-Authoritative:** The client calculates its own position/hits.

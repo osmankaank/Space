@@ -2,7 +2,8 @@
 // Sector Manager - Controls Sector Lifecycle
 // ================================================
 // Manages sector loading, transitions, and player movement.
-// Each sector is a completely isolated instance.
+// All sectors are loaded once at startup and persist for the game's lifetime.
+// Only one sector is visually active; others remain loaded but hidden.
 
 import * as THREE from 'three';
 import { SectorInstance } from './SectorInstance';
@@ -39,8 +40,8 @@ class SectorManagerClass {
     private isTransitioning: boolean = false;
     private transitionCooldown: number = 0;
     
-    // Preload adjacent sectors for smooth transitions
-    private preloadedSectors: Set<string> = new Set();
+    // Track whether all sectors have been loaded
+    private allSectorsLoaded: boolean = false;
 
     // ================================================
     // INITIALIZATION
@@ -108,25 +109,20 @@ class SectorManagerClass {
     }
 
     /**
-     * Unload a specific sector
+     * Load ALL sectors at startup. Sectors persist for the game's lifetime.
      */
-    unloadSector(sectorId: string): void {
-        if (!this.scene) return;
-
-        const instance = this.sectors.get(sectorId);
-        if (!instance) return;
-
-        // Can't unload active sector
-        if (sectorId === this.activeSectorId) {
-            console.warn(`[SectorManager] Cannot unload active sector ${sectorId}`);
-            return;
+    async loadAllSectors(): Promise<void> {
+        if (this.allSectorsLoaded) return;
+        
+        const allIds = getAllSectorIds();
+        console.log(`[SectorManager] Loading all ${allIds.length} sectors...`);
+        
+        for (const sectorId of allIds) {
+            await this.loadSector(sectorId);
         }
-
-        instance.unload(this.scene);
-        this.sectors.delete(sectorId);
-        this.preloadedSectors.delete(sectorId);
-
-        console.log(`[SectorManager] Unloaded sector ${sectorId}`);
+        
+        this.allSectorsLoaded = true;
+        console.log(`[SectorManager] All ${allIds.length} sectors loaded and persistent`);
     }
 
     /**
@@ -150,26 +146,7 @@ class SectorManagerClass {
         instance.activate();
         this.activeSectorId = sectorId;
 
-        // Preload adjacent sectors
-        await this.preloadAdjacentSectors(sectorId);
-
         return true;
-    }
-
-    /**
-     * Preload sectors connected via portals
-     */
-    private async preloadAdjacentSectors(sectorId: string): Promise<void> {
-        const instance = this.sectors.get(sectorId);
-        if (!instance) return;
-
-        const portals = instance.getPortals();
-        for (const portal of portals) {
-            if (!this.sectors.has(portal.destinationSectorId)) {
-                await this.loadSector(portal.destinationSectorId);
-                this.preloadedSectors.add(portal.destinationSectorId);
-            }
-        }
     }
 
     // ================================================
@@ -237,33 +214,7 @@ class SectorManagerClass {
             config: config,
         });
 
-        // Cleanup old preloaded sectors that are no longer adjacent
-        this.cleanupDistantSectors();
-
         return true;
-    }
-
-    /**
-     * Cleanup sectors that are not adjacent to current
-     */
-    private cleanupDistantSectors(): void {
-        if (!this.activeSectorId) return;
-
-        const active = this.sectors.get(this.activeSectorId);
-        if (!active) return;
-
-        // Get list of adjacent sector IDs
-        const adjacentIds = new Set(
-            active.getPortals().map(p => p.destinationSectorId)
-        );
-        adjacentIds.add(this.activeSectorId);
-
-        // Unload sectors that aren't current or adjacent
-        for (const [sectorId] of this.sectors) {
-            if (!adjacentIds.has(sectorId)) {
-                this.unloadSector(sectorId);
-            }
-        }
     }
 
     // ================================================
@@ -353,7 +304,7 @@ class SectorManagerClass {
     // ================================================
 
     /**
-     * Update sector manager
+     * Update sector manager — all sectors update every frame
      */
     update(deltaTime: number): void {
         // Update cooldown
@@ -361,9 +312,10 @@ class SectorManagerClass {
             this.transitionCooldown -= deltaTime;
         }
 
-        // Update active sector
-        const active = this.getActiveSector();
-        active?.update(deltaTime);
+        // Update ALL sectors (persistent simulation)
+        for (const [, instance] of this.sectors) {
+            instance.update(deltaTime);
+        }
     }
 
     // ================================================
@@ -371,17 +323,17 @@ class SectorManagerClass {
     // ================================================
 
     /**
-     * Dispose all sectors
+     * Dispose all sectors (only on full game shutdown)
      */
     dispose(): void {
         if (!this.scene) return;
 
-        for (const [sectorId, instance] of this.sectors) {
-            instance.unload(this.scene);
+        for (const [, instance] of this.sectors) {
+            instance.dispose(this.scene);
         }
 
         this.sectors.clear();
-        this.preloadedSectors.clear();
+        this.allSectorsLoaded = false;
         this.activeSectorId = null;
         this.scene = null;
 
@@ -399,7 +351,7 @@ class SectorManagerClass {
         return {
             activeSector: this.activeSectorId,
             loadedSectors: Array.from(this.sectors.keys()),
-            preloadedSectors: Array.from(this.preloadedSectors),
+            allSectorsLoaded: this.allSectorsLoaded,
             isTransitioning: this.isTransitioning,
             transitionCooldown: this.transitionCooldown,
         };

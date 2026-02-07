@@ -156,9 +156,9 @@ class Game {
 
         // Initialize new modular sector manager (singleton)
         sectorManager.initialize(sceneManager.scene);
-        // Do NOT auto-load Earth base. Load Neutral Zone 4-4 for lobby background or wait.
-        // Loading 4-4 ensures we don't bias the "start" to Earth.
-        // Also preloads the shared PvP zone.
+        // Load ALL sectors at startup (persistent — never unloaded)
+        await sectorManager.loadAllSectors();
+        // Activate PvP zone for lobby background
         await sectorManager.activateSector('4-4'); 
         hudManager.updateLoading(50, 'Setting up game systems...');
 

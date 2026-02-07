@@ -116,6 +116,7 @@ export interface ProjectileEntity extends Entity {
     direction: Vector3D;
     lifetime: number;
     maxLifetime: number;
+    isRemote?: boolean;
 }
 
 // Game State

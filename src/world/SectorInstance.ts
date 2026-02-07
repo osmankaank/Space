@@ -1,8 +1,8 @@
 // ================================================
 // Sector Instance - Self-Contained Sector State
 // ================================================
-// Each sector is a completely isolated instance with its own entities,
-// assets, environment, and gameplay state. No data bleeds between sectors.
+// Each sector is a persistent instance. Once loaded, it stays in memory
+// for the game's lifetime. Only visibility and environment attachment toggle.
 
 import * as THREE from 'three';
 import type { Vector3D, TeamType, ShipEntity } from '../types';
@@ -32,8 +32,8 @@ interface BaseStationState {
 }
 
 /**
- * Sector Instance - Complete isolation of sector data
- * Each sector has its own:
+ * Sector Instance - Persistent sector data
+ * Each sector is loaded once and persists. Only visibility toggles.
  * - Environment (HDRI, starfield, nebula, lighting)
  * - Structures (portals, base stations)
  * - Entities (ships, NPCs, loot)
@@ -139,14 +139,14 @@ export class SectorInstance {
     }
 
     /**
-     * Deactivate sector - hide and pause updates
-     * This detaches the sector's environment from the scene
+     * Deactivate sector - hide and detach environment
+     * Container and all objects remain in memory.
      */
     deactivate(): void {
         this.isActive = false;
         this.container.visible = false;
         
-        // Detach this sector's environment
+        // Detach this sector's environment (HDRI, lights)
         if (this.scene) {
             this.environment.detach(this.scene);
         }
@@ -155,17 +155,15 @@ export class SectorInstance {
             sectorId: this.id,
         });
 
-        console.log(`[SectorInstance] Sector ${this.id} deactivated`);
+        console.log(`[SectorInstance] Sector ${this.id} deactivated (persistent)`);
     }
 
     /**
-     * Unload sector - remove all assets from memory
-     * This completely disposes the sector's environment and all objects
+     * Dispose sector — FULL cleanup, only for game shutdown.
+     * Frees all GPU resources and removes from scene.
      */
-    unload(scene: THREE.Scene): void {
-        if (!this.isLoaded) return;
-
-        console.log(`[SectorInstance] Unloading sector ${this.id}`);
+    dispose(scene: THREE.Scene): void {
+        console.log(`[SectorInstance] Disposing sector ${this.id}`);
 
         // Deactivate first if active
         if (this.isActive) {
@@ -206,7 +204,7 @@ export class SectorInstance {
         this.isLoaded = false;
         this.isActive = false;
         
-        console.log(`[SectorInstance] Sector ${this.id} unloaded and disposed`);
+        console.log(`[SectorInstance] Sector ${this.id} disposed`);
     }
 
     // ================================================
@@ -513,14 +511,16 @@ export class SectorInstance {
 
     /**
      * Update sector (animations, effects, environment)
+     * Runs for ALL sectors, not just the active one.
+     * Environment visual updates are gated by isActive.
      */
     update(deltaTime: number): void {
-        if (!this.isActive) return;
+        // Environment updates only for active (visible) sector
+        if (this.isActive) {
+            this.environment.update(deltaTime);
+        }
 
-        // Update sector environment (starfield parallax, nebula, etc.)
-        this.environment.update(deltaTime);
-
-        // Animate portals
+        // Portal & structure animations run for ALL sectors (persistent simulation)
         for (const [, portal] of this.portals) {
             const disc = portal.mesh.getObjectByName('portal_disc');
             if (disc) {
