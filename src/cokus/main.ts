@@ -302,8 +302,11 @@ class Cokus {
     };
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+// Giriş dinamik import ile geliyor (src/oyun/giris.ts): DOMContentLoaded çoktan geçmiş olabilir.
+const basla = () => {
     const game = new Cokus();
     game.init().catch(console.error);
     (window as any).cokus = game;
-});
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla);
+else basla();

@@ -49,7 +49,7 @@ const SMOOTH = 0.28;
  * gemiden kopuk uzun bir ip gibi görünüyordu. Bu, gemiye çocuk olarak bağlı,
  * egzozun tam ucunda duran, hıza göre uzayıp kısalan katmanlı bir alev.
  */
-function engineFlame(len: number, radius: number, color: number, core: number, agir = false): THREE.Group {
+export function engineFlame(len: number, radius: number, color: number, core: number, agir = false): THREE.Group {
     const g = new THREE.Group();
     // Ağır varyant (Kovan): dört katman + ağızda parlama. Avcının ince
     // iğnesinden farklı, kısa ve kütleli bir kapital gemi koru gibi durur.
@@ -98,7 +98,7 @@ function engineFlame(len: number, radius: number, color: number, core: number, a
  * GLB'nin kendi malzemesi koyu ve ince; 45°'den bakınca avcı boşlukta kayboluyor.
  * Gövdeye hafif bir emissive renk basıyoruz — kendi gemin yeşil, mürettebat mavi.
  */
-function tint(g: THREE.Group, color: number, strength: number): THREE.Group {
+export function tint(g: THREE.Group, color: number, strength: number): THREE.Group {
     g.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
         if (!m || !('emissive' in m)) return;
@@ -262,7 +262,7 @@ function bedBody(kind: string, boy: number): THREE.Group {
     }
 }
 
-function box(w: number, h: number, d: number, color: number): THREE.Group {
+export function box(w: number, h: number, d: number, color: number): THREE.Group {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(
         new THREE.BoxGeometry(w, h, d),
@@ -272,7 +272,7 @@ function box(w: number, h: number, d: number, color: number): THREE.Group {
 }
 
 /** Modeli en uzun kenarı `target` olacak şekilde ölçekler. */
-function fitTo(g: THREE.Group, target: number): THREE.Group {
+export function fitTo(g: THREE.Group, target: number): THREE.Group {
     const size = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
     const longest = Math.max(size.x, size.y, size.z);
     if (longest > 1e-3) g.scale.setScalar(target / longest);
@@ -287,7 +287,7 @@ function angleDiff(from: number, to: number): number {
     return d;
 }
 
-function ring(r: number, thickness: number, color: number, opacity = 0.55): THREE.Mesh {
+export function ring(r: number, thickness: number, color: number, opacity = 0.55): THREE.Mesh {
     const m = new THREE.Mesh(
         new THREE.RingGeometry(r - thickness, r, 96),
         // toneMapped:false — halkalar arayüz öğesi, ACES onları soldurmasın.
@@ -325,7 +325,7 @@ const isinDokulari = new Map<number, THREE.Texture>();
  * sönük. Silindir yerine yere yatık düz bir kart — üstten bakan kamerada
  * gerçek bir ışık çizgisi gibi okunuyor, silindir ise gri bir çubuk gibiydi.
  */
-function isinDokusu(renk: number): THREE.Texture {
+export function isinDokusu(renk: number): THREE.Texture {
     let t = isinDokulari.get(renk);
     if (t) return t;
     const W = 32, H = 128;
