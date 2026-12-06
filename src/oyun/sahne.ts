@@ -17,8 +17,8 @@ import { generateSystem } from '../../shared/sim/system';
 import type { World } from '../../shared/sim/types';
 import { D } from '../../shared/oyun/denge';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
-import type { AlanSatiri, DurumPaketi, OyuncuSatiri } from '../../shared/oyun/ag';
-import type { Istemci } from './istemci';
+import { DUSMAN_BAYRAK, type AlanSatiri, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
+import type { Istemci, SuruG } from './istemci';
 
 const HDRI = '/assets/hdri/pvp_sector.hdr';
 const Y = 14;                       // gemilerin düzlemden yüksekliği
@@ -103,16 +103,21 @@ const toplamali = (map: THREE.Texture | null, renk = 0xffffff, opacity = 1) => (
 
 // ---------------------------------------------------------------- sürü
 
-/** Sürü: Lordakia'nın her alt parçası bir InstancedMesh. Model yoksa sivri koni. */
+/** Küçük düşman yarıçapı: Avcı biraz iri. */
+const kucukYaricap = (s: SuruG) => (s.bayrak & DUSMAN_BAYRAK.avci ? D.AVCI.yaricap : D.GEZGIN.yaricap);
+
+/** Küçük düşmanlar (Gezgin, Avcı): Lordakia'nın her alt parçası bir InstancedMesh. Model yoksa sivri koni. Avcı kızıl ve iri. */
 class SuruCizim {
     private parcalar: THREE.InstancedMesh[] = [];
     private m = new THREE.Matrix4();
     private q = new THREE.Quaternion();
     private p = new THREE.Vector3();
     private bir = new THREE.Vector3(1, 1, 1);
+    private iri = new THREE.Vector3(1.25, 1.25, 1.25);
     private eksen = new THREE.Vector3(0, 1, 0);
     private beyaz = new THREE.Color(1, 1, 1);
     private mavi = new THREE.Color(0.55, 0.85, 1.6);
+    private kizil = new THREE.Color(1.7, 0.55, 0.5);
 
     constructor(sahne: THREE.Scene) {
         const yol = doModel(npcModeli(2));
@@ -149,10 +154,11 @@ class SuruCizim {
             if (i >= SURU_KAP) break;
             this.p.set(s.x, Y_SURU, s.z);
             this.q.setFromAxisAngle(this.eksen, s.yon);
-            this.m.compose(this.p, this.q, this.bir);
+            const avci = (s.bayrak & DUSMAN_BAYRAK.avci) !== 0;
+            this.m.compose(this.p, this.q, avci ? this.iri : this.bir);
             for (const im of this.parcalar) {
                 im.setMatrixAt(i, this.m);
-                im.setColorAt(i, s.yavas ? this.mavi : this.beyaz);
+                im.setColorAt(i, s.yavas ? this.mavi : avci ? this.kizil : this.beyaz);
             }
             i++;
         }
@@ -588,8 +594,9 @@ export class Sahne {
             case 'y': this.izler.simsek(o[1]); break;
             case 'o': {
                 const [, , x, z, kod] = o;
-                if (kod === OLUM_KODU.suru && this.suruPatlama-- <= 0) break;
-                const boy = kod === OLUM_KODU.suru ? 40 : kod === OLUM_KODU.elit ? 150 : kod === OLUM_KODU.boss ? 380
+                const kucuk = kod === OLUM_KODU.suru || kod === OLUM_KODU.avci;
+                if (kucuk && this.suruPatlama-- <= 0) break;
+                const boy = kucuk ? (kod === OLUM_KODU.avci ? 50 : 40) : kod === OLUM_KODU.elit ? 150 : kod === OLUM_KODU.boss ? 380
                     : kod === OLUM_KODU.tasima ? 440 : 120;
                 this.patlama.ekle(x, z, boy);
                 if (kod === OLUM_KODU.boss || kod === OLUM_KODU.tasima) {
@@ -982,7 +989,8 @@ export class Sahne {
         this.kilit1.visible = this.kilit2.visible = !!h;
         if (!h || id === null) return;
         const buyuk = d.e.find(x => x[0] === id);
-        const r = buyuk ? (buyuk[1] === 2 ? D.BOSS.yaricap * 1.3 : D.ELIT.yaricap * 1.4) : D.SURU.yaricap * 1.9;
+        const kucuk = buyuk ? null : this.ist.suru.get(id as number);
+        const r = buyuk ? (buyuk[1] === 2 ? D.BOSS.yaricap * 1.3 : D.ELIT.yaricap * 1.4) : (kucuk ? kucukYaricap(kucuk) : D.GEZGIN.yaricap) * 1.9;
         const renk = ben!.s ? 0xff4d4d : 0xffffff;
         const hiz = ben!.s ? 2.6 : 0.9;
         for (const [i, halka] of [this.kilit1, this.kilit2].entries()) {
@@ -1010,11 +1018,11 @@ export class Sahne {
         this.fx.showMoveIndicator({ x, y: 0, z });
     }
 
-    /** İmlecin yakınındaki düşman (Sürü, Elit, Boss): kenarına en yakının id'si. */
+    /** İmlecin yakınındaki düşman (Gezgin, Avcı, Elit, Boss): kenarına en yakının id'si. */
     dusmanBul(x: number, z: number, tolerans: number): number | null {
         let en: number | null = null, enD = tolerans;
         for (const s of this.ist.suru.values()) {
-            const d = Math.hypot(s.x - x, s.z - z) - D.SURU.yaricap;
+            const d = Math.hypot(s.x - x, s.z - z) - kucukYaricap(s);
             if (d < enD) { enD = d; en = s.id; }
         }
         for (const [id, b] of this.buyukler) {

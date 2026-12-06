@@ -3,7 +3,8 @@
 // konumuna yapışır.
 
 import * as THREE from 'three';
-import type { DurumPaketi } from '../../shared/oyun/ag';
+import { DUSMAN_BAYRAK, type DurumPaketi } from '../../shared/oyun/ag';
+import type { Istemci } from './istemci';
 import type { Sahne } from './sahne';
 
 const SAYI_HAVUZ = 48;
@@ -43,24 +44,24 @@ export class Yazilar {
      * vurduklarım ve bana gelen; başkalarınınki ekranı doldurur.
      */
     olaylar(d: DurumPaketi, benId: string | null): void {
-        const toplam = new Map<string | number, { x: number; z: number; n: number }>();
+        const toplam = new Map<string | number, { x: number; z: number; n: number; kritik: boolean }>();
         for (const o of d.ol) {
             if (o[0] === 's') { this.mesaj(o[1]); continue; }
             if (o[0] !== 'v') continue;
-            const [, hedef, miktar, x, z, kaynak] = o;
+            const [, hedef, miktar, x, z, kaynak, kritik] = o;
             if (hedef === benId) {
                 this.bana.n += miktar; this.bana.x = x; this.bana.z = z;
                 continue;
             }
             if (kaynak !== benId) continue;
             const t = toplam.get(hedef);
-            if (t) t.n += miktar;
-            else toplam.set(hedef, { x, z, n: miktar });
+            if (t) { t.n += miktar; t.kritik ||= kritik === 1; }
+            else toplam.set(hedef, { x, z, n: miktar, kritik: kritik === 1 });
         }
-        for (const t of toplam.values()) this.hasar(t.x, t.z, t.n, false);
+        for (const t of toplam.values()) this.hasar(t.x, t.z, t.n, false, t.kritik);
     }
 
-    private hasar(x: number, z: number, n: number, bana: boolean): void {
+    private hasar(x: number, z: number, n: number, bana: boolean, kritik = false): void {
         const s = this.sayilar.find(v => !v.aktif) ?? this.sayilar[this.sira++ % SAYI_HAVUZ];
         s.aktif = true;
         s.t = 0;
@@ -68,7 +69,7 @@ export class Yazilar {
         s.x = x + (Math.random() - 0.5) * 24;
         s.z = z;
         s.el.textContent = Math.round(n).toLocaleString('tr-TR');
-        s.el.className = `hasar-sayi${bana ? ' bana' : n >= 2000 ? ' buyuk' : ''}`;
+        s.el.className = `hasar-sayi${bana ? ' bana' : kritik ? ' kritik' : n >= 2000 ? ' buyuk' : ''}`;
         s.el.style.display = '';
     }
 
@@ -81,9 +82,10 @@ export class Yazilar {
         setTimeout(() => el.remove(), 4500);
     }
 
+    /** Ekran konumu; üçüncü değer: kameranın önünde ve ekranın (biraz taşan) içinde mi. */
     private ekran(kamera: THREE.Camera, x: number, z: number, y = 0): [number, number, boolean] {
         this.v.set(x, y, z).project(kamera);
-        return [(this.v.x + 1) / 2 * innerWidth, (1 - this.v.y) / 2 * innerHeight, this.v.z < 1];
+        return [(this.v.x + 1) / 2 * innerWidth, (1 - this.v.y) / 2 * innerHeight, this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.1];
     }
 
     private etiket(id: string, sinif: string, html: string): HTMLElement {
@@ -99,7 +101,7 @@ export class Yazilar {
     }
 
     /** Her kare, kamera güncellendikten sonra. */
-    guncelle(d: DurumPaketi, benId: string | null, kamera: THREE.Camera, sahne: Sahne, dt: number): void {
+    guncelle(d: DurumPaketi, benId: string | null, kamera: THREE.Camera, sahne: Sahne, ist: Istemci, dt: number): void {
         this.bana.t += dt;
         if (this.bana.n > 0 && this.bana.t >= 0.35) {
             this.hasar(this.bana.x, this.bana.z, this.bana.n, true);
@@ -134,11 +136,18 @@ export class Yazilar {
             const html = `<div>${esc(g.ad)}</div>${cubuk('can', g.can / g.mc)}${g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : ''}`;
             yerlestir(`g${g.id}`, 'gemi-etiket', html, p.x, p.z, 26);
         }
-        for (const [id, tur, , , , can, maxCan] of d.e) {
+        // Düşman adı huyuna göre: pasif beyaz, saldırgan (ya da sana kızgın) kırmızı.
+        const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');
+        for (const [id, tur, , , , can, maxCan, bayrak] of d.e) {
             const p = sahne.konum(id, d, benId);
             if (!p) continue;
             const ad = tur === 2 ? (d.w.tur === 'final' ? 'Final Boss' : 'Boss') : 'Elit';
-            yerlestir(`e${id}`, 'gemi-etiket dusman', `<div>${ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, tur === 2 ? 110 : 56);
+            yerlestir(`e${id}`, tur === 2 ? 'gemi-etiket dusman' : huy(bayrak), `<div>${ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, tur === 2 ? 110 : 56);
+        }
+        for (const s of ist.suru.values()) {
+            const ad = s.bayrak & DUSMAN_BAYRAK.avci ? 'Avcı' : 'Gezgin';
+            // Can yüzdeye 5'lik adımla yuvarlanır: etiket her karede yeniden yazılmasın.
+            yerlestir(`s${s.id}`, `${huy(s.bayrak)} ufak`, `<div>${ad}</div>${cubuk('tehlike', Math.ceil(s.can * 20) / 20)}`, s.x, s.z, 30);
         }
         if (d.T) {
             const p = sahne.konum('T', d, benId);

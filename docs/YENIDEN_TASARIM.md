@@ -13,7 +13,7 @@
 > - Gemi büyüdü. **Yuvalar** geldi (Kalkan ve Motor; silahların yuvası yok). **Kilitli kareler** Gövde Plakası ile açılır.
 > - **Bütün saldırılar beceri.** Her silah bir tuşta. Kendiliğinden ateş sadece çok nadir bir
 >   destekle olur. Path of Exile gibi tetikleyiciler ve kritik vuruş geldi.
-> - Gemi penceresi taslaktaki gibi yeniden yapılıyor; sürükle-bırak hataları düzeliyor.
+> - Gemi penceresi taslaktaki gibi yeniden yapıldı; sürükle-bırak hataları düzeldi.
 > - Ekranda nadirlik adı yok. Destek adları gerçek alet adları: Hızlandırıcı, Çoğaltıcı…
 > - Pencerelerin dört köşesi yuvarlak. Küçültmek için başlıktaki yuvarlak simgeye tıklanır.
 >
@@ -640,10 +640,10 @@ Her dilimin sonunda bir soru var. Cevap "hayır"sa sonraki dilime geçmeyiz.
 | 3 ✅ | **Tek sistem:** Sürü ve Elit, enkaz, boss çubuğu, kırmızı alanlı boss, boss sandığı. Lazer, Roket, Mayın ile Çoklu, Zincir, Patlama, Hızlı. Gemi penceresinde bağlantılı ızgara, kayıt. | Bir sistem daha oynamak istiyor muyum? → **Evet, ama çok kalabalık ve hızlı.** |
 | 4 ✅ | **Sefer:** düz harita (3 sistem), ambar, yedek gemi, taşıma gemisiyle eve dönüş | "Eve mi dönelim, devam mı?" diye düşünüyor muyum? |
 | 5 ✅ | Dallanan harita, Elit / İstasyon / Final düğümleri, oylama, birleştirme | Her seferin kendine özgü bir hikâyesi var mı? |
-| 6 | **Hızlı düzeltmeler:** ızgarada tıklama kayması, dışarı sürükleyip çıkarma, parçanın üstüne bırakınca yer değiştirme; dört köşe yuvarlak; simgeyle küçültme; nadirlik adları kalkar; yeni Türkçe adlar | Parça takıp çıkarmak rahat mı? |
-| 7 | **Av:** düşman sistemde yaşar, kalabalık eğrisi, pasif ve saldırgan huylar, çevredekiler, vazgeçme, radar (ağ süzgeci ve mini harita), Gezgin ve Avcı ateş eder, bütün can-hız-hasar sayıları (Bölüm 16), puanlı boss çubuğu, yeni öğretici, tahliye dalgaları | Düşman arıyor musun? Kime saldıracağını seçmek keyifli mi? Hız iyi mi? |
-| 8 | **Gemi:** büyük Gemi 1, yuvalar, kilitli kareler ve Gövde Plakası, yeni parça değerleri. Gemi penceresi taslaktaki gibi: çerçeveli parçalar, kenar ışıkları, Bağlantılar paneli, karo ambar | Bir parçaya bakınca ne yaptığını anlıyor musun? Motoru da takmaya değer buluyor musun? |
-| 9 | **Beceriler:** her silah bir tuşta (Boşluk, Q, W, E, R), kendiliğinden ateş yok, kritik vuruş, Nişangâh, Hasar ve Kritik Tetikleyici, Otomatik Ateşleyici | Silahları kendin kullanmak keyifli mi? Tetikleyici kurmak istiyor musun? |
+| 6 ✅ | **Hızlı düzeltmeler:** ızgarada tıklama kayması, dışarı sürükleyip çıkarma, parçanın üstüne bırakınca yer değiştirme; dört köşe yuvarlak; simgeyle küçültme; nadirlik adları kalkar; yeni Türkçe adlar | Parça takıp çıkarmak rahat mı? |
+| 7 ✅ | **Av:** düşman sistemde yaşar, kalabalık eğrisi, pasif ve saldırgan huylar, çevredekiler, vazgeçme, radar (ağ süzgeci ve mini harita), Gezgin ve Avcı ateş eder, bütün can-hız-hasar sayıları (Bölüm 16), puanlı boss çubuğu, yeni öğretici, tahliye dalgaları | Düşman arıyor musun? Kime saldıracağını seçmek keyifli mi? Hız iyi mi? |
+| 8 ✅ | **Gemi:** büyük Gemi 1, yuvalar, kilitli kareler ve Gövde Plakası, yeni parça değerleri. Gemi penceresi taslaktaki gibi: çerçeveli parçalar, kenar ışıkları, Bağlantılar paneli, karo ambar | Bir parçaya bakınca ne yaptığını anlıyor musun? Motoru da takmaya değer buluyor musun? |
+| 9 ✅ | **Beceriler:** her silah bir tuşta (Boşluk, Q, W, E, R), kendiliğinden ateş yok, kritik vuruş, Nişangâh, Hasar ve Kritik Tetikleyici, Otomatik Ateşleyici | Silahları kendin kullanmak keyifli mi? Tetikleyici kurmak istiyor musun? |
 | 10 | Bölge 2-5, özel düşmanlar, gemiler, yeni silahlar, silaha özel ve evrensel destekler, cihazlar, sistem özellikleri (eski Dilim 6) | Bir hafta sonra hâlâ açıyor muyum? |
 | Sonra | Tehlike basamakları, ~100 destek, Çöküş modu (PvP) ve güç bandı eşleştirmesi, sezonlar, sohbet penceresi | |
 
@@ -663,17 +663,25 @@ Her dilimin sonunda bir soru var. Cevap "hayır"sa sonraki dilime geçmeyiz.
 ### Yapılanlar (2026-12-06)
 
 Dilim 1-5 tek seferde yapıldı ve oyuncu test etti (notlar en üstte).
+Dilim 6-9 tek seferde yapıldı; oyuncu testi bekliyor. Tarayıcıda hangarda denendi: Gemi penceresi
+(sürükle, yer değiştir, dışarı at, Gövde Plakası, yuva ▲/▼), Eylem çubuğu (sıra değiştirme,
+tetik rozetleri), Boşluk aç/kapa, Q roketi, kritik sayı, pasif/kızgın etiketler, mini harita radarı.
+Eski kayıtlar yeni gemiye taşınır: parçalar ve Kredi kalır, başlangıç yerleşimi en iyi parçalardan kurulur.
 
 - **Çalıştırma:** `npm --prefix server run dev` (yeni mod ws :3003, Orbital ve eski Çöküş ile aynı süreç)
   ve `npm run dev` → `http://localhost:3000/cokus.html`. Eski mod: `?mod=cokus`. GOD penceresi: F2.
 - **Kod:** sim `shared/oyun/` (sunucu otoriteli, 20 Hz), sunucu `server/src/OyunServer.ts`,
   istemci `src/oyun/` (sahne, tahmin, yazılar, pencereler). Kayıtlar `data/oyun/<id>.json` (git dışı).
-- **Öz denetim:** `cd server && npx tsx ../shared/oyun/kontrol.ts` (~6000 denetim; 500 Sürü
-  tick ort. ~4 ms / 50 ms bütçe; ağ ~48 KB/s Sürü + ~7 KB/s durum).
+- **Öz denetim:** `cd server && npx tsx ../shared/oyun/kontrol.ts` (6062 denetim; 500 düşman
+  tick ort. ~2 ms / 50 ms bütçe; ağ ~46 KB/s küçük düşman + ~24 KB/s durum).
 - **İstemci ölçümü:** 500 Sürü'de ~51 çizim çağrısı, kare başına CPU < 1 ms.
 - **Bilinen eksikler:** GOD "Ölümsüz" sonraki sisteme taşınmıyor (her sistemde yeni gemi);
   öğretici sefer kazanılana kadar tekrarlanır (bilerek); sesler yok; DarkOrbit görselleri
   yalnızca yerelde, yoksa basit yedek çizimler görünür.
+- **Dilim 6-9 eksikleri:** tam sefer tarayıcıda oynanmadı (yalnızca hangar + öz denetim);
+  parça kartı Ayarlayıcı payını göstermiyor; Hedef penceresinde küçük düşman canı tahmini;
+  kamera yakınlığı 200'de küçük pencerede silah menzilinden az alan görünüyor (yakınlık kuralı gereği
+  dokunulmadı).
 
 ## 15. Eğlenceli olmazsa: ucuzdan pahalıya kollar
 

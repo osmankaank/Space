@@ -2,14 +2,14 @@
 // Sık değişen sayılar ve çubuklar doğrudan güncellenir; iskelet yalnızca
 // yapısı değişince yeniden kurulur (düğmeler titremesin).
 
-import type { BenPaketi, DurumPaketi, OyuncuSatiri } from '../../../shared/oyun/ag';
-import { D } from '../../../shared/oyun/denge';
+import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
+import { D, seviyeCan } from '../../../shared/oyun/denge';
 import { DUGUM_ADI, type Dugum, type Harita } from '../../../shared/oyun/harita';
-import { NADIRLIK, TURLER, parcaAdi, type Nadirlik, type TurId } from '../../../shared/oyun/parca';
+import { CUBUK_BOYU, CUBUK_TUSLARI, NADIRLIK, TURLER, parcaAdi, type Nadirlik, type SilahYapi, type TurId } from '../../../shared/oyun/parca';
 import type { Niyet } from '../../../shared/oyun/sefer';
 import type { Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
-import { GemiPenceresi, centik, parcaKarti } from './gemi';
+import { GemiPenceresi, centik, parcaKarti, silahOzeti } from './gemi';
 import { ikon } from './ikonlar';
 import type { Pencere, PencereYoneticisi } from './pencere';
 
@@ -18,6 +18,8 @@ export interface Baglam {
     ist: Istemci;
     yon: PencereYoneticisi;
     niyet(n: Niyet): void;
+    /** Boşluk: saldırıyı aç/kes (hedef seçili kalır). */
+    bosluk(): void;
     git(x: number, z: number): void;
     /** Tahmin edilen kendi konumum. */
     benimKonum(): { x: number; z: number } | null;
@@ -63,6 +65,8 @@ export class Pencereler {
     private oyunActi = false;
     private sonucAcildi = false;
     private haritaSurum = -1;
+    /** Eylem çubuğunda basılan kutu: kaymazsa tıklama, kayarsa başka kutuya taşınır. */
+    private cubukBas: { i: number; x: number; y: number; kaydi: boolean } | null = null;
 
     constructor(private b: Baglam) {
         const y = b.yon;
@@ -152,16 +156,27 @@ export class Pencereler {
         g.strokeStyle = 'rgba(120,200,255,0.25)';
         g.beginPath(); g.arc(S / 2, S / 2, D.ALAN * k, 0, Math.PI * 2); g.stroke();
         g.fillStyle = 'rgba(120,200,255,0.04)'; g.fill();
-        // Sürü: küçük kırmızı noktalar
-        g.fillStyle = 'rgba(255,90,100,0.75)';
-        for (const s of this.b.ist.suru.values()) g.fillRect(px(s.x) - 1, pz(s.z) - 1, 2, 2);
+        // Radar (ortak): her gemi çevresinde D.RADAR; düşmanlar yalnızca bunların içinde görünür.
+        g.fillStyle = 'rgba(79,214,255,0.06)';
+        g.strokeStyle = 'rgba(79,214,255,0.22)';
+        for (const o of d.g) {
+            if (o.olu) continue;
+            g.beginPath(); g.arc(px(o.x), pz(o.z), D.RADAR * k, 0, Math.PI * 2); g.fill(); g.stroke();
+        }
+        // Küçük düşmanlar: pasif sarı, saldırgan kırmızı, sana saldıran büyük ve parlak.
+        for (const s of this.b.ist.suru.values()) {
+            const ofkeli = (s.bayrak & DUSMAN_BAYRAK.ofkeli) !== 0;
+            g.fillStyle = ofkeli ? '#ff4d5e' : (s.bayrak & DUSMAN_BAYRAK.saldirgan) ? 'rgba(255,90,100,0.8)' : 'rgba(255,214,110,0.8)';
+            const r = ofkeli ? 3 : 2;
+            g.fillRect(px(s.x) - r / 2, pz(s.z) - r / 2, r, r);
+        }
         for (const [, x, z, durum] of d.en) {
             g.fillStyle = durum === 2 ? 'rgba(132,148,171,0.5)' : durum === 1 ? '#ff4d5e' : '#ffd36b';
             g.fillRect(px(x) - 4, pz(z) - 4, 8, 8);
         }
         if (d.w.ist) { g.fillStyle = '#4fd6ff'; g.fillRect(px(d.w.ist.x) - 5, pz(d.w.ist.z) - 5, 10, 10); }
         for (const e of d.e) {
-            g.fillStyle = '#ff4d5e';
+            g.fillStyle = e[1] === 2 || (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) ? '#ff4d5e' : '#ffd66e';
             const r = e[1] === 2 ? 6 : 3.5;
             g.beginPath(); g.arc(px(e[2]), pz(e[3]), r, 0, Math.PI * 2); g.fill();
         }
@@ -200,31 +215,57 @@ export class Pencereler {
     private eylem(d: DurumPaketi, me: OyuncuSatiri | null, ben: BenPaketi | null): void {
         const g = this.p.eylem.govde;
         if (!ben) return;
-        // Tuşlu silahlar önce (Lazer, Roket), sonra kendiliğinden ateşleyenler.
-        const sira: Record<string, number> = { lazer: 0, roket: 1 };
-        const silahlar = [...ben.yapi.silahlar].sort((a, b) => (sira[a.tur] ?? 9) - (sira[b.tur] ?? 9));
-        const html = `<div class="eylem">${silahlar.map(s => {
-            const tus = s.tur === 'lazer' ? 'Boşluk' : s.tur === 'roket' ? 'Q' : '';
-            return `<div class="kutu n${s.n}" data-pid="${s.pid}" data-tur="${s.tur}" title="${parcaAdi({ tur: s.tur, n: s.n })}">
-                ${ikon(s.tur, 26)}<kbd>${tus}</kbd><div class="bekleme"></div>
+        const silah = new Map(ben.yapi.silahlar.map(x => [x.pid, x]));
+        const kutular: (SilahYapi | null)[] = [];
+        for (let i = 0; i < CUBUK_BOYU; i++) kutular.push(silah.get(ben.yapi.cubuk[i] ?? '') ?? null);
+        const html = `<div class="eylem">${kutular.map((s, i) => {
+            if (!s) return `<div class="kutu bos" data-i="${i}" title="Boş: Gemi penceresinden (G) bir silah tak"><kbd>${CUBUK_TUSLARI[i]}</kbd></div>`;
+            const tetik = [s.tHasar ? 'hasarTetik' : '', s.tKritik ? 'kritikTetik' : '', s.tOto ? 'otomatik' : ''].filter(Boolean);
+            return `<div class="kutu n${s.n}" data-i="${i}" data-pid="${s.pid}" title="${TURLER[s.tur].ad} — ${silahOzeti(s)}">
+                ${ikon(s.tur, 26)}<kbd>${CUBUK_TUSLARI[i]}</kbd><div class="bekleme"></div>
+                ${tetik.length ? `<span class="tetik">${tetik.map(t => ikon(t, 11)).join('')}</span>` : ''}
                 <div class="noktalar">${'<i></i>'.repeat(Math.min(6, s.destekler.length))}</div></div>`;
-        }).join('') || '<span class="soluk kucuk">Silah yok — Gemi penceresinden tak (G)</span>'}</div>`;
+        }).join('')}</div>`;
         if (yama(g, html)) {
             g.querySelectorAll<HTMLElement>('.kutu').forEach(k => {
-                k.onclick = () => {
-                    if (k.dataset.tur === 'lazer') this.b.niyet({ t: 'saldir', ac: true });
-                    else if (k.dataset.tur === 'roket') this.b.niyet({ t: 'roket' });
+                k.onpointerdown = (e) => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    this.cubukBas = { i: Number(k.dataset.i), x: e.clientX, y: e.clientY, kaydi: false };
+                    k.setPointerCapture(e.pointerId);
+                };
+                k.onpointermove = (e) => {
+                    const b = this.cubukBas;
+                    if (!b || b.kaydi || Math.hypot(e.clientX - b.x, e.clientY - b.y) < 6 || !k.dataset.pid) return;
+                    b.kaydi = true;
+                    k.classList.add('tasiniyor');
+                };
+                k.onpointerup = (e) => {
+                    const b = this.cubukBas;
+                    this.cubukBas = null;
+                    k.classList.remove('tasiniyor');
+                    if (!b) return;
+                    if (b.kaydi) {
+                        // Bırakılan kutu: imlecin altındaki (yakalama yüzünden hedef hep bu kutu).
+                        const alt = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.eylem .kutu');
+                        const j = alt ? Number(alt.dataset.i) : -1;
+                        if (j >= 0 && j !== b.i) this.b.niyet({ t: 'cubuk', i: b.i, j });
+                        return;
+                    }
+                    if (!k.dataset.pid) return;
+                    if (b.i === 0) this.b.bosluk(); else this.b.niyet({ t: 'beceri', i: b.i });
                 };
             });
         }
-        for (const s of silahlar) {
+        for (const s of kutular) {
+            if (!s) continue;
             const k = g.querySelector<HTMLElement>(`.kutu[data-pid="${s.pid}"]`);
             if (!k) continue;
             const kalan = me?.cd[s.pid] ?? 0;
             const v = `${Math.min(1, kalan / s.sarj).toFixed(2)}turn`;
             const b = k.querySelector<HTMLElement>('.bekleme')!;
             if (b.style.getPropertyValue('--k') !== v) b.style.setProperty('--k', v);
-            k.classList.toggle('ates', s.tur === 'lazer' && me?.s === 1);
+            k.classList.toggle('ates', k.dataset.i === '0' && me?.s === 1);
         }
     }
 
@@ -289,16 +330,27 @@ export class Pencereler {
     private hedef(d: DurumPaketi, me: OyuncuSatiri | null): void {
         const g = this.p.hedef.govde;
         const id = me?.k ?? null;
-        let ad = 'Hedef yok', oran = 0, metin = '';
+        let ad = 'Hedef yok', oran = 0, metin = '', saldirgan = false;
         if (id !== null) {
             const e = d.e.find(x => x[0] === id);
             const s = this.b.ist.suru.get(id);
-            if (e) { ad = e[1] === 2 ? 'Boss' : 'Elit'; oran = e[5] / e[6]; metin = `${sayi(e[5])} / ${sayi(e[6])}`; }
-            else if (s) { ad = 'Sürü'; oran = s.can; metin = `%${Math.round(s.can * 100)}`; }
+            if (e) {
+                ad = e[1] === 2 ? (d.w.tur === 'final' ? 'Final Boss' : 'Boss') : 'Elit';
+                oran = e[5] / e[6]; metin = `${sayi(e[5])} / ${sayi(e[6])}`;
+                saldirgan = (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) !== 0;
+            } else if (s) {
+                const avci = (s.bayrak & DUSMAN_BAYRAK.avci) !== 0;
+                ad = avci ? 'Avcı' : 'Gezgin';
+                // shortcut: küçük düşmanın canı ağda 1/255 oranla gelir; tam değer seviyeden tahmin edilir.
+                const max = (avci ? D.AVCI : D.GEZGIN).can * seviyeCan(d.w.sv) * (1 + D.OYUNCU_CAN * (Math.max(1, d.g.length) - 1));
+                oran = s.can; metin = `${sayi(s.can * max)} / ${sayi(max)}`;
+                saldirgan = (s.bayrak & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) !== 0;
+            }
         }
         const adEl = g.querySelector('[data-ad]')!;
         yaz(adEl, ad + (me?.s && id !== null ? ' · saldırı' : ''));
         adEl.classList.toggle('soluk', id === null);
+        adEl.classList.toggle('tehlike', saldirgan);
         yaz(g.querySelector('[data-sayi]'), metin);
         doldur(g.querySelector('[data-c="hc"] > i'), oran);
     }
@@ -409,7 +461,7 @@ export class Pencereler {
     }
 
     private kart(tur: TurId, n: Nadirlik, ek: string, alt = ''): string {
-        return `<div class="kart n${n}" ${ek}>${ikon(tur, 34)}<div class="ad">${parcaAdi({ tur, n })}</div>${centik(n)}
+        return `<div class="kart n${n}" ${ek}>${ikon(tur, 34)}<div class="ad">${parcaAdi({ tur })}</div>${centik(n)}
             <div class="ac">${TURLER[tur].aciklama}</div>${alt}</div>`;
     }
 
@@ -517,7 +569,7 @@ export class Pencereler {
                 <button class="dugme ikincil kucuk-d" data-adi>Değiştir</button></div>
             <div class="etiket-k" style="margin-top:10px">Tuşlar</div>
             <div class="kucuk soluk" style="line-height:1.6">Sol tık: uç / düşman seç · Basılı tut: sürükleyerek uç<br>
-                Boşluk: saldır (Lazer) · Ctrl+tık: saldırıyı bırak · Q: Roket · Esc: hedefi bırak<br>
+                Boşluk: saldır, tekrar bas: ateşi kes · Q W E R: silahlar · Ctrl+tık: saldırıyı bırak · Esc: hedefi bırak<br>
                 G: Gemi · M: Yıldız haritası · P: Ekip · O: Ayarlar${this.b.bag.god ? ' · F2: GOD' : ''} · Teker: yakınlaş</div>
             <div class="satir" style="margin-top:10px"><a class="soluk kucuk" href="?mod=cokus" style="color:inherit">Eski Çöküş modunu aç</a></div>`;
         const r = g.querySelector<HTMLInputElement>('[data-olcek]')!;
@@ -537,10 +589,10 @@ export class Pencereler {
         const p = this.p.god;
         if (!p) return;
         const komutlar: [string, string][] = [
-            ['suru 100', 'Sürü 100'], ['suru 500', 'Sürü 500'], ['elit', 'Elit'], ['boss', 'Boss'], ['oldur', 'Öldür'],
+            ['suru 20', 'Düşman 20'], ['suru 300', 'Düşman 300'], ['elit', 'Elit'], ['boss', 'Boss'], ['oldur', 'Öldür'],
             ['gec', 'Sistemi geç'], ['tahliye', 'Tahliye'], ['kazan', 'Kazan'], ['kaybet', 'Kaybet'], ['olumsuz', 'Ölümsüz'],
             ['hiz', 'Hız ×3'], ['sarj', 'Şarj'], ['kredi 10000', '+10.000 Kredi'], ['parca', 'Rastgele parça'],
-            ['parca coklu 0', 'Çoklu'], ['yedek', 'Yedek +3'], ['sifirla', 'Kaydı sıfırla'],
+            ['parca coklu 0', 'Çoğaltıcı'], ['parca plaka 0', 'Plaka'], ['parca otomatik 2', 'Otomatik'], ['yedek', 'Yedek +3'], ['sifirla', 'Kaydı sıfırla'],
         ];
         p.govde.innerHTML = `<div>${komutlar.map(([k, ad]) => `<button class="dugme ikincil kucuk-d" data-k="${k}">${ad}</button>`).join('')}</div>
             <input placeholder="komut: parca lazer 4 · suru 300 · kredi 500" data-girdi>
@@ -560,7 +612,7 @@ export class Pencereler {
         const me = d.g.find(x => x.id === this.b.bag.id);
         yama(this.p.god.govde.querySelector('[data-olcum]') as HTMLElement,
             `FPS ${o.fps} · ping ${this.b.bag.ping} ms · ağ ${this.b.bag.kbps.toFixed(1)} KB/s<br>`
-            + `Sürü (görünen) ${this.b.ist.suru.size} · Elit/Boss ${d.e.length} · Kredi ${this.b.ist.krediler.size}<br>`
+            + `Küçük düşman (radarda) ${this.b.ist.suru.size} · Elit/Boss ${d.e.length} · Kredi ${this.b.ist.krediler.size}<br>`
             + `çizim çağrısı ${o.cagri} · üçgen ${sayi(o.ucgen)}<br>`
             + `sistem ${d.w.tur} sv${d.w.sv} · faz ${d.w.f} · ${me?.gm ? 'ölümsüz' : ''}`);
     }

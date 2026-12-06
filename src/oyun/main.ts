@@ -1,5 +1,5 @@
-// ÇÖKÜŞ — yeni mod (YENIDEN_TASARIM v4): ekip seferi, yıldız haritası,
-// destek taşları. Sunucu yetkili (:3003); istemci yalnız kendi gemisini tahmin
+// ÇÖKÜŞ — yeni mod (YENIDEN_TASARIM v5): ekip seferi, yıldız haritası,
+// destek taşları, beceri tuşları. Sunucu yetkili (:3003); istemci yalnız kendi gemisini tahmin
 // eder, gerisini çizer.
 
 import './oyun.css';
@@ -26,6 +26,10 @@ const ZOOM_MIN = 50, ZOOM_MAX = 350, ZOOM = 200;
 /** Tıklamada düşman seçme toleransı (br, düşmanın kenarından). */
 const SECIM = 30;
 const AD = 'oyun.ad';
+/** Q, W, E, R → eylem çubuğunun 1-4. kutusu (0 Boşluk). */
+const BECERI_TUSU: Record<string, number> = { q: 1, w: 2, e: 3, r: 4 };
+/** Basılı tutulan beceri tuşu bu aralıkla yeniden gönderilir (sunucu beklemeye bakar). */
+const BECERI_TEKRAR = 200;
 
 class Oyun {
     private bag = new Baglanti();
@@ -43,8 +47,7 @@ class Oyun {
     private sonArayuz = 0;
     private sonMini = 0;
     private sonPing = 0;
-    private sonSaldiri = 0;
-    private sonRoket = 0;
+    private sonBeceri = [0, 0, 0, 0, 0];
     private sonGit = 0;
     private bekleyenGit: { x: number; z: number } | null = null;
     /** Basılı sol tık bir düşmanı seçtiyse, tutup sürüklemek gemiyi yürütmez. */
@@ -83,6 +86,7 @@ class Oyun {
         this.pen = new Pencereler({
             bag: this.bag, ist: this.ist, yon,
             niyet: (n) => this.niyet(n),
+            bosluk: () => this.bosluk(),
             git: (x, z) => this.git(x, z, true),
             benimKonum: () => this.tahmin.durum(),
             olcum: () => {
@@ -176,7 +180,7 @@ class Oyun {
 
     private girdi(yon: PencereYoneticisi): void {
         // Sol tık (DarkOrbit): düşmanın üstündeysen seç, boşluktaysan oraya git.
-        // Seçmek ateş etmek değildir; BOŞLUK saldırır.
+        // Seçmek ateş etmek değildir; BOŞLUK saldırır, tekrar BOŞLUK ateşi keser.
         eventBus.on<{ worldPosition: Vector3D }>(GameEvents.INPUT_CLICK, (e) => {
             const p = e.worldPosition;
             const id = this.sahne.dusmanBul(p.x, p.z, SECIM);
@@ -197,11 +201,27 @@ class Oyun {
 
         eventBus.on<{ key: string }>(GameEvents.INPUT_KEY_DOWN, (e) => {
             const k = e.key;
-            if (k === ' ') { this.niyet({ t: 'saldir', ac: true }); this.sonSaldiri = performance.now(); }
-            else if (k === 'q') { this.niyet({ t: 'roket' }); this.sonRoket = performance.now(); }
+            if (k === ' ') this.bosluk();
+            else if (BECERI_TUSU[k]) {
+                // Gemi penceresinde parça tutarken R döndürür, ateş etmez.
+                if (!(k === 'r' && this.pen.gemi.tutuyor())) this.beceri(BECERI_TUSU[k]);
+            }
             else if (k === 'escape') this.niyet({ t: 'kilit', id: null });
             else yon.tus(k);
         });
+    }
+
+    /** Boşluk: saldırı kapalıysa açar, açıksa keser (hedef seçili kalır). */
+    bosluk(): void {
+        const me = this.bag.d?.g.find(x => x.id === this.bag.id);
+        if (!me || me.olu) return;
+        if (me.k === null) { this.yazilar.mesaj('Önce bir düşman seç: üstüne tıkla'); return; }
+        this.niyet({ t: 'saldir', ac: !me.s });
+    }
+
+    beceri(i: number): void {
+        this.sonBeceri[i] = performance.now();
+        this.niyet({ t: 'beceri', i });
     }
 
     // ---------------------------------------------------------------- döngü
@@ -228,19 +248,13 @@ class Oyun {
             else if (me) this.odak.set(me.x, 0, me.z);
             sceneManager.followTarget(this.odak);
             sceneManager.camera.updateMatrixWorld();
-            this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, dt);
+            this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);
             this.fx.update(dt);
 
-            // BOŞLUK basılı tutuldukça saldırı açık kalır (hedef ölüp yenisi
-            // seçilince tekrar basmak gerekmez); Q basılıysa roket tekrarlanır.
+            // Q/W/E/R basılı tutulursa silah hazır oldukça yeniden ateşlenir.
             if (me && !me.olu) {
-                if (!me.s && inputManager.isKeyDown(' ') && simdi - this.sonSaldiri > 150) {
-                    this.sonSaldiri = simdi;
-                    this.niyet({ t: 'saldir', ac: true });
-                }
-                if (inputManager.isKeyDown('q') && simdi - this.sonRoket > 250) {
-                    this.sonRoket = simdi;
-                    this.niyet({ t: 'roket' });
+                for (const [t, i] of Object.entries(BECERI_TUSU)) {
+                    if (inputManager.isKeyDown(t) && simdi - this.sonBeceri[i] > BECERI_TEKRAR && !(t === 'r' && this.pen.gemi.tutuyor())) this.beceri(i);
                 }
             }
             this.gitGonder(simdi);

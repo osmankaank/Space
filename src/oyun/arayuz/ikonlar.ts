@@ -19,6 +19,14 @@ const YOL: Record<string, string> = {
     delici: '<path d="M2 12 h19 M17 8 l4 4 l-4 4"/><path d="M8 6.5 v11 M12.5 6.5 v11"/>',
     canemici: '<path d="M12 20.5 C5 15.5 3 12 3 8.6 C3 6 5 4 7.5 4 C9.4 4 11 5.2 12 6.8 C13 5.2 14.6 4 16.5 4 C19 4 21 6 21 8.6 C21 12 19 15.5 12 20.5 z"/><path d="M9 11 h6 M12 8 v6"/>',
     yavaslatan: '<path d="M7 3 h10 M7 21 h10"/><path d="M8 3 c0 6 8 6 8 9 s-8 3 -8 9 M16 3 c0 6 -8 6 -8 9 s8 3 8 9"/>',
+    nisangah: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.3"/><path d="M12 2 v5 M12 17 v5 M2 12 h5 M17 12 h5"/>',
+    // tetikleyiciler
+    hasarTetik: '<path d="M12 2.8 l7.5 2.8 v5.8 c0 4.8 -3.3 7.9 -7.5 9.2 c-4.2 -1.3 -7.5 -4.4 -7.5 -9.2 v-5.8 z"/><path d="M13 6.8 l-3 5.2 h4 l-3 5.2"/>',
+    kritikTetik: '<path d="M12 2.5 l2.4 5.6 l6.1 0.6 l-4.6 4 l1.4 6 L12 15.6 l-5.3 3.1 l1.4 -6 l-4.6 -4 l6.1 -0.6 z"/>',
+    otomatik: '<path d="M20 12 a8 8 0 0 1 -13.6 5.7"/><path d="M4 12 a8 8 0 0 1 13.6 -5.7"/><path d="M18 2.8 v4 h-4 M6 21.2 v-4 h4"/>',
+    // gövde plakası ve kilit
+    plaka: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 8 v8 M8 12 h8"/>',
+    kilit: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5 v-3 a4 4 0 0 1 8 0 v3"/>',
     // evrensel destekler
     yukseltici: '<path d="M5.5 13 L12 6.5 l6.5 6.5 M5.5 19 L12 12.5 l6.5 6.5"/><path d="M12 2.5 v2"/>',
     kalite: '<path d="M6 9 l3 -5 h6 l3 5 l-6 11.5 z"/><path d="M6 9 h12 M10 9 l2 11 l2 -11"/>',

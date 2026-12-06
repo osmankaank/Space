@@ -1,7 +1,7 @@
 // İstemcinin dünya kopyası: Sürü (10 Hz ikili kare, yumuşatılır), yerdeki
 // Kredi, parçalar ve mayınlar. Sahne ve pencereler buradan okur.
 
-import type { DurumPaketi, SuruKaresi } from '../../shared/oyun/ag';
+import { DUSMAN_BAYRAK, type DurumPaketi, type SuruKaresi } from '../../shared/oyun/ag';
 import type { Olay } from '../../shared/oyun/dunya';
 import type { Nadirlik, TurId } from '../../shared/oyun/parca';
 
@@ -14,6 +14,8 @@ export interface SuruG {
     yon: number;
     can: number;
     yavas: boolean;
+    /** DUSMAN_BAYRAK bitleri: saldırgan huy, öfkeli, Avcı. */
+    bayrak: number;
     /** Son görüldüğü an (ms). */
     t: number;
 }
@@ -80,7 +82,7 @@ export class Istemci {
             const x = k.x[i], z = k.z[i];
             let s = this.suru.get(id);
             if (!s) {
-                s = { id, x, z, hx: x, hz: z, vx: 0, vz: 0, yon: 0, can: k.can[i] / 255, yavas: false, t: simdi };
+                s = { id, x, z, hx: x, hz: z, vx: 0, vz: 0, yon: 0, can: k.can[i] / 255, yavas: false, bayrak: 0, t: simdi };
                 this.suru.set(id, s);
             } else {
                 s.vx = (x - s.hx) / dt;
@@ -89,10 +91,11 @@ export class Istemci {
                 s.hz = z;
             }
             s.can = k.can[i] / 255;
-            s.yavas = (k.bayrak[i] & 1) === 1;
+            s.bayrak = k.bayrak[i];
+            s.yavas = (k.bayrak[i] & DUSMAN_BAYRAK.yavas) !== 0;
             s.t = simdi;
         }
-        // Karede olmayan: ilgi alanından çıktı (ölenler 'o' ile zaten gitti).
+        // Karede olmayan: radardan çıktı (ölenler 'o' ile zaten gitti).
         for (const [id, s] of this.suru) if (s.t !== simdi) this.suru.delete(id);
     }
 
