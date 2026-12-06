@@ -58,11 +58,11 @@ export const D = {
 
     // --- düşmanlar (§4, §16) ---
     /** Gezgin (kodda 'suru'): pasif, 1-3'lü gruplar. */
-    GEZGIN: { can: 1100, hiz: 100, hasar: 60, yaricap: 18, bekleme: 1.6, menzil: 260, mesafe: 180, kredi: 25, puan: 1 } as DusmanDegeri,
+    GEZGIN: { can: 1100, hiz: 100, hasar: 60, yaricap: 18, bekleme: 1.6, menzil: 235, mesafe: 160, kredi: 2.5, puan: 1 } as DusmanDegeri,
     /** Avcı: saldırgan, seviye 2'den gruplara karışır. */
-    AVCI: { can: 2000, hiz: 115, hasar: 90, yaricap: 20, bekleme: 1.4, menzil: 300, mesafe: 200, kredi: 40, puan: 2 } as DusmanDegeri,
-    ELIT: { can: 9000, hiz: 90, hasar: 180, yaricap: 42, bekleme: 1.5, menzil: 360, mesafe: 230, kredi: 150, puan: 5 } as DusmanDegeri,
-    BOSS: { can: 45000, hiz: 75, hasar: 200, yaricap: 95, bekleme: 1.6, menzil: 420, mesafe: 260, kredi: 650, puan: 0 } as DusmanDegeri,
+    AVCI: { can: 2000, hiz: 115, hasar: 90, yaricap: 20, bekleme: 1.4, menzil: 270, mesafe: 180, kredi: 4, puan: 2 } as DusmanDegeri,
+    ELIT: { can: 3000, hiz: 90, hasar: 180, yaricap: 42, bekleme: 1.5, menzil: 325, mesafe: 205, kredi: 15, puan: 5 } as DusmanDegeri,
+    BOSS: { can: 15000, hiz: 75, hasar: 200, yaricap: 95, bekleme: 1.6, menzil: 380, mesafe: 235, kredi: 65, puan: 0 } as DusmanDegeri,
     /** Seviye başına can ve hasar büyümesi. */
     SEVIYE_CAN: 1.15,
     SEVIYE_HASAR: 1.07,
@@ -111,22 +111,22 @@ export const D = {
     // --- enkaz ---
     ENKAZ_SAYI: 3,
     ENKAZ_UYANMA: 460,
-    ENKAZ_KREDI: 320,
+    ENKAZ_KREDI: 32,
     /** Savunucu: seviye 1'de 2, her seviyede +1, en çok 8; seviye 3'ten bir de Elit. */
     ENKAZ_SAVUNUCU: [2, 8] as [number, number],
 
-    // --- ganimet (§16, v6: kutu seyrek; bazen eli boş dönülür) ---
+    // --- ganimet (§16; oyuncu: kutu kesinlikle seyrek, eli boş dönmek olağan) ---
     /** Parça (kutu) düşme şansı: Gezgin/Avcı, Elit, yaratık istasyonu, boss. */
-    KUCUK_PARCA: 0.008,
-    ELIT_PARCA: 0.25,
-    ENKAZ_PARCA: 0.12,
-    BOSS_PARCA: 0.5,
-    PLAKA_ELIT: 0.03,
-    PLAKA_ENKAZ: 0.04,
-    PLAKA_BOSS: 0.08,
+    KUCUK_PARCA: 0.003,
+    ELIT_PARCA: 0.1,
+    ENKAZ_PARCA: 0.06,
+    BOSS_PARCA: 0.25,
+    PLAKA_ELIT: 0.015,
+    PLAKA_ENKAZ: 0.02,
+    PLAKA_BOSS: 0.04,
     /** Otomatik Ateşleyici (seviye 4'ten): Elit ve boss. */
-    OTO_ELIT: 0.005,
-    OTO_BOSS: 0.03,
+    OTO_ELIT: 0.0025,
+    OTO_BOSS: 0.015,
 
     // --- sefer ---
     YEDEK_TABAN: 3,

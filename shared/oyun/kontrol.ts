@@ -510,8 +510,14 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
         hepsiniOldur(b);
         ok(b.faz === 'sandik', 'boss ölünce toplama arası');
         if (b.dusenler.length) dolu++; else bos++;
+        if (t === 1) {
+            const top = b.krediler.reduce((n, k) => n + k.deger, 0);
+            ok(top === D.BOSS.kredi && b.krediler.length === 24 && b.krediler.every(k => k.deger >= 2),
+                `boss Kredi'si tam bölünür (${top} Kredi / ${b.krediler.length} parçacık)`);
+        }
     }
-    ok(dolu > 60 && bos > 60, `boss bazen kutu bırakır, bazen boş (${dolu} dolu / ${bos} boş)`);
+    // Beklenen dolu: 200 × (1 − (1 − BOSS_PARCA)(1 − PLAKA_BOSS)) ≈ 56.
+    ok(dolu > 30 && dolu < 90 && bos > 110, `boss bazen kutu bırakır, çoğu kez boş (${dolu} dolu / ${bos} boş)`);
 }
 
 // ---------------------------------------------------------------- co-op: oylama süresi

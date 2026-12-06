@@ -266,7 +266,7 @@ tetik boşa gider. Tetikle çıkan atış daha zayıftır: Gri %50 → Turuncu %
 |---|---|---|
 | Hasar Tetikleyici | toplam Can + Kalkan'ının %10'u kadar hasar aldıkça, sana vurana | seviye 3'ten |
 | Kritik Tetikleyici | herhangi bir silahın kritik vurunca, o düşmana | seviye 3'ten |
-| Otomatik Ateşleyici | hazır oldukça kendiliğinden: seçili hedefe ya da sana saldıran en yakın düşmana | **çok nadir:** seviye 4'ten, sadece Elit (~%0,5) ve boss (~%3) |
+| Otomatik Ateşleyici | hazır oldukça kendiliğinden: seçili hedefe ya da sana saldıran en yakın düşmana | **çok nadir:** seviye 4'ten, sadece Elit (~%0,25) ve boss (~%1,5) |
 
 Sonra eklenebilir: Kalkan Tetikleyici (kalkan bitince), düşman öldürünce ateşleyen bir tetikleyici.
 
@@ -338,9 +338,9 @@ diğer desteği. Nadir düşer (Elit, boss).
 - Şekil renkle değişmez.
 
 **Ne sıklıkla düşer**
-- Sınıf payları şimdilik aynı: silah ~%28, destek ~%46, gövde ~%26. Oyuncu yeni hâline bakıp karar verecek.
-- Kutu seyrek düşer (v6), bazen eli boş dönülür: Elit ~%25, yaratık istasyonu ~%12, boss ~%50, Gezgin ve Avcı ~%0,8.
-- Gövde Plakası: Elit'ten ~%3, yaratık istasyonundan ~%4, boss'tan ~%8.
+- Sınıf payları: silah ~%10, destek ~%55, gövde ~%35 (oyuncu kararı: silahlar seyrek; eskiden 28/46/26).
+- Kutu çok seyrek düşer; eli boş dönmek olağan: Elit ~%10, yaratık istasyonu ~%6, boss ~%25, Gezgin ve Avcı ~%0,3.
+- Gövde Plakası: Elit'ten ~%1,5, yaratık istasyonundan ~%2, boss'tan ~%4.
 - Otomatik Ateşleyici çok nadir (yukarıda).
 
 **Path of Exile'dan aldıklarımız ve almadıklarımız**
@@ -780,22 +780,23 @@ Silahların yuvası olmadığı için silah değerleri, eski plandaki "yuvasınd
 
 | Düşman | Can | Hasar / bekleme | Menzil / dolanma | Kredi | Boss puanı |
 |---|---|---|---|---|---|
-| Gezgin | 1.100 (eski Sürü 200) | 60 / 1,6 sn | 260 / 180 | 25 | 1 |
-| Avcı | 2.000 | 90 / 1,4 sn | 300 / 200 | 40 | 2 |
-| Elit | 9.000 (aynı) | 180 / 1,5 sn | 360 / 230 | 150 + parça | 5 |
-| Boss | 45.000 (aynı) | 200 / 1,6 sn + kırmızı alanlar | 420 / 260 | 650 (Final ×2) | — |
+| Gezgin | 1.100 (eski Sürü 200) | 60 / 1,6 sn | 235 / 160 | 2,5 | 1 |
+| Avcı | 2.000 | 90 / 1,4 sn | 270 / 180 | 4 | 2 |
+| Elit | 3.000 (eskiden 9.000) | 180 / 1,5 sn | 325 / 205 | 15 + bazen parça | 5 |
+| Boss | 15.000 (eskiden 45.000) | 200 / 1,6 sn + kırmızı alanlar | 380 / 235 | 65 (Final ×2) | — |
 
-- Başlangıç gemisiyle: Gezgin ~3 lazer atışında (~3 sn) ölür; Elit ~13 sn; boss ~1 dakika.
+- Başlangıç gemisiyle: Gezgin ~3 lazer atışında (~3 sn) ölür; Elit ~5-8 sn; boss ~20-40 sn.
+- Menzil ve dolanma mesafesi (son ayar): herkes ~%10 daha yakından vurur.
 - Tek bir Gezgin seni ~2 dakikada indirir, 3'lü bir grup ~40 saniyede. Başlangıç kolay, zorluk yavaş artar.
 - **Seviye büyümesi:** düşman canı ×1,15, hasarı ×1,07 her seviyede (eskiden ×1,24 ve ×1,12).
 - **Ekip:** her ek oyuncu düşman canını +%40 artırır, haritaya +1 grup ekler.
 
 **Kredi ve ganimet** (seviye 1; her seviye +%30 Kredi)
-- Gezgin 25 (her zaman; eskiden %38 şansla 3), Avcı 40, Elit 150, yaratık istasyonu 320, boss 650.
-  Bir sistem ~2.500 Kredi getirir; ekonomi eskisi kadar.
-- Parça (v6, herkese ayrı): Elit %25 (eskiden her zaman), yaratık istasyonu %12 (eskiden her zaman),
-  boss %50 (eskiden sandıkta 3'ten 1), Gezgin ve Avcı %0,8 (eskiden %3).
-- Sınıf payları şimdilik aynı: silah %28, destek %46, gövde %26. Gövde Plakası ayrı zar (Elit %3, yaratık istasyonu %4, boss %8).
+- Gezgin 2,5, Avcı 4, Elit 15, yaratık istasyonu 32, boss 65 (oyuncu: Kredi kazancı 10 kat az).
+  Bir sistem ~250 Kredi getirir. Fiyatlar aynı kaldı (alış, satış, birleştirme): Kredi artık değerli.
+- Parça (herkese ayrı): Elit %10, yaratık istasyonu %6, boss %25, Gezgin ve Avcı %0,3
+  (v5'te Elit ve istasyon her zaman, boss 3'ten 1, küçükler %3; v6'da bunun yarısından fazlası).
+- Sınıf payları: silah %10, destek %55, gövde %35. Gövde Plakası ayrı zar (Elit %1,5, yaratık istasyonu %2, boss %4).
 
 **Radar ve davranış**
 - Radar 1.400 br (Nebula 900). Saldırgan fark etme 350 br. Çevredekiler 500 br.
@@ -816,7 +817,7 @@ Silahların yuvası olmadığı için silah değerleri, eski plandaki "yuvasınd
   Hedef ölünce başkasına kilitlenmez, ateş etmez.
 - **Karar — beceri tuşları:** Q, W, E, R. Cihazlar 1-4'e gelir.
 - **Karar — yuvalar:** silahların yuvası yok; yuvalar sadece Kalkan ve Motor için.
-- **Silah düşme oranı:** şimdilik aynı (silah 28, destek 46, gövde 26). Oyuncu yeni hâline bakıp karar verecek.
+- **Karar — silah düşme oranı:** silahlar seyrek (silah 10, destek 55, gövde 35).
 - **Adlar:** Sektirici (eski Zincir), Ayarlayıcı (eski Kalite), Bağlayıcı (eski Köprü), Gövde Plakası,
   Gezgin, Avcı; oyuncu beğenmezse değişir.
 - Yuva etkisi kare başına %20 mi? Oynayarak.

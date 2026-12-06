@@ -516,8 +516,11 @@ function bossDogur(w: Dunya): void {
 // ---------------------------------------------------------------- ganimet
 
 function krediBirak(w: Dunya, x: number, z: number, toplam: number, adet = 1): void {
-    const deger = Math.max(1, Math.round(toplam / adet));
+    // Toplam tam korunur (küçük Kredi'de parçacık başına yuvarlama şişirmesin); her parçacık en az 1.
+    const t = Math.max(1, Math.round(toplam));
+    adet = Math.min(adet, t);
     for (let i = 0; i < adet; i++) {
+        const deger = Math.floor(t / adet) + (i < t % adet ? 1 : 0);
         const a = w.zar() * PI2, r = adet > 1 ? 20 + w.zar() * 70 : 0;
         const px = Math.round(x + Math.sin(a) * r), pz = Math.round(z + Math.cos(a) * r);
         // Yerde çok parçacık varsa yakındakine eklenir: hem ağ hem çizim rahatlar.
