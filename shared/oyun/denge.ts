@@ -1,5 +1,9 @@
-// Yeni modun bütün ayar sayıları tek yerde. Hepsi başlangıç tahmini;
-// oynayarak ayarlanacak (YENIDEN_TASARIM "Açık konular").
+// Yeni modun bütün ayar sayıları tek yerde (YENIDEN_TASARIM §16). Hepsi
+// başlangıç tahmini; oynayarak ayarlanacak. v5: yavaş ve anlaşılır oyun —
+// düşman sayısı 1'den başlar, zorlukla birlikte yavaş yavaş artar.
+
+/** Düşman türü değerleri (seviye 1, tek oyuncu). menzil: ateş; mesafe: dolanma. */
+interface DusmanDegeri { can: number; hiz: number; hasar: number; yaricap: number; bekleme: number; menzil: number; mesafe: number; kredi: number; puan: number }
 
 export const D = {
     TICK_HZ: 20,
@@ -24,17 +28,17 @@ export const D = {
     PARCA_TOPLAMA: 70,
 
     // --- mermiler (br/sn) ---
-    LAZER_HIZI: 1500,
-    ROKET_HIZI: 680,
-    DRON_HIZI: 1400,
-    DUSMAN_LAZER_HIZI: 1100,
-    /** Çoklu: ek ışınlar seçili hedefin bu yakınındaki düşmanlara gider. */
+    LAZER_HIZI: 1200,
+    ROKET_HIZI: 500,
+    DRON_HIZI: 1200,
+    DUSMAN_LAZER_HIZI: 850,
+    /** Çoğaltıcı: ek ışınlar seçili hedefin bu yakınındaki düşmanlara gider. */
     COKLU_YARICAP: 300,
     ZINCIR_YARICAP: 240,
     ZINCIR_ZAYIFLAMA: 0.85,
     DELICI_BOY: 280,
     DELICI_EN: 30,
-    /** Patlama desteği vuruş hasarının bu kadarını çevreye verir. */
+    /** Patlatıcı vuruş hasarının bu kadarını çevreye verir. */
     PATLAMA_ORAN: 0.5,
     YAVAS_SURE: 2,
     MAYIN_KURULMA: 0.5,
@@ -44,33 +48,63 @@ export const D = {
     SOK_ITME: 95,
     SOK_ARA: 0.28,
     DRON_YORUNGE: 58,
+    /** Dron (§3): çağrılınca bu kadar sn açık kalır, saniyede bir ateş eder. */
+    DRON_SURE: 10,
+    DRON_ATES: 1,
 
-    // --- düşmanlar ---
-    SURU: { can: 200, hiz: 150, hasar: 55, yaricap: 18, bekleme: 0.8, kredi: 3, krediSans: 0.38 },
-    // Menzil ve dolanma mesafesi ekrana sığar (kamera 50-350 sabit): ateş eden görünür.
-    ELIT: { can: 9000, hiz: 125, hasar: 180, yaricap: 42, bekleme: 1.5, menzil: 360, mesafe: 230, kredi: 45 },
-    BOSS: { can: 45000, hiz: 95, hasar: 200, yaricap: 95, bekleme: 1.6, menzil: 420, mesafe: 260 },
+    // --- beceriler (§3) ---
+    /** Hasar Tetikleyici: toplam Can + Kalkan'ın bu kadarı hasar alındıkça bir kez. */
+    HASAR_TETIK: 0.1,
+
+    // --- düşmanlar (§4, §16) ---
+    /** Gezgin (kodda 'suru'): pasif, 1-3'lü gruplar. */
+    GEZGIN: { can: 1100, hiz: 100, hasar: 60, yaricap: 18, bekleme: 1.6, menzil: 260, mesafe: 180, kredi: 25, puan: 1 } as DusmanDegeri,
+    /** Avcı: saldırgan, seviye 2'den gruplara karışır. */
+    AVCI: { can: 2000, hiz: 115, hasar: 90, yaricap: 20, bekleme: 1.4, menzil: 300, mesafe: 200, kredi: 40, puan: 2 } as DusmanDegeri,
+    ELIT: { can: 9000, hiz: 90, hasar: 180, yaricap: 42, bekleme: 1.5, menzil: 360, mesafe: 230, kredi: 150, puan: 5 } as DusmanDegeri,
+    BOSS: { can: 45000, hiz: 75, hasar: 200, yaricap: 95, bekleme: 1.6, menzil: 420, mesafe: 260, kredi: 650, puan: 0 } as DusmanDegeri,
     /** Seviye başına can ve hasar büyümesi. */
-    SEVIYE_CAN: 1.24,
-    SEVIYE_HASAR: 1.12,
-    /** Her ek oyuncu düşman canını bu kadar artırır. */
-    OYUNCU_CAN: 0.55,
+    SEVIYE_CAN: 1.15,
+    SEVIYE_HASAR: 1.07,
+    /** Her ek oyuncu düşman canını bu kadar artırır, haritaya bir grup ekler. */
+    OYUNCU_CAN: 0.4,
     /** Aynı anda en çok bu kadar düşman (performans tavanı). */
     DUSMAN_TAVAN: 520,
-    /** Seviyeye göre hedef Sürü sayısı (1-5); sonrası +70/seviye. */
-    SURU_HEDEF: [30, 55, 100, 170, 250],
-    SURU_DOGUS_HIZI: 26,
-    SURU_GRUP: [6, 14] as [number, number],
-    SURU_MESAFE: [700, 900] as [number, number],
-    ELIT_ARA: 42,
-    ELIT_ARA_ELIT_DUGUM: 17,
-    ELIT_TAVAN: 3,
+    /** Seviye 2'den bir grup üyesinin Avcı olma şansı. */
+    AVCI_PAY: 0.3,
+    /** Kalabalık eğrisi (§4): [seviye, grup sayısı, en az, en çok]; arası düz artar. */
+    KALABALIK: [[1, 6, 1, 2], [5, 8, 2, 4], [10, 11, 3, 6], [15, 13, 4, 8], [20, 16, 5, 10], [25, 18, 7, 14]] as const,
+    /** Gruplar birbirinden ve girişten bu kadar uzak doğar. */
+    GRUP_ARA: 650,
+    GIRIS_BOS: 800,
 
-    // --- boss çubuğu ---
-    BAR_SURU: 0.005,
-    BAR_ELIT: 0.05,
-    BAR_ENKAZ: 0.15,
-    BAR_ZAMAN: 0.0025,
+    // --- av (§4) ---
+    /** Radar: düşmanlar bu yakınlıkta görünür (ekibin radarı ortak). */
+    RADAR: 1400,
+    /** Saldırgan düşman bu yakınlıkta fark eder. */
+    FARK: 350,
+    /** Bir düşmana vurulunca bu yakınındakiler de saldırır. */
+    YARDIM: 500,
+    /** Vazgeçme: hedef bu kadar uzakta VAZGEC_SURE kalırsa ya da düşman yerinden VAZGEC_EV uzaklaşırsa. */
+    VAZGEC_UZAK: 1000,
+    VAZGEC_SURE: 4,
+    VAZGEC_EV: 1800,
+    /** Dolaşma: yerinin bu kadar çevresinde, hızının bu oranıyla. */
+    GEZ_YARICAP: 250,
+    GEZ_HIZ: 0.3,
+    /** Eve dönerken saniyede canının bu kadarı dolar. */
+    DONUS_DOLUM: 0.3,
+    /** Yeniden doğma: grup tamamen ölünce [en az, en çok] sn sonra, bütün gemilerden uzakta. */
+    YENIDEN: [25, 40] as [number, number],
+    YENIDEN_UZAK: 1500,
+
+    // --- boss çubuğu (§4) ---
+    /** Gereken puan: taban + seviye başına (seviye 1: 10). Öğretici ilk sistemde 4. */
+    BAR_PUAN: 10,
+    BAR_PUAN_SEVIYE: 2,
+    ENKAZ_PUAN: 4,
+    /** Zaman tek başına çubuğu bu kadar sn'de doldurur. */
+    BAR_SURE: 360,
     BOSS_UYARI: 10,
     SANDIK_SURESI: 20,
     /** Boss saldırıları arası (sn). */
@@ -80,25 +114,30 @@ export const D = {
     ENKAZ_SAYI: 3,
     ENKAZ_UYANMA: 460,
     ENKAZ_KREDI: 320,
+    /** Savunucu: seviye 1'de 2, her seviyede +1, en çok 8; seviye 3'ten bir de Elit. */
+    ENKAZ_SAVUNUCU: [2, 8] as [number, number],
+
+    // --- ganimet (§16) ---
+    /** Gezgin ve Avcı'dan parça şansı. */
+    KUCUK_PARCA: 0.03,
+    PLAKA_ELIT: 0.03,
+    PLAKA_ENKAZ: 0.06,
+    /** Otomatik Ateşleyici (seviye 4'ten): Elit ve boss sandığı. */
+    OTO_ELIT: 0.005,
+    OTO_SANDIK: 0.03,
 
     // --- sefer ---
     YEDEK_TABAN: 3,
     OYLAMA_SURESI: 15,
     GECIS_SURESI: 2.5,
     TAHLIYE_SURESI: 60,
-    TASIMA_CAN: 40000,
+    /** Tahliye dalgaları (§6): bu kadar sn'de bir, iki yönden. */
+    DALGA_ARA: 12,
+    // shortcut: taşıma canı v5 sayılarıyla kabaca ayarlandı (hiç korumazsan ~60 sn'de düşer); oynayınca ayarlanır.
+    TASIMA_CAN: 5000,
     TASIMA_YARICAP: 140,
     /** Taşıma gemisi zırhlı: düşman hasarının bu kadarını alır. */
-    TASIMA_ZIRH: 0.3,
-    /** Sürü taşıma gemisine olan mesafeyi bu kadar kısa sayar (<1: gemiyi kollar). */
-    TASIMA_CEKIM: 0.8,
-    /**
-     * Tahliyede Sürü sabit hızla gelir (hedef sayıya anında dolmaz): normal
-     * kalabalık bu kadar saniyede doğar. Kesen ekip yetişir, yetişemeyen boğulur.
-     */
-    TAHLIYE_DOGUS: 20,
-    /** Tahliyede aynı anda en çok: normal hedef × çarpan + ek. */
-    TAHLIYE_TAVAN: [1.5, 20] as [number, number],
+    TASIMA_ZIRH: 0.4,
     SONUC_SURESI: 25,
 };
 
@@ -106,5 +145,18 @@ export const D = {
 export const seviyeCan = (L: number) => Math.pow(D.SEVIYE_CAN, Math.max(0, L - 1));
 export const seviyeHasar = (L: number) => Math.pow(D.SEVIYE_HASAR, Math.max(0, L - 1));
 export const seviyeKredi = (L: number) => 1 + 0.3 * Math.max(0, L - 1);
-export const suruHedefi = (L: number) =>
-    L <= D.SURU_HEDEF.length ? D.SURU_HEDEF[Math.max(1, L) - 1] : D.SURU_HEDEF[D.SURU_HEDEF.length - 1] + (L - D.SURU_HEDEF.length) * 70;
+
+/** Kalabalık eğrisi (§4): seviye L'de haritadaki grup sayısı ve grup büyüklüğü. */
+export function kalabalik(L: number): { grup: number; boy: [number, number] } {
+    const k = D.KALABALIK;
+    const s = Math.max(k[0][0], Math.min(k[k.length - 1][0], L));
+    let i = 0;
+    while (i < k.length - 2 && s > k[i + 1][0]) i++;
+    const [l0, g0, a0, b0] = k[i], [l1, g1, a1, b1] = k[i + 1];
+    const f = (s - l0) / (l1 - l0);
+    const ara = (a: number, b: number) => Math.round(a + (b - a) * f);
+    return { grup: ara(g0, g1), boy: [ara(a0, a1), ara(b0, b1)] };
+}
+
+/** Boss çubuğu için gereken puan. */
+export const bossPuani = (L: number) => D.BAR_PUAN + D.BAR_PUAN_SEVIYE * Math.max(0, L - 1);

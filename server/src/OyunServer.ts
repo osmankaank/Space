@@ -180,7 +180,8 @@ export class OyunServer {
         const w = s.dunya;
         const yeniSistem = [...this.aktif.values()].some(b => b.sistemNo !== s.sistemNo);
         const ortak = durumOrtak(s, yeniSistem || this.tickNo % LISTE_ARALIK === 0);
-        const suru = this.tickNo % SURU_ARALIK === 0;
+        // Radar ortak (§4): küçük düşman karesi bir kez kodlanır, herkese aynısı gider.
+        const suru = this.tickNo % SURU_ARALIK === 0 ? suruKodla(w) : null;
         for (const [id, b] of this.aktif) {
             if (b.ws.bufferedAmount > TAMPON_SINIRI) continue;
             const k = s.katilimcilar[id];
@@ -192,8 +193,7 @@ export class OyunServer {
             }
             this.gonder(b, durumKisisel(ortak, w, id));
             b.sistemNo = s.sistemNo;
-            const g = w.gemiler[id];
-            if (suru && g) this.gonder(b, suruKodla(w, g.x, g.z));
+            if (suru && w.gemiler[id]) this.gonder(b, suru);
         }
     }
 }

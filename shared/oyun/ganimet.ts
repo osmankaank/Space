@@ -27,12 +27,13 @@ export function renkZarla(zar: () => number, seviye: number, kayma = 0): Nadirli
     return Math.min(4, i + kay) as Nadirlik;
 }
 
-const SINIF_AGIRLIK: Record<Sinif, number> = { silah: 28, destek: 46, govde: 26 };
+// Sınıf payları şimdilik aynı (oyuncu yeni hâline bakıp karar verecek). Plaka ayrı zarla düşer.
+const SINIF_AGIRLIK: Record<Sinif, number> = { silah: 28, destek: 46, govde: 26, plaka: 0 };
 
-/** Tür zarı: seviyesi gelmemiş türler düşmez. Evrensel destekler yalnızca `evrensel` izinliyse. */
+/** Tür zarı: seviyesi gelmemiş türler düşmez; ağırlığı 0 olanlar (Otomatik Ateşleyici, Gövde Plakası) ayrı zarla düşer. Evrensel destekler yalnızca `evrensel` izinliyse. */
 export function turZarla(zar: () => number, seviye: number, evrensel = false): TurId {
     const adaylar = (Object.values(TURLER))
-        .filter(t => t.seviye <= seviye && (evrensel || !t.evrensel));
+        .filter(t => t.agirlik > 0 && t.seviye <= seviye && (evrensel || !t.evrensel));
     const sinifToplam = new Map<Sinif, number>();
     for (const t of adaylar) sinifToplam.set(t.sinif, (sinifToplam.get(t.sinif) ?? 0) + t.agirlik);
     // Her sınıf kendi payını alır, sınıf içinde türün ağırlığına göre.

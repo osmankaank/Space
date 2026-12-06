@@ -1,25 +1,59 @@
-# ÇÖKÜŞ — Yeni Tasarım (v4)
+# ÇÖKÜŞ — Yeni Tasarım (v5)
 
-> **Durum:** kullanıcıyla konuşularak netleşti (2026-12-06).
+> **Durum:** kullanıcıyla konuşularak netleşti (2026-12-06). v5, Dilim 1-5'in ilk oyun testinden
+> sonra yazıldı.
 > Bu belge yeni oyunu anlatır. `COKUS_GDD.md` eski oyunu anlatır; o oyun artık uyuyan
 > **Çöküş modu**.
 >
-> **v4'te değişenler:**
-> - Destekler üç türe ayrıldı: silah destekleri, silaha özel destekler, evrensel destekler. Uzun vadede ~100 destek.
-> - Yeni parça türü **Cihaz**: EMP, Anlık Kalkan gibi tuşla çalışan parçalar.
-> - **Eylem çubuğu:** Path of Exile'ın yetenek çubuğu ile DarkOrbit'in eylem çubuğu birleşti.
-> - **Arayüz baştan yapılıyor:** DarkOrbit gibi yüzen, simgeye küçülen, taşınıp sabitlenen
->   pencereler; yeni yazı tipi, renkler ve stil (Bölüm 12).
-> - Git yedeği alındı: `main` dalı, `cokus-faz3` etiketi. Yeni iş `yeni-tasarim` dalında.
+> **v5'te değişenler** (ilk testten sonra; ayrıntısı hemen aşağıdaki tabloda):
+> - Oyun **yavaş ve anlaşılır.** Düşman sayısı 1'den başlar; zorlukla birlikte yavaş yavaş artar.
+> - Düşmanları **ararsın.** DarkOrbit gibi pasif ve saldırgan düşmanlar var. Birine vurursan
+>   çevresindekiler de gelir. Radar sadece yakını gösterir.
+> - Bütün can, hız ve hasar değerleri baştan hesaplandı. Herkes daha yavaş, sen de.
+> - Gemi büyüdü. **Yuvalar** geldi (Kalkan ve Motor; silahların yuvası yok). **Kilitli kareler** Gövde Plakası ile açılır.
+> - **Bütün saldırılar beceri.** Her silah bir tuşta. Kendiliğinden ateş sadece çok nadir bir
+>   destekle olur. Path of Exile gibi tetikleyiciler ve kritik vuruş geldi.
+> - Gemi penceresi taslaktaki gibi yeniden yapılıyor; sürükle-bırak hataları düzeliyor.
+> - Ekranda nadirlik adı yok. Destek adları gerçek alet adları: Hızlandırıcı, Çoğaltıcı…
+> - Pencerelerin dört köşesi yuvarlak. Küçültmek için başlıktaki yuvarlak simgeye tıklanır.
+>
+> **v4'te değişenler:** destekler üç türe ayrıldı; Cihaz ve Eylem çubuğu geldi; arayüz yüzen
+> pencerelerle baştan yapıldı. Git yedeği alındı: `main` dalı, `cokus-faz3` etiketi. Yeni iş
+> `yeni-tasarim` dalında.
 >
 > **v3'te değişenler:** kartlar kalktı, yerine Path of Exile'ın taş mantığı ızgaraya geldi;
-> düşmanları "biçme" hissi merkeze alındı; performans planı eklendi.
+> performans planı eklendi.
+
+### İlk testten notlar ve cevapları (2026-12-06)
+
+Oyuncunun yorumu: "Oyun çok daha oyun gibi artık, eğlendim, devam etmek istedim. Ama değişecek tonla şey var."
+
+| # | Not | Cevap | Nerede |
+|---|---|---|---|
+| 1 | Düşman hep çok fazla. Öğreticideki kalabalık oyunun sonunda olmalı. | Kalabalık eğrisi baştan: öğreticide tek tek 4 düşman, Bölge 1'de 1-4'lü gruplar, Bölge 5'te 7-14'lük gruplar. | §1, §4, Dilim 7 |
+| 2 | Düşmanlar hep üstümüze koşmasın. Düşmanı aramalıyız; radarda yaklaşınca görünsün; birine saldırınca çevresindekiler de gelsin. | Pasif ve saldırgan huylar. Düşman sistemde yaşar, gemilerin etrafında doğmaz. Radar 1.400 br. 500 br içindekiler yardıma gelir. Uzaklaşırsan vazgeçip yerine döner. | §4, Dilim 7 |
+| 3 | En basit düşmanın canı az. Bütün can ve hız değerleri yeniden hesaplansın; büyüklerin canı iyi. | Bütün sayılar yeniden (§16). Gezgin ~3 lazer atışında ölür. Elit ve boss canı aynı kalır. | §16, Dilim 7 |
+| 4 | Envanter alanı çok küçük. Arayüz, söz verilen taslak gibi değil (simgeler iyi). | Gemi 1: 20 kare → 34 açık + 8 kilitli kare. Gemi penceresi taslaktaki gibi; simgeler kalır. | §3, §12, Dilim 8 |
+| 5 | Sürükleyince parça çıkmıyor, yer değişmiyor. Kareler sağa kayık: sağa kaydırıp bırakınca oturuyor, boş yer tıklanıyor. | Kök neden: ızgaranın altındaki uzun ipucu satırı kutuyu genişletiyor, kare hesabı bu geniş kutuya göre yapılıyor. Düzelir. Dışarı bırakınca ambara gider. Başka parçanın üstüne bırakınca yer değiştirir. | §12, Dilim 6 |
+| 6 | Parçalar anlaşılmıyor. Çerçeve ekle, kareleri birleştir. | Her parça tek çerçeve: kareleri birleşik, adı ve simgesi üstünde. Destek yuvarlak taş, bağlantı ortak kenarda ışık. Sağda "ne yapıyor" paneli. | §12, Dilim 8 |
+| 7 | Bir süre sonra Zırh, Kalkan ve hasar dışında her şeyi çıkarıyorum. Kalkan yuvasına Kalkan konunca güçlensin, silah konunca zayıflasın; tek kare değmesi yetsin. Kareler artsın, parçalar zayıflasın. | Kalkan ve Motor yuvaları: kendi yuvasına tek karesi değen parça +%50 (▲), başka yuvaya değen −%50 (▼); silah ya da Zırh bir yuvaya değerse zayıflar. Silahların yuvası yok (oyuncu kararı). Parça değerleri düşürüldü. Hız artık işe yarıyor. | §3, Dilim 8 |
+| 8 | Bütün saldırılar beceri olsun, otomatik olmasın, biraz daha seyrek olsun. Otomatik saldırı çok nadir olsun. PoE'deki gibi hasar alınca, kritik vurunca ateşleyen destekler. | Her silah bir tuşta (Boşluk, Q, W, E, R). Beklemeler uzar. Silah düşme oranı şimdilik aynı; oyuncu yeni hâline bakıp karar verecek. Otomatik Ateşleyici çok nadir. Hasar Tetikleyici ve Kritik Tetikleyici geldi. | §3, Dilim 9 |
+| 9 | Parçalarda ve desteklerde "nadir, iyi, destansı" yazmasın. | Nadirlik sadece renk ve köşedeki çentik. | §3, Dilim 6 |
+| 10 | Türkçe adlar gerçekçi olsun (hızlı → hızlandırıcı, çoklu → çoğaltıcı, geniş → genişletici). | Hızlandırıcı, Çoğaltıcı, Genişletici, Sektirici, Patlatıcı, Güçlendirici, Yavaşlatıcı, Ayarlayıcı, Bağlayıcı. | §3, Dilim 6 |
+| 11 | Nadir de olsa envanter genişlemeli, ama geminin en büyük hâli sabit olsun. | Gövde Plakası kilitli bir kareyi açar. Hangi karelerin açılacağı gemiye göre sabit. | §3, Dilim 8 |
+| 12 | Oyun başta çok hızlı. Herkes yavaşlasın, biz de. | Başlangıç gemisi 240 → 170 br/sn, düşmanlar ~%30 yavaş, Lazer saniyede bir. | §16, Dilim 7 |
+| 13 | Pencerelerin dört köşesi yuvarlak olsun; iki köşe kesik olmasın. | Kesik köşe her yerden kalkar. | §12, Dilim 6 |
+| 14 | Küçültme düğmesi olmasın. Sol üstteki simgenin etrafına yuvarlak çerçeve; tek tık küçültsün, basılı tutup sürükleyince taşısın. | Öyle. | §12, Dilim 6 |
+
+**Oyuncunun çizdiği eğri**
+- Şu an (Vampire Survivors gibi): düşman 100'den başlıyor ve hızla artıyor. Zorluk "kesin ölüm"den başlayıp düşüyor. **Yanlış.**
+- İstenen (yavaş, anlaşılır oyun): düşman 1'den başlayıp düz bir çizgiyle artıyor. Zorluk düşük başlıyor, yavaşça artıyor. **Doğru.**
 
 ## Tek cümle
 
-**Yıldız haritasında sistem sistem ilerle. Silahlarını destek taşlarıyla bağlayıp düşman
-sürülerini biç, ganimetini taşıma gemisiyle eve götür.** Güçlendikçe bir zamanlar tek tek
-uğraştığın düşmanları sürü sürü biçersin, sonra daha derine inersin.
+**Yıldız haritasında sistem sistem ilerle. Radarda düşman ara, kime saldıracağını sen seç;
+silahlarını destek taşlarıyla bağla, ganimetini taşıma gemisiyle eve götür.** Başta tek tek
+avladığın düşmanları, güçlendikçe ve derine indikçe kalabalık gruplar hâlinde yenersin.
 
 ## Sefer akışı
 
@@ -34,13 +68,15 @@ HANGAR → YILDIZ HARİTASI → SİSTEM → BOSS → BOSS SANDIĞI → OYLAMA �
 ## Değişmeyen çekirdek
 
 Uçuş + DarkOrbit savaşı:
-- Tıkla, uç.
-- Düşmana tıkla, seç.
-- **Boşluk** Lazer'i ateşler; basılı tutulabilir.
-- **Ctrl+tık** saldırıyı bırakır.
-- **Q** Roket'i atar.
-- Diğer silahlar kendiliğinden ateşler.
-- Teker zoom yapar.
+- Tıkla, uç. Basılı tutup sürükleyerek de uçarsın.
+- Düşmana tıkla, seç. Seçmek saldırmak değildir.
+- **Boşluk** ana silahla saldırır. Bir kez basınca saldırı hedef ölene kadar sürer.
+- **Tekrar Boşluk** (ya da Ctrl+tık) ateşi keser; hedef seçili kalır.
+- Hedef ölünce saldırı durur; başka düşmana kilitlenmez, ateş etmez. Sıradakini sen seçersin.
+  Eskiden en yakın düşmana kendiliğinden geçiyordu. Artık geçmez, yoksa pasif bir grubu istemeden kızdırırsın.
+- **Q, W, E, R** diğer silahları ateşler. Her basış bir atıştır; basılı tutarsan hazır oldukça tekrarlar.
+- Kendiliğinden ateşleyen silah yok (tetikleyiciler hariç, Bölüm 3).
+- Teker zoom yapar (50-350, değişmez).
 
 DarkOrbit görselleri ve efektleri kalıyor.
 
@@ -48,28 +84,30 @@ DarkOrbit görselleri ve efektleri kalıyor.
 
 ## 1. Eğlence nereden gelecek?
 
-**Ana zevk biçmek.** Başta tek tek uğraştığın düşmanları, güçlendikçe sürü sürü biçersin.
-Vampire Survivors'ı ve Path of Exile'ı tutan şey bu.
+**Yavaş ve anlaşılır bir oyun.** İlk testte düşman hep çok fazlaydı, oyun çok hızlıydı.
+Vampire Survivors eğrisi (başta yüzlerce düşman, kesin ölüm) bize göre değil.
 
-Bu his iki zaman ölçeğinde yaşanır:
-- **Sefer içinde (Vampire Survivors):** sistemler ilerledikçe düşman sayısı artar. İlk
-  sistemde küçük gruplar vardır, son sistemlerde yüzlerce düşman. Bulduğun yeni silah ve
-  desteklerle sürüyü biçmeye başlarsın.
-- **Zaman içinde (Path of Exile, DarkOrbit):** güç kalıcı olarak birikir. Geçen hafta
-  zorlandığın Bölge'yi bugün biçersin, sonra bir üst Bölge'de yeniden zorlanırsın.
+| | Başta | Oyun ilerledikçe |
+|---|---|---|
+| Aynı anda karşına çıkan düşman | 1-2 | yavaş ve düz artar; Bölge 5'te 7-14'lük gruplar |
+| Zorluk | düşük | yavaş ve düz artar |
 
-Diğer kaynaklar:
-1. **Yapı kurmak:** "Bu desteği şu silaha bağlarsam ne olur?" merakı (Path of Exile).
-2. **Risk:** eve dönene kadar ganimet senin değil. Her "devam" oyu bir kumar (Arc Raiders).
-3. **Ganimet anı:** renkli ışık parlar, turuncu düşünce ekip bağırır.
-4. **Beceri:** boss saldırıları önce yerde kırmızı alan olarak görünür. Çıkmazsan yersin.
-5. **Muhabbet:** oylama ve "eve dönelim mi" tartışması.
+**Ana zevkler**
+1. **Avlanmak (DarkOrbit):** radarda düşman ararsın. Kime, ne zaman saldıracağını sen seçersin.
+   Kalabalığa dalarsan çevredekiler de gelir.
+2. **Yapı kurmak (Path of Exile):** "Bu desteği şu silaha bağlarsam ne olur? Bu parça hangi yuvaya?"
+3. **Güç birikimi:** geçen hafta zorlandığın Bölge'yi bugün rahat geçersin. **Biçme hissi bir
+   ödüldür:** güçlendikçe ve derine indikçe gelir, baştan verilmez.
+4. **Risk:** eve dönene kadar ganimet senin değil. Her "devam" oyu bir kumar (Arc Raiders).
+5. **Ganimet anı:** renkli ışık parlar, turuncu düşünce ekip bağırır.
+6. **Beceri:** boss saldırıları önce yerde kırmızı alan olarak görünür. Çıkmazsan yersin.
+7. **Muhabbet:** oylama ve "eve dönelim mi" tartışması.
 
 **Güç birikiminin bilinen sorunları ve cevaplarımız**
 
 | Sorun | Cevap |
 |---|---|
-| Güçlendikçe içerik kolaylaşır ve sıkar | Hep bir sınır var: Bölge 1-5, sonra Tehlike basamakları (Path of Exile'ın harita kademeleri gibi). Altında biçersin, sınırda zorlanırsın. |
+| Güçlendikçe içerik kolaylaşır ve sıkar | Hep bir sınır var: Bölge 1-5, sonra Tehlike basamakları (Path of Exile'ın harita kademeleri gibi). Altında rahat geçersin, sınırda zorlanırsın. |
 | Yeni oyuncu yetişemez | PvE'de herkes gücüne uygun Bölge'yi seçer. Arkadaşınla aynı Bölge'ye girersin. |
 | PvP adaletsizleşir | PvP (Çöküş modu) uyanınca güç bandına göre eşleştiririz. |
 | Ekonomi şişer (uzun vadede) | Gerekirse sezonlar, Path of Exile'ın lig sıfırlaması gibi. Şimdi değil. |
@@ -80,39 +118,88 @@ Diğer kaynaklar:
 - Seferde bulduğun parçaları hemen takabilirsin. Ama **eve dönene kadar risk altındadırlar**.
 - Tek cümlelik kural: **Sağ dönersen bulduğun her şey senin. Batarsan sefere başladığın gemiyle dönersin.**
 
-## 3. Silahlar, destekler, bağlantılar (ızgara envanter)
+## 3. Gemi: ızgara, yuvalar, silahlar ve destekler
 
 Path of Exile'ın yetenek taşı + destek taşı mantığını uzay gemisine ve Tetris ızgarasına taşıdık.
 Ayrı soketler yok: **ızgaranın kendisi soket tahtası.**
 
-**Dört kural**
-1. **Silah** ateş eder. Lazer Boşluk ile, Roket Q ile ateşlenir; diğer silahlar kendiliğinden.
-2. **Cihaz** tuşla çalışır, sonra bir süre bekler. EMP ve Anlık Kalkan gibi; sonra gelir.
+**Beş kural**
+1. **Silah bir beceridir.** Eylem çubuğunda bir tuşa bağlıdır; sen basınca ateşler.
+2. **Cihaz** da tuşla çalışır, sonra bir süre bekler. EMP ve Anlık Kalkan gibi; sonra gelir.
 3. **Destek** tek karelik bir taştır ve **kenarıyla dokunduğu parçaları değiştirir.**
-   - Dokunmak bağlantı demektir; gemide ışıkla görünür.
+   - Dokunmak bağlantı demektir. İki parçanın ortak kenarında ışık yanar.
    - Işık sadece destek o parçaya gerçekten bir şey yapıyorsa yanar. Yazı okumadan anlaşılır.
    - İki silaha dokunan destek ikisini de değiştirir.
 4. **Gövde parçası** (Kalkan, Motor, Zırh) sayı ekler. Silah destekleri ona etki etmez, evrensel destekler eder.
+5. **Yuvalar.** Geminin bazı kareleri Kalkan ya da Motor yuvasıdır. Zemin rengi ve boş karedeki
+   silik simge gösterir. **Silahların yuvası yok** (oyuncu kararı); silahlar düz karelere konur.
+   - Parçanın **tek karesi bile kendi yuvasına değerse** parça **%50 güçlenir** (▲).
+   - Parça **başka bir yuvaya değerse %50 zayıflar** (▼). İkisi birden olabilir; o zaman ikisi de uygulanır.
+   - Düz kareler bir şey yapmaz. Desteklerin yuvası yoktur: her yere konur, yuvadan etkilenmez.
 
-Tuşla çalışan her parça **Eylem çubuğunda** görünür (Bölüm 12).
+| Parça | Kendi yuvası |
+|---|---|
+| Kalkan | Kalkan yuvası |
+| Motor | Motor yuvası |
+| Silahlar (sonra cihazlar da), Zırh | yok: düz karede tam değer, herhangi bir yuvada ▼ |
+| Destekler | yuvadan etkilenmez |
+
+Neden? İlk testte bir süre sonra Zırh, Kalkan ve hasar dışında her şey çıkarılıyordu. Yuvalar
+her gemiye bir karakter verir ve Motor gibi parçalara yer açar. Özgürlük kalır, ama doğru yere
+koymak ödüllenir. Hız da artık işe yarıyor: düşmanı yakalamak, kaçmak, kırmızı alandan çıkmak.
+
+Tuşla çalışan her parça **Eylem çubuğunda** görünür (aşağıda ve Bölüm 12).
 
 Yani parçaların yeri artık önemli. Path of Exile'daki "6 bağlantılı eşya" kovalamacası burada
-şu soruya dönüşüyor: **ana silahının etrafına kaç destek sığdırabiliyorsun?** Bunu geminin
-şekli ve büyüklüğü belirler.
+şu soruya dönüşüyor: **ana silahının etrafına kaç destek sığdırabiliyorsun, hem de Kalkan ve
+Motor yuvalarını boş bırakmadan?** Bunu geminin şekli, yuvaları ve açtığın kilitli kareler belirler.
 
-**Silahlar**
+**Gemiler ve kilitli kareler**
+- Her geminin bir şekli, yuvaları ve **kilitli kareleri** var. Kilitli kare kesik çizgiyle görünür.
+- **Gövde Plakası** (nadir düşer) kilitli bir kareyi o gemi için kalıcı olarak açar. Gemi
+  penceresinde plakayı kilitli kareye sürüklersin; kare açılır, plaka harcanır.
+- Hangi karelerin açılabileceği gemiye göre sabittir. Her gemi en çok kendi en büyük hâline kadar büyür; sonsuz büyüme yok.
 
-| Silah | Şekil | Nasıl ateşler | Ne zaman gelir |
-|---|---|---|---|
-| Lazer | L (4 kare) | Boşluk: seçili hedefe sürekli | ilk |
-| Roket | Çubuk (3) | Q: seçili hedefe, vurunca patlar | ilk |
-| Mayın | T (4) | kendiliğinden, arkana bırakır | ilk |
-| Yıldırım | S (4) | kendiliğinden, en yakın düşmana | sonra |
-| Şok Dalgası | Artı (5) | kendiliğinden, etrafında halka | sonra |
-| Dron | Kare (4) | etrafında döner, ateş eder | sonra |
+**Gemi 1** (burun yukarıda: silahlar önde, motorlar arkada). Başta 34 açık kare, 8 kilitli kare.
+En büyük hâli 42 kare. Kesin şekil Dilim 8'de oynanarak oturur.
+
+```
+. x · · · · x .      K Kalkan yuvası · M Motor yuvası
+. · · · · · · .      · düz kare · . gemi dışı
+x · · · · · · x      küçük harf: kilitli (k: kilitli Kalkan yuvası · x: kilitli düz kare)
+K K · · · · K K
+k K · · · · K k
+. x M M M M x .
+```
+
+**Eylem çubuğu ve tuşlar**
+- Izgaraya takılan her silah çubukta ilk boş tuşa oturur: **Boşluk, Q, W, E, R**. Kutuları
+  sürükleyerek yerlerini değiştirirsin; düzen kaydedilir.
+- **Boşluk** ana saldırıdır. Bir basış: seçili hedefe, hedef ölene kadar ateş (DarkOrbit). İkinci basış
+  ya da Ctrl+tık ateşi keser, hedef seçili kalır. Hedef ölünce başkasına geçmez.
+- **Q, W, E, R:** her basış bir atış. Basılı tutarsan hazır oldukça tekrarlar.
+- Hedef isteyen bir silah, hedef seçili değilse **sana saldıran** en yakın düşmanı vurur. Pasif
+  bir düşmana kendiliğinden ateş edilmez.
+- 5'ten fazla silah takılırsa fazlası tuşsuz kalır ve soluk görünür. Sadece tetikleyiciyle ateşler.
+- Cihazlar sonra **1-4** tuşlarına gelir.
+- R tuşu Gemi penceresinde parça sürüklerken döndürür. Başka zaman R kutusundaki silahı ateşler.
+
+**Silahlar** (hepsi tuşla; sayılar Bölüm 16)
+
+| Silah | Şekil | Tuşa basınca | Bekleme | Ne zaman gelir |
+|---|---|---|---|---|
+| Lazer | L (4 kare) | seçili hedefe ışın | 1 sn | ilk |
+| Roket | Çubuk (3) | seçili hedefe roket, vurunca patlar | 5 sn | ilk |
+| Mayın | T (4) | arkana mayın bırakır | 6 sn | ilk |
+| Yıldırım | S (4) | hedefe şimşek, düşmandan düşmana sıçrar | 4 sn | sonra |
+| Şok Dalgası | Artı (5) | etrafında halka, düşmanları iter | 7 sn | sonra |
+| Dron | Kare (4) | 10 sn boyunca etrafında dönen dronlar ateş eder | 20 sn | sonra |
+
+**Kritik vuruş:** her silahın %5 kritik şansı var. Kritik vuruş 2 kat hasar verir; sayısı sarı ve
+büyük çıkar. Nişangâh desteği bu şansı artırır.
 
 **Cihazlar** (sonra gelir): DarkOrbit'in eylem çubuğundaki ekstralar gibi. Izgarada şekilli
-parçadır (şekiller sonra). **1-9** tuşlarıyla çalışır, sonra bir süre bekler.
+parçadır (şekiller sonra). **1-4** tuşlarıyla çalışır, sonra bir süre bekler.
 
 | Cihaz | Tuşa basınca |
 |---|---|
@@ -121,113 +208,179 @@ parçadır (şekiller sonra). **1-9** tuşlarıyla çalışır, sonra bir süre 
 | Akıllı Bomba | çevrendeki her düşman canının %20'sini kaybeder |
 | Hız Patlaması | 4 saniye çok hızlı uçarsın |
 
-**Destekler: üç tür.** Türü şeklinden belli olur. Ekranda tür adı yazmaz; şekil ve tek satır
-yeter ("Sadece Lazer", "Dokunduğu her parça").
+**Destekler: dört tür.** Türü şeklinden belli olur. Ekranda tür adı yazmaz; şekil ve tek satır yeter.
 
 **1. Silah destekleri** (yuvarlak): dokunduğu her silahı değiştirir. Anlamı varsa cihaza da
-etki eder; örneğin Hızlı cihazın beklemesini kısaltır.
+etki eder; örneğin Hızlandırıcı cihazın beklemesini kısaltır.
 
-| Destek | Bağlandığı silaha ne yapar | Gri → Turuncu |
+| Destek | Eski adı | Bağlandığı silaha ne yapar | Gri → Turuncu |
+|---|---|---|---|
+| Çoğaltıcı | Çoklu | daha çok ışın, roket, mayın; fazlası hedefin yanındaki **başka** düşmanlara gider (yanında kimse yoksa boşa gider) | +1 → +4 |
+| Sektirici | Zincir | vuruş başka düşmanlara seker | 1 → 4 sekme |
+| Patlatıcı | Patlama | vuruş patlar, çevreye yarım hasar verir | 50 → 200 br alan |
+| Hızlandırıcı | Hızlı | bekleme kısalır | +%15 → +%60 |
+| Güçlendirici | Güçlü | daha çok hasar | +%20 → +%80 |
+| Genişletici | Geniş | alan büyür | +%20 → +%80 |
+| Delici | Delici | ışın düşmanı delip arkasındakine geçer | 1 → 4 düşman |
+| Can Emici | Can Emici | hasarın bir kısmı can olur | %1 → %4 |
+| Yavaşlatıcı | Yavaşlatan | vurulan düşman yavaşlar | %15 → %60 |
+| Nişangâh | yeni | kritik şansı artar | +%5 → +%20 |
+
+**2. Tetikleyiciler** (yuvarlak, çift çember): Path of Exile'ın "hasar alınca at", "kritikte at"
+destekleri. Bağlı silahı senin yerine ateşler. Silahın beklemesi yine işler: silah hazır değilse
+tetik boşa gider. Tetikle çıkan atış daha zayıftır: Gri %50 → Turuncu %100 hasar.
+
+| Tetikleyici | Bağlı silahı ne zaman ateşler | Ne zaman düşer |
 |---|---|---|
-| Çoklu | daha çok ışın / roket / mayın | +1 → +4 |
-| Zincir | vuruş başka düşmanlara seker | 1 → 4 sekme |
-| Patlama | vuruş patlar, çevreye hasar verir | küçük → büyük alan |
-| Hızlı | daha sık ateş | +%20 → +%80 |
-| Güçlü | daha çok hasar | +%25 → +%100 |
-| Geniş | alan büyür | +%25 → +%100 |
-| Delici | vuruş düşmanları delip geçer | 1 → 4 düşman |
-| Can Emici | hasarın bir kısmı can olur | %1 → %4 |
-| Yavaşlatan | vurulan düşman yavaşlar | %15 → %60 |
+| Hasar Tetikleyici | toplam Can + Kalkan'ının %10'u kadar hasar aldıkça, sana vurana | seviye 3'ten |
+| Kritik Tetikleyici | herhangi bir silahın kritik vurunca, o düşmana | seviye 3'ten |
+| Otomatik Ateşleyici | hazır oldukça kendiliğinden: seçili hedefe ya da sana saldıran en yakın düşmana | **çok nadir:** seviye 4'ten, sadece Elit (~%0,5) ve boss sandığı (~%3) |
 
-**2. Silaha özel destekler** (yuvarlak, içinde silahın işareti): sadece kendi silahına bağlanır
-ve onun davranışını değiştirir. DarkOrbit'teki cephane çeşitleri buraya geliyor.
+Sonra eklenebilir: Kalkan Tetikleyici (kalkan bitince), düşman öldürünce ateşleyen bir tetikleyici.
+
+**3. Silaha özel destekler** (yuvarlak, içinde silahın işareti; sonra gelir): sadece kendi
+silahına bağlanır ve onun davranışını değiştirir. DarkOrbit'teki cephane çeşitleri buraya geliyor.
 
 | Destek | Sadece | Ne yapar | DarkOrbit'teki karşılığı |
 |---|---|---|---|
 | Kalkan Emici | Lazer | vurduğun kalkanın bir kısmı senin kalkanına geçer | SAB cephanesi |
 | Seri Atış | Lazer | birkaç saniyede bir üç kat hasarlı atış | RSB cephanesi |
-| Roket Yağmuru | Roket | Q tek roket yerine bir alana roket yağdırır | roket atar |
+| Roket Yağmuru | Roket | tek roket yerine bir alana roket yağdırır | roket atar |
 | Yüzde Hasar | Mayın | düşmanın canının bir yüzdesi kadar vurur; boss'a karşı iyi | DDM mayını |
 | Formasyonlar | Dron | dronlar şekil alır: kalkan, ok, çember… | dron formasyonları |
 
-**3. Evrensel destekler** (altıgen): dokunduğu **her** parçayı etkiler: silahı, cihazı, gövdeyi,
+**4. Evrensel destekler** (altıgen): dokunduğu **her** parçayı etkiler: silahı, cihazı, gövdeyi,
 diğer desteği. Nadir düşer (Elit, boss sandığı).
 
-| Destek | Ne yapar |
-|---|---|
-| Yükseltici | dokunduğu her parça bir renk yukarı sayılır (Gri → Yeşil …; Turuncu'nun üstü yok) |
-| Kalite | dokunduğu her parçanın değeri +%10 (Gri) → +%40 (Turuncu) |
-| Köprü | iki yanındaki parçalar birbirine dokunuyor sayılır; uzaktaki desteği silaha ulaştırır |
+| Destek | Eski adı | Ne yapar |
+|---|---|---|
+| Yükseltici | Yükseltici | dokunduğu her parça bir renk yukarı sayılır (Turuncu'nun üstü yok) |
+| Ayarlayıcı | Kalite | dokunduğu her parçanın değeri +%10 (Gri) → +%40 (Turuncu) |
+| Bağlayıcı | Köprü | iki yanındaki parçalar birbirine dokunuyor sayılır; uzaktaki desteği silaha ulaştırır |
 
 - Evrensel destekler birbirine etki etmez. Böylece zincirleme, sonsuz güçlenme olmaz.
+- Koddaki kimlikler (`coklu`, `zincir`…) değişmez, sadece ekrandaki adlar değişir. Kayıtlar bozulmaz.
 
 **Çok destek, sade oyun.** Hedef zamanla ~100 destek (Path of Exile gibi). Kafa karıştırmaması için:
-- Destekler Bölge Bölge açılır: Bölge 1'de 4-6 tane, sonra her Bölge'de 5-10 yeni. Yeni oyuncu hepsini birden görmez.
+- Destekler Bölge Bölge açılır. Bölge 1'de: Çoğaltıcı, Sektirici, Patlatıcı, Hızlandırıcı;
+  seviye 2'den Güçlendirici ve Genişletici; seviye 3'ten Nişangâh, Hasar Tetikleyici ve Kritik Tetikleyici.
+  Sonra her Bölge'de 5-10 yeni destek. Yeni oyuncu hepsini birden görmez.
 - Her desteğin etkisi ekranda görünür: ışın çoğalır, mermi seker, alan büyür. Görünmeyen küçük yüzdeler az olur.
 - Her destek bir veri tablosunda tek satırdır: ad, tür, ne yaptığı, renklere göre değeri.
   Yeni desteklerin çoğu kod değil, satır ekler.
 
-Tek sistem diliminde (Dilim 3) 4 destek olacak: Çoklu, Zincir, Patlama, Hızlı.
-
-**Gövde parçaları**
+**Gövde parçaları** (Gri; Kalkan ve Motor kendi yuvasında ×1,5)
 
 | Parça | Şekil | Ne ekler | Gri değeri |
 |---|---|---|---|
-| Kalkan | Uzun çubuk (4) | Kalkan | +500 |
-| Motor | Çubuk (2) | Hız | +20 |
-| Zırh | Tek kare (köşeli) | Can | +200 |
+| Kalkan | Uzun çubuk (4) | Kalkan | +400 |
+| Motor | Çubuk (2) | Hız | +10 |
+| Zırh | Tek kare | Can | +180 |
+| Gövde Plakası | ızgaraya takılmaz | kilitli bir kareyi açar | — |
 
 **Örnek yapılar**
 
 | Bağlantı | Sonuç |
 |---|---|
-| Lazer + Çoklu + Zincir | seçtiğin hedefe ve yanındaki iki düşmana ışın; her vuruş sekerek yayılır |
-| Mayın + Çoklu + Patlama + Geniş | arkanda mayın halısı; peşinden gelen sürü buharlaşır |
-| Roket + Çoklu + Hızlı | Q ile üç roket, daha kısa bekleme |
-| Lazer ile Roket'in arasında tek Hızlı | tek taş iki silahı birden hızlandırır |
+| Lazer + Çoğaltıcı + Sektirici | seçtiğin hedefe ve yanındaki düşmana ışın; her vuruş sekerek yayılır |
+| Mayın + Çoğaltıcı + Patlatıcı + Genişletici | arkanda mayın halısı; peşinden gelen grup buharlaşır |
+| Lazer ile Roket'in arasında tek Hızlandırıcı | tek taş iki silahı birden hızlandırır |
+| Roket + Hasar Tetikleyici | vuruldukça Roket kendiliğinden karşılık verir |
+| Lazer'in yanında Nişangâh, Roket'in yanında Kritik Tetikleyici | Lazer kritik vurdukça Roket kendiliğinden fırlar |
 | Kalkan ile Lazer'in arasında Yükseltici | ikisi de bir renk yukarı |
-| Çoklu, Köprü, Lazer yan yana | Çoklu Lazer'e uzaktan bağlanır; Lazer'in yanında yer açılır |
+| Çoğaltıcı, Bağlayıcı, Lazer yan yana | Çoğaltıcı Lazer'e uzaktan bağlanır; Lazer'in yanında yer açılır |
 
 **Nadirlik:** bütün parçalar renk alır.
 
-| Renk | Ad | Silah hasarı / destek etkisi / gövde değeri |
-|---|---|---|
-| Gri | Sıradan | ×1 |
-| Yeşil | İyi | ×1.5 |
-| Mavi | Nadir | ×2 |
-| Mor | Destansı | ×3 |
-| Turuncu | Efsanevi | ×4 |
+| Renk | Silah hasarı, destek etkisi, gövde değeri |
+|---|---|
+| Gri | ×1 |
+| Yeşil | ×1,5 |
+| Mavi | ×2 |
+| Mor | ×3 |
+| Turuncu | ×4 |
 
+- **Ekranda nadirlik adı yazmaz.** "Sıradan, İyi, Nadir, Destansı, Efsanevi" yok. Rengi ve
+  köşedeki çentik sayısı (renk körleri için: Gri 0 … Turuncu 4) yeter.
+- Parçanın adı sadece adıdır, rengiyle yazılır: "Lazer", "Çoğaltıcı".
 - Şekil renkle değişmez.
-- Parçanın adı renk + addan oluşur: "Nadir Lazer", "Destansı Zincir". Başka isim yok.
+
+**Ne sıklıkla düşer**
+- Sınıf payları şimdilik aynı: silah ~%28, destek ~%46, gövde ~%26. Oyuncu yeni hâline bakıp karar verecek.
+- Gövde Plakası: Elit'ten ~%3, enkazdan ~%6. Boss sandığında ara sıra seçeneklerden biri olur.
+- Otomatik Ateşleyici çok nadir (yukarıda).
 
 **Path of Exile'dan aldıklarımız ve almadıklarımız**
-- **Aldık:** yetenek + destek, bağlantı, "bunu buna bağlarsam ne olur" merakı, büyük bağlantı kovalamacası, zamanla çok sayıda destek.
-- **Almadık:** soket renkleri, mana, etiket yazıları (bağlanıp bağlanmadığını ışık gösterir), taş seviyesi. Taş seviyesinin yerine renk ve birleştirme var.
+- **Aldık:** yetenek + destek, bağlantı, tetikleyiciler, kritik vuruş, "bunu buna bağlarsam ne olur"
+  merakı, büyük bağlantı kovalamacası, zamanla çok sayıda destek.
+- **Almadık:** soket renkleri, mana, etiket yazıları (bağlanıp bağlanmadığını ışık gösterir), taş
+  seviyesi. Taş seviyesinin yerine renk ve birleştirme var.
 
-**Başlangıç gemisi:** Gemi 1, 20 kare.
-- Gri Lazer, Gri Roket, Gri Kalkan, 2 Gri Motor, 2 Gri Zırh.
-- 3 kare boş: ilk desteklerin yeri.
+**Başlangıç gemisi:** Gemi 1. Gri Lazer (Boşluk), Gri Roket (Q), Gri Kalkan, 2 Gri Motor, 2 Gri Zırh.
+Kalkan ve Motorlar kendi yuvasında; silahlar ve Zırhlar düz karelerde. Lazer ile Roket'in yanındaki
+boş kareler ilk desteklerin yeri.
 
 **Hangarda** (seferler arasında):
-- parça tak, çıkar, döndür (R)
+- parça tak, çıkar, taşı, yer değiştir, döndür (R)
 - parça sat (Kredi)
 - **birleştir:** aynı ad ve renkten 3 parça + Kredi → bir renk üstü
+- Gövde Plakası ile kilitli kare aç
 - gemi al
 
-## 4. Bir sistemde ne olur
+## 4. Bir sistemde ne olur: av
 
 - Sistem prosedürel: yıldız, gezegenler, yörüngeler. **Çökmez.**
-- **Düşmanlar:**
-  - **Sürü:** zayıf, hızlı, kalabalık; biçilmek için var. Kredi parçacığı düşürür, üstünden geçince çekilir.
-  - **Elit:** büyük, parlak, çok canlı. Parça düşürür.
-  - Her Bölge yeni bir özel düşman ekler (Bölüm 8).
-- **Yoğunluk artar:** seferin ilk sistemlerinde küçük gruplar vardır, son sistemlerinde yüzlerce Sürü ve Elit'ler.
-- **Enkazlar** (eski yataklar): yaklaşırsın, savunucular çıkar; hepsini kesince büyük bir kutu açılır.
-- **Boss çubuğu:** ekranın üstündeki tek çubuk, **"Boss geliyor %60"**. Düşman kesmek ve enkaz açmak onu doldurur.
+- **Düşmanlar sistemde yaşar.** Sistem açılınca gruplar haritaya dağılır ve kendi yerlerinin
+  çevresinde yavaşça dolaşır. Gemilerin etrafında doğmazlar.
+- **Radar:** düşmanlar sadece radar menzilinde (1.400 br) görünür, hem ekranda hem mini haritada.
+  Ekibin radarı ortaktır. Enkazlar, istasyon, boss ve taşıma gemisi hep görünür. Düşman bulmak için uçarsın.
+- **Huylar** (DarkOrbit gibi):
+
+| Huy | Ne zaman saldırır | Görünüş |
+|---|---|---|
+| Pasif | sadece vurulunca | adı beyaz · mini haritada sarı nokta |
+| Saldırgan | 350 br'ye yaklaşınca (ekranda görünürken) | adı kırmızı · mini haritada kırmızı nokta |
+
+- **Çevredekiler:** bir düşmana vurursan 500 br içindeki bütün düşmanlar da sana saldırır.
+  Saldırmadan önce grubun büyüklüğüne bak.
+- **Vazgeçmek:** düşmanlar senden yavaştır (hızının ~2/3'ü). Uzaklaşırsan bir süre kovalar, sonra
+  yerine döner ve canı dolar. Boss hariç her kavgadan kaçılabilir.
+- **Yeniden doğma:** bir grup tamamen ölünce 25-40 sn sonra haritanın başka bir yerinde, hiçbir
+  geminin radarında olmayan bir noktada yeni bir grup belirir. Harita boşalmaz, kalabalıklaşmaz da.
+- Düşmanlar DarkOrbit gibi **ateş eder:** dolanır, menzilden vurur. Koşup çarpan düşman (Bombacı) Bölge 4'te gelir.
+
+**Düşmanlar (Bölge 1)**
+
+| Düşman | Huy | Ne zaman | Not |
+|---|---|---|---|
+| Gezgin | pasif | ilk | küçük; 1-3'lü gruplar |
+| Avcı | saldırgan | seviye 2'den | küçük ama sert; gruplara karışır |
+| Elit | pasif; yanında 2 Gezgin | seviye 2'den (sistemde 1; seviye 4'ten 2) | büyük, çok canlı, parça düşürür |
+| Boss | saldırgan | çubuk dolunca | kırmızı alanlar, yanına grup çağırır |
+
+Her Bölge yeni bir özel düşman ekler (Bölüm 8).
+
+**Kalabalık eğrisi** (aynı anda haritada, tek oyuncu)
+
+| Seviye | Grup sayısı | Grup büyüklüğü | Toplam (yaklaşık) |
+|---|---|---|---|
+| 1 | 6 | 1-2 | 9 |
+| 5 (Bölge 1 sonu) | 8 | 2-4 | 24 |
+| 10 (Bölge 2 sonu) | 11 | 3-6 | 50 |
+| 15 | 13 | 4-8 | 80 |
+| 20 | 16 | 5-10 | 120 |
+| 25 (Bölge 5 sonu) | 18 | 7-14 | 180 |
+
+Eski hâli: seviye 1'de 30-60, seviye 5'te 250-500 Sürü, hepsi gemilerin etrafında doğuyordu.
+
+- **Enkazlar** (eski yataklar): yaklaşınca savunucular uyanır ve saldırır. Seviye 1'de 2 savunucu,
+  her seviyede +1 (en çok 8); seviye 3'ten bir de Elit. Hepsini kesince büyük kutu açılır.
+- **Boss çubuğu:** ekranın üstündeki tek çubuk, **"Boss geliyor %60"**. Puanla dolar: Gezgin 1,
+  Avcı 2, Elit 5, enkaz 4 puan. Gereken: 10 + 2 × (seviye − 1). Zaman da yavaşça doldurur
+  (tek başına 6 dakikada); oyalanırsan boss yine gelir.
 - **Boss:** çubuk dolunca 10 saniye uyarı verilir, sonra boss gelir.
-  - Saldırıları önce yerde kırmızı alan olarak görünür (1-1.5 sn), sonra vurur.
-  - Yanına düşman çağırır.
+  - Saldırıları önce yerde kırmızı alan olarak görünür (1,5 sn), sonra vurur.
+  - Yanına küçük bir grup çağırır (seviye 1'de 2 Gezgin).
 - **Boss sandığı:** boss ölünce açılır, **3 parçadan birini seçersin.** Sonra 20 saniye kalan
   ganimeti toplarsın ve yıldız haritası açılır.
 - Bir sistem 4-6 dakika sürer.
@@ -236,7 +389,7 @@ Tek sistem diliminde (Dilim 3) 4 destek olacak: Çoklu, Zincir, Patlama, Hızlı
 
 - Sefer başında bütün harita görünür (Slay the Spire gibi). 3-6 sütun var, her düğüm bir sistem; sonda **Final** var.
 - Her sistemin üstünde **seviyesi** yazar ve gücüne göre renklenir:
-  - **yeşil:** kolay, biçersin
+  - **yeşil:** kolay
   - **sarı:** denk
   - **kırmızı:** zor
 - İlerledikçe seviye artar, ganimet iyileşir.
@@ -244,16 +397,16 @@ Tek sistem diliminde (Dilim 3) 4 destek olacak: Çoklu, Zincir, Patlama, Hızlı
 | Düğüm | Ne |
 |---|---|
 | Savaş | normal sistem |
-| Elit | daha çok Elit düşman; ganimet bir renk yukarı kayar |
+| Elit | 3-4 Elit; ganimet bir renk yukarı kayar |
 | İstasyon | savaş yok; tüccar 3 parça satar, birleştirme yapılır |
 | Final | büyük boss; ardından taşıma gemisi kendiliğinden gelir |
 
 Bazı sistemlerin bir **özelliği** olur (eski değiştiriciler). Düğümün üstünde simge ve tek satır görünür:
-- Nebula: radar kısa.
+- Nebula: radar kısa (900 br).
 - Ölü Yıldız: karanlık.
 - Enkaz Tarlası: kayalar.
 - İyon Fırtınası: kalkanlar düşer.
-- Sıcak Çekirdek: ganimet +%40, düşman çok.
+- Sıcak Çekirdek: ganimet +%40, grup sayısı +%50.
 
 **Oylama** her boss'tan sonra yapılır:
 - Seçenekler: bağlı sıradaki sistemler ve **Eve dön**.
@@ -265,7 +418,8 @@ Bazı sistemlerin bir **özelliği** olur (eski değiştiriciler). Düğümün �
 
 Eski Kovan'ın tek görevi var: **ganimeti eve taşımak.** Post, pip ya da dümen yok.
 - "Eve dön" kazanınca, ya da Final boss'undan sonra, taşıma gemisi sisteme sıçrar.
-- Sıçrama motoru **60 saniyede** dolar. Bu sürede düşman dalgaları gemiye saldırır, siz korursunuz.
+- Sıçrama motoru **60 saniyede** dolar. Bu sürede her 12 saniyede bir, iki yönden saldırgan bir
+  dalga gelir: seviye 1'de 2-3, seviye 5'te 4-6 düşman. Siz korursunuz.
 - Gemi sıçrarsa sefer **kazanılır**. Gemi patlarsa sefer **kaybedilir**.
 - Taşıma gemisinin büyük can çubuğu ekranın üstünde görünür.
 
@@ -282,58 +436,60 @@ Eski Kovan'ın tek görevi var: **ganimeti eve taşımak.** Post, pip ya da düm
 - Sefere çıkmadan **Bölge** seçilir, açtıkların arasından. Bölge, haritanın seviye aralığıdır.
 - Bir Bölge'nin Final'ini yenip eve dönünce sıradaki açılır.
 
-| Bölge | Sistem seviyesi | Yeni özel düşman | Çoğunlukla düşen | Alınabilen gemi |
-|---|---|---|---|---|
-| 1 | 1-5 | Avcı (Sürü her yerde) | Gri | Gemi 1 (20 kare, başlangıç) |
-| 2 | 6-10 | Kalkanlı | Yeşil | Gemi 2 (30 kare) |
-| 3 | 11-15 | Topçu (uzaktan vurur) | Mavi | Gemi 3 (40 kare) |
-| 4 | 16-20 | Bombacı (koşup patlar) | Mor | Gemi 4 (50 kare) |
-| 5 | 21-25 | Elit pilot (oyuncu gibi savaşır) | Turuncu | Gemi 5 (60 kare) |
+| Bölge | Sistem seviyesi | Grup büyüklüğü | Yeni düşman | Çoğunlukla düşen | Alınabilen gemi |
+|---|---|---|---|---|---|
+| 1 | 1-5 | 1-4 | Gezgin, Avcı | Gri | Gemi 1 (34 + 8 kare, başlangıç) |
+| 2 | 6-10 | 3-6 | Kalkanlı | Yeşil | Gemi 2 |
+| 3 | 11-15 | 4-8 | Topçu (uzaktan vurur) | Mavi | Gemi 3 |
+| 4 | 16-20 | 5-10 | Bombacı (koşup patlar) | Mor | Gemi 4 |
+| 5 | 21-25 | 7-14 | Elit pilot (oyuncu gibi savaşır) | Turuncu | Gemi 5 |
 
 - Her özel düşman bir yapı sorusu sorar:
-  - Kalkanlı → Güçlü desteği.
+  - Kalkanlı → Güçlendirici.
   - Topçu → Motor ve Roket.
-  - Bombacı → Mayın ve Yavaşlatan.
+  - Bombacı → Mayın ve Yavaşlatıcı.
   - Elit pilot → dengeli bir gemi.
-- Gemilerin şekli farklı:
-  - Büyük ve düzgün gövdeye daha çok bağlantı sığar.
-  - Uzun ince gövdeye çok Motor sığar.
+- Gemilerin şekli ve yuvaları farklı: geniş düz alanlı bir avcı (çok silah ve destek), büyük Kalkan
+  yuvalı bir kale, çok Motor yuvalı uzun ince bir gemi. Gemi 2-5'in kare sayıları Dilim 10'da kesinleşir.
 - Bölge 5'ten sonra **Tehlike** basamakları gelir. Her basamak düşmanı güçlendirir ve ganimeti artırır.
 
 **İlk sefer öğreticidir.** Bölge 1'in ilk seferi kısa ve düz, 3 sistem:
 
 | Sistem | Öğretir |
 |---|---|
-| 1 | Tıkla-uç, seç, Boşluk ile ateş, Q ile roket, ganimeti topla. Küçük bir boss. |
-| 2 | İlk destek düşer (Çoklu). Lazer'e dokundurunca iki ışın olur. Enkaz açmak, boss sandığı. |
-| 3 | Final boss ve taşıma gemisini korumak |
+| 1 | Tıkla-uç, radarda düşman bul, seç, Boşluk ile saldır, Q ile roket, ganimeti topla. Girişin çevresinde 4 tek Gezgin (pasif). 4 puanla küçük bir boss gelir. |
+| 2 | 1-2'li gruplar ve ilk Avcı: "Birine vurursan çevresindekiler de gelir." İlk destek düşer (Çoğaltıcı): Lazer'e dokundurunca yanındaki düşmana da ışın gider. Enkaz, boss sandığı. |
+| 3 | Final boss ve taşıma gemisini korumak (2'şer düşmanlık dalgalar). |
 
 ## 9. Co-op
 
 - 1-4 kişi oynar, herkesin kendi gemisi var.
 - Ganimet herkese ayrı düşer. Boss sandığından herkes kendisi seçer.
-- Yedek gemi ve oylama ortaktır.
-- Düşman canı oyuncu sayısıyla artar. Tek başına da tam oynanır.
+- Yedek gemi, oylama ve radar ortaktır.
+- Her ek oyuncu: düşman canı +%40, haritada +1 grup. Tek başına da tam oynanır.
 
 ## 10. Performans: web'de yüzlerce düşman
+
+v5'te düşman sayısı çok düştü (seviye 1'de ~9). Bu bölümdeki altyapı yine kalır: Bölge 4-5'te ve
+Tehlike basamaklarında sayı yine yüzlere çıkar. GOD penceresindeki "Sürü yağdır" denemesi de sürer.
 
 Kısa cevap: **mümkün, ama kendiliğinden olmaz.** Vampire Survivors'ın ilk sürümü de web
 teknolojisiyle (Phaser) yazılmıştı. Bizim için iş üç yerde:
 
-| Yer | Bugün | Sürüyle sorun | Çözüm |
+| Yer | Bugün | Kalabalıkla sorun | Çözüm |
 |---|---|---|---|
 | Çizim (istemci) | her gemi ayrı nesne | yüzlerce çizim çağrısı | aynı türden düşmanlar tek `InstancedMesh` ile çizilir; uzaktakiler sade model; mermi ve patlamalar havuzdan gelir; hasar sayıları tek dokudan |
-| Simülasyon (sunucu) | az sayıda düşman | herkes herkese bakarsa iş karesiyle büyür | uzaysal ızgara: yakınlık, çarpışma ve zincir hedefi komşu hücrelerden bulunur; sürü hareketi basit (hedefe git, birbirinden uzak dur) |
-| Ağ | her 50 ms'de bütün dünya JSON olarak gider | 500 düşmanla saniyede megabaytlar | ikili paket, 16 bit konum, sadece değişenler, sadece ekranın çevresi; Sürü 10 Hz gider, istemci yumuşatır |
+| Simülasyon (sunucu) | az sayıda düşman | herkes herkese bakarsa iş karesiyle büyür | uzaysal ızgara: yakınlık, çarpışma ve zincir hedefi komşu hücrelerden bulunur; hareket basit |
+| Ağ | her 50 ms'de bütün dünya JSON olarak gider | 500 düşmanla saniyede megabaytlar | ikili paket, 16 bit konum, sadece değişenler, **sadece radardakiler**; küçük düşmanlar 10 Hz gider, istemci yumuşatır |
 
 - **Sınırlar:** aynı anda en fazla belirli sayıda düşman ve efekt olur. Yerdeki Kredi parçacıkları birleşir.
-- **Yedek plan:** ağ yetmezse Sürü'nün hareketi istemcilerde tohumdan hesaplanır, sunucu sadece ölümleri onaylar.
-- **Hedef** (ilk dilimde ölçülür): orta bir dizüstünde 500 düşman ve 1.000 mermi/efektle 60 FPS. Oyuncu başına 100 KB/sn'nin altında ağ.
+- **Yedek plan:** ağ yetmezse küçük düşmanların hareketi istemcilerde tohumdan hesaplanır, sunucu sadece ölümleri onaylar.
+- **Hedef** (Dilim 1'de ölçüldü): orta bir dizüstünde 500 düşman ve 1.000 mermi/efektle 60 FPS. Oyuncu başına 100 KB/sn'nin altında ağ.
 
 ## 11. Ekranlar ve sözlük
 
 **Ekranlar** (hepsi aynı pencerelerle kurulur, Bölüm 12)
-- **Hangar:** Gemi penceresi büyük açık: ızgara, envanter, gemiler. Bölge seçimi, "Sefere çık".
+- **Hangar:** Gemi penceresi büyük açık: ızgara, ambar, gemiler. Bölge seçimi, "Sefere çık".
 - **Yıldız haritası:** harita ve oylama. Gemi penceresi her an açılır.
 - **Sistem:** başlangıçta sadece Durum, Eylem çubuğu, Görev, Hedef, Mini harita ve Ganimet açık.
   Gerisi rıhtımda, bir tık uzakta.
@@ -341,10 +497,13 @@ teknolojisiyle (Phaser) yazılmıştı. Bizim için iş üç yerde:
 
 **Sözlük:** ekrana çıkabilecek oyun kelimeleri bunlar.
 
-Gemi · Silah · Cihaz · Destek · Bağlantı · Kalkan · Motor · Zırh · Can · Hasar · Hız · Kredi · Hangar ·
-Sefer · Bölge · Sistem · Enkaz · Sürü · Elit · Boss · Sandık · Ambar · Yedek gemi · Taşıma gemisi
+Gemi · Silah · Cihaz · Destek · Tetikleyici · Bağlantı · Yuva · Kalkan · Motor · Zırh · Gövde Plakası ·
+Can · Hasar · Kritik · Hız · Radar · Kredi · Hangar · Sefer · Bölge · Sistem · Enkaz · Gezgin · Avcı ·
+Elit · Boss · Sandık · Ambar · Yedek gemi · Taşıma gemisi
 
-- Parça adları (Lazer, Roket, Çoklu, Zincir…) ne yaptıklarını söyler.
+- Parça adları (Lazer, Roket, Çoğaltıcı, Hızlandırıcı…) ne yaptıklarını söyler.
+- Nadirlik adı (Sıradan, İyi, Nadir, Destansı, Efsanevi) ekrana çıkmaz.
+- "Sürü" ekrandan kalkar; kodda tür adı olarak kalabilir.
 - Pencere adları da sade: Durum, Görev, Hedef, Ekip, Ganimet, Ayarlar.
 - Bu listede olmayan kelime ekrana çıkmaz.
 
@@ -352,15 +511,17 @@ Sefer · Bölge · Sistem · Enkaz · Sürü · Elit · Boss · Sandık · Ambar
 
 Hedef: **oyunun her anında her şey bir tık uzakta, ekranda ise sadece gerekenler.**
 DarkOrbit'teki gibi her panel yüzen bir penceredir: taşınır, simgeye küçülür, istediğin yere
-sabitlenir. Yazı tipi, renkler, simgeler ve stil baştan yapılır.
+sabitlenir.
 
 **Pencere kuralları**
 - Her pencere başlığından tutulup sürüklenir. Ekran kenarlarına ve diğer pencerelere mıknatıs gibi yapışır.
-- Başlıktaki **küçült** düğmesi pencereyi rıhtımdaki simgesine indirir. Simgeye tıklayınca aynı yerde geri açılır.
-- **Raptiye** pencereyi yerine kilitler, yanlışlıkla kaymaz.
+- **Küçültme:** başlığın solundaki **yuvarlak simge** küçültme düğmesidir. Tek tık pencereyi
+  rıhtımdaki simgesine indirir. Basılı tutup sürüklersen pencere taşınır, küçülmez. Ayrı küçült düğmesi yok.
+- Rıhtımdaki simgeye tıklayınca pencere aynı yerde geri açılır.
+- **Raptiye** pencereyi yerine kilitler, yanlışlıkla kaymaz. Sabit pencere de simgeye tıklayınca küçülür.
 - Yerleşim kaydedilir; oyuna dönünce her şey bıraktığın yerdedir. Ayarlar'da "Yerleşimi sıfırla" var.
 - Arayüz büyüklüğü ayarlanır (%80-%150).
-- Her pencerenin bir kısayol tuşu var (öneri: G Gemi, M Yıldız haritası).
+- Her pencerenin bir kısayol tuşu var (G Gemi, M Yıldız haritası, P Ekip, O Ayarlar).
 - Pencereler hangarda, yıldız haritasında ve sistemde aynıdır. Bir yerde öğrendiğin her yerde geçerli.
 
 **Rıhtım:** ekranın üst kenarında hep görünen ince şerit. Her pencerenin simgesi oradadır.
@@ -374,53 +535,82 @@ sabitlenir. Yazı tipi, renkler, simgeler ve stil baştan yapılır.
 | Durum | Can, Kalkan, yedek gemiler, Kredi | açık · sol alt |
 | Eylem çubuğu | tuşlu silahlar ve cihazlar | açık · alt orta |
 | Görev | tek görev satırı ("Boss geliyor %60"); gerekince boss ya da taşıma gemisinin can çubuğu | açık · üst orta |
-| Hedef | seçili düşmanın canı ve kalkanı | açık · Görev'in altında |
-| Mini harita | sistem, ekip, enkazlar, boss | açık · sağ üst |
+| Hedef | seçili düşmanın adı, canı ve kalkanı | açık · Görev'in altında |
+| Mini harita | radar: menzildeki düşmanlar, ekip, enkazlar, boss | açık · sağ üst |
 | Ganimet | düşen parçalar, renkli satırlar; birkaç saniyede solar | açık · sağ |
 | Ekip | ekip arkadaşlarının can ve kalkanı | ekipteysen açık · sol üst |
-| Gemi | ızgara ve ambar; her an açılır, değişiklik hemen geçerli | kapalı |
+| Gemi | ızgara, bağlantılar ve ambar; her an açılır, değişiklik hemen geçerli | kapalı |
 | Yıldız haritası | sefer haritası ve oylama | kapalı; oylamada kendiliğinden açılır |
 | Ayarlar | ses, arayüz büyüklüğü, tuşlar, yerleşimi sıfırla | kapalı |
 | GOD | geliştirici test paneli | sadece geliştirmede |
 
 Gemi penceresi savaşta da açılır ama oyun durmaz. Savaşın ortasında ızgarayla uğraşmanın riski sende.
 
+**Gemi penceresi** (onaylanan taslaktaki gibi; simgeler bugünkü gibi kalır)
+- **Sol: ızgara.**
+  - Yuva kareleri renkli zemindedir: Kalkan mavi, Motor yeşilimsi. Boş yuva karesinde yuvanın
+    silik simgesi görünür.
+  - Kilitli kareler kesik çizgili, içinde kilit.
+  - Her parça **tek çerçevedir:** kareleri birleşik, kenarı renginde çizgi, iç kare çizgileri
+    görünmez. İçinde simgesi ve adı yazar; tek karelik parçada sadece simge.
+  - Yuva etkisi adın yanında görünür: ▲ güçlendi, ▼ zayıfladı.
+  - Destek yuvarlak bir taştır (evrensel altıgen, tetikleyici çift çember). Bağlantı, iki
+    parçanın ortak kenarında desteğin renginde kısa bir ışıktır.
+- **Sağ: Bağlantılar paneli.** Her silah için tek blok:
+  - renkli adı, tuşu, ▲/▼
+  - bağlı destekleri
+  - sonucu tek satır: "390 hasar · her 0,77 sn · yanındaki düşmana +1 ışın"
+  - Altında üstüne gelinen parçanın tek satırlık açıklaması.
+- **Altında büyük sayılar:** Can, Kalkan, Hız.
+- **En altta Ambar:** simgeli karolar, renkli kenar, adet. Hangarda ve istasyonda karoya tıklayınca Sat ve Birleştir çıkar.
+- **Sürükle-bırak:**
+  - Ambardan ızgaraya: tak. Izgarada: taşı.
+  - Başka bir parçanın üstüne bırakırsan **yer değiştirir:** alttaki parça eline geçer (Path of
+    Exile ve Diablo gibi), istediğin yere koyarsın. İki parçanın birden üstüne bırakılamaz.
+  - Izgaranın dışına bırakırsan parça ambara gider. Sağ tık da ambara alır.
+  - Sürüklerken R ya da sağ tık döndürür. Sürüklerken kareler yeşil/kırmızı yanar, ▲/▼ önizlenir.
+  - Gövde Plakası'nı kilitli kareye bırakınca o kare açılır.
+- **Hata düzeltmesi (Dilim 6):** imlecin altındaki kare, karelerin gerçek boyutundan hesaplanır;
+  ızgara kutusu artık içeriğinden geniş olamaz.
+
+**Eylem çubuğu:** Path of Exile'ın yetenek çubuğu ile DarkOrbit'in eylem çubuğunun birleşimi.
+Görünüşü onlara benzer, arkada farklı çalışır: DarkOrbit'te cephane alıp çubuğa koyarsın,
+burada çubuk ızgaradan kendiliğinden dolar.
+- Izgaradaki her silah ve cihaz çubukta bir kutu olur: silahlar **Boşluk, Q, W, E, R**, cihazlar **1-4**.
+- Her kutuda parçanın renginde simgesi, tuşu ve bekleme halkası var. Altında bağlı destek sayısı
+  kadar nokta yanar. Tetikleyiciye bağlı silahta küçük şimşek işareti var.
+- Kutuların sırası sürükleyerek değiştirilir.
+
 **Başlangıç yerleşimi** (sistemde)
 
 ```
 ┌─ rıhtım: [Gemi] [Harita] [Ekip] [Ganimet] … [Ayarlar] ────────────────────┐
 │ [Ekip]                 [ Görev: Boss geliyor %60 ]          [Mini harita] │
-│                          [ Hedef: Elit ▓▓▓▓▓░░ ]                          │
+│                          [ Hedef: Gezgin ▓▓▓▓░░ ]                         │
 │                                                                           │
 │                               (oyun alanı)                      [Ganimet] │
 │                                                                           │
-│ [Durum: Can · Kalkan · Yedek 3]  [ Boşluk Lazer · Q Roket · 1 EMP … ]     │
+│ [Durum: Can · Kalkan · Yedek 3]  [ Boşluk Lazer · Q Roket · W … ]         │
 └───────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Eylem çubuğu:** Path of Exile'ın yetenek çubuğu ile DarkOrbit'in eylem çubuğunun birleşimi.
-Görünüşü onlara benzer, arkada farklı çalışır: DarkOrbit'te cephane alıp çubuğa koyarsın,
-burada çubuk ızgaradan kendiliğinden dolar.
-- Izgaradaki her silah ve cihaz çubukta bir kutu olur: Lazer **Boşluk**, Roket **Q**, cihazlar **1-9**.
-- Kendiliğinden ateşleyen silahlar (Mayın, Yıldırım…) da görünür. Tuşları yoktur ama beklemelerini görürsün.
-- Her kutuda parçanın nadirlik renginde simgesi, tuşu ve bekleme halkası var. Altında bağlı destek sayısı kadar nokta yanar.
-- Kutuların sırası sürükleyerek değiştirilir.
-
-**Stil yönü** (önce bir stil panosu hazırlanır, senin onayınla kesinleşir)
-- **Koyu cam paneller:** koyu lacivert, hafif saydam, ince parlak kenar, kesik köşeler.
+**Stil yönü**
+- **Koyu cam paneller:** koyu lacivert, hafif saydam, ince parlak kenar, **dört köşesi yuvarlak**
+  (kesik köşe yok). Düğmeler, çubuk kutuları ve ipucu kartları da yuvarlak köşeli.
 - **Renk = anlam:** arayüzün tek bir vurgu rengi var. Nadirlik renkleri sadece nadirlik için,
-  kırmızı sadece tehlike için. Can yeşil, kalkan mavi (DarkOrbit gibi).
+  kırmızı sadece tehlike için. Can yeşil, kalkan mavi (DarkOrbit gibi). Yuva zeminleri soluk
+  tonlardır; parça çerçevesindeki nadirlik rengiyle karışmaz.
 - **Yazı tipi:** Türkçe harflerin hepsi (ç ğ ı İ ö ş ü) eksiksiz olmalı. Rakamlar eşit genişlikte
   olmalı ki sayılar titremesin. Başlıklarda köşeli bir bilim kurgu yazı tipi, metin ve sayılarda
   okunaklı bir yazı tipi. Açık lisanslı adaylar: Chakra Petch, Oxanium, Exo 2 (başlık); Inter, Barlow (metin).
 - **Simgeler:** tek çizgi kalınlığında, tek stil. Bir parçanın simgesi her yerde aynı: ızgarada, çubukta, ganimette.
 - **Renk körlüğü:** nadirlik ayrıca köşedeki çentik sayısıyla görünür (Gri 0 … Turuncu 4).
-- **İpucu:** bir parçanın üstüne gelince tek kart çıkar: renkli ad, şekil, tek satır etki, bağlı destekler.
+- **İpucu:** bir parçanın üstüne gelince tek kart çıkar: renkli ad, tek satır etki, sayılar, bağlı destekler.
 - **Hareket:** açılma, kapanma ve rıhtıma inme kısa sürer (~150 ms). Savaşta yanıp sönen tek şey tehlikedir.
 
 **Teknik**
-- Çerçeve (framework) yok; mevcut HUD gibi düz TypeScript + DOM. Tek bir pencere sınıfı
-  sürüklemeyi, yapışmayı, küçültmeyi, sabitlemeyi ve kaydetmeyi yapar.
+- Çerçeve (framework) yok; düz TypeScript + DOM. Tek bir pencere sınıfı sürüklemeyi, yapışmayı,
+  küçültmeyi, sabitlemeyi ve kaydetmeyi yapar.
 - Yerleşim tarayıcıda saklanır (localStorage). Ekran küçülürse pencereler ekranın içine çekilir.
 - Pencereler her karede değil, değer değişince güncellenir. Savaş göstergeleri saniyede en çok ~15 kez yenilenir.
 - Arka plan bulanıklığı (blur) WebGL'in üstünde pahalı olabilir; sadece FPS'i düşürmüyorsa kullanılır.
@@ -446,16 +636,33 @@ Her dilimin sonunda bir soru var. Cevap "hayır"sa sonraki dilime geçmeyiz.
 |---|---|---|
 | 0 | git yedeği ✅ · mod anahtarı (Çöküş uyur, yeni mod başlar) | — |
 | 1 ✅ | **Performans denemesi:** 500 Sürü, ikili paket, `InstancedMesh`, uzaysal ızgara | 60 FPS ve ağ hedefi tutuyor mu? |
-| 2 ✅ | **Arayüz temeli:** stil → pencere sistemi (sürükle, yapıştır, küçült, sabitle, kaydet) → rıhtım → Durum, Görev, Hedef, Mini harita, Eylem çubuğu | İlk kez gören biri pencereleri bulup açıyor, taşıyor, küçültüyor mu? Pencereler açıkken FPS düşüyor mu? |
-| 3 ✅ | **Tek sistem:** Sürü ve Elit, enkaz, boss çubuğu, kırmızı alanlı boss, boss sandığı. Lazer, Roket, Mayın ile Çoklu, Zincir, Patlama, Hızlı. Gemi penceresinde bağlantılı ızgara, kayıt. | Bir sistem daha oynamak istiyor muyum? Sürüyü biçmek keyifli mi? |
+| 2 ✅ | **Arayüz temeli:** stil → pencere sistemi (sürükle, yapıştır, küçült, sabitle, kaydet) → rıhtım → Durum, Görev, Hedef, Mini harita, Eylem çubuğu | İlk kez gören biri pencereleri bulup açıyor, taşıyor, küçültüyor mu? |
+| 3 ✅ | **Tek sistem:** Sürü ve Elit, enkaz, boss çubuğu, kırmızı alanlı boss, boss sandığı. Lazer, Roket, Mayın ile Çoklu, Zincir, Patlama, Hızlı. Gemi penceresinde bağlantılı ızgara, kayıt. | Bir sistem daha oynamak istiyor muyum? → **Evet, ama çok kalabalık ve hızlı.** |
 | 4 ✅ | **Sefer:** düz harita (3 sistem), ambar, yedek gemi, taşıma gemisiyle eve dönüş | "Eve mi dönelim, devam mı?" diye düşünüyor muyum? |
 | 5 ✅ | Dallanan harita, Elit / İstasyon / Final düğümleri, oylama, birleştirme | Her seferin kendine özgü bir hikâyesi var mı? |
-| 6 | Bölge 2-5, özel düşmanlar, gemiler, yeni silahlar, silaha özel ve evrensel destekler, cihazlar, sistem özellikleri | Bir hafta sonra hâlâ açıyor muyum? |
+| 6 | **Hızlı düzeltmeler:** ızgarada tıklama kayması, dışarı sürükleyip çıkarma, parçanın üstüne bırakınca yer değiştirme; dört köşe yuvarlak; simgeyle küçültme; nadirlik adları kalkar; yeni Türkçe adlar | Parça takıp çıkarmak rahat mı? |
+| 7 | **Av:** düşman sistemde yaşar, kalabalık eğrisi, pasif ve saldırgan huylar, çevredekiler, vazgeçme, radar (ağ süzgeci ve mini harita), Gezgin ve Avcı ateş eder, bütün can-hız-hasar sayıları (Bölüm 16), puanlı boss çubuğu, yeni öğretici, tahliye dalgaları | Düşman arıyor musun? Kime saldıracağını seçmek keyifli mi? Hız iyi mi? |
+| 8 | **Gemi:** büyük Gemi 1, yuvalar, kilitli kareler ve Gövde Plakası, yeni parça değerleri. Gemi penceresi taslaktaki gibi: çerçeveli parçalar, kenar ışıkları, Bağlantılar paneli, karo ambar | Bir parçaya bakınca ne yaptığını anlıyor musun? Motoru da takmaya değer buluyor musun? |
+| 9 | **Beceriler:** her silah bir tuşta (Boşluk, Q, W, E, R), kendiliğinden ateş yok, kritik vuruş, Nişangâh, Hasar ve Kritik Tetikleyici, Otomatik Ateşleyici | Silahları kendin kullanmak keyifli mi? Tetikleyici kurmak istiyor musun? |
+| 10 | Bölge 2-5, özel düşmanlar, gemiler, yeni silahlar, silaha özel ve evrensel destekler, cihazlar, sistem özellikleri (eski Dilim 6) | Bir hafta sonra hâlâ açıyor muyum? |
 | Sonra | Tehlike basamakları, ~100 destek, Çöküş modu (PvP) ve güç bandı eşleştirmesi, sezonlar, sohbet penceresi | |
+
+**Dilim 6-9 için notlar**
+- Dilim 6-9 tek seferde yapılabilir; oyuncu sonunda test eder.
+- Her dilimde öz denetim (`kontrol.ts`) genişler:
+  - pasif düşman vurulmadan saldırmaz; saldırgan 350 br'de fark eder
+  - vurulan düşmanın 500 br çevresindekiler katılır
+  - vazgeçen düşman yerine dönüp canını doldurur
+  - radar dışındaki düşman pakete girmez
+  - seviye 1'de haritada en çok ~12 düşman
+  - yuva ▲/▼ değerleri, yer değiştirme, Gövde Plakası
+  - tetikleyiciler beklemeye uyar; Otomatik Ateşleyici pasif düşmana ateş etmez
+- Kayıtlar: yeni gemi şekli eski yerleşimleri bozar; sığmayan parçalar ambara düşer (kayıt onarımı
+  bunu zaten yapıyor). Test kayıtları silinir.
 
 ### Yapılanlar (2026-12-06)
 
-Dilim 1-5 tek seferde yapıldı; her dilimin **Test** sorusu oyuncunun cevabını bekliyor.
+Dilim 1-5 tek seferde yapıldı ve oyuncu test etti (notlar en üstte).
 
 - **Çalıştırma:** `npm --prefix server run dev` (yeni mod ws :3003, Orbital ve eski Çöküş ile aynı süreç)
   ve `npm run dev` → `http://localhost:3000/cokus.html`. Eski mod: `?mod=cokus`. GOD penceresi: F2.
@@ -471,18 +678,94 @@ Dilim 1-5 tek seferde yapıldı; her dilimin **Test** sorusu oyuncunun cevabın�
 ## 15. Eğlenceli olmazsa: ucuzdan pahalıya kollar
 
 1. **Savaş hissi:** vuruş sesi, patlama, ekran sarsıntısı, hasar sayıları, düşman davranışları.
-2. **Biçme hissi:** Sürü'nün sayısı ve canı, silahların alanı (Vampire Survivors yolu).
+2. **Kalabalık ve tempo:** grup sayısı ve büyüklüğü (Bölüm 4 eğrisi), hızlar, beklemeler.
 3. **Ödül temposu:** parça sıklığı, renk dağılımı, turuncunun ne kadar nadir olduğu.
-4. **Destek gücü:** daha çılgın kombinasyonlar.
+4. **Destek gücü:** daha çılgın kombinasyonlar; yuva etkisinin büyüklüğü.
 5. **Güç kuralı:** "her şey kalıcı" ↔ "her şey sıfırlanır". Sadece bir kural değişikliği.
 6. **Oynanış:** atılma (dash) gibi beceri isteyen bir hareket. En pahalısı, en sona kalır.
+
+## 16. Sayılar (v5 başlangıç tahmini)
+
+Hepsi `shared/oyun/denge.ts` ve `parca.ts` içinde; oynayarak ayarlanır.
+
+**Hız** (br/sn)
+
+| | Eski | Yeni |
+|---|---|---|
+| Gemi 1 temel hız | 200 | 140 |
+| Başlangıç gemisi (2 Motor, yuvasında) | 240 | 170 |
+| Gezgin (eski Sürü) | 150 | 100 |
+| Avcı | — | 115 |
+| Elit | 125 | 90 |
+| Boss | 95 | 75 |
+| Lazer ışını | 1.500 | 1.200 |
+| Roket | 680 | 500 |
+| Düşman ateşi | 1.100 | 850 |
+
+Kural: düşman en çok oyuncunun ~2/3'ü hızındadır; kaçmak hep mümkün (boss hariç).
+
+**Oyuncu** (Gri parçalar, seviye 1)
+
+| | Eski | Yeni |
+|---|---|---|
+| Gemi temel Can / Kalkan | 3.000 / 1.000 | 2.500 / 800 |
+| Başlangıç gemisi Can / Kalkan | 3.640 / 1.650 | 2.860 / 1.400 |
+| Lazer | 220 hasar, 0,55 sn | 390 hasar, 1 sn |
+| Roket | 1.300 hasar, 4 sn | 1.500 hasar, 5 sn |
+| Mayın | 650, 2,2 sn, kendiliğinden | 1.050, 6 sn, tuşla |
+| Yıldırım | 320, 1,3 sn, kendiliğinden | 450, 4 sn, tuşla |
+| Şok Dalgası | 420, 2,8 sn, kendiliğinden | 680, 7 sn, tuşla |
+| Dron | 110 / 0,7 sn, sürekli | 180 / sn, 10 sn açık, 20 sn bekleme |
+| Kalkan / Motor / Zırh parçası | 650 / 20 / 320 | 400 / 10 / 180 |
+| Kritik | yok | %5 şans, 2 kat hasar |
+
+Silahların yuvası olmadığı için silah değerleri, eski plandaki "yuvasında" değerleridir (×1,5).
+
+**Düşmanlar** (seviye 1, tek oyuncu)
+
+| Düşman | Can | Hasar / bekleme | Menzil / dolanma | Kredi | Boss puanı |
+|---|---|---|---|---|---|
+| Gezgin | 1.100 (eski Sürü 200) | 60 / 1,6 sn | 260 / 180 | 25 | 1 |
+| Avcı | 2.000 | 90 / 1,4 sn | 300 / 200 | 40 | 2 |
+| Elit | 9.000 (aynı) | 180 / 1,5 sn | 360 / 230 | 150 + parça | 5 |
+| Boss | 45.000 (aynı) | 200 / 1,6 sn + kırmızı alanlar | 420 / 260 | 650 (Final ×2) | — |
+
+- Başlangıç gemisiyle: Gezgin ~3 lazer atışında (~3 sn) ölür; Elit ~13 sn; boss ~1 dakika.
+- Tek bir Gezgin seni ~2 dakikada indirir, 3'lü bir grup ~40 saniyede. Başlangıç kolay, zorluk yavaş artar.
+- **Seviye büyümesi:** düşman canı ×1,15, hasarı ×1,07 her seviyede (eskiden ×1,24 ve ×1,12).
+- **Ekip:** her ek oyuncu düşman canını +%40 artırır, haritaya +1 grup ekler.
+
+**Kredi ve ganimet** (seviye 1; her seviye +%30 Kredi)
+- Gezgin 25 (her zaman; eskiden %38 şansla 3), Avcı 40, Elit 150, enkaz 320, boss 650.
+  Bir sistem ~2.500 Kredi getirir; ekonomi eskisi kadar.
+- Parça: Elit 1 (herkese ayrı), enkaz 1, boss sandığı 3'ten 1, Gezgin ve Avcı %3.
+- Sınıf payları şimdilik aynı: silah %28, destek %46, gövde %26. Gövde Plakası ayrı zar (Elit %3, enkaz %6).
+
+**Radar ve davranış**
+- Radar 1.400 br (Nebula 900). Saldırgan fark etme 350 br. Çevredekiler 500 br.
+- Vazgeçme: hedef 1.000 br'den uzakta 4 sn kalırsa ya da düşman yerinden 1.800 br uzaklaşırsa.
+- Dolaşma: yerinin 250 br çevresinde, hızının %30'uyla.
+- Yeniden doğma: 25-40 sn sonra, bütün gemilerden en az 1.500 br uzakta.
+
+**Boss çubuğu ve tahliye**
+- Boss puanı: 10 + 2 × (seviye − 1). Zaman tek başına 6 dakikada doldurur.
+- Tahliye: 12 sn'de bir, iki yönden dalga; seviye 1'de 2-3, seviye 5'te 4-6 düşman.
 
 ## Açık konular
 
 - Bütün sayılar başlangıç tahmini, oynayarak ayarlanacak.
-- Silah, cihaz ve desteklerin tam listesi Dilim 3'ten sonra genişler. Hedef ~100 destek.
+- **Karar — Boşluk:** bir bas, hedef ölene kadar ateş. Tekrar bas, ateş durur ama hedef seçili kalır.
+  Hedef ölünce başkasına kilitlenmez, ateş etmez.
+- **Karar — beceri tuşları:** Q, W, E, R. Cihazlar 1-4'e gelir.
+- **Karar — yuvalar:** silahların yuvası yok; yuvalar sadece Kalkan ve Motor için.
+- **Silah düşme oranı:** şimdilik aynı (silah 28, destek 46, gövde 26). Oyuncu yeni hâline bakıp karar verecek.
+- **Adlar:** Sektirici (eski Zincir), Ayarlayıcı (eski Kalite), Bağlayıcı (eski Köprü), Gövde Plakası,
+  Gezgin, Avcı; oyuncu beğenmezse değişir.
+- Yuva etkisi %50 mi? Oynayarak.
+- Gemi 2-5'in şekilleri, yuvaları ve kilitli kareleri Dilim 10'da.
+- Silah, cihaz ve desteklerin tam listesi zamanla genişler. Hedef ~100 destek.
 - Evrensel desteklerin gücü: bir gemide kaç tane olabilir? Oynayarak bakılacak.
 - DarkOrbit'teki gibi savaş ortasında cephane değiştirmek ister miyiz? İstersek silaha özel
   desteklerden biri Eylem çubuğundan seçilebilir olur.
 - Yazı tipi, renkler ve simgeler stil panosuyla seçilecek.
-- Taşıma gemisinin 60 saniyesi ve yedek gemi sayısı Dilim 4'te denenecek.
+- Taşıma gemisinin 60 saniyesi ve yedek gemi sayısı oynayarak ayarlanacak.

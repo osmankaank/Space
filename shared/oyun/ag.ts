@@ -1,8 +1,8 @@
-// Ağ (§10): 20 Hz JSON durum (Sürü hariç) + 10 Hz ikili Sürü karesi.
-// Sunucu ortak kısmı tick başına bir kez dizgeye çevirir, oyuncuya özel
-// olayları sonuna ekler.
+// Ağ (§10): 20 Hz JSON durum (küçük düşmanlar hariç) + 10 Hz ikili küçük düşman
+// karesi. Sunucu ortak kısmı tick başına bir kez dizgeye çevirir, oyuncuya özel
+// olayları sonuna ekler. v5: yalnızca ekibin radarındaki düşmanlar gider (§4).
 
-import type { Dunya, Faz, Olay } from './dunya';
+import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay } from './dunya';
 import type { Harita } from './harita';
 import type { ParcaZari } from './ganimet';
 import type { Kayit } from './kayit';
@@ -12,7 +12,6 @@ import type { Niyet, Sefer, SeferDurum, Sonuc, TuccarSatiri } from './sefer';
 export const OYUN_PORT = 3003;
 export const SURU_ARALIK = 2;          // her 2 tick'te bir (10 Hz)
 export const LISTE_ARALIK = 40;        // yerdeki Kredi/mayın/parça tam listesi (2 sn)
-export const ILGI_YARICAP = 2600;
 
 // ---------------------------------------------------------------- mesajlar
 
@@ -41,8 +40,8 @@ export interface OyuncuSatiri {
     gm: 0 | 1;
 }
 
-/** [id, tür (1 Elit, 2 Boss), x, z, yön, can, maxCan, yavaş]. */
-export type BuyukDusman = [number, 1 | 2, number, number, number, number, number, 0 | 1];
+/** [id, tür (1 Elit, 2 Boss), x, z, yön, can, maxCan, bayrak (DUSMAN_BAYRAK)]. */
+export type BuyukDusman = [number, 1 | 2, number, number, number, number, number, number];
 /** [id, x, z, durum, kalan]. */
 export type EnkazSatiri = [string, number, number, number, number];
 /** [id, şekil, x, z, r, r2, x2, z2, kalan, toplam]. */
@@ -127,14 +126,14 @@ export function durumOrtak(s: Sefer, liste: boolean): Ortak {
             hz: Math.round(x.yapi.hiz * x.hizCarpani),
             k: x.kilit, s: x.saldiri ? 1 : 0, olu: x.olu ? 1 : 0, dg: r1(x.dogus),
             kr: k.kayit.kredi, cd,
-            dr: x.yapi.silahlar.filter(w => w.tur === 'dron').reduce((n, w) => n + 2 + w.coklu, 0),
+            dr: dronSayisi(x),
             hazir: k.hazir ? 1 : 0, gm: x.olumsuz ? 1 : 0,
         });
     }
     const e: BuyukDusman[] = [];
     for (const d of w.dusmanlar) {
-        if (d.olu || d.tur === 'suru') continue;
-        e.push([d.id, d.tur === 'elit' ? 1 : 2, Math.round(d.x), Math.round(d.z), r2(d.yon), Math.round(d.can), Math.round(d.maxCan), d.yavas > 0 ? 1 : 0]);
+        if (d.olu || (d.tur !== 'elit' && d.tur !== 'boss') || !gorunur(w, d)) continue;
+        e.push([d.id, d.tur === 'elit' ? 1 : 2, Math.round(d.x), Math.round(d.z), r2(d.yon), Math.round(d.can), Math.round(d.maxCan), dusmanBayragi(d)]);
     }
     const p: Omit<DurumPaketi, 'ol' | 'L'> = {
         t: 'd',
@@ -180,40 +179,40 @@ export function benPaketi(k: Sefer['katilimcilar'][string]): BenPaketi {
     return { t: 'ben', kayit: k.kayit, yapi: k.yapi, sandik: k.sandik, tuccar: k.tuccar, sonuc: k.sonuc };
 }
 
-// ---------------------------------------------------------------- ikili Sürü karesi
+// ---------------------------------------------------------------- ikili küçük düşman karesi
+
+/** Düşman bayrağı bitleri: yavaş, saldırgan huy, öfkeli (birine saldırıyor), Avcı. */
+export const DUSMAN_BAYRAK = { yavas: 1, saldirgan: 2, ofkeli: 4, avci: 8 } as const;
+
+export function dusmanBayragi(d: Dusman): number {
+    return (d.yavas > 0 ? DUSMAN_BAYRAK.yavas : 0) | (d.saldirgan ? DUSMAN_BAYRAK.saldirgan : 0)
+        | (d.ofke && !d.donus ? DUSMAN_BAYRAK.ofkeli : 0) | (d.tur === 'avci' ? DUSMAN_BAYRAK.avci : 0);
+}
 
 export const SURU_KARE = 1;
 const BASLIK = 7;      // u8 tür, f32 zaman, u16 adet
 const SATIR = 10;      // u32 id, i16 x, i16 z, u8 can, u8 bayrak
 
-/** İlgi yarıçapındaki Sürü (yaşayanlar). */
-export function suruKodla(w: Dunya, mx: number, mz: number, r = ILGI_YARICAP): Uint8Array {
-    const r2_ = r * r;
-    let n = 0;
-    for (const d of w.dusmanlar) {
-        if (d.olu || d.tur !== 'suru') continue;
-        const dx = d.x - mx, dz = d.z - mz;
-        if (dx * dx + dz * dz <= r2_) n++;
-    }
-    n = Math.min(n, 65535);
+const kucukMu = (d: Dusman) => d.tur === 'suru' || d.tur === 'avci';
+
+/** Ekibin radarındaki küçük düşmanlar (Gezgin, Avcı); herkese aynı kare gider (radar ortak). */
+export function suruKodla(w: Dunya): Uint8Array {
+    const liste: Dusman[] = [];
+    for (const d of w.dusmanlar) if (!d.olu && kucukMu(d) && gorunur(w, d)) liste.push(d);
+    const n = Math.min(liste.length, 65535);
     const buf = new ArrayBuffer(BASLIK + n * SATIR);
     const v = new DataView(buf);
     v.setUint8(0, SURU_KARE);
     v.setFloat32(1, w.t, true);
     v.setUint16(5, n, true);
-    let o = BASLIK, i = 0;
-    for (const d of w.dusmanlar) {
-        if (i >= n) break;
-        if (d.olu || d.tur !== 'suru') continue;
-        const dx = d.x - mx, dz = d.z - mz;
-        if (dx * dx + dz * dz > r2_) continue;
+    let o = BASLIK;
+    for (let i = 0; i < n; i++, o += SATIR) {
+        const d = liste[i];
         v.setUint32(o, d.id, true);
         v.setInt16(o + 4, Math.round(d.x), true);
         v.setInt16(o + 6, Math.round(d.z), true);
         v.setUint8(o + 8, Math.max(0, Math.min(255, Math.round(d.can / d.maxCan * 255))));
-        v.setUint8(o + 9, d.yavas > 0 ? 1 : 0);
-        o += SATIR;
-        i++;
+        v.setUint8(o + 9, dusmanBayragi(d));
     }
     return new Uint8Array(buf);
 }

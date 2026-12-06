@@ -4,13 +4,13 @@
 
 import { D } from './denge';
 import {
-    adim, bossuCagir, elitDogur, gemiEkle, gemiYapisi, git, hepsiniOldur, kalanParcalariTopla, kilitle,
-    roketAt, saldir, sistemKur, suruYagdir, tahliyeBaslat, OLUM_KODU, type Dunya, type Gemi,
+    adim, beceri, bossuCagir, elitDogur, gemiEkle, gemiYapisi, git, hepsiniOldur, kalanParcalariTopla, kilitle,
+    saldir, sistemKur, suruYagdir, tahliyeBaslat, OLUM_KODU, type Dunya, type Gemi,
 } from './dunya';
-import { parcaZarla, type ParcaZari } from './ganimet';
+import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
 import { DUGUM_ADI, dugum, haritaUret, ogreticiHaritasi, oylamaSonucu, zarci, type Harita } from './harita';
-import { birlestir, kaldir, kopya, parcaEkle, sat, yeniKayit, yerlestir, type Kayit } from './kayit';
-import { parcaAdi, parcaFiyati, turVarMi, yapiHesapla, type Nadirlik, type TurId, type Yapi } from './parca';
+import { acikKareler, birlestir, cubukDegistir, kaldir, kopya, parcaEkle, plakaAc, sat, yeniKayit, yerlestir, type Kayit } from './kayit';
+import { CUBUK_BOYU, parcaAdi, parcaFiyati, turVarMi, yapiHesapla, type Nadirlik, type TurId, type Yapi } from './parca';
 
 export type SeferDurum = 'hangar' | 'sistem' | 'gecis' | 'sonuc';
 
@@ -84,9 +84,15 @@ export type Niyet =
     | { t: 'git'; x: number; z: number }
     | { t: 'kilit'; id: number | null }
     | { t: 'saldir'; ac: boolean }
-    | { t: 'roket' }
+    /** Q, W, E, R: çubuğun 1-4. kutusundaki silahı bir kez ateşle. */
+    | { t: 'beceri'; i: number }
+    /** Yerleştir; tam bir parçanın üstüne gelirse yer değiştirir (o parça ambara iner). */
     | { t: 'yerlestir'; p: string; x: number; y: number; r: number }
     | { t: 'kaldir'; p: string }
+    /** Gövde Plakası ile kilitli kareyi aç. */
+    | { t: 'ac'; p: string; x: number; y: number }
+    /** Eylem çubuğunda iki kutunun yerini değiştir. */
+    | { t: 'cubuk'; i: number; j: number }
     | { t: 'birlestir'; p: string }
     | { t: 'sat'; p: string }
     | { t: 'al'; i: number }
@@ -110,7 +116,7 @@ export function seferKur(tohum = Date.now() >>> 0, god = true): Sefer {
     };
 }
 
-const yapiOf = (k: Kayit) => yapiHesapla(k.gemi, k.parcalar, k.izgara);
+const yapiOf = (k: Kayit) => yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk);
 const cevrimici = (s: Sefer) => Object.values(s.katilimcilar).filter(k => k.cevrimici);
 const seferdekiler = (s: Sefer) => cevrimici(s).filter(k => k.yedekKayit);
 
@@ -195,7 +201,7 @@ function seferBaslat(s: Sefer): void {
     s.kazandi = null;
     s.durum = 'sistem';
     sistemeGir(s, s.harita.baslangic, D.YEDEK_TABAN + ks.length - 1);
-    mesaj(s, s.ogretici ? 'İlk sefer: BOŞLUK ile saldır — gemi en yakın düşmana kilitlenir' : `Sefer başladı — Bölge ${s.bolge}`);
+    mesaj(s, s.ogretici ? 'İlk sefer: radarda düşman ara, tıklayıp seç, BOŞLUK ile saldır' : `Sefer başladı — Bölge ${s.bolge}`);
 }
 
 /** Sistemden çıkarken: yerdeki parçalar sahibine, seçilmemiş sandık ilk seçenekle kapanır. */
@@ -211,7 +217,10 @@ function sistemiKapat(s: Sefer): void {
 function sistemeGir(s: Sefer, id: string, yedek: number): void {
     const d = dugum(s.harita!, id)!;
     sistemiKapat(s);
-    s.dunya = sistemKur({ tohum: d.tohum, seviye: d.seviye, tur: d.tur, yedek });
+    s.dunya = sistemKur({
+        tohum: d.tohum, seviye: d.seviye, tur: d.tur, yedek,
+        oyuncu: Math.max(1, seferdekiler(s).length), ogretici: s.ogretici ? d.sutun + 1 : 0,
+    });
     s.sistemNo++;
     s.durum = 'sistem';
     s.dugum = id;
@@ -233,6 +242,8 @@ function sistemeGir(s: Sefer, id: string, yedek: number): void {
     }
     if (d.tur === 'istasyon') oylamaAc(s);
     mesaj(s, `${DUGUM_ADI[d.tur]} sistemi — seviye ${d.seviye}`);
+    if (s.ogretici && d.sutun === 1) mesaj(s, 'Dikkat: birine vurursan çevresindekiler de gelir. Kırmızı adlılar yaklaşınca saldırır.');
+    if (s.ogretici && d.tur === 'final') mesaj(s, "Son sistem: boss'u yen, sonra taşıma gemisini koru.");
 }
 
 function oylamaAc(s: Sefer): void {
@@ -403,6 +414,9 @@ function sandikAc(s: Sefer): void {
             const p = parcaZarla(s.zar, w.seviye, kayma, w.seviye >= 3);
             if (deneme > 20 || !sec.some(q => q.tur === p.tur && q.n === p.n)) sec.push(p);
         }
+        // Ara sıra Gövde Plakası; seviye 4'ten çok nadir Otomatik Ateşleyici (§3, §16).
+        if (s.zar() < 0.15) sec[2] = { tur: 'plaka', n: 0 };
+        if (w.seviye >= 4 && s.zar() < D.OTO_SANDIK) sec[1] = { tur: 'otomatik', n: renkZarla(s.zar, w.seviye, kayma) };
         k.sandik = sec;
         k.degisti = true;
     }
@@ -432,8 +446,8 @@ export function niyet(s: Sefer, id: string, n: Niyet): void {
         case 'saldir':
             if (g) saldir(w, g, n.ac === true);
             break;
-        case 'roket':
-            if (g) roketAt(w, g);
+        case 'beceri':
+            if (g && sayi(n.i) && n.i >= 1 && n.i < CUBUK_BOYU) beceri(w, g, Math.floor(n.i));
             break;
         case 'yerlestir':
             if (metin(n.p) && sayi(n.x) && sayi(n.y) && sayi(n.r) && yerlestir(k.kayit, { p: n.p, x: n.x, y: n.y, r: n.r })) yapiYenile(s, k);
@@ -441,6 +455,15 @@ export function niyet(s: Sefer, id: string, n: Niyet): void {
             break;
         case 'kaldir':
             if (metin(n.p) && kaldir(k.kayit, n.p)) yapiYenile(s, k);
+            break;
+        case 'ac':
+            if (metin(n.p) && sayi(n.x) && sayi(n.y) && plakaAc(k.kayit, n.p, n.x, n.y)) {
+                yapiYenile(s, k);
+                mesaj(s, `${k.ad}: geminin bir karesi açıldı`);
+            } else k.degisti = true;
+            break;
+        case 'cubuk':
+            if (sayi(n.i) && sayi(n.j) && cubukDegistir(k.kayit, n.i, n.j)) yapiYenile(s, k);
             break;
         case 'birlestir': {
             if (!metin(n.p) || !(hangarda || istasyonda)) break;
