@@ -1,0 +1,451 @@
+/* ============================================================================
+   HUD Core Styles - Shared layout, animations, and utilities
+   ============================================================================ */
+
+@import './hud-tokens.css';
+@import './match-header.css';
+
+/* ========================================
+   Base HUD Container
+   ======================================== */
+#hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none; /* Allow clicks to pass through to canvas */
+  z-index: var(--z-hud);
+  font-family: var(--font-body);
+  color: #fff;
+}
+
+/* Re-enable pointer events for interactive elements */
+#hud > * {
+  pointer-events: auto;
+}
+
+/* ========================================
+   Modern HUD Container
+   ======================================== */
+#hud-modern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-hud);
+}
+
+ #hud-modern .hud-modern-bar {
+   position: fixed;
+   left: 50%;
+   bottom: 0;
+   transform: translateX(-50%);
+   display: flex;
+   align-items: center; /* center all child panels vertically */
+   gap: var(--space-md);
+   padding: var(--space-md);
+   pointer-events: auto;
+   background: linear-gradient(
+     to top,
+     rgba(0, 0, 0, 0.85),
+     rgba(0, 0, 0, 0.6),
+     transparent
+   );
+   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+ }
+
+ /* Ensure each direct child is centered along the same axis as vitals */
+ #hud-modern .hud-modern-bar > * {
+   align-self: center;
+ }
+
+
+/* Hide legacy HUD sections when modern HUD is active */
+#hud.hud-modern-active .hud-main-bar,
+#hud.hud-modern-active .hud-top-center,
+#hud.hud-modern-active .hud-top-right {
+  display: none;
+}
+
+/* ========================================
+   Shared Component Styles
+   ======================================== */
+
+/* Panel Base */
+.hud-panel {
+  background: var(--hud-bg-primary);
+  border: 1px solid var(--hud-border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(4px);
+}
+
+.hud-panel--glowing {
+  box-shadow: var(--shadow-md), var(--glow-md);
+}
+
+/* Bar Component (health, shield, XP, etc.) */
+.hud-bar {
+  position: relative;
+  width: 100%;
+  height: 20px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.hud-bar__fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  transition: width var(--anim-medium) var(--ease-out);
+  border-radius: var(--radius-sm);
+}
+
+.hud-bar__text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Label Text */
+.hud-label {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: var(--space-xs);
+}
+
+/* Value Display */
+.hud-value {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: #fff;
+}
+
+.hud-value--large {
+  font-size: var(--font-size-lg);
+}
+
+.hud-value--small {
+  font-size: var(--font-size-sm);
+}
+
+/* Icon Container */
+.hud-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--hud-bg-secondary);
+  border: 1px solid var(--hud-border-color);
+}
+
+.hud-icon--large {
+  width: 48px;
+  height: 48px;
+}
+
+/* Button Styles */
+.hud-button {
+  padding: var(--space-sm) var(--space-md);
+  background: var(--hud-bg-secondary);
+  border: 1px solid var(--hud-border-color);
+  border-radius: var(--radius-md);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: all var(--anim-fast) var(--ease-out);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.hud-button:hover {
+  background: var(--hud-bg-tertiary);
+  border-color: var(--hud-border-bright);
+  box-shadow: var(--glow-sm);
+  transform: translateY(-1px);
+}
+
+.hud-button:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.hud-button--active {
+  background: var(--team-earth);
+  border-color: var(--team-earth);
+  box-shadow: var(--glow-md);
+}
+
+.hud-button--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* ========================================
+   Shared Animations
+   ======================================== */
+
+/* Pulse Effect */
+@keyframes hud-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
+.hud-animate-pulse {
+  animation: hud-pulse 1.5s ease-in-out infinite;
+}
+
+/* Slide In (Left) */
+@keyframes hud-slide-in-left {
+  from {
+    transform: translateX(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.hud-animate-slide-left {
+  animation: hud-slide-in-left var(--anim-medium) var(--ease-out);
+}
+
+/* Slide In (Right) */
+@keyframes hud-slide-in-right {
+  from {
+    transform: translateX(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.hud-animate-slide-right {
+  animation: hud-slide-in-right var(--anim-medium) var(--ease-out);
+}
+
+/* Fade In */
+@keyframes hud-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hud-animate-fade-in {
+  animation: hud-fade-in var(--anim-medium) var(--ease-out);
+}
+
+/* Fade Out */
+@keyframes hud-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.hud-animate-fade-out {
+  animation: hud-fade-out var(--anim-medium) var(--ease-out);
+}
+
+/* Scale Pop */
+@keyframes hud-scale-pop {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.hud-animate-scale-pop {
+  animation: hud-scale-pop var(--anim-medium) var(--ease-bounce);
+}
+
+/* Shake (for damage/warnings) */
+@keyframes hud-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.hud-animate-shake {
+  animation: hud-shake 0.3s ease-in-out;
+}
+
+/* Glow Pulse */
+@keyframes hud-glow-pulse {
+  0%, 100% {
+    box-shadow: var(--shadow-md), var(--glow-sm);
+  }
+  50% {
+    box-shadow: var(--shadow-md), var(--glow-lg);
+  }
+}
+
+.hud-animate-glow-pulse {
+  animation: hud-glow-pulse 2s ease-in-out infinite;
+}
+
+/* Float Up (for damage numbers, loot pickups) */
+@keyframes hud-float-up {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-50px);
+    opacity: 0;
+  }
+}
+
+.hud-animate-float-up {
+  animation: hud-float-up 1s ease-out forwards;
+}
+
+/* ========================================
+   Utility Classes
+   ======================================== */
+
+/* Visibility */
+.hud-hidden {
+  display: none !important;
+}
+
+.hud-invisible {
+  visibility: hidden !important;
+}
+
+/* Text Alignment */
+.hud-text-center {
+  text-align: center;
+}
+
+.hud-text-left {
+  text-align: left;
+}
+
+.hud-text-right {
+  text-align: right;
+}
+
+/* Flexbox Utilities */
+.hud-flex {
+  display: flex;
+}
+
+.hud-flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hud-flex-column {
+  display: flex;
+  flex-direction: column;
+}
+
+.hud-flex-gap-sm {
+  gap: var(--space-sm);
+}
+
+.hud-flex-gap-md {
+  gap: var(--space-md);
+}
+
+.hud-flex-gap-lg {
+  gap: var(--space-lg);
+}
+
+/* Spacing Utilities */
+.hud-mt-sm { margin-top: var(--space-sm); }
+.hud-mt-md { margin-top: var(--space-md); }
+.hud-mt-lg { margin-top: var(--space-lg); }
+
+.hud-mb-sm { margin-bottom: var(--space-sm); }
+.hud-mb-md { margin-bottom: var(--space-md); }
+.hud-mb-lg { margin-bottom: var(--space-lg); }
+
+.hud-ml-sm { margin-left: var(--space-sm); }
+.hud-ml-md { margin-left: var(--space-md); }
+.hud-ml-lg { margin-left: var(--space-lg); }
+
+.hud-mr-sm { margin-right: var(--space-sm); }
+.hud-mr-md { margin-right: var(--space-md); }
+.hud-mr-lg { margin-right: var(--space-lg); }
+
+/* Status Color Utilities */
+.hud-color-health { color: var(--status-health); }
+.hud-color-shield { color: var(--status-shield); }
+.hud-color-warning { color: var(--status-warning); }
+.hud-color-danger { color: var(--status-danger); }
+.hud-color-success { color: var(--status-success); }
+.hud-color-info { color: var(--status-info); }
+
+/* Team Color Utilities */
+.hud-color-earth { color: var(--team-earth); }
+.hud-color-mars { color: var(--team-mars); }
+
+/* Background Color Utilities */
+.hud-bg-health { background-color: var(--status-health); }
+.hud-bg-shield { background-color: var(--status-shield); }
+.hud-bg-warning { background-color: var(--status-warning); }
+.hud-bg-danger { background-color: var(--status-danger); }
+
+/* Glow Utilities */
+.hud-glow-health { box-shadow: var(--glow-health); }
+.hud-glow-shield { box-shadow: var(--glow-shield); }
+.hud-glow-danger { box-shadow: var(--glow-danger); }
+
+/* Responsive Text */
+@media (max-width: 1366px) {
+  :root {
+    --font-size-xs: 9px;
+    --font-size-sm: 11px;
+    --font-size-md: 13px;
+    --font-size-lg: 16px;
+  }
+}

@@ -1,0 +1,152 @@
+/* ============================================================================
+   HUD Design Tokens - Unified design system for all HUD components
+   ============================================================================ */
+
+:root {
+  /* ========================================
+     Color Palette
+     ======================================== */
+  --hud-bg-primary: rgba(10, 16, 32, 0.92);
+  --hud-bg-secondary: rgba(20, 30, 50, 0.85);
+  --hud-bg-tertiary: rgba(15, 25, 40, 0.75);
+  --hud-border-color: rgba(60, 90, 120, 0.6);
+  --hud-border-bright: rgba(80, 120, 160, 0.8);
+  --hud-glow-color: rgba(52, 152, 219, 0.4);
+  --hud-glow-bright: rgba(52, 152, 219, 0.6);
+
+  /* Team Colors */
+  --team-earth: #3498db;
+  --team-earth-glow: rgba(52, 152, 219, 0.6);
+  --team-mars: #e74c3c;
+  --team-mars-glow: rgba(231, 76, 60, 0.6);
+  --team-neutral: #95a5a6;
+
+  /* Status Colors */
+  --status-health: #27ae60;
+  --status-health-low: #e67e22;
+  --status-health-critical: #e74c3c;
+  --status-shield: #3498db;
+  --status-shield-low: #9b59b6;
+  --status-warning: #f1c40f;
+  --status-danger: #e74c3c;
+  --status-success: #2ecc71;
+  --status-info: #3498db;
+
+  /* Ammo Type Colors */
+  --ammo-x1: #2ecc71;     /* Green */
+  --ammo-x2: #3498db;     /* Blue */
+  --ammo-x3: #e91e63;     /* Pink */
+  --ammo-x4: #ff9800;     /* Orange */
+
+  /* Currency Colors */
+  --currency-credits: #f1c40f;     /* Gold */
+  --currency-uridium: #9b59b6;     /* Purple */
+  --currency-xp: #3498db;          /* Blue */
+
+  /* ========================================
+     Typography
+     ======================================== */
+  --font-display: 'Orbitron', monospace;
+  --font-body: 'Exo 2', sans-serif;
+  --font-mono: 'Courier New', monospace;
+
+  --font-size-xs: 10px;
+  --font-size-sm: 12px;
+  --font-size-md: 14px;
+  --font-size-lg: 18px;
+  --font-size-xl: 24px;
+  --font-size-xxl: 32px;
+
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.2;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.8;
+
+  /* ========================================
+     Spacing System (4px base unit)
+     ======================================== */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+
+  /* ========================================
+     Border Radius
+     ======================================== */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+  --radius-circle: 50%;
+
+  /* ========================================
+     Shadows & Glows
+     ======================================== */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 8px 16px rgba(0, 0, 0, 0.4);
+  
+  --glow-sm: 0 0 5px var(--hud-glow-color);
+  --glow-md: 0 0 10px var(--hud-glow-color);
+  --glow-lg: 0 0 20px var(--hud-glow-bright);
+
+  --glow-health: 0 0 10px rgba(39, 174, 96, 0.6);
+  --glow-shield: 0 0 10px rgba(52, 152, 219, 0.6);
+  --glow-danger: 0 0 10px rgba(231, 76, 60, 0.6);
+
+  /* ========================================
+     Animation Timing
+     ======================================== */
+  --anim-instant: 0s;
+  --anim-fast: 0.15s;
+  --anim-medium: 0.3s;
+  --anim-slow: 0.6s;
+  --anim-vslow: 1s;
+
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+  /* ========================================
+     Z-Index Layers
+     ======================================== */
+  --z-base: 1;
+  --z-hud: 100;
+  --z-minimap: 110;
+  --z-target: 120;
+  --z-notifications: 130;
+  --z-modal: 200;
+  --z-tooltip: 300;
+
+  /* ========================================
+     Layout Dimensions
+     ======================================== */
+  --hud-bar-height: 80px;
+  --hud-padding: 16px;
+  --minimap-size: 250px;
+  --target-panel-width: 300px;
+  --notification-width: 350px;
+}
+
+/* ========================================
+   Dark Theme Adjustments (Default)
+   ======================================== */
+/* Theme is optimized for dark mode by default */
+
+/* ========================================
+   Accessibility Overrides
+   ======================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --anim-fast: 0.01s;
+    --anim-medium: 0.01s;
+    --anim-slow: 0.01s;
+    --anim-vslow: 0.01s;
+  }
+}

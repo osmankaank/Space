@@ -1,0 +1,13 @@
+node_modules
+dist
+# DarkOrbit (Bigpoint) varlıkları — yalnızca yerel
+Darkorbit Files/
+public/assets/do/
+
+# Kalıcı Kovan kaydı (yerel oyun verisi)
+data/
+
+# Yerel/gizli ayarlar ve araç çıktıları
+.claude/settings.local.json
+.env*
+__pycache__/
