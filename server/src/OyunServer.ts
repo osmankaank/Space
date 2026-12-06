@@ -175,7 +175,7 @@ export class OyunServer {
         if (this.tickNo % D.TICK_HZ === 0) {
             for (const k of Object.values(s.katilimcilar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
         }
-        if (!this.aktif.size) return;
+        if (!this.aktif.size) { s.dunya.olaylar.length = 0; return; }
 
         const w = s.dunya;
         const yeniSistem = [...this.aktif.values()].some(b => b.sistemNo !== s.sistemNo);
@@ -195,5 +195,6 @@ export class OyunServer {
             b.sistemNo = s.sistemNo;
             if (suru && w.gemiler[id]) this.gonder(b, suru);
         }
+        w.olaylar.length = 0;   // gönderildi (adim silmez: niyetlerin olayları da gitsin)
     }
 }

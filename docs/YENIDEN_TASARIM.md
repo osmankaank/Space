@@ -1,9 +1,19 @@
-# ÇÖKÜŞ — Yeni Tasarım (v5)
+# ÇÖKÜŞ — Yeni Tasarım (v6)
 
-> **Durum:** kullanıcıyla konuşularak netleşti (2026-12-06). v5, Dilim 1-5'in ilk oyun testinden
-> sonra yazıldı.
+> **Durum:** kullanıcıyla konuşularak netleşti (2026-12-06). v5, Dilim 1-5'in ilk oyun testinden;
+> v6, Dilim 6-9'un testinden sonra yazıldı.
 > Bu belge yeni oyunu anlatır. `COKUS_GDD.md` eski oyunu anlatır; o oyun artık uyuyan
 > **Çöküş modu**.
+>
+> **v6'da değişenler** (ikinci testten sonra; ayrıntısı aşağıdaki ikinci tabloda):
+> - Yuva etkisi kare başına: kendi yuvasındaki her kare +%20, başka yuvadaki her kare −%20.
+> - Kalkan 2 kare. Motor yoksa gemi gidemez, Kalkan yoksa kalkan 0. Zırh can yenilemesi de verir.
+> - Lazer hep tek hedefe vurur; Çoğaltıcı aynı hedefe ışın ekler. Birden çok Lazer varsa çubukta tıkladığın ateş eder.
+> - Q, W, E, R kutuları sürüklenerek yer değiştirir.
+> - Boss çubuğu zamanla dolmaz: yaratık istasyonları ve kesilen düşmanlar doldurur.
+> - Boss'ta kart seçimi yok, ne düşerse o. Kutu daha seyrek düşer; bazen eli boş dönülür.
+> - Ambar, Gemi penceresinin sağında yana açılan bir çekmece. Parça bilgisi üstüne gelince küçük bir kutuda.
+> - Beceri efektlerinin görünmemesi düzeldi.
 >
 > **v5'te değişenler** (ilk testten sonra; ayrıntısı hemen aşağıdaki tabloda):
 > - Oyun **yavaş ve anlaşılır.** Düşman sayısı 1'den başlar; zorlukla birlikte yavaş yavaş artar.
@@ -48,6 +58,23 @@ Oyuncunun yorumu: "Oyun çok daha oyun gibi artık, eğlendim, devam etmek isted
 **Oyuncunun çizdiği eğri**
 - Şu an (Vampire Survivors gibi): düşman 100'den başlıyor ve hızla artıyor. Zorluk "kesin ölüm"den başlayıp düşüyor. **Yanlış.**
 - İstenen (yavaş, anlaşılır oyun): düşman 1'den başlayıp düz bir çizgiyle artıyor. Zorluk düşük başlıyor, yavaşça artıyor. **Doğru.**
+
+### İkinci testten notlar ve cevapları (2026-12-06, v6)
+
+| # | Not | Cevap | Nerede |
+|---|---|---|---|
+| 1 | Parçanın üstüne gelince ambar aşağı yukarı oynuyor, pencere büyüyüp küçülüyor. "Destekleri silahlara dokunur…" yazan alan kalksın; özellikler küçük bir pencerede görünsün. | Alttaki not alanı kalktı. Parça bilgisi imlecin yanında küçük bir ipucu kutusunda. Pencere ve ambar artık hiç oynamıyor. | §12 |
+| 2 | Ambar sağda, Gemi paneline bağlı, yana açılıp kapanan, kaydırılabilen, liste ya da ızgara görünümlü, kompakt olsun. | Ambar, Gemi penceresinin sağında bir çekmece. Dikey sekmesine tıklayınca açılır, kapanır. Izgara ya da liste; uzun olunca kaydırılır; Birleştir ve Sat altta sabit. Açık/kapalı ve görünüm hatırlanır. | §12 |
+| 3 | Kalkan 2 kare olsun. | Kalkan artık 2 kare. Eski kayıtta 4 karelik Kalkan, yuvaya en çok değen 2 karesine küçülür. Başlangıç gemisine ikinci bir Gri Kalkan verilir. | §3 |
+| 4 | Motor yoksa gemi gitmesin; Kalkan yoksa kalkan 0 olsun. | Geminin kendi hızı ve kalkanı yok: hız sadece Motor'dan, kalkan sadece Kalkan'dan. Motorsuz gemiyle tıklayınca "Motor takılı değil" yazar. | §3, §16 |
+| 5 | Yuva etkisi her kare için ayrı olsun: tek %50 yerine her kare +%20, aynı şekilde azaltsın. | Kendi yuvasındaki her kare +%20, başka yuvadaki her kare −%20. İki karesiyle Kalkan yuvasındaki Kalkan +%40. | §3 |
+| 6 | Can yenileme gelsin, Zırh'la gelsin; Zırh yoksa yenileme 0. | Her Gri Zırh +180 can ve +15 can/sn. Kalkan gibi, 4 sn hasar almayınca işler. Gemi penceresinde "Can yenileme" kartı. | §3, §16 |
+| 7 | Lazer hep tek hedefe saldırsın (DarkOrbit gibi). Çoğaltıcı varsa ışın sayısı ve gücü artsın. | Lazer'in bütün ışınları seçili hedefe gider. Çoğaltıcı her +1'de aynı hedefe bir ışın daha ekler; ışınlar yan yana çizilir. Roket ve Yıldırım'da fazlası yine yandaki düşmanlara gider. | §3 |
+| 8 | Becerilerin efektleri görünmüyor. | Kök neden: tuşla ateşlenen beceriler iki sunucu adımının arasında işleniyordu; olayları bir sonraki adım gönderilmeden siliyordu. Olaylar artık gönderildikten sonra siliniyor: roket, şimşek, şok halkası ve sunucu mesajları görünüyor. | §12 |
+| 9 | Becerilerin yerini taşıyabileyim. | Q, W, E, R kutuları sürükle-bırak ile yer değiştirir; düzen kaydedilir. | §3, §12 |
+| 10 | Birden çok lazer varsa tıkladığım lazer ateş etsin; ayrı beceri olmasın. | Lazerler Q-R'ye girmez, çubuğun başında yan yana durur. Tıkladığın lazer Boşluk'un lazeri olur ve seçili hedefe hemen saldırır. | §3, §12 |
+| 11 | Boss çubuğu zamanla dolmasın. Yaratık istasyonlarını temizleyince ya da düşman keserek dolsun: 3 istasyon varsa her biri %33, diğer yaratıklar %1. | Zaman payı kalktı. Her yaratık istasyonu (eski adı enkaz) %100 ÷ istasyon sayısı. Gezgin %1, Avcı %2, Elit %5. Öğreticinin ilk sistemi kısa kalsın diye 4 puanla dolar. | §4, §16 |
+| 12 | Kart seçimi olmasın; boss'tan ne düşerse o. Kutu daha seyrek düşsün; bazen eli boş dönebileyim. | Boss sandığı ve 3'ten 1 seçim kalktı. Boss ölünce düşenler yere saçılır; 8 sn toplarsın, sonra yıldız haritası. Kutu şansları düştü (§16); boss bile yarı yarıya parça bırakır. | §4, §16 |
 
 ## Tek cümle
 
@@ -131,17 +158,19 @@ Ayrı soketler yok: **ızgaranın kendisi soket tahtası.**
    - Işık sadece destek o parçaya gerçekten bir şey yapıyorsa yanar. Yazı okumadan anlaşılır.
    - İki silaha dokunan destek ikisini de değiştirir.
 4. **Gövde parçası** (Kalkan, Motor, Zırh) sayı ekler. Silah destekleri ona etki etmez, evrensel destekler eder.
+   Geminin kendi hızı ve kalkanı yok: **Motor yoksa gemi gidemez, Kalkan yoksa kalkan 0.** Zırh can
+   ve can yenilemesi verir; Zırh yoksa can yenilenmez.
 5. **Yuvalar.** Geminin bazı kareleri Kalkan ya da Motor yuvasıdır. Zemin rengi ve boş karedeki
    silik simge gösterir. **Silahların yuvası yok** (oyuncu kararı); silahlar düz karelere konur.
-   - Parçanın **tek karesi bile kendi yuvasına değerse** parça **%50 güçlenir** (▲).
-   - Parça **başka bir yuvaya değerse %50 zayıflar** (▼). İkisi birden olabilir; o zaman ikisi de uygulanır.
+   - Parçanın **kendi yuvasındaki her karesi** onu **%20 güçlendirir** (▲). İki karesiyle Kalkan yuvasındaki Kalkan +%40.
+   - **Başka bir yuvadaki her karesi** onu %20 zayıflatır (▼). İkisi birden olabilir; toplanır.
    - Düz kareler bir şey yapmaz. Desteklerin yuvası yoktur: her yere konur, yuvadan etkilenmez.
 
 | Parça | Kendi yuvası |
 |---|---|
 | Kalkan | Kalkan yuvası |
 | Motor | Motor yuvası |
-| Silahlar (sonra cihazlar da), Zırh | yok: düz karede tam değer, herhangi bir yuvada ▼ |
+| Silahlar (sonra cihazlar da), Zırh | yok: düz karede tam değer, yuvadaki her karesi ▼ |
 | Destekler | yuvadan etkilenmez |
 
 Neden? İlk testte bir süre sonra Zırh, Kalkan ve hasar dışında her şey çıkarılıyordu. Yuvalar
@@ -173,14 +202,17 @@ k K · · · · K k
 ```
 
 **Eylem çubuğu ve tuşlar**
-- Izgaraya takılan her silah çubukta ilk boş tuşa oturur: **Boşluk, Q, W, E, R**. Kutuları
-  sürükleyerek yerlerini değiştirirsin; düzen kaydedilir.
+- **Lazerler** çubuğun başında yan yana durur. Seçili olan **Boşluk**'un lazeridir. Başka bir lazere
+  tıklarsan Boşluk'un lazeri o olur ve seçili hedefe hemen saldırır; ayrı bir beceri değildir.
+- Diğer silahlar **Q, W, E, R**'de ilk boş tuşa oturur. Kutuları sürükleyerek yerlerini
+  değiştirirsin; düzen kaydedilir.
 - **Boşluk** ana saldırıdır. Bir basış: seçili hedefe, hedef ölene kadar ateş (DarkOrbit). İkinci basış
   ya da Ctrl+tık ateşi keser, hedef seçili kalır. Hedef ölünce başkasına geçmez.
-- **Q, W, E, R:** her basış bir atış. Basılı tutarsan hazır oldukça tekrarlar.
+- **Q, W, E, R:** her basış bir atış. Basılı tutarsan hazır oldukça tekrarlar. Ateşlemezse nedeni
+  yazar: hedef yok, menzil dışı ya da hangardasın.
 - Hedef isteyen bir silah, hedef seçili değilse **sana saldıran** en yakın düşmanı vurur. Pasif
   bir düşmana kendiliğinden ateş edilmez.
-- 5'ten fazla silah takılırsa fazlası tuşsuz kalır ve soluk görünür. Sadece tetikleyiciyle ateşler.
+- Lazer dışında 4'ten fazla silah takılırsa fazlası tuşsuz kalır ve soluk görünür. Sadece tetikleyiciyle ateşler.
 - Cihazlar sonra **1-4** tuşlarına gelir.
 - R tuşu Gemi penceresinde parça sürüklerken döndürür. Başka zaman R kutusundaki silahı ateşler.
 
@@ -188,7 +220,7 @@ k K · · · · K k
 
 | Silah | Şekil | Tuşa basınca | Bekleme | Ne zaman gelir |
 |---|---|---|---|---|
-| Lazer | L (4 kare) | seçili hedefe ışın | 1 sn | ilk |
+| Lazer | L (4 kare) | seçili hedefe ışın (hep tek hedef) | 1 sn | ilk |
 | Roket | Çubuk (3) | seçili hedefe roket, vurunca patlar | 5 sn | ilk |
 | Mayın | T (4) | arkana mayın bırakır | 6 sn | ilk |
 | Yıldırım | S (4) | hedefe şimşek, düşmandan düşmana sıçrar | 4 sn | sonra |
@@ -215,7 +247,7 @@ etki eder; örneğin Hızlandırıcı cihazın beklemesini kısaltır.
 
 | Destek | Eski adı | Bağlandığı silaha ne yapar | Gri → Turuncu |
 |---|---|---|---|
-| Çoğaltıcı | Çoklu | daha çok ışın, roket, mayın; fazlası hedefin yanındaki **başka** düşmanlara gider (yanında kimse yoksa boşa gider) | +1 → +4 |
+| Çoğaltıcı | Çoklu | Lazer: aynı hedefe ek ışın (daha çok hasar). Roket ve Yıldırım: fazlası hedefin yanındaki **başka** düşmanlara gider (yanında kimse yoksa boşa gider). Mayın: daha çok mayın | +1 → +4 |
 | Sektirici | Zincir | vuruş başka düşmanlara seker | 1 → 4 sekme |
 | Patlatıcı | Patlama | vuruş patlar, çevreye yarım hasar verir | 50 → 200 br alan |
 | Hızlandırıcı | Hızlı | bekleme kısalır | +%15 → +%60 |
@@ -234,7 +266,7 @@ tetik boşa gider. Tetikle çıkan atış daha zayıftır: Gri %50 → Turuncu %
 |---|---|---|
 | Hasar Tetikleyici | toplam Can + Kalkan'ının %10'u kadar hasar aldıkça, sana vurana | seviye 3'ten |
 | Kritik Tetikleyici | herhangi bir silahın kritik vurunca, o düşmana | seviye 3'ten |
-| Otomatik Ateşleyici | hazır oldukça kendiliğinden: seçili hedefe ya da sana saldıran en yakın düşmana | **çok nadir:** seviye 4'ten, sadece Elit (~%0,5) ve boss sandığı (~%3) |
+| Otomatik Ateşleyici | hazır oldukça kendiliğinden: seçili hedefe ya da sana saldıran en yakın düşmana | **çok nadir:** seviye 4'ten, sadece Elit (~%0,5) ve boss (~%3) |
 
 Sonra eklenebilir: Kalkan Tetikleyici (kalkan bitince), düşman öldürünce ateşleyen bir tetikleyici.
 
@@ -250,7 +282,7 @@ silahına bağlanır ve onun davranışını değiştirir. DarkOrbit'teki cephan
 | Formasyonlar | Dron | dronlar şekil alır: kalkan, ok, çember… | dron formasyonları |
 
 **4. Evrensel destekler** (altıgen): dokunduğu **her** parçayı etkiler: silahı, cihazı, gövdeyi,
-diğer desteği. Nadir düşer (Elit, boss sandığı).
+diğer desteği. Nadir düşer (Elit, boss).
 
 | Destek | Eski adı | Ne yapar |
 |---|---|---|
@@ -269,20 +301,20 @@ diğer desteği. Nadir düşer (Elit, boss sandığı).
 - Her destek bir veri tablosunda tek satırdır: ad, tür, ne yaptığı, renklere göre değeri.
   Yeni desteklerin çoğu kod değil, satır ekler.
 
-**Gövde parçaları** (Gri; Kalkan ve Motor kendi yuvasında ×1,5)
+**Gövde parçaları** (Gri; kendi yuvasındaki her kare +%20)
 
 | Parça | Şekil | Ne ekler | Gri değeri |
 |---|---|---|---|
-| Kalkan | Uzun çubuk (4) | Kalkan | +400 |
-| Motor | Çubuk (2) | Hız | +10 |
-| Zırh | Tek kare | Can | +180 |
+| Kalkan | Çubuk (2) | Kalkan | +500 |
+| Motor | Çubuk (2) | Hız | +60 |
+| Zırh | Tek kare | Can ve can yenileme | +180 can, +15 can/sn |
 | Gövde Plakası | ızgaraya takılmaz | kilitli bir kareyi açar | — |
 
 **Örnek yapılar**
 
 | Bağlantı | Sonuç |
 |---|---|
-| Lazer + Çoğaltıcı + Sektirici | seçtiğin hedefe ve yanındaki düşmana ışın; her vuruş sekerek yayılır |
+| Lazer + Çoğaltıcı + Sektirici | seçtiğin hedefe iki ışın; her vuruş sekerek yanındakilere yayılır |
 | Mayın + Çoğaltıcı + Patlatıcı + Genişletici | arkanda mayın halısı; peşinden gelen grup buharlaşır |
 | Lazer ile Roket'in arasında tek Hızlandırıcı | tek taş iki silahı birden hızlandırır |
 | Roket + Hasar Tetikleyici | vuruldukça Roket kendiliğinden karşılık verir |
@@ -307,7 +339,8 @@ diğer desteği. Nadir düşer (Elit, boss sandığı).
 
 **Ne sıklıkla düşer**
 - Sınıf payları şimdilik aynı: silah ~%28, destek ~%46, gövde ~%26. Oyuncu yeni hâline bakıp karar verecek.
-- Gövde Plakası: Elit'ten ~%3, enkazdan ~%6. Boss sandığında ara sıra seçeneklerden biri olur.
+- Kutu seyrek düşer (v6), bazen eli boş dönülür: Elit ~%25, yaratık istasyonu ~%12, boss ~%50, Gezgin ve Avcı ~%0,8.
+- Gövde Plakası: Elit'ten ~%3, yaratık istasyonundan ~%4, boss'tan ~%8.
 - Otomatik Ateşleyici çok nadir (yukarıda).
 
 **Path of Exile'dan aldıklarımız ve almadıklarımız**
@@ -316,7 +349,7 @@ diğer desteği. Nadir düşer (Elit, boss sandığı).
 - **Almadık:** soket renkleri, mana, etiket yazıları (bağlanıp bağlanmadığını ışık gösterir), taş
   seviyesi. Taş seviyesinin yerine renk ve birleştirme var.
 
-**Başlangıç gemisi:** Gemi 1. Gri Lazer (Boşluk), Gri Roket (Q), Gri Kalkan, 2 Gri Motor, 2 Gri Zırh.
+**Başlangıç gemisi:** Gemi 1. Gri Lazer (Boşluk), Gri Roket (Q), 2 Gri Kalkan, 2 Gri Motor, 2 Gri Zırh.
 Kalkan ve Motorlar kendi yuvasında; silahlar ve Zırhlar düz karelerde. Lazer ile Roket'in yanındaki
 boş kareler ilk desteklerin yeri.
 
@@ -333,7 +366,7 @@ boş kareler ilk desteklerin yeri.
 - **Düşmanlar sistemde yaşar.** Sistem açılınca gruplar haritaya dağılır ve kendi yerlerinin
   çevresinde yavaşça dolaşır. Gemilerin etrafında doğmazlar.
 - **Radar:** düşmanlar sadece radar menzilinde (1.400 br) görünür, hem ekranda hem mini haritada.
-  Ekibin radarı ortaktır. Enkazlar, istasyon, boss ve taşıma gemisi hep görünür. Düşman bulmak için uçarsın.
+  Ekibin radarı ortaktır. Yaratık istasyonları, istasyon, boss ve taşıma gemisi hep görünür. Düşman bulmak için uçarsın.
 - **Huylar** (DarkOrbit gibi):
 
 | Huy | Ne zaman saldırır | Görünüş |
@@ -373,16 +406,17 @@ Her Bölge yeni bir özel düşman ekler (Bölüm 8).
 
 Eski hâli: seviye 1'de 30-60, seviye 5'te 250-500 Sürü, hepsi gemilerin etrafında doğuyordu.
 
-- **Enkazlar** (eski yataklar): yaklaşınca savunucular uyanır ve saldırır. Seviye 1'de 2 savunucu,
-  her seviyede +1 (en çok 8); seviye 3'ten bir de Elit. Hepsini kesince büyük kutu açılır.
-- **Boss çubuğu:** ekranın üstündeki tek çubuk, **"Boss geliyor %60"**. Puanla dolar: Gezgin 1,
-  Avcı 2, Elit 5, enkaz 4 puan. Gereken: 10 + 2 × (seviye − 1). Zaman da yavaşça doldurur
-  (tek başına 6 dakikada); oyalanırsan boss yine gelir.
+- **Yaratık istasyonları** (kodda `enkaz`, eski yataklar): yaklaşınca savunucular uyanır ve saldırır.
+  Seviye 1'de 2 savunucu, her seviyede +1 (en çok 8); seviye 3'ten bir de Elit. Hepsini kesince
+  istasyon temizlenir: Kredi düşer, bazen bir kutu.
+- **Boss çubuğu:** ekranın üstündeki tek çubuk, **"Boss geliyor %60"**. **Zamanla dolmaz.** Her
+  temizlenen yaratık istasyonu %100 ÷ istasyon sayısı doldurur (3 istasyon: her biri %33). Kesilen
+  düşmanlar da az doldurur: Gezgin %1, Avcı %2, Elit %5. Öğreticinin ilk sistemi 4 puanla dolar.
 - **Boss:** çubuk dolunca 10 saniye uyarı verilir, sonra boss gelir.
   - Saldırıları önce yerde kırmızı alan olarak görünür (1,5 sn), sonra vurur.
   - Yanına küçük bir grup çağırır (seviye 1'de 2 Gezgin).
-- **Boss sandığı:** boss ölünce açılır, **3 parçadan birini seçersin.** Sonra 20 saniye kalan
-  ganimeti toplarsın ve yıldız haritası açılır.
+- **Boss ganimeti:** kart seçimi yok, **ne düşerse o.** Boss ölünce Kredi ve (yarı yarıya) bir
+  parça yere saçılır. 8 saniye toplarsın, sonra yıldız haritası açılır. Bazen eli boş dönersin.
 - Bir sistem 4-6 dakika sürer.
 
 ## 5. Yıldız haritası
@@ -458,13 +492,13 @@ Eski Kovan'ın tek görevi var: **ganimeti eve taşımak.** Post, pip ya da düm
 | Sistem | Öğretir |
 |---|---|
 | 1 | Tıkla-uç, radarda düşman bul, seç, Boşluk ile saldır, Q ile roket, ganimeti topla. Girişin çevresinde 4 tek Gezgin (pasif). 4 puanla küçük bir boss gelir. |
-| 2 | 1-2'li gruplar ve ilk Avcı: "Birine vurursan çevresindekiler de gelir." İlk destek düşer (Çoğaltıcı): Lazer'e dokundurunca yanındaki düşmana da ışın gider. Enkaz, boss sandığı. |
+| 2 | 1-2'li gruplar ve ilk Avcı: "Birine vurursan çevresindekiler de gelir." İlk destek düşer (Çoğaltıcı): Lazer'e dokundurunca aynı hedefe ikinci ışın gider. Yaratık istasyonu, boss ganimeti. |
 | 3 | Final boss ve taşıma gemisini korumak (2'şer düşmanlık dalgalar). |
 
 ## 9. Co-op
 
 - 1-4 kişi oynar, herkesin kendi gemisi var.
-- Ganimet herkese ayrı düşer. Boss sandığından herkes kendisi seçer.
+- Ganimet herkese ayrı düşer: boss'tan parça düşerse her oyuncuya kendi parçası.
 - Yedek gemi, oylama ve radar ortaktır.
 - Her ek oyuncu: düşman canı +%40, haritada +1 grup. Tek başına da tam oynanır.
 
@@ -498,8 +532,8 @@ teknolojisiyle (Phaser) yazılmıştı. Bizim için iş üç yerde:
 **Sözlük:** ekrana çıkabilecek oyun kelimeleri bunlar.
 
 Gemi · Silah · Cihaz · Destek · Tetikleyici · Bağlantı · Yuva · Kalkan · Motor · Zırh · Gövde Plakası ·
-Can · Hasar · Kritik · Hız · Radar · Kredi · Hangar · Sefer · Bölge · Sistem · Enkaz · Gezgin · Avcı ·
-Elit · Boss · Sandık · Ambar · Yedek gemi · Taşıma gemisi
+Can · Hasar · Kritik · Hız · Radar · Kredi · Hangar · Sefer · Bölge · Sistem · Yaratık istasyonu · Gezgin · Avcı ·
+Elit · Boss · Ambar · Yedek gemi · Taşıma gemisi
 
 - Parça adları (Lazer, Roket, Çoğaltıcı, Hızlandırıcı…) ne yaptıklarını söyler.
 - Nadirlik adı (Sıradan, İyi, Nadir, Destansı, Efsanevi) ekrana çıkmaz.
@@ -536,7 +570,7 @@ sabitlenir.
 | Eylem çubuğu | tuşlu silahlar ve cihazlar | açık · alt orta |
 | Görev | tek görev satırı ("Boss geliyor %60"); gerekince boss ya da taşıma gemisinin can çubuğu | açık · üst orta |
 | Hedef | seçili düşmanın adı, canı ve kalkanı | açık · Görev'in altında |
-| Mini harita | radar: menzildeki düşmanlar, ekip, enkazlar, boss | açık · sağ üst |
+| Mini harita | radar: menzildeki düşmanlar, ekip, yaratık istasyonları, boss | açık · sağ üst |
 | Ganimet | düşen parçalar, renkli satırlar; birkaç saniyede solar | açık · sağ |
 | Ekip | ekip arkadaşlarının can ve kalkanı | ekipteysen açık · sol üst |
 | Gemi | ızgara, bağlantılar ve ambar; her an açılır, değişiklik hemen geçerli | kapalı |
@@ -559,10 +593,14 @@ Gemi penceresi savaşta da açılır ama oyun durmaz. Savaşın ortasında ızga
 - **Sağ: Bağlantılar paneli.** Her silah için tek blok:
   - renkli adı, tuşu, ▲/▼
   - bağlı destekleri
-  - sonucu tek satır: "390 hasar · her 0,77 sn · yanındaki düşmana +1 ışın"
-  - Altında üstüne gelinen parçanın tek satırlık açıklaması.
-- **Altında büyük sayılar:** Can, Kalkan, Hız.
-- **En altta Ambar:** simgeli karolar, renkli kenar, adet. Hangarda ve istasyonda karoya tıklayınca Sat ve Birleştir çıkar.
+  - sonucu tek satır: "585 hasar · her 1 sn · +1 ışın"
+- **İpucu:** bir parçanın üstüne gelince imlecin yanında küçük bir kutu çıkar: adı, ne yaptığı,
+  sayıları, yuva etkisi. Pencere ve ambar hiç büyüyüp küçülmez (v6).
+- **Altında büyük sayılar:** Can, Kalkan, Hız, Can yenileme.
+- **Sağda Ambar çekmecesi** (v6): Gemi penceresine bağlı; dikey sekmesine tıklayınca yana açılır,
+  kapanır. Izgara (simgeli karolar) ya da liste görünümü. Aynı ad ve renkten parçalar ×N olarak
+  toplanır; uzun olunca kaydırılır. Hangarda ve istasyonda parçaya tıklayınca altta Birleştir ve Sat
+  çıkar. Açık/kapalı ve görünüm hatırlanır.
 - **Sürükle-bırak:**
   - Ambardan ızgaraya: tak. Izgarada: taşı.
   - Başka bir parçanın üstüne bırakırsan **yer değiştirir:** alttaki parça eline geçer (Path of
@@ -576,10 +614,11 @@ Gemi penceresi savaşta da açılır ama oyun durmaz. Savaşın ortasında ızga
 **Eylem çubuğu:** Path of Exile'ın yetenek çubuğu ile DarkOrbit'in eylem çubuğunun birleşimi.
 Görünüşü onlara benzer, arkada farklı çalışır: DarkOrbit'te cephane alıp çubuğa koyarsın,
 burada çubuk ızgaradan kendiliğinden dolar.
-- Izgaradaki her silah ve cihaz çubukta bir kutu olur: silahlar **Boşluk, Q, W, E, R**, cihazlar **1-4**.
+- Izgaradaki her silah ve cihaz çubukta bir kutu olur. Lazerler başta yan yana: seçili olanda
+  **Boşluk** yazar, diğerleri soluktur ve tıklayınca seçilir. Diğer silahlar **Q, W, E, R**; cihazlar **1-4**.
 - Her kutuda parçanın renginde simgesi, tuşu ve bekleme halkası var. Altında bağlı destek sayısı
   kadar nokta yanar. Tetikleyiciye bağlı silahta küçük şimşek işareti var.
-- Kutuların sırası sürükleyerek değiştirilir.
+- Q, W, E, R kutuları sürükleyerek yer değiştirir: kutunun hayali imleci izler, bırakılacak kutu parlar.
 
 **Başlangıç yerleşimi** (sistemde)
 
@@ -605,7 +644,7 @@ burada çubuk ızgaradan kendiliğinden dolar.
   okunaklı bir yazı tipi. Açık lisanslı adaylar: Chakra Petch, Oxanium, Exo 2 (başlık); Inter, Barlow (metin).
 - **Simgeler:** tek çizgi kalınlığında, tek stil. Bir parçanın simgesi her yerde aynı: ızgarada, çubukta, ganimette.
 - **Renk körlüğü:** nadirlik ayrıca köşedeki çentik sayısıyla görünür (Gri 0 … Turuncu 4).
-- **İpucu:** bir parçanın üstüne gelince tek kart çıkar: renkli ad, tek satır etki, sayılar, bağlı destekler.
+- **İpucu:** bir parçanın üstüne gelince küçük bir kart çıkar: renkli ad, tek satır etki, sayılar, yuva etkisi. Kart pencereyi itmez.
 - **Hareket:** açılma, kapanma ve rıhtıma inme kısa sürer (~150 ms). Savaşta yanıp sönen tek şey tehlikedir.
 
 **Teknik**
@@ -644,6 +683,7 @@ Her dilimin sonunda bir soru var. Cevap "hayır"sa sonraki dilime geçmeyiz.
 | 7 ✅ | **Av:** düşman sistemde yaşar, kalabalık eğrisi, pasif ve saldırgan huylar, çevredekiler, vazgeçme, radar (ağ süzgeci ve mini harita), Gezgin ve Avcı ateş eder, bütün can-hız-hasar sayıları (Bölüm 16), puanlı boss çubuğu, yeni öğretici, tahliye dalgaları | Düşman arıyor musun? Kime saldıracağını seçmek keyifli mi? Hız iyi mi? |
 | 8 ✅ | **Gemi:** büyük Gemi 1, yuvalar, kilitli kareler ve Gövde Plakası, yeni parça değerleri. Gemi penceresi taslaktaki gibi: çerçeveli parçalar, kenar ışıkları, Bağlantılar paneli, karo ambar | Bir parçaya bakınca ne yaptığını anlıyor musun? Motoru da takmaya değer buluyor musun? |
 | 9 ✅ | **Beceriler:** her silah bir tuşta (Boşluk, Q, W, E, R), kendiliğinden ateş yok, kritik vuruş, Nişangâh, Hasar ve Kritik Tetikleyici, Otomatik Ateşleyici | Silahları kendin kullanmak keyifli mi? Tetikleyici kurmak istiyor musun? |
+| v6 ✅ | **İkinci test notları** (12 not, en üstteki ikinci tablo): ipucu kutusu, ambar çekmecesi, 2 karelik Kalkan, gövdesiz gemi, kare başına yuva, can yenileme, tek hedefli Lazer, beceri efektleri, sürüklenen Q-R, lazer seçimi, istasyonla dolan boss çubuğu, kartsız boss ganimeti | Gemi penceresi artık rahat mı? Boss çubuğunu doldurmak için istasyon temizlemek keyifli mi? |
 | 10 | Bölge 2-5, özel düşmanlar, gemiler, yeni silahlar, silaha özel ve evrensel destekler, cihazlar, sistem özellikleri (eski Dilim 6) | Bir hafta sonra hâlâ açıyor muyum? |
 | Sonra | Tehlike basamakları, ~100 destek, Çöküş modu (PvP) ve güç bandı eşleştirmesi, sezonlar, sohbet penceresi | |
 
@@ -670,14 +710,19 @@ Eski kayıtlar yeni gemiye taşınır: parçalar ve Kredi kalır, başlangıç y
 
 - **Çalıştırma:** `npm --prefix server run dev` (yeni mod ws :3003, Orbital ve eski Çöküş ile aynı süreç)
   ve `npm run dev` → `http://localhost:3000/cokus.html`. Eski mod: `?mod=cokus`. GOD penceresi: F2.
+  Ayrı bir oyun sunucusuna bağlanmak için `?oyunport=4003` (açık oyunu bozmadan test).
 - **Kod:** sim `shared/oyun/` (sunucu otoriteli, 20 Hz), sunucu `server/src/OyunServer.ts`,
   istemci `src/oyun/` (sahne, tahmin, yazılar, pencereler). Kayıtlar `data/oyun/<id>.json` (git dışı).
-- **Öz denetim:** `cd server && npx tsx ../shared/oyun/kontrol.ts` (6062 denetim; 500 düşman
+- **Öz denetim:** `cd server && npx tsx ../shared/oyun/kontrol.ts` (6485 denetim; 500 düşman
   tick ort. ~2 ms / 50 ms bütçe; ağ ~46 KB/s küçük düşman + ~24 KB/s durum).
 - **İstemci ölçümü:** 500 Sürü'de ~51 çizim çağrısı, kare başına CPU < 1 ms.
 - **Bilinen eksikler:** GOD "Ölümsüz" sonraki sisteme taşınmıyor (her sistemde yeni gemi);
   öğretici sefer kazanılana kadar tekrarlanır (bilerek); sesler yok; DarkOrbit görselleri
   yalnızca yerelde, yoksa basit yedek çizimler görünür.
+- **v6 (ikinci test notları):** tarayıcıda ayrı bir test sunucusunda (`?oyunport=`) denendi: ipucu
+  kutusu (pencere oynamıyor), ambar çekmecesi ve liste görünümü, 2 karelik Kalkan, Motorsuz gemi ve
+  Kalkansız 0 kalkan, iki lazer arasında tıklayarak seçim, Q → E sürükleme, zamanla dolmayan çubuk,
+  boss'a lazer + roket, kartsız boss ganimeti. Öz denetim 6485.
 - **Dilim 6-9 eksikleri:** tam sefer tarayıcıda oynanmadı (yalnızca hangar + öz denetim);
   parça kartı Ayarlayıcı payını göstermiyor; Hedef penceresinde küçük düşman canı tahmini;
   kamera yakınlığı 200'de küçük pencerede silah menzilinden az alan görünüyor (yakınlık kuralı gereği
@@ -692,7 +737,7 @@ Eski kayıtlar yeni gemiye taşınır: parçalar ve Kredi kalır, başlangıç y
 5. **Güç kuralı:** "her şey kalıcı" ↔ "her şey sıfırlanır". Sadece bir kural değişikliği.
 6. **Oynanış:** atılma (dash) gibi beceri isteyen bir hareket. En pahalısı, en sona kalır.
 
-## 16. Sayılar (v5 başlangıç tahmini)
+## 16. Sayılar (v5 başlangıç tahmini, v6 düzeltmeleriyle)
 
 Hepsi `shared/oyun/denge.ts` ve `parca.ts` içinde; oynayarak ayarlanır.
 
@@ -700,8 +745,8 @@ Hepsi `shared/oyun/denge.ts` ve `parca.ts` içinde; oynayarak ayarlanır.
 
 | | Eski | Yeni |
 |---|---|---|
-| Gemi 1 temel hız | 200 | 140 |
-| Başlangıç gemisi (2 Motor, yuvasında) | 240 | 170 |
+| Gemi 1 temel hız | 200 | 140 → v6: 0 (hız sadece Motor'dan) |
+| Başlangıç gemisi (2 Motor, yuvasında) | 240 | 170 → v6: 168 |
 | Gezgin (eski Sürü) | 150 | 100 |
 | Avcı | — | 115 |
 | Elit | 125 | 90 |
@@ -716,15 +761,17 @@ Kural: düşman en çok oyuncunun ~2/3'ü hızındadır; kaçmak hep mümkün (b
 
 | | Eski | Yeni |
 |---|---|---|
-| Gemi temel Can / Kalkan | 3.000 / 1.000 | 2.500 / 800 |
-| Başlangıç gemisi Can / Kalkan | 3.640 / 1.650 | 2.860 / 1.400 |
+| Gemi temel Can / Kalkan | 3.000 / 1.000 | 2.500 / 800 → v6: 2.500 / 0 |
+| Başlangıç gemisi Can / Kalkan | 3.640 / 1.650 | 2.860 / 1.400 (v6: 2 Kalkan ile) |
+| Can yenileme | yok | v6: Zırh başına 15 can/sn (başlangıç 30), 4 sn hasar almayınca |
 | Lazer | 220 hasar, 0,55 sn | 390 hasar, 1 sn |
 | Roket | 1.300 hasar, 4 sn | 1.500 hasar, 5 sn |
 | Mayın | 650, 2,2 sn, kendiliğinden | 1.050, 6 sn, tuşla |
 | Yıldırım | 320, 1,3 sn, kendiliğinden | 450, 4 sn, tuşla |
 | Şok Dalgası | 420, 2,8 sn, kendiliğinden | 680, 7 sn, tuşla |
 | Dron | 110 / 0,7 sn, sürekli | 180 / sn, 10 sn açık, 20 sn bekleme |
-| Kalkan / Motor / Zırh parçası | 650 / 20 / 320 | 400 / 10 / 180 |
+| Kalkan / Motor / Zırh parçası | 650 / 20 / 320 | 400 / 10 / 180 → v6: 500 / 60 / 180 (+15 can/sn) |
+| Yuva etkisi | — | +%50 / −%50 → v6: kare başına +%20 / −%20 |
 | Kritik | yok | %5 şans, 2 kat hasar |
 
 Silahların yuvası olmadığı için silah değerleri, eski plandaki "yuvasında" değerleridir (×1,5).
@@ -744,10 +791,11 @@ Silahların yuvası olmadığı için silah değerleri, eski plandaki "yuvasınd
 - **Ekip:** her ek oyuncu düşman canını +%40 artırır, haritaya +1 grup ekler.
 
 **Kredi ve ganimet** (seviye 1; her seviye +%30 Kredi)
-- Gezgin 25 (her zaman; eskiden %38 şansla 3), Avcı 40, Elit 150, enkaz 320, boss 650.
+- Gezgin 25 (her zaman; eskiden %38 şansla 3), Avcı 40, Elit 150, yaratık istasyonu 320, boss 650.
   Bir sistem ~2.500 Kredi getirir; ekonomi eskisi kadar.
-- Parça: Elit 1 (herkese ayrı), enkaz 1, boss sandığı 3'ten 1, Gezgin ve Avcı %3.
-- Sınıf payları şimdilik aynı: silah %28, destek %46, gövde %26. Gövde Plakası ayrı zar (Elit %3, enkaz %6).
+- Parça (v6, herkese ayrı): Elit %25 (eskiden her zaman), yaratık istasyonu %12 (eskiden her zaman),
+  boss %50 (eskiden sandıkta 3'ten 1), Gezgin ve Avcı %0,8 (eskiden %3).
+- Sınıf payları şimdilik aynı: silah %28, destek %46, gövde %26. Gövde Plakası ayrı zar (Elit %3, yaratık istasyonu %4, boss %8).
 
 **Radar ve davranış**
 - Radar 1.400 br (Nebula 900). Saldırgan fark etme 350 br. Çevredekiler 500 br.
@@ -756,7 +804,9 @@ Silahların yuvası olmadığı için silah değerleri, eski plandaki "yuvasınd
 - Yeniden doğma: 25-40 sn sonra, bütün gemilerden en az 1.500 br uzakta.
 
 **Boss çubuğu ve tahliye**
-- Boss puanı: 10 + 2 × (seviye − 1). Zaman tek başına 6 dakikada doldurur.
+- v6: zamanla dolmaz. Yaratık istasyonu %100 ÷ istasyon sayısı (3 istasyon: %33); Gezgin %1, Avcı %2, Elit %5.
+  Öğreticinin ilk sistemi 4 puan. (Eskiden: 10 + 2 × (seviye − 1) puan, zaman 6 dakikada doldururdu.)
+- Boss ölünce düşenleri toplamak için 8 sn (eskiden sandık + 20 sn).
 - Tahliye: 12 sn'de bir, iki yönden dalga; seviye 1'de 2-3, seviye 5'te 4-6 düşman.
 
 ## Açık konular
@@ -769,7 +819,8 @@ Silahların yuvası olmadığı için silah değerleri, eski plandaki "yuvasınd
 - **Silah düşme oranı:** şimdilik aynı (silah 28, destek 46, gövde 26). Oyuncu yeni hâline bakıp karar verecek.
 - **Adlar:** Sektirici (eski Zincir), Ayarlayıcı (eski Kalite), Bağlayıcı (eski Köprü), Gövde Plakası,
   Gezgin, Avcı; oyuncu beğenmezse değişir.
-- Yuva etkisi %50 mi? Oynayarak.
+- Yuva etkisi kare başına %20 mi? Oynayarak.
+- Kalabalık bir sistemde Gezgin %1 ile istasyonlar dışında çubuk çok yavaş dolar mı? Oynayarak.
 - Gemi 2-5'in şekilleri, yuvaları ve kilitli kareleri Dilim 10'da.
 - Silah, cihaz ve desteklerin tam listesi zamanla genişler. Hedef ~100 destek.
 - Evrensel desteklerin gücü: bir gemide kaç tane olabilir? Oynayarak bakılacak.

@@ -155,7 +155,7 @@ export class Yazilar {
         }
         for (const [id, x, z, durum, kalan] of d.en) {
             if (durum === 2) continue;
-            const html = durum === 1 ? `<div>Enkaz · ${kalan} savunucu</div>` : '<div>Enkaz</div>';
+            const html = durum === 1 ? `<div>Yaratık istasyonu · ${kalan} savunucu</div>` : '<div>Yaratık istasyonu</div>';
             yerlestir(`n${id}`, `gemi-etiket${durum === 1 ? ' dusman' : ''}`, html, x, z, 70);
         }
 

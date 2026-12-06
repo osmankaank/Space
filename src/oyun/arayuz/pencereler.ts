@@ -5,7 +5,7 @@
 import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import { DUGUM_ADI, type Dugum, type Harita } from '../../../shared/oyun/harita';
-import { CUBUK_BOYU, CUBUK_TUSLARI, NADIRLIK, TURLER, parcaAdi, type Nadirlik, type SilahYapi, type TurId } from '../../../shared/oyun/parca';
+import { CUBUK_TUSLARI, NADIRLIK, TURLER, parcaAdi, type Nadirlik, type SilahYapi, type TurId } from '../../../shared/oyun/parca';
 import type { Niyet } from '../../../shared/oyun/sefer';
 import type { Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
@@ -20,6 +20,8 @@ export interface Baglam {
     niyet(n: Niyet): void;
     /** Boşluk: saldırıyı aç/kes (hedef seçili kalır). */
     bosluk(): void;
+    /** Q-R (1-4): o kutudaki silahı ateşle; ateşlemezse nedenini söyler. */
+    beceri(i: number): void;
     git(x: number, z: number): void;
     /** Tahmin edilen kendi konumum. */
     benimKonum(): { x: number; z: number } | null;
@@ -65,8 +67,8 @@ export class Pencereler {
     private oyunActi = false;
     private sonucAcildi = false;
     private haritaSurum = -1;
-    /** Eylem çubuğunda basılan kutu: kaymazsa tıklama, kayarsa başka kutuya taşınır. */
-    private cubukBas: { i: number; x: number; y: number; kaydi: boolean } | null = null;
+    /** Eylem çubuğunda basılan kutu: kaymazsa tıklama, kayarsa (yalnızca Q-R) başka kutuya taşınır. */
+    private cubukBas: { i: number; x: number; y: number; hayalet: HTMLElement | null } | null = null;
 
     constructor(private b: Baglam) {
         const y = b.yon;
@@ -82,7 +84,6 @@ export class Pencereler {
         ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: 'p', genislik: 220 });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: 'g' });
         ekle('yildiz', 'Yıldız haritası', 'yildiz', { orta: 0, ust: 150 }, false, { tus: 'm' });
-        ekle('sandik', 'Sandık', 'sandik', { orta: 0, ust: 190 }, false, { durumsal: true });
         // İstasyonda oylama da açık: Tüccar yıldız haritasının (ust 150, ~340 boy) altında durur.
         ekle('tuccar', 'Tüccar', 'tuccar', { orta: 0, ust: 500 }, false, { durumsal: true });
         ekle('sonuc', 'Sonuç', 'sonuc', { orta: 0, ust: 130 }, false, { durumsal: true, genislik: 420 });
@@ -212,61 +213,95 @@ export class Pencereler {
 
     // ---------------------------------------------------------------- Eylem çubuğu
 
+    /**
+     * v6: solda takılı lazerler (tıklanan Boşluk'un lazeri olur ve seçili hedefe saldırır),
+     * sağda Q, W, E, R. Q-R kutuları sürüklenip birbirinin yerine bırakılır.
+     */
     private eylem(d: DurumPaketi, me: OyuncuSatiri | null, ben: BenPaketi | null): void {
         const g = this.p.eylem.govde;
         if (!ben) return;
-        const silah = new Map(ben.yapi.silahlar.map(x => [x.pid, x]));
-        const kutular: (SilahYapi | null)[] = [];
-        for (let i = 0; i < CUBUK_BOYU; i++) kutular.push(silah.get(ben.yapi.cubuk[i] ?? '') ?? null);
-        const html = `<div class="eylem">${kutular.map((s, i) => {
-            if (!s) return `<div class="kutu bos" data-i="${i}" title="Boş: Gemi penceresinden (G) bir silah tak"><kbd>${CUBUK_TUSLARI[i]}</kbd></div>`;
+        const y = ben.yapi;
+        const silah = new Map(y.silahlar.map(x => [x.pid, x]));
+        const kutu = (s: SilahYapi, i: number, tus: string, sinif: string, ipucu: string) => {
             const tetik = [s.tHasar ? 'hasarTetik' : '', s.tKritik ? 'kritikTetik' : '', s.tOto ? 'otomatik' : ''].filter(Boolean);
-            return `<div class="kutu n${s.n}" data-i="${i}" data-pid="${s.pid}" title="${TURLER[s.tur].ad} — ${silahOzeti(s)}">
-                ${ikon(s.tur, 26)}<kbd>${CUBUK_TUSLARI[i]}</kbd><div class="bekleme"></div>
+            return `<div class="kutu n${s.n}${sinif}" data-i="${i}" data-pid="${s.pid}" title="${TURLER[s.tur].ad} — ${silahOzeti(s)} · ${ipucu}">
+                ${ikon(s.tur, 26)}${tus ? `<kbd>${tus}</kbd>` : ''}<div class="bekleme"></div>
                 ${tetik.length ? `<span class="tetik">${tetik.map(t => ikon(t, 11)).join('')}</span>` : ''}
                 <div class="noktalar">${'<i></i>'.repeat(Math.min(6, s.destekler.length))}</div></div>`;
-        }).join('')}</div>`;
-        if (yama(g, html)) {
-            g.querySelectorAll<HTMLElement>('.kutu').forEach(k => {
-                k.onpointerdown = (e) => {
-                    if (e.button !== 0) return;
-                    e.preventDefault();
-                    this.cubukBas = { i: Number(k.dataset.i), x: e.clientX, y: e.clientY, kaydi: false };
-                    k.setPointerCapture(e.pointerId);
-                };
-                k.onpointermove = (e) => {
-                    const b = this.cubukBas;
-                    if (!b || b.kaydi || Math.hypot(e.clientX - b.x, e.clientY - b.y) < 6 || !k.dataset.pid) return;
-                    b.kaydi = true;
-                    k.classList.add('tasiniyor');
-                };
-                k.onpointerup = (e) => {
-                    const b = this.cubukBas;
-                    this.cubukBas = null;
-                    k.classList.remove('tasiniyor');
-                    if (!b) return;
-                    if (b.kaydi) {
-                        // Bırakılan kutu: imlecin altındaki (yakalama yüzünden hedef hep bu kutu).
-                        const alt = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.eylem .kutu');
-                        const j = alt ? Number(alt.dataset.i) : -1;
-                        if (j >= 0 && j !== b.i) this.b.niyet({ t: 'cubuk', i: b.i, j });
-                        return;
-                    }
-                    if (!k.dataset.pid) return;
-                    if (b.i === 0) this.b.bosluk(); else this.b.niyet({ t: 'beceri', i: b.i });
-                };
-            });
-        }
-        for (const s of kutular) {
-            if (!s) continue;
-            const k = g.querySelector<HTMLElement>(`.kutu[data-pid="${s.pid}"]`);
-            if (!k) continue;
-            const kalan = me?.cd[s.pid] ?? 0;
-            const v = `${Math.min(1, kalan / s.sarj).toFixed(2)}turn`;
+        };
+        const lazerler = y.silahlar.filter(s => s.tur === 'lazer');
+        const lz = lazerler.map(s => (s.pid === y.cubuk[0]
+            ? kutu(s, 0, 'Boşluk', ' secili', 'Boşluk ya da tıkla: saldır / ateşi kes')
+            : kutu(s, 0, '', ' yedek', 'tıkla: bu lazerle saldır'))).join('')
+            || '<div class="kutu bos" title="Lazer yok: Gemi penceresinden (G) bir Lazer tak"><kbd>Boşluk</kbd></div>';
+        const qr = [1, 2, 3, 4].map(i => {
+            const s = silah.get(y.cubuk[i] ?? '');
+            return s ? kutu(s, i, CUBUK_TUSLARI[i], ' tasinir', 'tıkla ya da tuşa bas: ateşle · sürükle: yerini değiştir')
+                : `<div class="kutu bos" data-i="${i}" title="Boş: buraya bir silah sürükle ya da Gemi penceresinden (G) tak"><kbd>${CUBUK_TUSLARI[i]}</kbd></div>`;
+        }).join('');
+        if (yama(g, `<div class="eylem"><div class="e-grup">${lz}</div><div class="e-grup">${qr}</div></div>`)) this.eylemBagla(g);
+        g.querySelectorAll<HTMLElement>('.kutu[data-pid]').forEach(k => {
+            const s = silah.get(k.dataset.pid!);
+            if (!s) return;
+            const v = `${Math.min(1, (me?.cd[s.pid] ?? 0) / s.sarj).toFixed(2)}turn`;
             const b = k.querySelector<HTMLElement>('.bekleme')!;
             if (b.style.getPropertyValue('--k') !== v) b.style.setProperty('--k', v);
-            k.classList.toggle('ates', k.dataset.i === '0' && me?.s === 1);
-        }
+            k.classList.toggle('ates', s.pid === y.cubuk[0] && me?.s === 1);
+        });
+    }
+
+    private eylemBagla(g: HTMLElement): void {
+        const bitir = (k: HTMLElement) => {
+            const b = this.cubukBas;
+            this.cubukBas = null;
+            k.classList.remove('tasiniyor');
+            b?.hayalet?.remove();
+            g.querySelectorAll('.kutu.hedef').forEach(x => x.classList.remove('hedef'));
+            return b;
+        };
+        // Bırakılan yer: imlecin altındaki Q-R kutusu (yakalama yüzünden olay hedefi hep basılan kutu).
+        const altindaki = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.eylem .kutu[data-i]') ?? null;
+        g.querySelectorAll<HTMLElement>('.kutu').forEach(k => {
+            const i = Number(k.dataset.i ?? -1), pid = k.dataset.pid;
+            k.onpointerdown = (e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                this.cubukBas = { i, x: e.clientX, y: e.clientY, hayalet: null };
+                k.setPointerCapture(e.pointerId);
+            };
+            k.onpointermove = (e) => {
+                const b = this.cubukBas;
+                if (!b || i < 1 || !pid) return;
+                if (!b.hayalet) {
+                    if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < 6) return;
+                    b.hayalet = document.createElement('div');
+                    b.hayalet.className = `kutu e-hayalet ${[...k.classList].filter(c => /^n\d$/.test(c)).join(' ')}`;
+                    b.hayalet.innerHTML = k.querySelector('svg')?.outerHTML ?? '';
+                    this.b.yon.kok.appendChild(b.hayalet);
+                    k.classList.add('tasiniyor');
+                }
+                const z = this.b.yon.olcek;
+                b.hayalet.style.left = `${e.clientX / z - 27}px`;
+                b.hayalet.style.top = `${e.clientY / z - 27}px`;
+                const alt = altindaki(e);
+                g.querySelectorAll('.kutu.hedef').forEach(x => x.classList.toggle('hedef', x === alt));
+                if (alt && alt !== k && Number(alt.dataset.i) >= 1) alt.classList.add('hedef');
+            };
+            k.onpointercancel = () => { bitir(k); };
+            k.onpointerup = (e) => {
+                const b = bitir(k);
+                if (!b) return;
+                if (b.hayalet) {
+                    const j = Number(altindaki(e)?.dataset.i ?? -1);
+                    if (j >= 1 && j !== i) this.b.niyet({ t: 'cubuk', i, j });
+                    return;
+                }
+                if (!pid) return;
+                if (i >= 1) this.b.beceri(i);
+                else if (pid === this.b.bag.ben?.yapi.cubuk[0]) this.b.bosluk();
+                else this.b.niyet({ t: 'lazer', p: pid });
+            };
+        });
     }
 
     // ---------------------------------------------------------------- Görev
@@ -305,8 +340,7 @@ export class Pencereler {
                 satir = `<span class="tehlike">Boss</span>${boss ? ` <b>${sayi(boss[5])}</b>` : ''}`;
                 if (boss) bar = ['tehlike', boss[5], boss[6]];
             } else if (w.f === 'sandik') {
-                const kalan = `<b>${Math.max(0, Math.ceil(D.SANDIK_SURESI - w.ft))}</b>`;
-                satir = ben?.sandik ? `Boss yenildi — sandıktan bir parça seç ${kalan}` : `Parça alındı — ekip bekleniyor ${kalan}`;
+                satir = `Boss yenildi — düşenleri topla <b>${Math.max(0, Math.ceil(D.SANDIK_SURESI - w.ft))}</b>`;
             } else if (w.f === 'tahliye' && d.T) {
                 satir = `Taşıma gemisini koru — <b>${Math.ceil(d.T[5])} sn</b>`;
                 bar = ['', d.T[3], d.T[4]];
@@ -447,18 +481,7 @@ export class Pencereler {
         return 1 + silah + y.baglar.length * 0.5;
     }
 
-    // ---------------------------------------------------------------- Sandık
-
-    sandik(ben: BenPaketi): void {
-        const var_ = !!ben.sandik;
-        this.b.yon.goster('sandik', var_);
-        if (!var_) return;
-        this.p.sandik.ac();
-        const g = this.p.sandik.govde;
-        g.innerHTML = `<div class="soluk kucuk" style="margin-bottom:8px">Birini seç. Seçmezsen sistemden çıkarken ilki alınır.</div>
-            <div class="kartlar">${ben.sandik!.map((p, i) => this.kart(p.tur, p.n, `data-i="${i}"`)).join('')}</div>`;
-        g.querySelectorAll<HTMLElement>('.kart').forEach(k => { k.onclick = () => this.b.niyet({ t: 'sandik', i: Number(k.dataset.i) }); });
-    }
+    // ---------------------------------------------------------------- kart (Tüccar)
 
     private kart(tur: TurId, n: Nadirlik, ek: string, alt = ''): string {
         return `<div class="kart n${n}" ${ek}>${ikon(tur, 34)}<div class="ad">${parcaAdi({ tur })}</div>${centik(n)}
@@ -516,7 +539,6 @@ export class Pencereler {
         }
         this.gorulenParca = idler;
         this.gemi.guncelle(ben);
-        this.sandik(ben);
     }
 
     private krediAkisi(me: OyuncuSatiri | null): void {
@@ -569,7 +591,8 @@ export class Pencereler {
                 <button class="dugme ikincil kucuk-d" data-adi>Değiştir</button></div>
             <div class="etiket-k" style="margin-top:10px">Tuşlar</div>
             <div class="kucuk soluk" style="line-height:1.6">Sol tık: uç / düşman seç · Basılı tut: sürükleyerek uç<br>
-                Boşluk: saldır, tekrar bas: ateşi kes · Q W E R: silahlar · Ctrl+tık: saldırıyı bırak · Esc: hedefi bırak<br>
+                Boşluk: seçili lazerle saldır, tekrar bas: ateşi kes · Çubukta bir lazere tıkla: o lazerle saldır<br>
+                Q W E R: silahlar (çubukta sürükleyip yerini değiştir) · Ctrl+tık: saldırıyı bırak · Esc: hedefi bırak<br>
                 G: Gemi · M: Yıldız haritası · P: Ekip · O: Ayarlar${this.b.bag.god ? ' · F2: GOD' : ''} · Teker: yakınlaş</div>
             <div class="satir" style="margin-top:10px"><a class="soluk kucuk" href="?mod=cokus" style="color:inherit">Eski Çöküş modunu aç</a></div>`;
         const r = g.querySelector<HTMLInputElement>('[data-olcek]')!;

@@ -4,7 +4,6 @@
 
 import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay } from './dunya';
 import type { Harita } from './harita';
-import type { ParcaZari } from './ganimet';
 import type { Kayit } from './kayit';
 import type { Yapi } from './parca';
 import type { Niyet, Sefer, SeferDurum, Sonuc, TuccarSatiri } from './sefer';
@@ -77,7 +76,6 @@ export interface BenPaketi {
     t: 'ben';
     kayit: Kayit;
     yapi: Yapi;
-    sandik: ParcaZari[] | null;
     tuccar: TuccarSatiri[] | null;
     sonuc: Sonuc | null;
 }
@@ -176,7 +174,7 @@ export function durumKisisel(o: Ortak, w: Dunya, alici: string): string {
 }
 
 export function benPaketi(k: Sefer['katilimcilar'][string]): BenPaketi {
-    return { t: 'ben', kayit: k.kayit, yapi: k.yapi, sandik: k.sandik, tuccar: k.tuccar, sonuc: k.sonuc };
+    return { t: 'ben', kayit: k.kayit, yapi: k.yapi, tuccar: k.tuccar, sonuc: k.sonuc };
 }
 
 // ---------------------------------------------------------------- ikili küçük düşman karesi

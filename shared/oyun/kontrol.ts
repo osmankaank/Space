@@ -4,9 +4,9 @@
 
 import { DUSMAN_BAYRAK, suruCoz, suruKodla, durumOrtak, durumKisisel } from './ag';
 import { D, kalabalik } from './denge';
-import { adim, beceri, gemiEkle, kilitle, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
+import { adim, beceri, bossuCagir, gemiEkle, git, hepsiniOldur, kilitle, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { haritaUret, oylamaSonucu, zarci } from './harita';
-import { acikKareler, birlestir, cubukDegistir, kayitDuzelt, parcaEkle, plakaAc, yeniKayit, yerlestir, type Kayit } from './kayit';
+import { acikKareler, birlestir, cubukDegistir, kaldir, kayitDuzelt, lazerSec, parcaEkle, plakaAc, yeniKayit, yerlestir, type Kayit } from './kayit';
 import { yapiHesapla, type TurId } from './parca';
 import { katil, niyet, seferAdim, seferKur, type Sefer } from './sefer';
 
@@ -17,19 +17,20 @@ function ok(kosul: unknown, mesaj: string): void {
 }
 const yapiOf = (k: Kayit) => yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk);
 const hipot = Math.hypot;
+const TURLER_GOVDE: TurId[] = ['kalkan', 'motor', 'zirh'];
 const dt = 1 / D.TICK_HZ;
 
 // ---------------------------------------------------------------- ızgara, yuvalar, bağlantılar
 {
     const k = yeniKayit('Deneme');
     const y = yapiOf(k);
-    ok(k.izgara.length === 7, 'başlangıçta 7 parça takılı');
+    ok(k.izgara.length === 8, 'başlangıçta 8 parça takılı');
     ok(y.silahlar.length === 2, 'iki silah');
-    ok(y.maxCan === 2860 && y.maxKalkan === 1400 && y.hiz === 170, `gövde toplamları ${y.maxCan}/${y.maxKalkan}/${y.hiz}`);
+    ok(y.maxCan === 2860 && y.maxKalkan === 1400 && y.hiz === 168 && y.yenileme === 30, `gövde toplamları ${y.maxCan}/${y.maxKalkan}/${y.hiz}/${y.yenileme}`);
     ok(y.baglar.length === 0, 'destek yokken ışık yok');
     const lazerId = k.parcalar.find(p => p.tur === 'lazer')!.id, roketId = k.parcalar.find(p => p.tur === 'roket')!.id;
     ok(y.cubuk[0] === lazerId && y.cubuk[1] === roketId && y.cubuk[2] === null, 'Boşluk Lazer, Q Roket');
-    ok(y.yuva[k.parcalar.find(p => p.tur === 'kalkan')!.id] === 1.5 && Object.keys(y.yuva).length === 3, 'Kalkan ve iki Motor kendi yuvasında ▲');
+    ok(y.yuva[k.parcalar.find(p => p.tur === 'kalkan')!.id] === 1.4 && Object.keys(y.yuva).length === 4, 'iki Kalkan ve iki Motor kendi yuvasında ▲ (2 kare: +%40)');
 
     const c = parcaEkle(k, 'coklu', 0);
     ok(yerlestir(k, { p: c.id, x: 3, y: 1, r: 0 }), 'Çoğaltıcı (3,1)e sığar');
@@ -65,33 +66,66 @@ const dt = 1 / D.TICK_HZ;
     ok(!plakaAc(k, pl.id, 2, 1), 'açık kare plakayla açılmaz');
     ok(plakaAc(k, pl.id, 0, 4) && !k.parcalar.some(p => p.id === pl.id), 'plaka (0,4)ü açtı, harcandı');
     ok(yerlestir(k, { p: eskiZirh, x: 0, y: 4, r: 0 }), 'açılan kareye parça konur');
-    ok(yapiOf(k).yuva[eskiZirh] === 0.5, 'Zırh Kalkan yuvasında ▼');
+    ok(yapiOf(k).yuva[eskiZirh] === 0.8, 'Zırh Kalkan yuvasının bir karesinde ▼ %20');
 
     // Silah bir yuvaya değerse zayıflar (silahın yuvası yok).
     const k3 = yeniKayit();
     const roket3 = k3.parcalar.find(p => p.tur === 'roket')!;
     const kalkan3 = k3.izgara.find(q => k3.parcalar.find(p => p.id === q.p)!.tur === 'kalkan')!;
-    kalkan3.y = 1; kalkan3.x = 3;   // Kalkan düz karelere: (3..6, 1)
-    ok(yapiOf(k3).maxKalkan === 1200, `yuvasız Kalkan tam değer (${yapiOf(k3).maxKalkan})`);
+    kalkan3.y = 1; kalkan3.x = 3;   // bir Kalkan düz karelere: (3..4, 1)
+    ok(yapiOf(k3).maxKalkan === 500 + 700, `yuvasız Kalkan tam değer, yuvadaki +%40 (${yapiOf(k3).maxKalkan})`);
     ok(yerlestir(k3, { p: roket3.id, x: 0, y: 3, r: 0 }), 'Roket Kalkan yuvasına konabilir');
-    ok(yapiOf(k3).silahlar.find(s => s.tur === 'roket')!.hasar === 750, 'yuvadaki Roket ×0,5');
+    ok(Math.round(yapiOf(k3).silahlar.find(s => s.tur === 'roket')!.hasar) === 900, 'Roket yuvanın 2 karesinde ×0,6');
+    // Kare başına (v6): tek kendi karesi +%20.
+    const k6 = yeniKayit();
+    const kal6 = k6.izgara.find(q => k6.parcalar.find(p => p.id === q.p)!.tur === 'kalkan')!;
+    kal6.x = 1;   // (1,3) yuva + (2,3) düz
+    ok(yapiOf(k6).yuva[kal6.p] === 1.2 && yapiOf(k6).maxKalkan === 600 + 700, 'tek yuva karesi +%20');
 
-    // Eylem çubuğu: yer değiştir, takılı olmayan silah düşer, yenisi ilk boş tuşa.
+    // Motor, Kalkan, Zırh yoksa: hız, kalkan, can yenileme 0; Motorsuz gemi gidemez.
+    const k7 = yeniKayit();
+    for (const q of [...k7.izgara]) if (TURLER_GOVDE.includes(k7.parcalar.find(p => p.id === q.p)!.tur)) kaldir(k7, q.p);
+    const y7 = yapiOf(k7);
+    ok(y7.hiz === 0 && y7.maxKalkan === 0 && y7.yenileme === 0 && y7.maxCan === 2500, 'gövde parçası yoksa hız, kalkan, yenileme 0');
+    const w7 = sistemKur({ tohum: 1, seviye: 1, tur: 'hangar', yedek: 3 });
+    const g7 = gemiEkle(w7, 'a', 'A', y7);
+    const x7 = g7.x;
+    git(w7, g7, g7.x + 400, g7.z);
+    for (let i = 0; i < 40; i++) adim(w7, dt);
+    ok(g7.x === x7, 'Motorsuz gemi yerinden kımıldamaz');
+
+    // Eylem çubuğu (v6): [0] seçili lazer, Q-R yer değiştirir; yeni silah ilk boş Q-R tuşuna.
     const k4 = yeniKayit();
-    ok(cubukDegistir(k4, 0, 1) && yapiOf(k4).cubuk[0] === k4.parcalar.find(p => p.tur === 'roket')!.id, 'çubukta yer değişti');
+    const roket4 = k4.parcalar.find(p => p.tur === 'roket')!.id;
+    ok(!cubukDegistir(k4, 0, 1), 'Boşluk kutusu Q-R ile yer değiştirmez');
+    ok(cubukDegistir(k4, 1, 3) && yapiOf(k4).cubuk[3] === roket4 && k4.cubuk[1] === null, 'Q-R kutuları yer değiştirir');
     const mayin = parcaEkle(k4, 'mayin', 0);
-    ok(yerlestir(k4, { p: mayin.id, x: 3, y: 1, r: 0 }) && k4.cubuk[2] === mayin.id, 'yeni silah ilk boş tuşa (W)');
+    ok(yerlestir(k4, { p: mayin.id, x: 3, y: 1, r: 0 }) && k4.cubuk[1] === mayin.id, 'yeni silah ilk boş tuşa (Q)');
+    const k5 = yeniKayit();
+    const ilk5 = k5.cubuk[0]!, lz5 = parcaEkle(k5, 'lazer', 1);
+    ok(yerlestir(k5, { p: lz5.id, x: 4, y: 1, r: 1 }) && k5.cubuk[0] === ilk5 && !k5.cubuk.includes(lz5.id), 'ikinci lazer tuş almaz, Boşluk ilk lazerde');
+    ok(lazerSec(k5, lz5.id) && yapiOf(k5).cubuk[0] === lz5.id, 'tıklanan lazer Boşluk\'un lazeri');
+    ok(!lazerSec(k5, k5.cubuk[1]!) && !lazerSec(k5, lz5.id), 'lazer olmayan ya da zaten seçili seçilmez');
+    ok(kaldir(k5, lz5.id) && k5.cubuk[0] === ilk5, 'seçili lazer sökülünce ilk lazer');
 
     // Eski kayıt (surum 1) taşınır: parçalar kalır, başlangıç düzeni en iyi parçalarla kurulur.
     const eski = kayitDuzelt({ ad: 'x', kredi: 50, gemi: 1, sonrakiId: 9, parcalar: [
         { id: 'p1', tur: 'lazer', n: 0 }, { id: 'p2', tur: 'lazer', n: 2 }, { id: 'p3', tur: 'roket', n: 0 }, { id: 'p4', tur: 'coklu', n: 1 },
     ], izgara: [{ p: 'p1', x: 1, y: 0, r: 0 }, { p: 'p4', x: 2, y: 1, r: 0 }] });
-    ok(eski.surum === 2 && eski.parcalar.length === 4 && eski.kredi === 50, 'eski kayıt: parçalar ve Kredi kaldı');
+    ok(eski.surum === 3 && eski.parcalar.length === 4 && eski.kredi === 50, 'eski kayıt: parçalar ve Kredi kaldı');
     ok(eski.izgara.some(q => q.p === 'p2' && q.x === 2 && q.y === 0) && !eski.izgara.some(q => q.p === 'p1'), 'en iyi Lazer başlangıç yerine');
     ok(eski.cubuk[0] === 'p2' && eski.cubuk[1] === 'p3', 'eski kayıtta çubuk kuruldu');
 
+    // v6 göçü (surum 2): 4 karelik Kalkan yuvaya en çok değen 2 karesine iner; eksik ikinci Kalkan verilir.
+    const v5 = kayitDuzelt({ surum: 2, ad: 'x', sonrakiId: 5, parcalar: [{ id: 'p1', tur: 'kalkan', n: 0 }, { id: 'p2', tur: 'lazer', n: 0 }],
+        izgara: [{ p: 'p1', x: 4, y: 3, r: 0 }, { p: 'p2', x: 2, y: 0, r: 0 }], cubuk: ['p2'] });
+    ok(v5.surum === 3 && v5.izgara.some(q => q.p === 'p1' && q.x === 6 && q.y === 3) && yapiOf(v5).yuva.p1 === 1.4, 'eski Kalkan yuvadaki 2 karesine indi');
+    ok(v5.parcalar.filter(p => p.tur === 'kalkan').length === 2 && v5.izgara.length === 2, 'eksik Kalkan verildi; yeri doluysa ambarda');
+    const v5b = kayitDuzelt({ surum: 2, ad: 'x', parcalar: [{ id: 'p1', tur: 'kalkan', n: 0 }], izgara: [{ p: 'p1', x: 0, y: 3, r: 0 }] });
+    ok(v5b.izgara.length === 2 && yapiOf(v5b).maxKalkan === 1400, 'ikinci Kalkan boş yuvaya takıldı');
+
     // Bozuk kayıt onarılır.
-    const bozuk = kayitDuzelt({ surum: 2, ad: 'x', kredi: -5, acilan: { 1: ['0,4', '3,3', 'yok'] }, parcalar: [{ id: 'p1', tur: 'yok', n: 9 }, { id: 'p2', tur: 'lazer', n: 9 }], izgara: [{ p: 'p2', x: 99, y: 0, r: 0 }], cubuk: ['p2', 5] });
+    const bozuk = kayitDuzelt({ surum: 3, ad: 'x', kredi: -5, acilan: { 1: ['0,4', '3,3', 'yok'] }, parcalar: [{ id: 'p1', tur: 'yok', n: 9 }, { id: 'p2', tur: 'lazer', n: 9 }], izgara: [{ p: 'p2', x: 99, y: 0, r: 0 }], cubuk: ['p2', 5] });
     ok(bozuk.kredi === 0 && bozuk.parcalar.length === 1 && bozuk.parcalar[0].n === 4 && bozuk.izgara.length === 0, 'kayitDuzelt onarır');
     ok(acikKareler(bozuk).join() === '0,4' && bozuk.cubuk.every(x => x === null), 'açılan kareler ve çubuk süzülür');
 }
@@ -112,10 +146,13 @@ const dt = 1 / D.TICK_HZ;
     // Takılı silah birleşince tuşu korunur.
     const k2 = yeniKayit();
     k2.kredi = 1000;
-    cubukDegistir(k2, 0, 1);   // Boşluk Roket, Q Lazer
+    cubukDegistir(k2, 1, 3);   // Roket Q'dan E'ye
+    parcaEkle(k2, 'roket', 0); parcaEkle(k2, 'roket', 0);
+    const rk = birlestir(k2, k2.cubuk[3]!);
+    ok(rk.tamam && k2.cubuk[3] === rk.yeni!.id && k2.cubuk[1] === null, 'birleşen Roket E tuşunda kaldı');
     parcaEkle(k2, 'lazer', 0); parcaEkle(k2, 'lazer', 0);
-    const lz = birlestir(k2, k2.cubuk[1]!);
-    ok(lz.tamam && k2.cubuk[1] === lz.yeni!.id, 'birleşen Lazer Q tuşunda kaldı');
+    const lz = birlestir(k2, k2.cubuk[0]!);
+    ok(lz.tamam && k2.cubuk[0] === lz.yeni!.id, 'birleşen Lazer Boşluk\'ta kaldı');
 }
 
 // ---------------------------------------------------------------- harita ve oylama
@@ -169,7 +206,7 @@ function koy(w: Dunya, tur: Dusman['tur'], x: number, z: number, can?: number): 
     return d;
 }
 function don(w: Dunya, sn: number, her?: () => void): void {
-    for (let i = 0; i < sn * D.TICK_HZ; i++) { her?.(); adim(w, dt); }
+    for (let i = 0; i < sn * D.TICK_HZ; i++) { her?.(); w.olaylar.length = 0; adim(w, dt); }
 }
 {
     // Kalabalık eğrisi: seviye 1'de ~9, en çok ~12 düşman; girişin çevresi boş.
@@ -246,6 +283,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     let atis = 0;
     don(a.w, 8, () => { atis += a.w.olaylar.filter(o => o[0] === 'a' && o[1] === 'a').length; });
     ok(h1.olu || !a.w.dusmanlar.includes(h1), 'Boşluk hedefi öldürdü');
+    ok(Math.abs(a.w.bar - D.GEZGIN.puan / D.BAR_TAM) < 1e-9, `kesilen Gezgin çubuğa %1 (${a.w.bar})`);
     ok(a.g.kilit === null && !a.g.saldiri, 'hedef ölünce saldırı kapandı, kilit yok');
     ok(atis >= 3, `Lazer ateşledi (${atis})`);
     // h2 vurulanın yanındaydı (çevredekiler): bize kızgın ama biz ateş etmiyoruz.
@@ -259,6 +297,28 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     saldir(a.w, a.g, false);
     ok(a.g.kilit === h2.id && !a.g.saldiri, 'ikinci Boşluk: ateş durdu, kilit kaldı');
 
+    // Lazer hep tek hedef (v6): Çoğaltıcı aynı hedefe ek ışın verir, yandakine gitmez.
+    const l = bosSistem();
+    const cl = parcaEkle(l.k, 'coklu', 0);
+    ok(yerlestir(l.k, { p: cl.id, x: 3, y: 1, r: 0 }), 'Çoğaltıcı sığar');
+    l.g.yapi = yapiOf(l.k);
+    const t1 = koy(l.w, 'elit', l.g.x + 300, l.g.z), t2 = koy(l.w, 'elit', l.g.x + 320, l.g.z + 60);
+    kilitle(l.w, l.g, t1.id);
+    saldir(l.w, l.g, true);
+    const isin: number[] = [];
+    don(l.w, 2, () => { for (const o of l.w.olaylar) if (o[0] === 'a' && o[1] === 'a' && o[3] === 0) isin.push(o[2] as number); });
+    ok(isin.length >= 4 && isin.length % 2 === 0 && isin.every(id => id === t1.id), `Lazer ışınları (2'şer) hep seçili hedefe (${isin.length})`);
+    ok(t2.can === t2.maxCan, 'yandaki düşmana Lazer değmedi');
+
+    // Can yenileme (v6): Zırh verir; kalkan gibi 4 sn hasar almayınca işler.
+    const yn = bosSistem();
+    yn.g.can = 1000;
+    yn.g.kalkanBekle = D.KALKAN_BEKLEME;
+    don(yn.w, 3);
+    ok(yn.g.can === 1000, 'hasardan sonra 4 sn yenileme yok');
+    don(yn.w, 2);
+    ok(yn.g.can > 1020 && yn.g.can < 1036, `sonra Zırhlar saniyede 30 can yeniler (${yn.g.can})`);
+
     // Q: seçili hedef yoksa yalnızca bize saldıran düşmana.
     const b = bosSistem();
     koy(b.w, 'suru', b.g.x + 300, b.g.z);
@@ -268,6 +328,15 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     don(b.w, 0.05);
     ok(beceri(b.w, b.g, 1), 'Q bize saldırana ateş eder');
     ok(!beceri(b.w, b.g, 1), 'Q beklemede');
+
+    // Tick arasında basılan Q'nun olayı adımda silinmez: efekt görünür (olayları gönderen siler).
+    const q = bosSistem();
+    const qh = koy(q.w, 'suru', q.g.x + 300, q.g.z);
+    kilitle(q.w, q.g, qh.id);
+    q.w.olaylar.length = 0;
+    ok(beceri(q.w, q.g, 1), 'Q seçili hedefe ateşler');
+    adim(q.w, dt);
+    ok(q.w.olaylar.some(o => o[0] === 'a' && o[1] === 'a' && o[3] === 1), "Q'nun roket olayı sonraki pakete kalır");
 
     // Kritik: hasar 2 kat, olayda işaret; Kritik Tetikleyici Roket'i o düşmana ateşler.
     const c = bosSistem();
@@ -333,6 +402,7 @@ function pilot(s: Sefer, id: string): void {
 function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     for (let i = 0; i < sn * D.TICK_HZ; i++) {
         if (ucan) pilot(s, ucan);
+        s.dunya.olaylar.length = 0;   // sunucu gibi: olaylar gönderilmiş say
         seferAdim(s, dt);
         if (kosul?.()) return;
     }
@@ -360,10 +430,7 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
 
     niyet(s, 'ali', { t: 'god', k: 'oldur' });
     kos(s, 0.1);
-    ok(s.dunya.faz === 'sandik' && k.sandik?.length === 3, 'sandık açıldı, 3 seçenek');
-    const once = k.kayit.parcalar.length;
-    niyet(s, 'ali', { t: 'sandik', i: 0 });
-    ok(k.kayit.parcalar.length === once + 1 && !k.sandik, 'sandıktan parça alındı');
+    ok(s.dunya.faz === 'sandik', 'boss yenildi: kart seçimi yok, düşenler toplanır');
     kos(s, D.SANDIK_SURESI + 1, () => !!s.oylama);
     ok(s.oylama && s.oylama.secenekler.includes('ev'), 'oylama açıldı');
 
@@ -417,6 +484,36 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     ok(k.sonuc!.parcalar.length === 1 && k.sonuc!.kredi === 50, 'sonuç ekranı kaybı gösterir');
 }
 
+// ---------------------------------------------------------------- boss çubuğu ve ganimet (v6)
+{
+    // Çubuk zamanla dolmaz; her yaratık istasyonu (enkaz) 1/sayı doldurur.
+    const w = sistemKur({ tohum: 5, seviye: 1, tur: 'savas', yedek: 3 });
+    const g = gemiEkle(w, 'a', 'A', yapiOf(yeniKayit()));
+    g.olumsuz = true;
+    don(w, 30);
+    ok(w.bar === 0 && w.gereken === D.BAR_TAM, 'çubuk zamanla dolmaz');
+    const e = w.enkazlar[0];
+    g.x = e.x; g.z = e.z + 200;
+    don(w, 0.1);
+    ok(e.durum === 1, 'istasyon savunması uyandı');
+    hepsiniOldur(w);
+    ok(e.durum === 2 && Math.abs(w.bar - 1 / w.enkazlar.length) < 1e-9, `istasyon çubuğun 1/${w.enkazlar.length}'ini doldurdu (${w.bar})`);
+
+    // Boss ne düşürürse o (kart yok); bazen hiçbir şey.
+    let dolu = 0, bos = 0;
+    for (let t = 1; t <= 200; t++) {
+        const b = sistemKur({ tohum: t, seviye: 1, tur: 'savas', yedek: 3 });
+        gemiEkle(b, 'a', 'A', yapiOf(yeniKayit()));
+        bossuCagir(b);
+        don(b, 3.2);
+        ok(b.faz === 'boss', 'boss geldi');
+        hepsiniOldur(b);
+        ok(b.faz === 'sandik', 'boss ölünce toplama arası');
+        if (b.dusenler.length) dolu++; else bos++;
+    }
+    ok(dolu > 60 && bos > 60, `boss bazen kutu bırakır, bazen boş (${dolu} dolu / ${bos} boş)`);
+}
+
 // ---------------------------------------------------------------- co-op: oylama süresi
 {
     const s = seferKur(7);
@@ -453,6 +550,7 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     const N = 200;
     for (let i = 0; i < N; i++) {
         if (w.dusmanlar.length < 450) suruYagdir(w, g, 500 - w.dusmanlar.length);
+        w.olaylar.length = 0;
         const t0 = performance.now();
         adim(w, dt);
         const ms = performance.now() - t0;

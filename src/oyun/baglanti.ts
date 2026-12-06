@@ -34,7 +34,9 @@ export class Baglanti {
     baglan(ad: string): void {
         this.ad = ad;
         this.durum = 'baglaniyor';
-        const ws = this.ws = new WebSocket(`ws://${location.hostname}:${OYUN_PORT}`);
+        // ?oyunport=4003: ayrı bir test sunucusuna bağlan (açık oyunu bozmadan denemek için).
+        const port = Number(new URLSearchParams(location.search).get('oyunport')) || OYUN_PORT;
+        const ws = this.ws = new WebSocket(`ws://${location.hostname}:${port}`);
         ws.binaryType = 'arraybuffer';
         ws.onopen = () => {
             this.gonder({ t: 'ad', ad });

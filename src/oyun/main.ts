@@ -49,6 +49,7 @@ class Oyun {
     private sonPing = 0;
     private sonBeceri = [0, 0, 0, 0, 0];
     private sonGit = 0;
+    private sonMotorUyari = 0;
     private bekleyenGit: { x: number; z: number } | null = null;
     /** Basılı sol tık bir düşmanı seçtiyse, tutup sürüklemek gemiyi yürütmez. */
     private secimTiki = false;
@@ -87,6 +88,7 @@ class Oyun {
             bag: this.bag, ist: this.ist, yon,
             niyet: (n) => this.niyet(n),
             bosluk: () => this.bosluk(),
+            beceri: (i) => this.beceri(i),
             git: (x, z) => this.git(x, z, true),
             benimKonum: () => this.tahmin.durum(),
             olcum: () => {
@@ -165,6 +167,12 @@ class Oyun {
     /** Uçuş emri: yerelde hemen yürü, sunucuya en çok 20/sn gönder (son emir hep gider). */
     private git(x: number, z: number, isaret: boolean): void {
         if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+        // Motor yoksa hız 0 (v6): gemi gidemez; sürüklerken mesaj yağmasın.
+        if (this.bag.ben?.yapi.hiz === 0) {
+            const simdi = performance.now();
+            if (simdi - this.sonMotorUyari > 2500) { this.sonMotorUyari = simdi; this.yazilar.mesaj('Motor takılı değil: gemi gidemez (G ile bir Motor tak)'); }
+            return;
+        }
         this.tahmin.git(x, z);
         if (isaret) this.sahne.isaret(x, z);
         this.bekleyenGit = { x, z };
@@ -219,9 +227,20 @@ class Oyun {
         this.niyet({ t: 'saldir', ac: !me.s });
     }
 
-    beceri(i: number): void {
+    /** Q-R. Basılı tutunca yeniden gönderilir (tekrar); ilk basışta ateşlemezse nedeni söylenir. */
+    beceri(i: number, tekrar = false): void {
         this.sonBeceri[i] = performance.now();
         this.niyet({ t: 'beceri', i });
+        const pid = this.bag.ben?.yapi.cubuk[i];
+        const me = this.bag.d?.g.find(x => x.id === this.bag.id);
+        if (tekrar || !pid || !me || me.olu || (me.cd[pid] ?? 0) > 0) return;
+        // Sunucu ateşlediyse bekleme başlar; başlamadıysa hedef yok ya da menzil dışı.
+        setTimeout(() => {
+            const d = this.bag.d, son = d?.g.find(x => x.id === this.bag.id);
+            if (!d || !son || son.olu || (son.cd[pid] ?? 0) > 0) return;
+            this.yazilar.mesaj(d.sf.d === 'hangar' || d.w.f === 'istasyon' ? 'Hangarda ve istasyonda ateş edilmez'
+                : son.k === null ? 'Önce bir düşman seç: üstüne tıkla' : 'Hedef menzil dışında: yaklaş');
+        }, 400);
     }
 
     // ---------------------------------------------------------------- döngü
@@ -254,7 +273,7 @@ class Oyun {
             // Q/W/E/R basılı tutulursa silah hazır oldukça yeniden ateşlenir.
             if (me && !me.olu) {
                 for (const [t, i] of Object.entries(BECERI_TUSU)) {
-                    if (inputManager.isKeyDown(t) && simdi - this.sonBeceri[i] > BECERI_TEKRAR && !(t === 'r' && this.pen.gemi.tutuyor())) this.beceri(i);
+                    if (inputManager.isKeyDown(t) && simdi - this.sonBeceri[i] > BECERI_TEKRAR && !(t === 'r' && this.pen.gemi.tutuyor())) this.beceri(i, true);
                 }
             }
             this.gitGonder(simdi);

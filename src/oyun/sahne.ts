@@ -580,7 +580,16 @@ export class Sahne {
                     k = g && sat ? dronKonumu(g, d.w.t, ek, Math.max(1, sat.dr)) : null;
                 } else k = this.konum(kaynak, d, benId);
                 const h = this.konum(hedef, d, benId);
-                if (k && h) this.mermi(k.x, k.z, hedef, h.x, h.z, kod, n);
+                if (!k || !h) break;
+                // Çoğaltıcı'nın ek lazer ışınları (ek > 0) yan yana çıkar, aynı hedefe gider (v6).
+                let ox = k.x, oz = k.z;
+                if (kod === SILAH_KODU.lazer && ek > 0) {
+                    const dx = h.x - k.x, dz = h.z - k.z, l = Math.hypot(dx, dz) || 1;
+                    const kay = (ek % 2 ? 1 : -1) * Math.ceil(ek / 2) * 11;
+                    ox += -dz / l * kay;
+                    oz += dx / l * kay;
+                }
+                this.mermi(ox, oz, hedef, h.x, h.z, kod, n);
                 break;
             }
             case 'b': {

@@ -239,7 +239,10 @@
 
 /* ---------------------------------------------------------------- eylem çubuğu */
 
-.eylem { display: flex; gap: 6px; }
+.eylem { display: flex; gap: 14px; }
+/* v6: solda lazerler (tıklanan Boşluk'un lazeri), sağda Q-R; aralarında ince çizgi. */
+.e-grup { display: flex; gap: 6px; }
+.e-grup + .e-grup { padding-left: 14px; border-left: 1px solid rgba(120, 200, 255, 0.14); }
 .kutu {
   position: relative;
   width: 54px;
@@ -253,7 +256,13 @@
   cursor: pointer;
 }
 .kutu.bos { border-style: dashed; color: rgba(132, 148, 171, 0.5); cursor: default; }
-.kutu.tasiniyor { opacity: 0.45; }
+.kutu.tasiniyor { opacity: 0.35; }
+.kutu.yedek { opacity: 0.55; }
+.kutu.yedek:hover { opacity: 1; }
+.kutu.secili { box-shadow: 0 0 8px -2px currentColor; }
+.kutu.tasinir { cursor: grab; }
+.kutu.hedef { outline: 2px dashed var(--vurgu); outline-offset: 2px; }
+.e-hayalet { position: absolute; z-index: 200000; pointer-events: none; opacity: 0.9; background: var(--cam-koyu); }
 .kutu .tetik {
   position: absolute;
   top: 3px; right: 3px;
@@ -309,7 +318,8 @@
 
 /* ---------------------------------------------------------------- gemi (v5 taslağı) */
 
-.gemi-pen { display: flex; flex-direction: column; gap: 10px; }
+.gemi-pen { display: flex; align-items: stretch; }
+.gp-ana { display: flex; flex-direction: column; gap: 10px; }
 .gp-ust { display: flex; gap: 16px; align-items: flex-start; }
 .gp-sol { flex: none; }
 .gp-izgara { position: relative; }
@@ -334,7 +344,7 @@ tspan.kotu { fill: var(--tehlike); }
 .sw.m { background: rgba(45, 200, 150, 0.4); }
 .sw.kilit { border: 1px dashed var(--soluk); }
 
-.gp-bag { width: 290px; font-size: 12.5px; line-height: 1.5; }
+.gp-bag { width: 270px; font-size: 12.5px; line-height: 1.5; }
 .gp-silah { padding: 7px 0; border-bottom: 1px solid rgba(120, 200, 255, 0.1); }
 .gp-silah:first-child { padding-top: 0; }
 .gp-s-bas { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; }
@@ -348,18 +358,66 @@ tspan.kotu { fill: var(--tehlike); }
   color: var(--yazi);
 }
 .gp-rozet { font-size: 10.5px; line-height: 16px; padding: 0 6px; border-radius: 6px; background: rgba(255, 77, 94, 0.14); }
-.gp-not { padding-top: 8px; min-height: 56px; font-size: 12px; color: var(--yazi); }
-.gp-not .baslik { font-size: 13.5px; margin-bottom: 2px; }
-.gp-not .ac { margin-top: 2px; }
+/* Parçanın üstüne gelince imlecin yanında küçük kart (pencere boyu değişmez). */
+.gp-ipucu {
+  position: absolute;
+  z-index: 199999;
+  width: 236px;
+  padding: 7px 10px;
+  background: var(--cam-koyu);
+  border: 1px solid var(--kenar);
+  border-radius: 9px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  font-size: 11.5px;
+  line-height: 1.45;
+  pointer-events: none;
+  display: none;
+}
+.gp-ipucu.acik { display: block; }
+.gp-ipucu .baslik { font-size: 13px; margin-bottom: 1px; }
+.gp-ipucu .ac { margin-top: 2px; color: var(--yazi); }
 
-.gp-degerler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gp-degerler { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .gp-degerler > div { padding: 6px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
 .gp-degerler span { display: block; font-size: 11px; color: var(--soluk); }
 .gp-degerler b { font-size: 19px; font-weight: 500; }
+.gp-degerler small { font-size: 11px; color: var(--soluk); font-weight: 400; }
 
-.gp-ambar { display: flex; align-items: flex-start; gap: 8px; }
-.gp-ambar .etiket-k { width: 48px; padding-top: 13px; flex: none; }
-.gp-taslar { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; max-height: 138px; overflow-y: auto; }
+/* Ambar (v6): Gemi penceresinin sağında, yana açılıp kapanan çekmece. Yüksekliği pencereyi
+   büyütmez: içerik mutlak konumlu, uzun liste kaydırılır. */
+.gp-ambar { display: flex; margin-left: 12px; border-left: 1px solid rgba(120, 200, 255, 0.12); }
+.gp-a-sekme {
+  flex: none;
+  width: 26px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 8px 0;
+  background: transparent; border: 0;
+  color: var(--soluk);
+  font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase;
+  cursor: pointer;
+}
+.gp-a-sekme:hover { color: var(--yazi); background: rgba(255, 255, 255, 0.04); }
+.gp-a-sekme span { writing-mode: vertical-rl; }
+.gp-a-sekme b { font-weight: 500; color: var(--vurgu); }
+.gp-a-sekme i { font-style: normal; font-size: 15px; line-height: 1; }
+.gp-a-ic { position: relative; width: 206px; }
+.gp-a-kap { position: absolute; inset: 0 0 0 6px; display: flex; flex-direction: column; gap: 6px; }
+.gp-a-bas { display: flex; align-items: center; gap: 4px; }
+.gp-a-gor {
+  width: 24px; height: 22px; display: grid; place-items: center;
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  color: var(--soluk); cursor: pointer;
+}
+.gp-a-gor:hover { color: var(--yazi); }
+.gp-a-gor.secili { color: var(--vurgu); border-color: var(--vurgu-soluk); }
+.gp-taslar {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px;
+  padding-right: 2px;
+}
+.gp-taslar.liste { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+.gp-a-alt { flex: none; height: 50px; font-size: 11.5px; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.gp-a-alt .satir { gap: 4px; }
 .gp-tas {
   position: relative;
   width: 40px;
@@ -374,7 +432,13 @@ tspan.kotu { fill: var(--tehlike); }
 .gp-tas:hover { background: rgba(255, 255, 255, 0.09); }
 .gp-tas.secili { box-shadow: 0 0 0 2px var(--vurgu); }
 .gp-tas b { position: absolute; right: 3px; bottom: 0; font-size: 10px; font-weight: 500; color: var(--yazi); }
-.gp-ambar-not { min-height: 24px; font-size: 12px; flex-wrap: wrap; }
+.gp-tas.satir-t {
+  width: auto; height: 26px; flex: none;
+  display: flex; align-items: center; gap: 6px; padding: 0 6px;
+  border-width: 0 0 0 2px; border-radius: 4px;
+}
+.gp-tas.satir-t .ad { color: var(--yazi); font-size: 12px; }
+.gp-tas.satir-t b { position: static; }
 .gp-hayalet {
   position: fixed;
   z-index: 200000;

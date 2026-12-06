@@ -7,9 +7,9 @@ import {
     adim, beceri, bossuCagir, elitDogur, gemiEkle, gemiYapisi, git, hepsiniOldur, kalanParcalariTopla, kilitle,
     saldir, sistemKur, suruYagdir, tahliyeBaslat, OLUM_KODU, type Dunya, type Gemi,
 } from './dunya';
-import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
+import { parcaZarla, type ParcaZari } from './ganimet';
 import { DUGUM_ADI, dugum, haritaUret, ogreticiHaritasi, oylamaSonucu, zarci, type Harita } from './harita';
-import { acikKareler, birlestir, cubukDegistir, kaldir, kopya, parcaEkle, plakaAc, sat, yeniKayit, yerlestir, type Kayit } from './kayit';
+import { acikKareler, birlestir, cubukDegistir, kaldir, kopya, lazerSec, parcaEkle, plakaAc, sat, yeniKayit, yerlestir, type Kayit } from './kayit';
 import { CUBUK_BOYU, parcaAdi, parcaFiyati, turVarMi, yapiHesapla, type Nadirlik, type TurId, type Yapi } from './parca';
 
 export type SeferDurum = 'hangar' | 'sistem' | 'gecis' | 'sonuc';
@@ -35,7 +35,6 @@ export interface Katilimci {
     kazanilan: number;
     cevrimici: boolean;
     hazir: boolean;
-    sandik: ParcaZari[] | null;
     tuccar: TuccarSatiri[] | null;
     sonuc: Sonuc | null;
     sonucTamam: boolean;
@@ -72,7 +71,6 @@ export interface Sefer {
     sonucKalan: number;
     kazandi: boolean | null;
     finalYenildi: boolean;
-    sandikAcildi: boolean;
     katilimcilar: Record<string, Katilimci>;
     /** Silinen katılımcılar: sunucu kayıtlarını yazıp boşaltır. */
     cikanlar: Katilimci[];
@@ -86,6 +84,8 @@ export type Niyet =
     | { t: 'saldir'; ac: boolean }
     /** Q, W, E, R: çubuğun 1-4. kutusundaki silahı bir kez ateşle. */
     | { t: 'beceri'; i: number }
+    /** Çubukta bir lazere tıklandı: Boşluk'un lazeri o olur, seçili hedef varsa onunla saldırır. */
+    | { t: 'lazer'; p: string }
     /** Yerleştir; tam bir parçanın üstüne gelirse yer değiştirir (o parça ambara iner). */
     | { t: 'yerlestir'; p: string; x: number; y: number; r: number }
     | { t: 'kaldir'; p: string }
@@ -99,7 +99,6 @@ export type Niyet =
     | { t: 'hazir'; ac: boolean }
     | { t: 'bolge'; b: number }
     | { t: 'oy'; s: string }
-    | { t: 'sandik'; i: number }
     | { t: 'tamam' }
     | { t: 'god'; k: string; a?: string[] };
 
@@ -112,7 +111,7 @@ export function seferKur(tohum = Date.now() >>> 0, god = true): Sefer {
         durum: 'hangar', bolge: 1, harita: null, haritaSurum: 0, ogretici: false,
         dugum: null, gecilen: [], dunya: sistemKur({ tohum, seviye: 1, tur: 'hangar', yedek: HANGAR_YEDEK }),
         sistemNo: 1, oylama: null, hedefDugum: null, gecisKalan: 0, sonucKalan: 0, kazandi: null,
-        finalYenildi: false, sandikAcildi: false, katilimcilar: {}, cikanlar: [], god, zar: zarci(tohum ^ 0x2545f491),
+        finalYenildi: false, katilimcilar: {}, cikanlar: [], god, zar: zarci(tohum ^ 0x2545f491),
     };
 }
 
@@ -148,7 +147,7 @@ export function katil(s: Sefer, id: string, ad: string, kayit: Kayit): Katilimci
     if (!k) {
         k = {
             id, ad, kayit, yedekKayit: null, kazanilan: 0, cevrimici: true, hazir: false,
-            sandik: null, tuccar: null, sonuc: null, sonucTamam: false, gemi: null, gemiSistem: 0,
+            tuccar: null, sonuc: null, sonucTamam: false, gemi: null, gemiSistem: 0,
             yapi: yapiOf(kayit), degisti: true, kaydet: false,
         };
         s.katilimcilar[id] = k;
@@ -204,13 +203,10 @@ function seferBaslat(s: Sefer): void {
     mesaj(s, s.ogretici ? 'İlk sefer: radarda düşman ara, tıklayıp seç, BOŞLUK ile saldır' : `Sefer başladı — Bölge ${s.bolge}`);
 }
 
-/** Sistemden çıkarken: yerdeki parçalar sahibine, seçilmemiş sandık ilk seçenekle kapanır. */
+/** Sistemden çıkarken: yerde kalan parçalar sahibine gider. */
 function sistemiKapat(s: Sefer): void {
     kalanParcalariTopla(s.dunya);
-    for (const k of Object.values(s.katilimcilar)) {
-        if (k.sandik) { const p = k.sandik[0]; parcaEkle(k.kayit, p.tur, p.n); k.sandik = null; k.degisti = true; }
-        k.tuccar = null;
-    }
+    for (const k of Object.values(s.katilimcilar)) k.tuccar = null;
     kazancIsle(s);
 }
 
@@ -227,7 +223,6 @@ function sistemeGir(s: Sefer, id: string, yedek: number): void {
     s.gecilen.push(id);
     s.oylama = null;
     s.hedefDugum = null;
-    s.sandikAcildi = false;
     if (s.ogretici && d.sutun === 1) s.dunya.ilkDusus = 'coklu';
     for (const k of seferdekiler(s)) {
         k.gemi = null;
@@ -243,6 +238,7 @@ function sistemeGir(s: Sefer, id: string, yedek: number): void {
     if (d.tur === 'istasyon') oylamaAc(s);
     mesaj(s, `${DUGUM_ADI[d.tur]} sistemi — seviye ${d.seviye}`);
     if (s.ogretici && d.sutun === 1) mesaj(s, 'Dikkat: birine vurursan çevresindekiler de gelir. Kırmızı adlılar yaklaşınca saldırır.');
+    if (s.ogretici && d.sutun === 1) mesaj(s, 'Boss çubuğunu yaratık istasyonları doldurur (sarı kareler): her biri üçte bir.');
     if (s.ogretici && d.tur === 'final') mesaj(s, "Son sistem: boss'u yen, sonra taşıma gemisini koru.");
 }
 
@@ -378,7 +374,6 @@ export function seferAdim(s: Sefer, dt: number): void {
             if (w.kaybedildi) { bitir(s, false); break; }
             if (w.sicradi) { bitir(s, true); break; }
             const final = w.dugumTur === 'final';
-            if (w.faz === 'sandik' && !s.sandikAcildi) sandikAc(s);
             if (final && (w.faz === 'sandik' || w.faz === 'bitti')) s.finalYenildi = true;
             if (w.faz === 'bitti') {
                 if (final) tahliyeBaslat(w);
@@ -400,25 +395,6 @@ export function seferAdim(s: Sefer, dt: number): void {
             if (s.sonucKalan <= 0 || ks.every(k => k.sonucTamam || !k.sonuc)) hangaraDon(s);
             break;
         }
-    }
-}
-
-function sandikAc(s: Sefer): void {
-    s.sandikAcildi = true;
-    const w = s.dunya;
-    const kayma = 1 + (w.dugumTur === 'elit' ? 1 : 0) + (w.dugumTur === 'final' ? 1 : 0);
-    for (const k of seferdekiler(s)) {
-        const sec: ParcaZari[] = [];
-        // Aynı parça iki kez sunulmasın; tür havuzu dar kalırsa (erken seviye) 20 denemeden sonra kabul et.
-        for (let deneme = 0; sec.length < 3; deneme++) {
-            const p = parcaZarla(s.zar, w.seviye, kayma, w.seviye >= 3);
-            if (deneme > 20 || !sec.some(q => q.tur === p.tur && q.n === p.n)) sec.push(p);
-        }
-        // Ara sıra Gövde Plakası; seviye 4'ten çok nadir Otomatik Ateşleyici (§3, §16).
-        if (s.zar() < 0.15) sec[2] = { tur: 'plaka', n: 0 };
-        if (w.seviye >= 4 && s.zar() < D.OTO_SANDIK) sec[1] = { tur: 'otomatik', n: renkZarla(s.zar, w.seviye, kayma) };
-        k.sandik = sec;
-        k.degisti = true;
     }
 }
 
@@ -448,6 +424,11 @@ export function niyet(s: Sefer, id: string, n: Niyet): void {
             break;
         case 'beceri':
             if (g && sayi(n.i) && n.i >= 1 && n.i < CUBUK_BOYU) beceri(w, g, Math.floor(n.i));
+            break;
+        case 'lazer':
+            if (!metin(n.p)) break;
+            if (lazerSec(k.kayit, n.p)) yapiYenile(s, k);
+            if (g) saldir(w, g, true);
             break;
         case 'yerlestir':
             if (metin(n.p) && sayi(n.x) && sayi(n.y) && sayi(n.r) && yerlestir(k.kayit, { p: n.p, x: n.x, y: n.y, r: n.r })) yapiYenile(s, k);
@@ -506,14 +487,6 @@ export function niyet(s: Sefer, id: string, n: Niyet): void {
             const oyVeren = seferdekiler(s);
             if (oyVeren.every(x => o.oylar[x.id])) { oylamaBitir(s); break; }
             if (o.kalan < 0) o.kalan = D.OYLAMA_SURESI;
-            break;
-        }
-        case 'sandik': {
-            const p = k.sandik?.[sayi(n.i) ? n.i : -1];
-            if (!p) break;
-            parcaEkle(k.kayit, p.tur, p.n);
-            k.sandik = null;
-            k.degisti = true;
             break;
         }
         case 'tamam':

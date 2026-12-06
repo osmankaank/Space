@@ -56,6 +56,8 @@ const YOL: Record<string, string> = {
     raptiye: '<path d="M9 3 h6 M10 3 v6 l-3 4 h10 l-3 -4 v-6 M12 13 v8"/>',
     kapat: '<path d="M6 6 l12 12 M18 6 l-12 12"/>',
     dondur: '<path d="M19 12 a7 7 0 1 1 -2.1 -5"/><path d="M17.5 3 v4.2 h-4.2"/>',
+    liste: '<path d="M9 6 h11 M9 12 h11 M9 18 h11"/><path d="M4 6 h1 M4 12 h1 M4 18 h1"/>',
+    izgara: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
 };
 
 export function ikon(ad: string, boy = 18, ek = ''): string {

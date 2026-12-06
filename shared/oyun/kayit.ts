@@ -4,13 +4,13 @@
 // çökertmez, sadece onarılır.
 
 import {
-    BIRLESTIRME_BEDELI, CUBUK_BOYU, TURLER, cakisanlar, gemiTanim, kilitliKareler, satisFiyati, sigarMi, turVarMi,
+    BIRLESTIRME_BEDELI, CUBUK_BOYU, TURLER, cakisanlar, gemiTanim, kareYuvasi, kilitliKareler, satisFiyati, sigarMi, turVarMi,
     type Nadirlik, type Parca, type TurId, type Yerlesim,
 } from './parca';
 
 export interface Kayit {
-    /** 2: Gemi 1'in v5 maskesi (34 + 8 kare), yuvalar, Eylem çubuğu. */
-    surum: 2;
+    /** 2: Gemi 1'in v5 maskesi (34 + 8 kare), yuvalar, Eylem çubuğu. 3: Kalkan 2 kare, çubuk [0] lazer. */
+    surum: 3;
     ad: string;
     kredi: number;
     gemi: number;
@@ -18,7 +18,7 @@ export interface Kayit {
     acilan: Record<string, string[]>;
     parcalar: Parca[];
     izgara: Yerlesim[];
-    /** Eylem çubuğu: Boşluk, Q, W, E, R → takılı silah id'si. */
+    /** Eylem çubuğu: [0] Boşluk'un seçili lazeri, [1-4] Q, W, E, R → lazer olmayan takılı silah. */
     cubuk: (string | null)[];
     /** Açılmış en yüksek Bölge. */
     bolge: number;
@@ -29,14 +29,16 @@ export interface Kayit {
 }
 
 /**
- * Başlangıç gemisi (§3): Gri Lazer (Boşluk), Roket (Q), Kalkan, 2 Motor, 2 Zırh.
- * Kalkan ve Motorlar kendi yuvasında; silahlar ve Zırhlar düz karede.
+ * Başlangıç gemisi (§3): Gri Lazer (Boşluk), Roket (Q), 2 Kalkan, 2 Motor, 2 Zırh.
+ * Kalkanlar ve Motorlar kendi yuvasında; silahlar ve Zırhlar düz karede.
  * (3,1) Lazer ile Roket'in ikisine de değer: ilk desteğin yeri.
  */
+const IKINCI_KALKAN: [TurId, number, number, number] = ['kalkan', 6, 3, 0];
 const BASLANGIC: [TurId, number, number, number][] = [
     ['lazer', 2, 0, 0],
     ['roket', 3, 0, 0],
     ['kalkan', 0, 3, 0],
+    IKINCI_KALKAN,
     ['motor', 2, 5, 0],
     ['motor', 4, 5, 0],
     ['zirh', 4, 3, 0],
@@ -47,7 +49,7 @@ export const acikKareler = (k: Pick<Kayit, 'gemi' | 'acilan'>): string[] => k.ac
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 2, ad, kredi: 0, gemi: 1, acilan: {}, parcalar: [], izgara: [], cubuk: [], bolge: 1, ogretici: false,
+        surum: 3, ad, kredi: 0, gemi: 1, acilan: {}, parcalar: [], izgara: [], cubuk: [], bolge: 1, ogretici: false,
         sonrakiId: 1, istatistik: { sefer: 0, donus: 0, kesilen: 0 },
     };
     for (const [tur] of BASLANGIC) parcaEkle(k, tur, 0);
@@ -79,7 +81,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (!ham || typeof ham !== 'object') return yeniKayit(ad);
     const h = ham as Partial<Omit<Kayit, 'surum'>> & { surum?: number };
     const k: Kayit = {
-        surum: 2,
+        surum: 3,
         ad: typeof h.ad === 'string' && h.ad.trim() ? h.ad.trim().slice(0, 16) : ad,
         kredi: sayi(h.kredi, 0, 0, 1e9),
         gemi: gemiTanim(sayi(h.gemi, 1, 1, 99)).id,
@@ -114,7 +116,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         const no = Number(p.id.slice(1));
         if (Number.isFinite(no)) k.sonrakiId = Math.max(k.sonrakiId, no + 1);
     }
-    if (h.surum !== 2) {
+    if (h.surum !== 2 && h.surum !== 3) {
         // Eski maske (Gemi 1, 20 kare): yerleşimler artık anlamsız. Her şey
         // ambara iner, başlangıç düzeni eldeki en iyi parçalarla yeniden kurulur.
         baslangicDiz(k);
@@ -122,12 +124,31 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     }
     for (const y of Array.isArray(h.izgara) ? h.izgara : []) {
         if (!y || typeof y.p !== 'string' || k.izgara.some(z => z.p === y.p)) continue;
-        const yeni: Yerlesim = { p: y.p, x: sayi(y.x, 0, 0, 20), y: sayi(y.y, 0, 0, 20), r: sayi(y.r, 0, 0, 3) };
+        let yeni: Yerlesim = { p: y.p, x: sayi(y.x, 0, 0, 20), y: sayi(y.y, 0, 0, 20), r: sayi(y.r, 0, 0, 3) };
+        if (h.surum === 2 && k.parcalar.find(p => p.id === yeni.p)?.tur === 'kalkan') yeni = kalkanKucult(k.gemi, yeni);
         if (sigarMi(k.gemi, k.parcalar, k.izgara, yeni, acikKareler(k))) k.izgara.push(yeni);
+    }
+    if (h.surum === 2) {
+        // v6: başlangıç artık 2 Kalkanlı; eski kayda eksik Gri Kalkan verilir, yer boşsa takılır.
+        const [tur, x, y, r] = IKINCI_KALKAN;
+        const yer: Yerlesim = { p: parcaEkle(k, tur, 0).id, x, y, r };
+        if (sigarMi(k.gemi, k.parcalar, k.izgara, yer, acikKareler(k))) k.izgara.push(yer);
     }
     if (Array.isArray(h.cubuk)) k.cubuk = h.cubuk.slice(0, CUBUK_BOYU).map(id => (typeof id === 'string' ? id : null));
     cubukDuzelt(k);
     return k;
+}
+
+/** v6: Kalkan 4 kareden 2 kareye indi. Eski yerleşimin en çok Kalkan yuvasına değen 2 karesi kalır. */
+function kalkanKucult(gemi: number, y: Yerlesim): Yerlesim {
+    const dik = y.r % 2 === 1;
+    let en = y, puan = -1;
+    for (let s = 0; s <= 2; s++) {
+        const a = dik ? { ...y, y: y.y + s } : { ...y, x: y.x + s };
+        const p = [0, 1].filter(i => kareYuvasi(gemi, a.x + (dik ? 0 : i), a.y + (dik ? i : 0)) === 'K').length;
+        if (p > puan) { en = a; puan = p; }
+    }
+    return en;
 }
 
 export const kopya = (k: Kayit): Kayit => JSON.parse(JSON.stringify(k));
@@ -139,30 +160,41 @@ const silahMi = (k: Kayit, pid: string) => {
     return !!p && TURLER[p.tur].sinif === 'silah';
 };
 
+const lazerMi = (k: Kayit, pid: string) => k.parcalar.find(x => x.id === pid)?.tur === 'lazer';
+
 /**
- * Eylem çubuğunu ızgarayla uyumlu tut (§3): takılı olmayan silah çıkar,
- * yeni takılan silah ilk boş tuşa oturur. 5'ten fazlası tuşsuz kalır.
+ * Eylem çubuğunu ızgarayla uyumlu tut (§3, v6): [0] Boşluk'un seçili lazeri
+ * (seçili lazer söküldüyse ilk takılı lazer); [1-4] lazer olmayan silahlar,
+ * yeni takılan ilk boş tuşa oturur. 4'ten fazlası tuşsuz kalır.
  */
 export function cubukDuzelt(k: Kayit): void {
     const takili = k.izgara.map(z => z.p).filter(id => silahMi(k, id));
-    const c: (string | null)[] = [];
-    for (let i = 0; i < CUBUK_BOYU; i++) {
+    const lazerler = takili.filter(id => lazerMi(k, id)), digerleri = takili.filter(id => !lazerMi(k, id));
+    const c: (string | null)[] = [lazerler.find(id => id === k.cubuk[0]) ?? lazerler[0] ?? null];
+    for (let i = 1; i < CUBUK_BOYU; i++) {
         const id = k.cubuk[i] ?? null;
-        c.push(id && takili.includes(id) && !c.includes(id) ? id : null);
+        c.push(id && digerleri.includes(id) && !c.includes(id) ? id : null);
     }
-    for (const id of takili) {
+    for (const id of digerleri) {
         if (c.includes(id)) continue;
-        const bos = c.indexOf(null);
+        const bos = c.indexOf(null, 1);
         if (bos < 0) break;
         c[bos] = id;
     }
     k.cubuk = c;
 }
 
-/** İki çubuk kutusunun yerini değiştir. */
+/** İki Q-R kutusunun yerini değiştir (Boşluk'taki lazer lazerSec ile değişir). */
 export function cubukDegistir(k: Kayit, i: number, j: number): boolean {
-    if (!Number.isInteger(i) || !Number.isInteger(j) || i === j || i < 0 || j < 0 || i >= CUBUK_BOYU || j >= CUBUK_BOYU) return false;
+    if (!Number.isInteger(i) || !Number.isInteger(j) || i === j || i < 1 || j < 1 || i >= CUBUK_BOYU || j >= CUBUK_BOYU) return false;
     [k.cubuk[i], k.cubuk[j]] = [k.cubuk[j], k.cubuk[i]];
+    return true;
+}
+
+/** Çubukta tıklanan lazer Boşluk'un lazeri olur (v6: birden çok lazerde ateş eden o). */
+export function lazerSec(k: Kayit, pid: string): boolean {
+    if (k.cubuk[0] === pid || !takiliMi(k, pid) || !lazerMi(k, pid)) return false;
+    k.cubuk[0] = pid;
     return true;
 }
 
@@ -224,7 +256,8 @@ export function birlestir(k: Kayit, pid: string, kredi = k.kredi): { tamam: bool
     const yeni = parcaEkle(k, p.tur, (p.n + 1) as Nadirlik);
     if (yer && yerlestir(k, { ...yer, p: yeni.id }) && tus >= 0) {
         const eski = k.cubuk.indexOf(yeni.id);
-        if (eski >= 0 && eski !== tus) cubukDegistir(k, eski, tus);
+        if (tus === 0) k.cubuk[0] = yeni.id;
+        else if (eski > 0 && eski !== tus) cubukDegistir(k, eski, tus);
     }
     cubukDuzelt(k);
     return { tamam: true, bedel, yeni };

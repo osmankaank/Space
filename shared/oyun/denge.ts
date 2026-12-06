@@ -32,7 +32,7 @@ export const D = {
     ROKET_HIZI: 500,
     DRON_HIZI: 1200,
     DUSMAN_LAZER_HIZI: 850,
-    /** Çoğaltıcı: ek ışınlar seçili hedefin bu yakınındaki düşmanlara gider. */
+    /** Çoğaltıcı: Roket/Yıldırım'ın ek atışları seçili hedefin bu yakınındakilere gider (Lazer hep tek hedef). */
     COKLU_YARICAP: 300,
     ZINCIR_YARICAP: 240,
     ZINCIR_ZAYIFLAMA: 0.85,
@@ -98,15 +98,13 @@ export const D = {
     YENIDEN: [25, 40] as [number, number],
     YENIDEN_UZAK: 1500,
 
-    // --- boss çubuğu (§4) ---
-    /** Gereken puan: taban + seviye başına (seviye 1: 10). Öğretici ilk sistemde 4. */
-    BAR_PUAN: 10,
-    BAR_PUAN_SEVIYE: 2,
-    ENKAZ_PUAN: 4,
-    /** Zaman tek başına çubuğu bu kadar sn'de doldurur. */
-    BAR_SURE: 360,
+    // --- boss çubuğu (§4, v6) ---
+    /** Çubuk zamanla dolmaz. Tam çubuk bu kadar puan: her yaratık istasyonu (enkaz) BAR_TAM/sayı,
+     *  her düşman kendi 'puan'ı kadar (Gezgin %1, Avcı %2, Elit %5). Öğretici ilk sistemde 4 puan. */
+    BAR_TAM: 100,
     BOSS_UYARI: 10,
-    SANDIK_SURESI: 20,
+    /** Boss ölünce düşenleri toplamak için bekleme (sn); sonra yıldız haritası. */
+    SANDIK_SURESI: 8,
     /** Boss saldırıları arası (sn). */
     BOSS_SALDIRI: 3.4,
 
@@ -117,14 +115,18 @@ export const D = {
     /** Savunucu: seviye 1'de 2, her seviyede +1, en çok 8; seviye 3'ten bir de Elit. */
     ENKAZ_SAVUNUCU: [2, 8] as [number, number],
 
-    // --- ganimet (§16) ---
-    /** Gezgin ve Avcı'dan parça şansı. */
-    KUCUK_PARCA: 0.03,
+    // --- ganimet (§16, v6: kutu seyrek; bazen eli boş dönülür) ---
+    /** Parça (kutu) düşme şansı: Gezgin/Avcı, Elit, yaratık istasyonu, boss. */
+    KUCUK_PARCA: 0.008,
+    ELIT_PARCA: 0.25,
+    ENKAZ_PARCA: 0.12,
+    BOSS_PARCA: 0.5,
     PLAKA_ELIT: 0.03,
-    PLAKA_ENKAZ: 0.06,
-    /** Otomatik Ateşleyici (seviye 4'ten): Elit ve boss sandığı. */
+    PLAKA_ENKAZ: 0.04,
+    PLAKA_BOSS: 0.08,
+    /** Otomatik Ateşleyici (seviye 4'ten): Elit ve boss. */
     OTO_ELIT: 0.005,
-    OTO_SANDIK: 0.03,
+    OTO_BOSS: 0.03,
 
     // --- sefer ---
     YEDEK_TABAN: 3,
@@ -157,6 +159,3 @@ export function kalabalik(L: number): { grup: number; boy: [number, number] } {
     const ara = (a: number, b: number) => Math.round(a + (b - a) * f);
     return { grup: ara(g0, g1), boy: [ara(a0, a1), ara(b0, b1)] };
 }
-
-/** Boss çubuğu için gereken puan. */
-export const bossPuani = (L: number) => D.BAR_PUAN + D.BAR_PUAN_SEVIYE * Math.max(0, L - 1);

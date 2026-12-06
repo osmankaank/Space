@@ -1,12 +1,14 @@
 // Parçalar, ızgara, yuvalar ve bağlantılar (YENIDEN_TASARIM §3).
 //
 // Kurallar:
-//   1. Silah bir beceridir: Eylem çubuğunda bir tuşa bağlıdır. 2. (Cihaz — sonra.)
+//   1. Lazerler saldırı silahıdır: Boşluk seçili lazerle saldırır, çubukta
+//   tıklanan lazer seçilir. Diğer silahlar beceridir: Q, W, E, R. 2. (Cihaz — sonra.)
 //   3. Destek tek karelik taştır, kenarıyla dokunduğu parçaları değiştirir; ışık
 //   yalnızca gerçekten bir şey yapıyorsa yanar. 4. Gövde parçası sayı ekler;
-//   silah destekleri ona etki etmez, evrensel destekler eder.
-//   5. Yuvalar: Kalkan ve Motor kendi yuvasına değerse ×1,5; herhangi bir parça
-//   başka bir yuvaya değerse ×0,5. Silahların yuvası yok; destekler etkilenmez.
+//   silah destekleri ona etki etmez, evrensel destekler eder. Motor yoksa gemi
+//   gidemez, Kalkan yoksa kalkan 0; can yenilemeyi Zırh verir.
+//   5. Yuvalar: Kalkan ve Motor kendi yuvasının her karesinde +%20; herhangi bir
+//   parça başka bir yuvanın her karesinde −%20. Silahların yuvası yok; destekler etkilenmez.
 //
 // Her şey veri: yeni destek çoğunlukla bu dosyaya bir satırdır.
 
@@ -55,7 +57,6 @@ export interface TurTanim {
 
 const I2: Hucre[] = [[0, 0], [1, 0]];
 const I3: Hucre[] = [[0, 0], [1, 0], [2, 0]];
-const I4: Hucre[] = [[0, 0], [1, 0], [2, 0], [3, 0]];
 const L4: Hucre[] = [[0, 0], [0, 1], [0, 2], [1, 2]];
 const T4: Hucre[] = [[0, 0], [1, 0], [2, 0], [1, 1]];
 const S4: Hucre[] = [[1, 0], [2, 0], [0, 1], [1, 1]];
@@ -89,9 +90,9 @@ export const TURLER: Record<TurId, TurTanim> = {
     kalite: { id: 'kalite', ad: 'Ayarlayıcı', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, agirlik: 3, aciklama: 'Dokunduğu her parçanın değeri artar' },
     kopru: { id: 'kopru', ad: 'Bağlayıcı', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, agirlik: 2, aciklama: 'İki yanındaki parçalar birbirine dokunuyor sayılır' },
 
-    kalkan: { id: 'kalkan', ad: 'Kalkan', sinif: 'govde', sekil: I4, seviye: 1, agirlik: 10, aciklama: 'Kalkan ekler · Kalkan yuvasında güçlenir' },
-    motor: { id: 'motor', ad: 'Motor', sinif: 'govde', sekil: I2, seviye: 1, agirlik: 10, aciklama: 'Hız ekler · Motor yuvasında güçlenir' },
-    zirh: { id: 'zirh', ad: 'Zırh', sinif: 'govde', sekil: TEK, seviye: 1, agirlik: 10, aciklama: 'Can ekler' },
+    kalkan: { id: 'kalkan', ad: 'Kalkan', sinif: 'govde', sekil: I2, seviye: 1, agirlik: 10, aciklama: 'Kalkan verir · Kalkan yoksa kalkan 0' },
+    motor: { id: 'motor', ad: 'Motor', sinif: 'govde', sekil: I2, seviye: 1, agirlik: 10, aciklama: 'Gemiyi yürütür · Motor yoksa gemi gidemez' },
+    zirh: { id: 'zirh', ad: 'Zırh', sinif: 'govde', sekil: TEK, seviye: 1, agirlik: 10, aciklama: 'Can ve can yenileme ekler' },
     // Izgaraya takılmaz; Gemi penceresinde kilitli kareye bırakılır (§3). Ayrı zarla düşer.
     plaka: { id: 'plaka', ad: 'Gövde Plakası', sinif: 'plaka', sekil: TEK, seviye: 1, agirlik: 0, aciklama: 'Kilitli bir kareye bırak: kare kalıcı açılır' },
 };
@@ -124,18 +125,30 @@ export const SILAH: Record<SilahTur, SilahTemel> = {
     dron: { hasar: 180, sarj: 20, menzil: 330, alan: 0 },
 };
 
-/** Gövde parçalarının Gri değeri. */
+/**
+ * Gövde parçalarının Gri değeri. Geminin kendi hızı ve kalkanı yok: iki Gri
+ * Motor yuvasında ~170 hız, iki Gri Kalkan yuvasında 1.400 kalkan (başlangıç).
+ */
 export const GOVDE: Record<GovdeTur, { deger: number; birim: 'kalkan' | 'hiz' | 'can' }> = {
-    kalkan: { deger: 400, birim: 'kalkan' },
-    motor: { deger: 10, birim: 'hiz' },
+    kalkan: { deger: 500, birim: 'kalkan' },
+    motor: { deger: 60, birim: 'hiz' },
     zirh: { deger: 180, birim: 'can' },
 };
 
-/** Geminin kendi değerleri, parçasız. */
-export const GEMI_TEMEL = { can: 2500, kalkan: 800, hiz: 140 };
+/** Gri Zırh'ın can yenilemesi (can/sn); kalkan gibi 4 sn hasar almayınca işler. */
+export const ZIRH_YENILEME = 15;
 
-/** Yuva etkisi (§3). */
-export const YUVA_ARTI = 1.5, YUVA_EKSI = 0.5;
+/** Hız renkle yavaş büyür: Turuncu Motor ×4 olsaydı gemi her şeyden kaçardı. */
+const HIZ_RENK = [1, 1.1, 1.2, 1.4, 1.6];
+
+/** Gövde parçasının renk çarpanı (Motor'da yumuşak). */
+export const govdeRengi = (tur: TurId, n: number) => (tur === 'motor' ? HIZ_RENK : NADIRLIK.map(x => x.carpan))[Math.max(0, Math.min(4, n))];
+
+/** Geminin kendi canı, parçasız. Hız ve kalkan yalnızca Motor ve Kalkan'dan gelir. */
+export const GEMI_TEMEL = { can: 2500 };
+
+/** Yuva etkisi (§3): yuva karesi başına. */
+export const YUVA_ADIM = 0.2;
 /** Kritik vuruş (§3): her silahın taban şansı ve çarpanı. */
 export const KRITIK_SANS = 0.05, KRITIK_CARPAN = 2;
 /** Tetikle çıkan atışın hasar oranı, renge göre (Gri %50 → Turuncu %100). */
@@ -276,18 +289,16 @@ export function kareYuvasi(id: number, x: number, y: number): Yuva | null {
 /** Parçanın kendi yuvası: yalnızca Kalkan ve Motor'un var. */
 export const kendiYuvasi = (tur: TurId): Yuva | null => (tur === 'kalkan' ? 'K' : tur === 'motor' ? 'M' : null);
 
-/** Yuva çarpanı: kendi yuvasına tek karesi değen ×1,5; başka yuvaya değen ×0,5; ikisi birden olabilir. */
+/** Yuva çarpanı: altındaki her kendi yuva karesi +%20, her başka yuva karesi −%20. */
 export function yuvaCarpani(gemi: number, tur: TurId, hs: readonly Hucre[]): number {
     if (TURLER[tur].sinif === 'destek') return 1;
     const kendi = kendiYuvasi(tur);
-    let ic = false, dis = false;
+    let c = 1;
     for (const [x, y] of hs) {
         const z = kareYuvasi(gemi, x, y);
-        if (!z) continue;
-        if (z === kendi) ic = true;
-        else dis = true;
+        if (z) c += z === kendi ? YUVA_ADIM : -YUVA_ADIM;
     }
-    return (ic ? YUVA_ARTI : 1) * (dis ? YUVA_EKSI : 1);
+    return Math.max(0, Math.round(c * 100) / 100);
 }
 
 /** Şekli r kez 90° döndür, sonra sol-üste yasla. */
@@ -366,14 +377,18 @@ export interface Yapi {
     maxCan: number;
     maxKalkan: number;
     hiz: number;
+    /** Can yenileme (can/sn), Zırhlardan. */
+    yenileme: number;
     silahlar: SilahYapi[];
     /** Işıklar: [destek id, etkilenen parça id]. */
     baglar: [string, string][];
     /** Yükseltici sonrası renkler. */
     renk: Record<string, Nadirlik>;
-    /** Yuva çarpanı 1 olmayan parçalar: 1.5 ▲, 0.5 ▼, 0.75 ikisi. */
+    /** Yuva çarpanı 1 olmayan parçalar: 1.4 ▲ (iki kendi karesi), 0.8 ▼ (bir başka yuva karesi)… */
     yuva: Record<string, number>;
-    /** Eylem çubuğu (Boşluk, Q, W, E, R): takılı silah id'leri. */
+    /** Gövde parçasının son çarpanı (renk × Ayarlayıcı × yuva): kartta değeri bununla. */
+    govde: Record<string, number>;
+    /** Eylem çubuğu: [0] Boşluk'un seçili lazeri, [1-4] Q, W, E, R'deki (lazer olmayan) silahlar. */
     cubuk: (string | null)[];
 }
 
@@ -517,24 +532,30 @@ export function yapiHesapla(
         silahlar.push(s);
     }
 
-    // 5) Gövde
-    let can = GEMI_TEMEL.can, kalkan = GEMI_TEMEL.kalkan, hiz = GEMI_TEMEL.hiz;
+    // 5) Gövde: hız ve kalkan yalnızca parçalardan (Motor yoksa 0), can yenileme Zırh'tan.
+    let can = GEMI_TEMEL.can, kalkan = 0, hiz = 0, yenileme = 0;
+    const govde: Record<string, number> = {};
     for (const p of takili) {
         if (TURLER[p.tur].sinif !== 'govde') continue;
         const g = GOVDE[p.tur as GovdeTur];
-        const v = g.deger * carpan(p.id);
-        if (g.birim === 'can') can += v;
-        else if (g.birim === 'kalkan') kalkan += v;
-        else hiz += v;
+        const m = govde[p.id] = govdeRengi(p.tur, renk[p.id]) * (1 + (kalite[p.id] ?? 0)) * (yuva[p.id] ?? 1);
+        if (g.birim === 'can') { can += g.deger * m; yenileme += ZIRH_YENILEME * m; }
+        else if (g.birim === 'kalkan') kalkan += g.deger * m;
+        else hiz += g.deger * m;
     }
 
-    const takiliSilah = new Set(silahlar.map(s => s.pid));
+    // Çubuk: [0] takılı bir lazer, [1-4] takılı lazer olmayan silahlar (kayit.cubukDuzelt da böyle dizer).
+    const silahTuru = new Map(silahlar.map(s => [s.pid, s.tur]));
     const c: (string | null)[] = [];
-    for (let i = 0; i < CUBUK_BOYU; i++) { const id = cubuk[i] ?? null; c.push(id && takiliSilah.has(id) ? id : null); }
+    for (let i = 0; i < CUBUK_BOYU; i++) {
+        const id = cubuk[i] ?? null;
+        const t = id ? silahTuru.get(id) : undefined;
+        c.push(t && (i === 0) === (t === 'lazer') ? id : null);
+    }
 
     return {
-        maxCan: Math.round(can), maxKalkan: Math.round(kalkan), hiz: Math.round(hiz),
-        silahlar, baglar, renk, yuva, cubuk: c,
+        maxCan: Math.round(can), maxKalkan: Math.round(kalkan), hiz: Math.round(hiz), yenileme: Math.round(yenileme),
+        silahlar, baglar, renk, yuva, govde, cubuk: c,
     };
 }
 

@@ -8,7 +8,7 @@
 // Boşluk seçili hedefe saldırıyı açar, Q/W/E/R birer atış; kendiliğinden ateş
 // yalnızca tetikleyicilerle olur ve pasif düşmana hiç olmaz.
 
-import { D, bossPuani, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
+import { D, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
 import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
 import { zarci, type DugumTur } from './harita';
 import { KRITIK_CARPAN, type SilahYapi, type TurId, type Yapi } from './parca';
@@ -174,7 +174,7 @@ export interface Dunya {
     fazT: number;
     /** Boss çubuğu 0-1. */
     bar: number;
-    /** Çubuğu dolduran puan (§4): Gezgin 1, Avcı 2, Elit 5, enkaz 4. */
+    /** Tam çubuk puanı (§4, v6): her istasyon gereken/sayı; Gezgin 1, Avcı 2, Elit 5. Zamanla dolmaz. */
     gereken: number;
     /** Boss'a kalan sn; -1 = uyarı yok. */
     bossUyari: number;
@@ -324,7 +324,7 @@ export function sistemKur(a: SistemAyari): Dunya {
     const w: Dunya = {
         t: 0, tohum: a.tohum, seviye: a.seviye, dugumTur: a.tur, ogretici, oyuncu: Math.max(1, a.oyuncu ?? 1),
         faz: a.tur === 'hangar' ? 'hangar' : a.tur === 'istasyon' ? 'istasyon' : 'savas',
-        fazT: 0, bar: 0, gereken: ogretici === 1 ? 4 : bossPuani(a.seviye), bossUyari: -1,
+        fazT: 0, bar: 0, gereken: ogretici === 1 ? 4 : D.BAR_TAM, bossUyari: -1,
         gemiler: {}, dusmanlar: [], enkazlar: [], krediler: [], dusenler: [], mayinlar: [],
         alanlar: [], ucanlar: [], soklar: [], tasima: null, dalgaT: 0, yedek: a.yedek,
         istasyon: a.tur === 'istasyon' ? { x: D.GIRIS.x, z: D.GIRIS.z - 520 } : null,
@@ -549,7 +549,9 @@ function parcaBirak(w: Dunya, x: number, z: number, kayma: number, evrensel = fa
 }
 
 const elitKaymasi = (w: Dunya) => (w.dugumTur === 'elit' ? 1 : 0);
-const barEkle = (w: Dunya, puan: number) => { if (w.faz === 'savas') w.bar += puan / w.gereken; };
+const barEkle = (w: Dunya, puan: number) => { if (w.faz === 'savas') w.bar = Math.min(1, w.bar + puan / w.gereken); };
+/** Kutu düşer mi? Öğreticinin zorunlu ilk düşüşü her zaman düşer. */
+const sans = (w: Dunya, p: number) => !!w.ilkDusus || w.zar() < p;
 
 // ---------------------------------------------------------------- öfke (§4)
 
@@ -605,22 +607,26 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
         const s = DEGER[d.tur];
         barEkle(w, s.puan);
         krediBirak(w, d.x, d.z, s.kredi * sk);
-        if (w.zar() < D.KUCUK_PARCA) parcaBirak(w, d.x, d.z, 0);
+        if (sans(w, D.KUCUK_PARCA)) parcaBirak(w, d.x, d.z, 0);
     } else if (d.tur === 'elit') {
         barEkle(w, D.ELIT.puan);
         krediBirak(w, d.x, d.z, D.ELIT.kredi * sk, 6);
-        parcaBirak(w, d.x, d.z, elitKaymasi(w), w.seviye >= 3 && w.zar() < 0.08);
+        if (sans(w, D.ELIT_PARCA)) parcaBirak(w, d.x, d.z, elitKaymasi(w), w.seviye >= 3 && w.zar() < 0.08);
         if (w.zar() < D.PLAKA_ELIT) parcaBirak(w, d.x, d.z, 0, false, 'plaka');
         if (w.seviye >= 4 && w.zar() < D.OTO_ELIT) parcaBirak(w, d.x, d.z, elitKaymasi(w), false, 'otomatik');
     } else {
         krediBirak(w, d.x, d.z, D.BOSS.kredi * sk * (d.final ? 2 : 1), 24);
-        // Boss öldü: alanlar söner, düşmanlar çekilir, sandık açılır.
+        // Ne düşerse o (v6: kart seçimi yok); bazen hiç kutu düşmez.
+        if (sans(w, D.BOSS_PARCA)) parcaBirak(w, d.x, d.z, 1 + elitKaymasi(w) + (d.final ? 1 : 0), w.seviye >= 3);
+        if (w.zar() < D.PLAKA_BOSS) parcaBirak(w, d.x, d.z, 0, false, 'plaka');
+        if (w.seviye >= 4 && w.zar() < D.OTO_BOSS) parcaBirak(w, d.x, d.z, 1 + elitKaymasi(w), false, 'otomatik');
+        // Boss öldü: alanlar söner, düşmanlar çekilir, düşenler toplanır.
         w.alanlar.length = 0;
         for (const x of w.dusmanlar) if (!x.olu) { x.olu = true; w.olaylar.push(['o', x.id, Math.round(x.x), Math.round(x.z), OLUM_KODU[x.tur]]); }
         w.yeniden.length = 0;
         w.faz = 'sandik';
         w.fazT = 0;
-        w.olaylar.push(['s', d.final ? 'Final boss yenildi!' : 'Boss yenildi! Sandık açıldı.']);
+        w.olaylar.push(['s', d.final ? 'Final boss yenildi!' : 'Boss yenildi!']);
     }
     if (d.enkaz) {
         const e = w.enkazlar.find(x => x.id === d.enkaz);
@@ -636,10 +642,11 @@ function enkazAc(w: Dunya, e: Enkaz): void {
     e.durum = 2;
     w.olaylar.push(['b', e.x, e.z, 260, ALAN_KODU.enkaz]);
     krediBirak(w, e.x, e.z, D.ENKAZ_KREDI * seviyeKredi(w.seviye), 10);
-    parcaBirak(w, e.x, e.z, elitKaymasi(w), w.seviye >= 3 && w.zar() < 0.12);
+    if (sans(w, D.ENKAZ_PARCA)) parcaBirak(w, e.x, e.z, elitKaymasi(w), w.seviye >= 3 && w.zar() < 0.12);
     if (w.zar() < D.PLAKA_ENKAZ) parcaBirak(w, e.x, e.z, 0, false, 'plaka');
-    barEkle(w, D.ENKAZ_PUAN);
-    w.olaylar.push(['s', 'Enkaz açıldı!']);
+    // Her yaratık istasyonu çubuğun eşit payı: 3 istasyon → %33'er.
+    barEkle(w, w.gereken / Math.max(1, w.enkazlar.length));
+    w.olaylar.push(['s', `Yaratık istasyonu temizlendi! Boss çubuğu +%${Math.round(100 / Math.max(1, w.enkazlar.length))}`]);
 }
 
 /** Oyuncuya ya da taşıma gemisine hasar. `kaynak`: düşman id (-1: kırmızı alan). */
@@ -729,7 +736,7 @@ function kendiHedefi(w: Dunya, g: Gemi, x: number, z: number, r: number): Dusman
     return saldiran(w, g, x, z, r);
 }
 
-/** Ana hedef + Çoğaltıcı kadar yakındaki başka düşman. */
+/** Ana hedef + Çoğaltıcı kadar yakındaki başka düşman (Roket, Yıldırım; Lazer hep tek hedef). */
 function hedefler(w: Dunya, ana: Dusman, ek: number): Dusman[] {
     const liste = [ana];
     if (ek <= 0) return liste;
@@ -857,10 +864,17 @@ function ates(w: Dunya, g: Gemi, s: SilahYapi, kaynak: AtisKaynagi, hedef: Dusma
         return kendi ? kendiHedefi(w, g, g.x, g.z, r) : tusHedefi(w, g, r);
     };
     switch (s.tur) {
-        case 'lazer': case 'roket': {
+        case 'lazer': {
+            // DarkOrbit gibi hep tek hedef: Çoğaltıcı aynı hedefe ek ışın (ek güç) verir.
             const d = bul(s.menzil);
             if (!d) return false;
-            for (const x of hedefler(w, d, s.coklu)) firlat(w, g, sx, x, s.tur, g.x, g.z);
+            for (let i = 0; i <= s.coklu; i++) firlat(w, g, sx, d, 'lazer', g.x, g.z, i);
+            break;
+        }
+        case 'roket': {
+            const d = bul(s.menzil);
+            if (!d) return false;
+            for (const x of hedefler(w, d, s.coklu)) firlat(w, g, sx, x, 'roket', g.x, g.z);
             break;
         }
         case 'yildirim': {
@@ -1190,9 +1204,8 @@ function yonet(w: Dunya, dt: number): void {
         if (w.dalgaT <= 0) { w.dalgaT = D.DALGA_ARA; dalga(w); }
     }
 
-    // Boss çubuğu (§4): puan ve zaman doldurur.
+    // Boss çubuğu (§4, v6): yalnızca istasyonlar ve kesilen düşmanlar doldurur (barEkle).
     if (w.faz === 'savas') {
-        w.bar = Math.min(1, w.bar + dt / D.BAR_SURE);
         if (w.bar >= 1 && w.bossUyari < 0) {
             w.bossUyari = D.BOSS_UYARI;
             w.olaylar.push(['s', 'Boss geliyor!']);
@@ -1219,7 +1232,7 @@ function enkazlar(w: Dunya): void {
             dusmanYap(w, 'elit', e.x + Math.sin(a) * 300, e.z + Math.cos(a) * 300, { enkaz: e.id, ofke: g.id });
             e.kalan++;
         }
-        w.olaylar.push(['s', 'Enkaz savunması uyandı!']);
+        w.olaylar.push(['s', 'Yaratık istasyonu savunması uyandı!']);
         if (e.kalan <= 0) enkazAc(w, e);
     }
 }
@@ -1273,7 +1286,8 @@ export function tahliyeBaslat(w: Dunya): void {
 export function adim(w: Dunya, dt: number): void {
     w.t += dt;
     w.fazT += dt;
-    w.olaylar.length = 0;
+    // Olayları okuyan siler (sunucu gönderince): tick arasında gelen niyetlerin (Q-R becerileri,
+    // mesajlar) olayları da böylece bir sonraki pakete girer; burada silinseydi kaybolurlardı.
     izgara(w).kur(w.dusmanlar);
 
     for (const g of Object.values(w.gemiler)) {
@@ -1287,7 +1301,11 @@ export function adim(w: Dunya, dt: number): void {
         const bak = g.saldiri ? kilitli(w, g) : null;
         gemiHareket(g, dt, bak);
         if (g.kalkanBekle > 0) g.kalkanBekle -= dt;
-        else if (g.kalkan < g.yapi.maxKalkan) g.kalkan = Math.min(g.yapi.maxKalkan, g.kalkan + g.yapi.maxKalkan * D.KALKAN_DOLUM * dt);
+        else {
+            // 4 sn hasar almayınca kalkan dolar, Zırh'ın can yenilemesi işler.
+            if (g.kalkan < g.yapi.maxKalkan) g.kalkan = Math.min(g.yapi.maxKalkan, g.kalkan + g.yapi.maxKalkan * D.KALKAN_DOLUM * dt);
+            if (g.can < g.yapi.maxCan) g.can = Math.min(g.yapi.maxCan, g.can + g.yapi.yenileme * dt);
+        }
         silahlar(w, g, dt);
     }
     // Şok Dalgası'nın Çoğaltıcı tekrarları (patlarken tetiklenen yeni şoklar yeni listeye girer)
