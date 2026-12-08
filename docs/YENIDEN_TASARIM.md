@@ -1,9 +1,12 @@
-# ÇÖKÜŞ — Yeni Tasarım (v6)
+# ÇÖKÜŞ — Yeni Tasarım (v6, v7 yolda)
 
 > **Durum:** kullanıcıyla konuşularak netleşti (2026-12-06). v5, Dilim 1-5'in ilk oyun testinden;
 > v6, Dilim 6-9'un testinden sonra yazıldı.
 > Bu belge yeni oyunu anlatır. `COKUS_GDD.md` eski oyunu anlatır; o oyun artık uyuyan
 > **Çöküş modu**.
+>
+> **v7 (yolda, 2026-12-08): harita kurgusu değişiyor → Bölüm 17 Galaksi.** Sefer, yıldız haritası,
+> taşıma gemisi ve yedek gemi kuralları (Bölüm 5-8) Bölüm 17'ye göre yeniden yazılacak; o zamana kadar oyun bugünkü gibi çalışır.
 >
 > **v6'da değişenler** (ikinci testten sonra; ayrıntısı aşağıdaki ikinci tabloda):
 > - Yuva etkisi kare başına: kendi yuvasındaki her kare +%20, başka yuvadaki her kare −%20.
@@ -685,6 +688,7 @@ Her dilimin sonunda bir soru var. Cevap "hayır"sa sonraki dilime geçmeyiz.
 | 9 ✅ | **Beceriler:** her silah bir tuşta (Boşluk, Q, W, E, R), kendiliğinden ateş yok, kritik vuruş, Nişangâh, Hasar ve Kritik Tetikleyici, Otomatik Ateşleyici | Silahları kendin kullanmak keyifli mi? Tetikleyici kurmak istiyor musun? |
 | v6 ✅ | **İkinci test notları** (12 not, en üstteki ikinci tablo): ipucu kutusu, ambar çekmecesi, 2 karelik Kalkan, gövdesiz gemi, kare başına yuva, can yenileme, tek hedefli Lazer, beceri efektleri, sürüklenen Q-R, lazer seçimi, istasyonla dolan boss çubuğu, kartsız boss ganimeti | Gemi penceresi artık rahat mı? Boss çubuğunu doldurmak için istasyon temizlemek keyifli mi? |
 | 10 | Bölge 2-5, özel düşmanlar, gemiler, yeni silahlar, silaha özel ve evrensel destekler, cihazlar, sistem özellikleri (eski Dilim 6) | Bir hafta sonra hâlâ açıyor muyum? |
+| v7 | **Galaksi** (Bölüm 17): G1 üretici + galaksi haritası → G2 çok dünyalı sunucu, sıçrama, han döngüsü → G3-G5 | Bölüm 17'deki sorular |
 | Sonra | Tehlike basamakları, ~100 destek, Çöküş modu (PvP) ve güç bandı eşleştirmesi, sezonlar, sohbet penceresi | |
 
 **Dilim 6-9 için notlar**
@@ -809,6 +813,47 @@ Silahların yuvası olmadığı için silah değerleri, eski plandaki "yuvasınd
   Öğreticinin ilk sistemi 4 puan. (Eskiden: 10 + 2 × (seviye − 1) puan, zaman 6 dakikada doldururdu.)
 - Boss ölünce düşenleri toplamak için 8 sn (eskiden sandık + 20 sn).
 - Tahliye: 12 sn'de bir, iki yönden dalga; seviye 1'de 2-3, seviye 5'te 4-6 düşman.
+
+## 17. Galaksi (v7)
+
+Kullanıcıyla konuşularak netleşti (2026-12-07/08). Zindan hissi yok: düğüm sırası kalkar, galaksi serbestçe gezilir.
+
+**Temel**
+- **Tek, ortak bir galaksi:** herkes aynı haritada. Biçimi Samanyolu: ortada bir çubuk, iki ana kol, aralarda kesik kesik küçük kollar.
+- **Sistemler saklanmaz, hesaplanır.** Her sistemin bir adresi var (ör. `DK-37-12`: sektör, hücre, sıra). Yıldızı ve gezegenleri bu adresten çıkar; her bilgisayarda aynıdır. Yaratıklar ve ganimet her girişte yeniden zarlanır.
+- **Elle yapılan sistemler** bir listede durur: şimdilik kervansaraylar (hanlar), ileride hikâye sistemleri. İstasyon yalnızca bunlarda olur; üretici kodu değişse bile kayıtlar bozulmaz.
+- **Boşalan yer kapanır:** sunucu yalnız içinde oyuncu olan yerleri çalıştırır. Son oyuncu çıkınca (~1 dk bekleyip) her şey sıfırlanır. Kalıcı olanlar: oyuncu kayıtları ve galaksi düzeyindeki küçük bilgiler (Çöküş'ün ilerleyişi, ilk keşfeden).
+
+**Yerleşim** (kullanıcının Samanyolu çizimi)
+- **Kervan Yolu (beyaz):** bir ana kol boyunca, galaksinin dış ucundan çubuğun ucuna kadar sarmal çizen tek yol. Hanlar bu yolun üstünde, yaklaşık bir depoluk yol arayla.
+- **Yabani kol (yeşil):** öbür ana kol. Daha güçlü yaratıklar, daha zengin ganimet, özel sistemler; çalışan han yok.
+- **Küçük kollar (mavi):** kesik kesik, hansız.
+- **Tehlike = merkeze yakınlık + yoldan uzaklık.** Yolun dış ucu en kolay; içe doğru zorlaşır; yoldan uzaklaştıkça da zorlaşır. Bu, konumdan hesaplanır, saklanmaz.
+- **Ganimet de yoldan uzaklaştıkça zenginleşir;** yoksa herkes yolda kalır ve oyun koridora döner.
+- **Kollar arası boşluklar boş değil, seyrek:** sıçramalar uzar, yakıt hesabı önem kazanır. İki kıvrım arasından geçmek kısa ama tehlikeli bir kestirmedir.
+
+**Hikâye (a):** Çöküş galaksinin merkezinden yayılıyor. İçteki hanlar düşmüş. Düşen hanları birer birer geri almak hem hikâyenin hem online'daki ortak amacın omurgası.
+
+**Döngü** (sefer kalkar)
+- Handan ayrılırsın, istediğin yere gidersin. Herhangi bir hana yanaşınca ambarın güvende.
+- Ölürsen son yanaştığın handa doğarsın; ambardakiler gider.
+- Herkes serbest sıçrar; tayfadan biri "takip et" derse liderle birlikte sıçrar. Aynı yerdeki herkes aynı dünyadadır.
+
+**Ölçek** (ilk ayar; hepsi tek sayı)
+- Galaksi yarıçapı 50.000 ışık yılı; 500 ışık yıllık hücreler; 54.593 sistem (0,2-0,3 sn'de hesaplanır).
+- Sıçrama menzili 1.000 ışık yılı. Kervan Yolu dıştan içe 175 sıçrama, iki han arası 7-8 sıçrama (öz denetim her seferinde yürüyüp ölçer).
+
+**Yük ölçümü** (2026-12-08, gerçek oyun koduyla): 8 ayrı sistem, her birinde ~22 yaratık → tick başına 0,35 ms (bütçe 50 ms), oyuncu başına ~6,6 KB/s. 1.000.000 sistemin adı ve konumu 33 ms'de hesaplanır.
+
+**Dilimler**
+
+| Dilim | Ne | Soru |
+|---|---|---|
+| G1 ✓ | Galaksi üreticisi (`shared/oyun/galaksi.ts`): Samanyolu biçimi, adres kodları, Kervan Yolu, 24 han, tehlike kuralı. Oyunda Galaksi haritası penceresi (H): döndür, yakınlaş, sisteme bak. | Galaksinin biçimi istediğin gibi mi? |
+| G2 | Her yer için ayrı dünya tutan sunucu; handan ayrıl, sıçra, yanaş; ölünce handa doğ. Sefer akışı uyur. | 8 kişi istediği yere gidip birbirini bulabiliyor mu? |
+| G3 | Sistemin içi: yerler, tehlikeye göre düşman ve ganimet, yakıt | Yoldan çıkmaya değiyor mu? |
+| G4 | Çöküş cephesi (bölge bölge), keşif ve ilk keşfeden | Ortak bir amaç hissediliyor mu? |
+| G5 | Yer türleri tek tek (asteroit kuşağı, yıldız yakını, gaz devi, kara delik…), hikâye sistemleri | |
 
 ## Açık konular
 

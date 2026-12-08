@@ -377,6 +377,25 @@ tspan.kotu { fill: var(--tehlike); }
 .gp-ipucu .baslik { font-size: 13px; margin-bottom: 1px; }
 .gp-ipucu .ac { margin-top: 2px; color: var(--yazi); }
 
+/* ---------------------------------------------------------------- galaksi haritası (H) */
+.gh-sahne { position: relative; width: 800px; height: 500px; border-radius: 8px; overflow: hidden; background: #02040a; }
+.gh-sahne canvas { display: block; width: 800px; height: 500px; cursor: grab; }
+.gh-sahne canvas:active { cursor: grabbing; }
+.gh-katman { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.gh-han { position: absolute; left: 0; top: 0; color: #ffe2a8; font-size: 10.5px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 6px #000; }
+.gh-han i {
+  position: absolute; left: -4.5px; top: -4.5px; width: 9px; height: 9px; box-sizing: border-box;
+  border: 1.5px solid currentColor; border-radius: 2px; transform: rotate(45deg); background: rgba(2, 4, 10, 0.7);
+}
+.gh-han.bas i { background: currentColor; box-shadow: 0 0 8px currentColor; }
+.gh-han.dusmus { color: #b86bff; }
+.gh-han span { position: absolute; left: 9px; top: -7px; }
+.gh-han.adsiz span { display: none; }
+.gh-secim {
+  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; box-sizing: border-box;
+  border: 1.5px solid var(--vurgu); border-radius: 50%; display: none;
+}
+
 .gp-degerler { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .gp-degerler > div { padding: 6px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
 .gp-degerler span { display: block; font-size: 11px; color: var(--soluk); }

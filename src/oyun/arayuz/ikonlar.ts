@@ -45,6 +45,7 @@ const YOL: Record<string, string> = {
     ekip: '<circle cx="8.5" cy="8" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M2.5 20 c0.6 -4 3 -6 6 -6 s5.4 2 6 6 M14.5 14.6 c3 -0.6 6 1 7 5"/>',
     gemi: '<path d="M12 2.5 l3 6.5 v7 l-3 3.5 l-3 -3.5 v-7 z"/><path d="M9 11 l-6 5 v2.5 l6 -2 M15 11 l6 5 v2.5 l-6 -2"/>',
     yildiz: '<circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="19.5" cy="12" r="2"/><path d="M6.2 10.8 l4 -3.6 M6.2 13.2 l4 3.6 M13.8 7.2 l4 3.6 M13.8 16.8 l4 -3.6"/>',
+    galaksi: '<circle cx="12" cy="12" r="1.6"/><path d="M12 12 C16 12 18 7 14 5 S5 5 4 10 M12 12 C8 12 6 17 10 19 S19 19 20 14"/>',
     sandik: '<path d="M3 10 h18 v10 H3 z M3 10 c0 -4 2 -6 9 -6 s9 2 9 6"/><path d="M10.5 10 v4 h3 v-4"/>',
     tuccar: '<circle cx="12" cy="12" r="9"/><path d="M9 7.5 v9 M9 12 l5.5 -4.5 M10.5 11 l4.5 5.5"/>',
     sonuc: '<path d="M7 3.5 h10 v4 a5 5 0 0 1 -10 0 z"/><path d="M7 5 H3.5 c0 3 1.5 4.5 3.8 4.8 M17 5 h3.5 c0 3 -1.5 4.5 -3.8 4.8"/><path d="M12 12.5 v4.5 M8 20.5 h8 M9.5 17 h5"/>',

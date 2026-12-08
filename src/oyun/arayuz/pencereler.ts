@@ -9,6 +9,7 @@ import { CUBUK_TUSLARI, NADIRLIK, TURLER, parcaAdi, type Nadirlik, type SilahYap
 import type { Niyet } from '../../../shared/oyun/sefer';
 import type { Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
+import { GalaksiPenceresi } from './galaksi';
 import { GemiPenceresi, centik, parcaKarti, silahOzeti } from './gemi';
 import { ikon } from './ikonlar';
 import type { Pencere, PencereYoneticisi } from './pencere';
@@ -57,6 +58,7 @@ function cubukYaz(kok: HTMLElement, ad: string, v: number, max: number, yazi = t
 export class Pencereler {
     private p: Record<string, Pencere> = {};
     readonly gemi: GemiPenceresi;
+    readonly galaksi: GalaksiPenceresi;
     private gorulenParca: Set<string> | null = null;
     private sonKredi: number | null = null;
     private krediBirikim = 0;
@@ -84,6 +86,7 @@ export class Pencereler {
         ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: 'p', genislik: 220 });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: 'g' });
         ekle('yildiz', 'Yıldız haritası', 'yildiz', { orta: 0, ust: 150 }, false, { tus: 'm' });
+        ekle('galaksi', 'Galaksi haritası', 'galaksi', { orta: 0, ust: 70 }, false, { tus: 'h', genislik: 822 });
         // İstasyonda oylama da açık: Tüccar yıldız haritasının (ust 150, ~340 boy) altında durur.
         ekle('tuccar', 'Tüccar', 'tuccar', { orta: 0, ust: 500 }, false, { durumsal: true });
         ekle('sonuc', 'Sonuç', 'sonuc', { orta: 0, ust: 130 }, false, { durumsal: true, genislik: 420 });
@@ -92,6 +95,9 @@ export class Pencereler {
 
         this.gemi = new GemiPenceresi(this.p.gemi, n => b.niyet(n), () => b.yon.olcek);
         this.p.yildiz.onAc = () => { this.haritaSurum = -1; this.yildiz(); };
+        this.galaksi = new GalaksiPenceresi(this.p.galaksi, () => b.yon.olcek);
+        this.p.galaksi.onAc = () => this.galaksi.ac();
+        if (this.p.galaksi.acik) this.galaksi.ac();   // açık kaydedilmişse onAc çağrılmaz
         this.iskeletler();
     }
 
@@ -593,7 +599,7 @@ export class Pencereler {
             <div class="kucuk soluk" style="line-height:1.6">Sol tık: uç / düşman seç · Basılı tut: sürükleyerek uç<br>
                 Boşluk: seçili lazerle saldır, tekrar bas: ateşi kes · Çubukta bir lazere tıkla: o lazerle saldır<br>
                 Q W E R: silahlar (çubukta sürükleyip yerini değiştir) · Ctrl+tık: saldırıyı bırak · Esc: hedefi bırak<br>
-                G: Gemi · M: Yıldız haritası · P: Ekip · O: Ayarlar${this.b.bag.god ? ' · F2: GOD' : ''} · Teker: yakınlaş</div>
+                G: Gemi · M: Yıldız haritası · H: Galaksi · P: Ekip · O: Ayarlar${this.b.bag.god ? ' · F2: GOD' : ''} · Teker: yakınlaş</div>
             <div class="satir" style="margin-top:10px"><a class="soluk kucuk" href="?mod=cokus" style="color:inherit">Eski Çöküş modunu aç</a></div>`;
         const r = g.querySelector<HTMLInputElement>('[data-olcek]')!;
         r.oninput = () => { this.b.yon.olcekAyarla(Number(r.value) / 100); yaz(g.querySelector('[data-olcek-y]'), `${r.value}%`); };

@@ -4,6 +4,7 @@
 
 import { DUSMAN_BAYRAK, suruCoz, suruKodla, durumOrtak, durumKisisel } from './ag';
 import { D, kalabalik } from './denge';
+import { GK, HANLAR, HUCRE_SAYISI, galaksi, hucreSistemleri, sistemBul, tehlike, yogunluk, yolMesafesi, type Sistem } from './galaksi';
 import { adim, beceri, bossuCagir, gemiEkle, git, hepsiniOldur, kilitle, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { haritaUret, oylamaSonucu, zarci } from './harita';
 import { acikKareler, birlestir, cubukDegistir, kaldir, kayitDuzelt, lazerSec, parcaEkle, plakaAc, yeniKayit, yerlestir, type Kayit } from './kayit';
@@ -539,6 +540,56 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     ok(s.oylama && s.oylama.kalan === D.OYLAMA_SURESI, 'ilk oyla 15 sn başlar');
     kos(s, D.OYLAMA_SURESI + 0.2, () => s.durum === 'gecis');
     ok(s.durum === 'gecis', 'süre bitince tek oy kazanır');
+}
+
+// ---------------------------------------------------------------- galaksi (§17)
+{
+    const t0 = performance.now();
+    const hepsi = galaksi();
+    const ms = performance.now() - t0;
+    ok(hepsi.length > 40_000 && hepsi.length < 120_000, `galaksi büyüklüğü ${hepsi.length}`);
+    ok(new Set(hepsi.map(s => s.kod)).size === hepsi.length, 'her kod tek bir sistemin');
+    const H = GK.HUCRE, R = GK.R, J = GK.SICRAMA, N = HUCRE_SAYISI;
+    const hucre = (s: { x: number; z: number }) => [Math.floor((s.x + R) / H), Math.floor((s.z + R) / H)] as const;
+    const [hx, hz] = hucre(HANLAR[5]);
+    ok(hucreSistemleri(hx, hz).length > 0 && JSON.stringify(hucreSistemleri(hx, hz)) === JSON.stringify(hucreSistemleri(hx, hz)), 'aynı hücre hep aynı sistemleri verir');
+    for (let i = 0; i < hepsi.length; i += 997) ok(JSON.stringify(sistemBul(hepsi[i].kod)) === JSON.stringify(hepsi[i]), `kod geri çözülür: ${hepsi[i].kod}`);
+    for (const k of ['ZZ-99-1', 'XA-00-1', 'AA-00-999', 'AA-00-0', 'merhaba', '']) ok(sistemBul(k) === null, `geçersiz kod: "${k}"`);
+
+    ok(HANLAR.length === 24 && HANLAR[0].ad === 'Sultanhanı' && HANLAR[0].tehlike < 1.1, 'yol Sultanhanı\'nda en kolaydan başlar');
+    ok(sistemBul('Sultanhanı') === HANLAR[0], 'han adıyla bulunur');
+    ok(HANLAR.every((h, i) => yolMesafesi(h.x, h.z) < 1 && (i === 0 || h.tehlike >= HANLAR[i - 1].tehlike)), 'hanlar yolun üstünde, içe doğru tehlike artar');
+    ok(HANLAR.filter(h => h.han!.dusmus).length === 6 && HANLAR[23].han!.dusmus && !HANLAR[17].han!.dusmus, 'içteki 6 han düşmüş');
+    ok(tehlike(-HANLAR[5].x, -HANLAR[5].z) > HANLAR[5].tehlike + 1.5, 'aynı yarıçapta yabani kol yoldan çok daha tehlikeli');
+    let enCok = 0, enAz = Infinity;
+    for (let a = 0; a < 720; a++) {
+        const t = a * Math.PI / 360, p = yogunluk(Math.cos(t) * 0.6 * R, Math.sin(t) * 0.6 * R);
+        enCok = Math.max(enCok, p); enAz = Math.min(enAz, p);
+    }
+    ok(enCok > 5 * enAz, `kollar seçilir: r=0,6'da en yoğun/en seyrek ${(enCok / enAz).toFixed(1)}`);
+
+    // Her handan sonrakine 1000 ışık yılı sıçramalarla gidilebilir (açgözlü yürüyüş, 5×5 hücre komşuluk).
+    const izgara = new Map<number, Sistem[]>();
+    for (const s of hepsi) { const [cx, cz] = hucre(s), k = cx * N + cz; (izgara.get(k) ?? izgara.set(k, []).get(k)!).push(s); }
+    const d3 = (a: Sistem, b: Sistem) => hipot(a.x - b.x, a.y - b.y, a.z - b.z);
+    let sicrama = 0;
+    for (let i = 0; i + 1 < HANLAR.length; i++) {
+        let p = HANLAR[i];
+        const q = HANLAR[i + 1];
+        for (let n = 0; d3(p, q) > J && n < 40; n++) {
+            const [cx, cz] = hucre(p);
+            let en: Sistem | null = null;
+            for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const s of izgara.get((cx + a) * N + cz + b) ?? []) {
+                if (d3(p, s) <= J && d3(s, q) < d3(en ?? p, q)) en = s;
+            }
+            if (!en) break;
+            p = en;
+            sicrama++;
+        }
+        ok(d3(p, q) <= J, `${HANLAR[i].ad} → ${q.ad} sıçrayarak gidilir`);
+        sicrama++;
+    }
+    console.log(`galaksi: ${hepsi.length} sistem, ${ms.toFixed(0)} ms; Kervan Yolu ${sicrama} sıçrama (iki han arası ort. ${(sicrama / 23).toFixed(1)})`);
 }
 
 // ---------------------------------------------------------------- performans: 500 düşman
