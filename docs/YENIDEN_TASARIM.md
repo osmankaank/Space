@@ -825,7 +825,8 @@ Kullanıcıyla konuşularak netleşti (2026-12-07/08). Zindan hissi yok: düğü
 - **Boşalan yer kapanır:** sunucu yalnız içinde oyuncu olan yerleri çalıştırır. Son oyuncu çıkınca (~1 dk bekleyip) her şey sıfırlanır. Kalıcı olanlar: oyuncu kayıtları ve galaksi düzeyindeki küçük bilgiler (Çöküş'ün ilerleyişi, ilk keşfeden).
 
 **Yerleşim** (kullanıcının Samanyolu çizimi)
-- **Kervan Yolu (beyaz):** bir ana kol boyunca, galaksinin dış ucundan çubuğun ucuna kadar sarmal çizen tek yol. Hanlar bu yolun üstünde, yaklaşık bir depoluk yol arayla.
+- **Kervan Yolu (beyaz):** bir ana kol boyunca, galaksinin dış ucundan çubuğun ucuna kadar sarmal çizen tek yol. Hanlar bu yolun üstünde, yaklaşık bir depoluk yol arayla; dizi gibi durmasınlar diye aralıkları ve yana kaymaları rastgele (yol hanların içinden kıvrılarak geçer).
+- **Galaksi düz bir tabak değil:** yıldızlar öbek öbek, kollar kopuk kopuk, disk kalınca ve dış kenarı hafif bükük.
 - **Yabani kol (yeşil):** öbür ana kol. Daha güçlü yaratıklar, daha zengin ganimet, özel sistemler; çalışan han yok.
 - **Küçük kollar (mavi):** kesik kesik, hansız.
 - **Tehlike = merkeze yakınlık + yoldan uzaklık.** Yolun dış ucu en kolay; içe doğru zorlaşır; yoldan uzaklaştıkça da zorlaşır. Bu, konumdan hesaplanır, saklanmaz.
@@ -840,8 +841,13 @@ Kullanıcıyla konuşularak netleşti (2026-12-07/08). Zindan hissi yok: düğü
 - Herkes serbest sıçrar; tayfadan biri "takip et" derse liderle birlikte sıçrar. Aynı yerdeki herkes aynı dünyadadır.
 
 **Ölçek** (ilk ayar; hepsi tek sayı)
-- Galaksi yarıçapı 50.000 ışık yılı; 500 ışık yıllık hücreler; 54.593 sistem (0,2-0,3 sn'de hesaplanır).
-- Sıçrama menzili 1.000 ışık yılı. Kervan Yolu dıştan içe 175 sıçrama, iki han arası 7-8 sıçrama (öz denetim her seferinde yürüyüp ölçer).
+- Galaksi yarıçapı 50.000 ışık yılı; 500 ışık yıllık hücreler; 64.407 sistem (~0,3 sn'de hesaplanır).
+- Sıçrama menzili 1.000 ışık yılı. Kervan Yolu dıştan içe 183 sıçrama, iki han arası ortalama 8 sıçrama (öz denetim her seferinde yürüyüp ölçer).
+
+**Galaksi haritası (H)** — Elite'in haritası ve ilk taslak örnek alındı (kullanıcı, 2026-12-09)
+- Uzaktan resim gibi: renkli ışıma (sıcak çekirdek, mor Çöküş, mavi kollar, pembe doğum bulutları), kolların iç kenarında toz şeritleri, seyrek keskin yıldızlar, ortada "Çöküş" yazısı.
+- Yaklaştıkça ışıma ve toz söner; bütün yıldızlar kendi renginde belirir, parlaklar ışın saçar. Yıldızlardan galaksi düzlemine ince çizgiler iner (yukarıda mı aşağıda mı), düzlemde sektör ve hücre ızgarası.
+- Arkada uzak galaksiler ve yıldızlar. Harita yalnızca görüntü değişince çizilir; ilk açılış ~0,4 sn.
 
 **Yük ölçümü** (2026-12-08, gerçek oyun koduyla): 8 ayrı sistem, her birinde ~22 yaratık → tick başına 0,35 ms (bütçe 50 ms), oyuncu başına ~6,6 KB/s. 1.000.000 sistemin adı ve konumu 33 ms'de hesaplanır.
 

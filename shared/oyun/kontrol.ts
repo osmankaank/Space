@@ -556,9 +556,12 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     for (let i = 0; i < hepsi.length; i += 997) ok(JSON.stringify(sistemBul(hepsi[i].kod)) === JSON.stringify(hepsi[i]), `kod geri çözülür: ${hepsi[i].kod}`);
     for (const k of ['ZZ-99-1', 'XA-00-1', 'AA-00-999', 'AA-00-0', 'merhaba', '']) ok(sistemBul(k) === null, `geçersiz kod: "${k}"`);
 
-    ok(HANLAR.length === 24 && HANLAR[0].ad === 'Sultanhanı' && HANLAR[0].tehlike < 1.1, 'yol Sultanhanı\'nda en kolaydan başlar');
+    ok(HANLAR.length === 24 && HANLAR[0].ad === 'Sultanhanı' && HANLAR[0].tehlike < 1.25 && HANLAR.every(h => h.tehlike >= HANLAR[0].tehlike),
+        'yol Sultanhanı\'nda en kolaydan başlar');
     ok(sistemBul('Sultanhanı') === HANLAR[0], 'han adıyla bulunur');
-    ok(HANLAR.every((h, i) => yolMesafesi(h.x, h.z) < 1 && (i === 0 || h.tehlike >= HANLAR[i - 1].tehlike)), 'hanlar yolun üstünde, içe doğru tehlike artar');
+    ok(HANLAR.every((h, i) => yolMesafesi(h.x, h.z) < 1 && (i + 4 >= HANLAR.length || HANLAR[i + 4].tehlike > h.tehlike)), 'hanlar yolun üstünde, içe doğru tehlike artar');
+    const aralik = HANLAR.slice(1).map((h, i) => hipot(h.x - HANLAR[i].x, h.z - HANLAR[i].z));
+    ok(Math.max(...aralik) > 1.4 * Math.min(...aralik), `hanlar dizi gibi eşit aralıklı değil (${Math.round(Math.min(...aralik))}-${Math.round(Math.max(...aralik))} ışık yılı)`);
     ok(HANLAR.filter(h => h.han!.dusmus).length === 6 && HANLAR[23].han!.dusmus && !HANLAR[17].han!.dusmus, 'içteki 6 han düşmüş');
     ok(tehlike(-HANLAR[5].x, -HANLAR[5].z) > HANLAR[5].tehlike + 1.5, 'aynı yarıçapta yabani kol yoldan çok daha tehlikeli');
     let enCok = 0, enAz = Infinity;

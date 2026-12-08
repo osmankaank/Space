@@ -21,7 +21,7 @@ export const GK = {
     /** Sıçrama menzili (ışık yılı). */
     SICRAMA: 1_000,
     /** Bir kolun tam ortasındaki hücrede beklenen sistem sayısı. */
-    TEPE: 8,
+    TEPE: 10,
     /** Çubuğun yönü (atan2(z, x)) ve yarı boyu, yarı eni (R'nin kesri). */
     CUBUK_ACI: -0.84,
     CUBUK_BOY: 0.27,
@@ -55,6 +55,39 @@ export interface Sistem {
     han?: { sira: number; dusmus: boolean };
 }
 
+/** Tamsayı karıştırma: aynı girdi her makinede aynı 32 bitlik sayıyı verir. */
+export function karis(a: number, b: number, c: number): number {
+    let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1);
+    h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d);
+    h ^= h >>> 12; h = Math.imul(h, 0x297a2d39);
+    h ^= h >>> 15;
+    return h >>> 0;
+}
+
+// ---------------------------------------------------------------- gürültü
+
+const yumusak = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** 0-1 arası pürüzsüz değer gürültüsü. Yalnız tamsayı karıştırma ve dört işlem: her makinede aynı. */
+function gurultu(x: number, z: number, olcek: number, tohum: number): number {
+    const u = x / olcek, v = z / olcek, i = Math.floor(u), j = Math.floor(v);
+    const fu = yumusak(0, 1, u - i), fv = yumusak(0, 1, v - j);
+    const a = karis(i, j, tohum), b = karis(i + 1, j, tohum), c = karis(i, j + 1, tohum), d = karis(i + 1, j + 1, tohum);
+    const ust = a + (b - a) * fu, alt = c + (d - c) * fu;
+    return (ust + (alt - ust) * fv) / 4294967296;
+}
+
+/** Galaksinin öbekleri (0-1): iri yıldız bulutlarından ince saçaklara dört kat gürültü. */
+export function obek(x: number, z: number): number {
+    return 0.5 * gurultu(x, z, 9000, 11) + 0.25 * gurultu(x, z, 4200, 12) + 0.15 * gurultu(x, z, 2000, 13) + 0.1 * gurultu(x, z, 1000, 14);
+}
+
+/** Dış diskin S biçimli bükülmesi (Samanyolu'nda da var): galaksi tabak gibi düz durmasın. */
+export function bukulme(x: number, z: number): number {
+    const r = Math.hypot(x, z) / GK.R;
+    return r < 0.5 ? 0 : GK.R * 0.035 * ((r - 0.5) / 0.5) ** 2 * Math.sin(Math.atan2(z, x) - 0.6);
+}
+
 // ---------------------------------------------------------------- kollar
 
 /** faz: kolun r = CUBUK_BOY'daki açısı; bas-son: kolun yarıçap aralığı (R kesri); kesik: 0 sürekli, değilse parçalı. */
@@ -68,8 +101,17 @@ const KOLLAR: Kol[] = [
     { faz: GK.CUBUK_ACI - Math.PI / 2, bas: 0.32, son: 0.98, guc: 0.45, kesik: 2 },
 ];
 
+/** Kolun yarı eni (R kesri): dışa doğru genişler. */
+export const kolEni = (r: number) => 0.025 + 0.02 * r;
+
 /** Kolun rk yarıçapındaki açısı. */
 const kolAcisi = (k: Kol, rk: number) => k.faz - Math.log(rk / R0) / B;
+
+/** Kolun (0 Kervan Yolu kolu, 1 yabani kol) rk yarıçapındaki orta noktası; kayma: yarıçapa eklenen (R kesri). Işık yılı. */
+export function kolNoktasi(k: number, rk: number, kayma = 0): { x: number; z: number } {
+    const a = kolAcisi(KOLLAR[k], rk);
+    return { x: Math.cos(a) * (rk + kayma) * GK.R, z: Math.sin(a) * (rk + kayma) * GK.R };
+}
 
 let sonRk = 0;
 /** Noktanın (r: R kesri, th: açı) kolun orta çizgisine uzaklığı (R kesri). En yakın noktanın yarıçapı `sonRk`'ya yazılır. */
@@ -98,23 +140,23 @@ function kesik(s: number, tohum: number): number {
     return Math.min(1, Math.max(0, v * 1.6 + 0.35));
 }
 
-/** Göreli yıldız yoğunluğu: kol ortası ~1, kollar arası ~0,05-0,15, çekirdek ~2,5. */
+/** Göreli yıldız yoğunluğu: kol ortası ~1 (öbeklerde ~1,8, kopuklarda ~0,2), kollar arası ~0,05-0,2, çekirdek ~2,5. */
 export function yogunluk(x: number, z: number): number {
     const r = Math.max(1e-6, Math.hypot(x, z) / GK.R);
     if (r > 1) return 0;
-    const th = Math.atan2(z, x);
-    let p = 0.3 * Math.exp(-r / 0.45);                                   // disk tabanı
+    const th = Math.atan2(z, x), n = obek(x, z);
+    let p = 0.2 * Math.exp(-r / 0.45) * (0.3 + 1.4 * n);                 // disk tabanı, öbek öbek
     p += 1.4 * Math.exp(-((r / 0.085) ** 2));                            // şişkinlik
     const ca = Math.cos(GK.CUBUK_ACI), sa = Math.sin(GK.CUBUK_ACI);
     const u = (x * ca + z * sa) / GK.R, v = (-x * sa + z * ca) / GK.R;
     p += 1.1 * Math.exp(-((u / GK.CUBUK_BOY) ** 4) - (v / GK.CUBUK_EN) ** 2);   // çubuk
-    const w = 0.025 + 0.02 * r;                                          // kol yarı eni
+    const w = kolEni(r), kum = 0.2 + 1.6 * yumusak(0.3, 0.7, n);       // kollar düzgün şerit değil, kopuk kopuk öbekler
     for (const k of KOLLAR) {
         const d = kolUzakligi(k, r, th), wk = k.kesik ? 0.8 * w : w;
         if (d > 3 * wk) continue;
         let g = k.guc * (1 - 0.4 * Math.min(1, (sonRk - R0) / (GK.KOL_SON - R0)));   // dışa doğru sönükleşir
         if (k.kesik) g *= kesik(Math.log(sonRk / R0) / B, k.kesik);
-        p += g * Math.exp(-((d / wk) ** 2));
+        p += g * kum * Math.exp(-((d / wk) ** 2));
     }
     const dh = Math.abs(r - 0.31);                                       // çubuğu saran kısa kollar
     if (dh < 0.06) p += 0.3 * kesik(th * 1.5, 3) * Math.exp(-((dh / 0.018) ** 2));
@@ -123,37 +165,43 @@ export function yogunluk(x: number, z: number): number {
 
 // ---------------------------------------------------------------- tehlike ve bölge
 
-/** Noktanın Kervan Yolu'na uzaklığı (ışık yılı). */
-export function yolMesafesi(x: number, z: number): number {
-    return kolUzakligi(KOLLAR[0], Math.max(1e-6, Math.hypot(x, z) / GK.R), Math.atan2(z, x)) * GK.R;
+function parcaUzakligi(px: number, pz: number, a: { x: number; z: number }, b: { x: number; z: number }): number {
+    const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz;
+    const t = L > 0 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / L)) : 0;
+    return Math.hypot(px - a.x - t * dx, pz - a.z - t * dz);
 }
 
-/** Tehlike = merkeze yakınlık + yoldan uzaklık (§17). Yolun dış ucu 1, yolun iç ucu ~3,7, yoldan uzak çekirdek 5. */
-export function tehlike(x: number, z: number): number {
+/** Noktanın Kervan Yolu'na (hanlardan geçen çizgiye) düzlemdeki uzaklığı (ışık yılı). */
+export function yolMesafesi(x: number, z: number): number {
+    const r = Math.hypot(x, z);
+    // shortcut: yol, kolun orta çizgisinden en çok YOL_SAPMA sapar; koldan bundan da uzaksa yaklaşık değer döner
+    // (tehlike orada zaten tavanda). Uzak noktalar için gerçek uzaklık gerekirse bu kestirmeyi kaldır.
+    const kaba = kolUzakligi(KOLLAR[0], Math.max(1e-6, r / GK.R), Math.atan2(z, x)) * GK.R;
+    if (kaba > GK.YOL_UZAK + YOL_SAPMA) return kaba;
+    let en = Infinity;
+    for (let i = 0; i + 1 < YOL.length; i++) {
+        if (Math.abs(YOL_R[i] - r) - YOL_PARCA > en) continue;   // bu parça daha yakın olamaz
+        en = Math.min(en, parcaUzakligi(x, z, YOL[i], YOL[i + 1]));
+    }
+    return en;
+}
+
+/** Tehlike = merkeze yakınlık + yoldan uzaklık (§17). Yolun dış ucu ~1, yolun iç ucu ~3,7, yoldan uzak çekirdek 5. */
+export function tehlike(x: number, z: number, yolD = yolMesafesi(x, z)): number {
     const r = Math.hypot(x, z) / GK.R;
     const c = Math.min(1, Math.max(0, (GK.KOL_SON - r) / (GK.KOL_SON - 0.9 * R0)));
-    const y = Math.min(1, yolMesafesi(x, z) / GK.YOL_UZAK);
-    return Math.min(5, 1 + 2.8 * c + 2 * y);
+    return Math.min(5, 1 + 2.8 * c + 2 * Math.min(1, yolD / GK.YOL_UZAK));
 }
 
-export function bolgeBul(x: number, z: number): Bolge {
-    const r = Math.max(1e-6, Math.hypot(x, z) / GK.R), th = Math.atan2(z, x), w = 0.025 + 0.02 * r;
+export function bolgeBul(x: number, z: number, yolD = yolMesafesi(x, z)): Bolge {
+    const r = Math.max(1e-6, Math.hypot(x, z) / GK.R), th = Math.atan2(z, x), w = kolEni(r);
     const ca = Math.cos(GK.CUBUK_ACI), sa = Math.sin(GK.CUBUK_ACI);
     const u = (x * ca + z * sa) / GK.R, v = (-x * sa + z * ca) / GK.R;
     if (r < 0.12 || (Math.abs(u) < GK.CUBUK_BOY && Math.abs(v) < GK.CUBUK_EN * 1.2)) return 'cekirdek';
-    if (kolUzakligi(KOLLAR[0], r, th) < 1.3 * w) return 'yol';
+    if (yolD < 1.3 * w * GK.R) return 'yol';
     if (kolUzakligi(KOLLAR[1], r, th) < 1.3 * w) return 'yabani';
     if (kolUzakligi(KOLLAR[2], r, th) < w || kolUzakligi(KOLLAR[3], r, th) < w) return 'kol';
     return 'bosluk';
-}
-
-/** Kervan Yolu'nun dış uçtan çubuğa uzanan çizgisi (haritada çizmek için). */
-export function yolNoktalari(n = 320): { x: number; z: number; r: number }[] {
-    const k = KOLLAR[0];
-    return Array.from({ length: n + 1 }, (_, i) => {
-        const rk = k.son - (k.son - k.bas) * i / n, a = kolAcisi(k, rk);
-        return { x: Math.cos(a) * rk * GK.R, z: Math.sin(a) * rk * GK.R, r: rk };
-    });
 }
 
 // ---------------------------------------------------------------- adresler ve sistemler
@@ -161,15 +209,6 @@ export function yolNoktalari(n = 320): { x: number; z: number; r: number }[] {
 const HARF = 'ABCDEFGHJKLMNPRSTUVYZ';
 /** Bir eksendeki hücre sayısı (200); 10 hücre bir sektör, sektörler harfle yazılır. */
 export const HUCRE_SAYISI = (2 * GK.R) / GK.HUCRE;
-
-/** Tamsayı karıştırma: aynı girdi her makinede aynı 32 bitlik sayıyı verir. */
-export function karis(a: number, b: number, c: number): number {
-    let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1);
-    h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d);
-    h ^= h >>> 12; h = Math.imul(h, 0x297a2d39);
-    h ^= h >>> 15;
-    return h >>> 0;
-}
 
 export function kodYap(cx: number, cz: number, i: number): string {
     return `${HARF[Math.floor(cx / 10)]}${HARF[Math.floor(cz / 10)]}-${cx % 10}${cz % 10}-${i + 1}`;
@@ -193,11 +232,12 @@ export function hucreSistemleri(cx: number, cz: number): Sistem[] {
         const h = karis(cx, cz, i + 1), z = zarci(h);
         const x = x0 + z() * GK.HUCRE, zz = z0 + z() * GK.HUCRE;
         const r = Math.hypot(x, zz) / GK.R;
-        const sy = GK.R * (0.006 + 0.045 * Math.exp(-((r / 0.12) ** 2)));   // disk ince, çekirdek kalın
-        const y = sy * Math.sqrt(-2 * Math.log(1 - z())) * Math.cos(2 * Math.PI * z());
-        const kod = kodYap(cx, cz, i);
+        // Disk ~600 ışık yılı, çekirdek ~3000 kalın; kalınlık da öbek öbek değişir.
+        const sy = GK.R * (0.012 + 0.05 * Math.exp(-((r / 0.13) ** 2))) * (0.6 + 0.8 * obek(x + 7777, zz - 3333));
+        const y = bukulme(x, zz) + sy * Math.sqrt(-2 * Math.log(1 - z())) * Math.cos(2 * Math.PI * z());
+        const kod = kodYap(cx, cz, i), yd = yolMesafesi(x, zz);
         out.push({ kod, ad: kod, x, y, z: zz, yildiz: yildizSec(karis(h, 7, 11)), tohum: karis(h, 13, 17),
-            tehlike: tehlike(x, zz), bolge: bolgeBul(x, zz) });
+            tehlike: tehlike(x, zz, yd), bolge: bolgeBul(x, zz, yd) });
     }
     return out;
 }
@@ -213,7 +253,7 @@ export function galaksi(): Sistem[] {
     return butun;
 }
 
-// ---------------------------------------------------------------- hanlar (elle yapılan sistemler)
+// ---------------------------------------------------------------- hanlar ve Kervan Yolu
 
 /** Kervan Yolu boyunca dıştan içe; adlar gerçek kervansaraylardan. İçteki 6 han Çöküş'e düşmüş (hikâye a). */
 const HAN_ADLARI = [
@@ -221,15 +261,43 @@ const HAN_ADLARI = [
     'Kadın Han', 'Evdir Han', 'Kırkgöz Han', 'Susuz Han', 'İncir Han', 'Çardak Han', 'Akhan', 'Ertokuş Han',
     'Eğirdir Han', 'Hatun Han', 'Tuzhisar Han', 'Kesikköprü Han', 'Hekim Han', 'Ezinepazar Han', 'Cemel Han', 'Alara Han',
 ];
-export const DUSMUS_SINIR = 0.42;
+/** İlk düşmüş hanın sırası. */
+export const DUSMUS_ILK = 18;
 
-export const HANLAR: Sistem[] = HAN_ADLARI.map((ad, i) => {
-    // Logaritmik sarmalda yay boyu yarıçapla doğru orantılı: eşit yarıçap adımı = eşit yol aralığı.
-    const rk = GK.KOL_SON - (GK.KOL_SON - R0) * i / (HAN_ADLARI.length - 1), a = kolAcisi(KOLLAR[0], rk);
-    const x = Math.cos(a) * rk * GK.R, z = Math.sin(a) * rk * GK.R;
-    return { kod: ad, ad, x, y: 0, z, yildiz: i % 2 ? 'turuncu' : 'sari', tohum: karis(9001, i, 77),
-        tehlike: tehlike(x, z), bolge: 'yol', han: { sira: i, dusmus: rk < DUSMUS_SINIR } };
+// Hanlar dizi gibi durmasın (kullanıcı, 2026-12-09): yol boyunca aralıklar ±%40, yana ±0,75 kol eni, biraz aşağı-yukarı.
+const HAN_YERI = HAN_ADLARI.map((ad, i) => {
+    const z = zarci(karis(9001, i, 77)), adim = (GK.KOL_SON - R0) / (HAN_ADLARI.length - 1);
+    const rk = Math.min(GK.KOL_SON, Math.max(R0, GK.KOL_SON - adim * i + (z() - 0.5) * 0.8 * adim));
+    const p = kolNoktasi(0, rk, (z() * 2 - 1) * 0.75 * kolEni(rk));
+    return { ad, i, x: p.x, y: bukulme(p.x, p.z) + (z() - 0.5) * 800, z: p.z };
 });
+
+/** Kervan Yolu: hanlardan geçen yumuşak çizgi (dıştan içe), her iki han arası YOL_ADIM parça. */
+export const YOL_ADIM = 12;
+export const YOL: { x: number; y: number; z: number }[] = [];
+for (let i = 0; i + 1 < HAN_YERI.length; i++) {
+    const [a, b, c, d] = [i - 1, i, i + 1, i + 2].map(k => HAN_YERI[Math.max(0, Math.min(HAN_YERI.length - 1, k))]);
+    for (let k = 0; k < YOL_ADIM; k++) {
+        const t = k / YOL_ADIM;   // Catmull-Rom: hanların tam üstünden geçer
+        const f = (p: number, q: number, s: number, u: number) =>
+            0.5 * (2 * q + (s - p) * t + (2 * p - 5 * q + 4 * s - u) * t * t + (3 * q - p - 3 * s + u) * t * t * t);
+        YOL.push({ x: f(a.x, b.x, c.x, d.x), y: f(a.y, b.y, c.y, d.y), z: f(a.z, b.z, c.z, d.z) });
+    }
+}
+{
+    const son = HAN_YERI[HAN_YERI.length - 1];
+    YOL.push({ x: son.x, y: son.y, z: son.z });
+}
+/** YOL'da Çöküş'e düşmüş kısmın başladığı nokta: son sağlam han ile ilk düşmüş hanın ortası. */
+export const YOL_DUSMUS = (DUSMUS_ILK - 1) * YOL_ADIM + YOL_ADIM / 2;
+const YOL_R = YOL.map(p => Math.hypot(p.x, p.z));
+const YOL_PARCA = Math.max(...YOL.slice(1).map((p, i) => Math.hypot(p.x - YOL[i].x, p.z - YOL[i].z)));
+const YOL_SAPMA = Math.max(...YOL.map(p => kolUzakligi(KOLLAR[0], Math.hypot(p.x, p.z) / GK.R, Math.atan2(p.z, p.x)) * GK.R)) + YOL_PARCA;
+
+export const HANLAR: Sistem[] = HAN_YERI.map(({ ad, i, x, y, z }) => ({
+    kod: ad, ad, x, y, z, yildiz: i % 2 ? 'turuncu' : 'sari', tohum: karis(9001, i, 78),
+    tehlike: tehlike(x, z, 0), bolge: 'yol', han: { sira: i, dusmus: i >= DUSMUS_ILK },
+}));
 
 /** Kod ya da han adından sistem; yoksa null. */
 export function sistemBul(kod: string): Sistem | null {

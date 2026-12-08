@@ -378,7 +378,7 @@ tspan.kotu { fill: var(--tehlike); }
 .gp-ipucu .ac { margin-top: 2px; color: var(--yazi); }
 
 /* ---------------------------------------------------------------- galaksi haritası (H) */
-.gh-sahne { position: relative; width: 800px; height: 500px; border-radius: 8px; overflow: hidden; background: #02040a; }
+.gh-sahne { position: relative; width: 800px; height: 500px; border-radius: 8px; overflow: hidden; background: #010208; }
 .gh-sahne canvas { display: block; width: 800px; height: 500px; cursor: grab; }
 .gh-sahne canvas:active { cursor: grabbing; }
 .gh-katman { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -391,6 +391,10 @@ tspan.kotu { fill: var(--tehlike); }
 .gh-han.dusmus { color: #b86bff; }
 .gh-han span { position: absolute; left: 9px; top: -7px; }
 .gh-han.adsiz span { display: none; }
+.gh-cokus {
+  position: absolute; left: 0; top: 0; translate: -50% -50%; color: #cfa6ff; font-size: 12px; letter-spacing: 0.35em;
+  text-transform: uppercase; text-shadow: 0 0 4px #000, 0 0 14px rgba(150, 80, 255, 0.8);
+}
 .gh-secim {
   position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; box-sizing: border-box;
   border: 1.5px solid var(--vurgu); border-radius: 50%; display: none;
