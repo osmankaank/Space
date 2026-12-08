@@ -100,7 +100,11 @@ export type Niyet =
     | { t: 'bolge'; b: number }
     | { t: 'oy'; s: string }
     | { t: 'tamam' }
-    | { t: 'god'; k: string; a?: string[] };
+    | { t: 'god'; k: string; a?: string[] }
+    /** G2 (evren.ts): bir sıçramalık sisteme hazırlan; null hazırlığı keser. */
+    | { t: 'sicra'; kod: string | null }
+    /** G2: aynı yerdeki bir pilotu takip et (o sıçrayınca birlikte); null bırakır. */
+    | { t: 'takip'; id: string | null };
 
 const HANGAR_YEDEK = 999;
 
@@ -115,16 +119,16 @@ export function seferKur(tohum = Date.now() >>> 0, god = true): Sefer {
     };
 }
 
-const yapiOf = (k: Kayit) => yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk);
+export const yapiOf = (k: Kayit) => yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk);
 const cevrimici = (s: Sefer) => Object.values(s.katilimcilar).filter(k => k.cevrimici);
 const seferdekiler = (s: Sefer) => cevrimici(s).filter(k => k.yedekKayit);
 
-function mesaj(s: Sefer, metin: string): void {
+export function mesaj(s: Sefer, metin: string): void {
     s.dunya.olaylar.push(['s', metin]);
 }
 
 /** Izgara değişti: değerleri yeniden hesapla, gemiye uygula. */
-function yapiYenile(s: Sefer, k: Katilimci): void {
+export function yapiYenile(s: Sefer, k: Katilimci): void {
     k.yapi = yapiOf(k.kayit);
     const g = s.dunya.gemiler[k.id];
     if (g) gemiYapisi(g, k.yapi);
@@ -132,7 +136,7 @@ function yapiYenile(s: Sefer, k: Katilimci): void {
     if (!k.yedekKayit) k.kaydet = true;
 }
 
-function gemiyiKoy(s: Sefer, k: Katilimci): void {
+export function gemiyiKoy(s: Sefer, k: Katilimci): void {
     if (s.dunya.gemiler[k.id]) return;
     if (k.gemi && k.gemiSistem === s.sistemNo) {
         s.dunya.gemiler[k.id] = k.gemi;
@@ -331,7 +335,7 @@ function hangaraDon(s: Sefer): void {
 }
 
 /** Dünyanın bu tick'teki kazancını kalıcı kayıtlara işle. */
-function kazancIsle(s: Sefer): void {
+export function kazancIsle(s: Sefer): void {
     const w = s.dunya;
     if (w.kazanc.kredi > 0) {
         // Kredi ortak: her çevrimiçi oyuncu tamamını alır.

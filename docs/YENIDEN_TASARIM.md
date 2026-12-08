@@ -849,6 +849,18 @@ Kullanıcıyla konuşularak netleşti (2026-12-07/08). Zindan hissi yok: düğü
 - Yaklaştıkça ışıma ve toz söner; bütün yıldızlar kendi renginde belirir, parlaklar ışın saçar. Yıldızlardan galaksi düzlemine ince çizgiler iner (yukarıda mı aşağıda mı), düzlemde sektör ve hücre ızgarası.
 - Arkada uzak galaksiler ve yıldızlar. Harita yalnızca görüntü değişince çizilir; ilk açılış ~0,4 sn.
 
+**Sıçrama ve hanlar** (G2, 2026-12-09; kullanıcı "a" yolunu seçti: haritadan seç, Sıçra, 5 sn hazırlan)
+- Galaksi haritasında (H) bir sisteme ya da hana tıkla: yeşil rota çizilir. Bir sıçrama en çok 1.000 ışık yılı; uzak hedefe birkaç sıçramalık rota çıkar (en kısaya yakın, ~60 ms'de bulunur). Çevresinde 1.000 ışık yılı içinde yıldız olmayan 871 sisteme yol yoktur.
+- **Sıçra** ya da **J:** gemi 5 sn hazırlanır; bu sırada ateş edilmez, çevresinde daralan mavi halkayı ekip de görür. Tekrar J: hazırlık kesilir. Her J rotada sıradaki sisteme sıçrar.
+- **Işık hızı:** hazırlığın son 1,6 sn'sinde yıldızlar çizgiye döner, kalkışta beyaz parlama, 3,5 sn tünel (ucunda varılacak sistemin yıldızı, kendi renginde), varışta parlama ve halka. Elite'in hiperuzayı üstten kameraya uyarlandı: gemi ekrana doğru dalar. Tek tam ekran çizim; 120 FPS'te fark edilmedi.
+- Yolculukta gemi hiçbir yerde değildir, vurulamaz. Varılan sistemin yıldızı haritadakiyle aynı türdendir.
+- **Hanlar barışçıl:** düşman yok, ateş edilmez. Açık bir hana varmak yanaşmak sayılır: ambar kaydedilir, tüccar açılır.
+- **Risk:** handan ayrılınca kayıt yedeklenir. Ölürsen 5 sn sonra son yanaştığın handa doğarsın; yedeğe dönülür (o arada bulunan parçalar gider), o arada kazanılan Kredinin yarısı kalır.
+- Han dışında düşman seviyesi tehlikeden gelir: tehlike 1 → seviye 1, tehlike 5 → seviye 21. Boss ve yaratık istasyonları aynen.
+- **Bağlantı koparsa:** handaysan çıkarsın; dışarıdaysan gemin olduğu yerde kalır ve geri gelince oradasın (yer 1 dk boş kalırsa kapanır, dönünce yeni bir dünya açılır); yolculuktaysan varırsın.
+- Yeni oyuncular ve eski kayıtlar Sultanhanı'nda başlar; gemi ve parçalar kalır. Sefer akışı (hangar, oylama, taşıma gemisi, yedek gemiler) uyuyor, silinmedi.
+- Rota yalnız oyuncunun ekranında tutulur; sayfa yenilenirse yeniden seçilir.
+
 **Yük ölçümü** (2026-12-08, gerçek oyun koduyla): 8 ayrı sistem, her birinde ~22 yaratık → tick başına 0,35 ms (bütçe 50 ms), oyuncu başına ~6,6 KB/s. 1.000.000 sistemin adı ve konumu 33 ms'de hesaplanır.
 
 **Dilimler**
@@ -856,7 +868,7 @@ Kullanıcıyla konuşularak netleşti (2026-12-07/08). Zindan hissi yok: düğü
 | Dilim | Ne | Soru |
 |---|---|---|
 | G1 ✓ | Galaksi üreticisi (`shared/oyun/galaksi.ts`): Samanyolu biçimi, adres kodları, Kervan Yolu, 24 han, tehlike kuralı. Oyunda Galaksi haritası penceresi (H): döndür, yakınlaş, sisteme bak. | Galaksinin biçimi istediğin gibi mi? |
-| G2 | Her yer için ayrı dünya tutan sunucu; handan ayrıl, sıçra, yanaş; ölünce handa doğ. Sefer akışı uyur. | 8 kişi istediği yere gidip birbirini bulabiliyor mu? |
+| G2 (1-2 ✓, 3 sırada) | Her yer için ayrı dünya tutan sunucu; handan ayrıl, sıçra, yanaş; ölünce handa doğ. Sefer akışı uyur. Sırada: haritada öbür pilotlar ve "Takip et". | 8 kişi istediği yere gidip birbirini bulabiliyor mu? |
 | G3 | Sistemin içi: yerler, tehlikeye göre düşman ve ganimet, yakıt | Yoldan çıkmaya değiyor mu? |
 | G4 | Çöküş cephesi (bölge bölge), keşif ve ilk keşfeden | Ortak bir amaç hissediliyor mu? |
 | G5 | Yer türleri tek tek (asteroit kuşağı, yıldız yakını, gaz devi, kara delik…), hikâye sistemleri | |

@@ -1,8 +1,9 @@
 // ================================================
 // ÇÖKÜŞ — yeni mod sunucusu (docs/YENIDEN_TASARIM.md)
-// :3003, 20 Hz. İstemci niyet gönderir; sunucu seferi koşturur.
-// Kayıtlar oyuncu başına data/oyun/<ad>.json. Seferdeyken diske yazılmaz:
-// sunucu çökerse sefer kaybolur, sefer başındaki kayıt sağlam kalır (§2).
+// :3003, 20 Hz. İstemci niyet gönderir; sunucu evreni koşturur (G2, §17): her
+// dolu sistem ayrı bir dünya, oyuncu yalnızca kendi yerinin paketini alır.
+// Kayıtlar oyuncu başına data/oyun/<ad>.json. Handan ayrılınca diske yazılmaz:
+// sunucu çökerse yoldaki kazanç kaybolur, son yanaşılan handaki kayıt sağlam kalır.
 // ================================================
 
 import { WebSocketServer, WebSocket } from 'ws';
@@ -11,7 +12,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { D } from '../../shared/oyun/denge.js';
 import { kayitDuzelt, type Kayit } from '../../shared/oyun/kayit.js';
-import { ayril, katil, niyet, seferAdim, seferKur, type Katilimci } from '../../shared/oyun/sefer.js';
+import type { Katilimci } from '../../shared/oyun/sefer.js';
+import { cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, type Pilot } from '../../shared/oyun/evren.js';
 import {
     LISTE_ARALIK, SURU_ARALIK, benPaketi, durumKisisel, durumOrtak, suruKodla,
     type IstemciMesaji, type SunucuMesaji,
@@ -27,7 +29,6 @@ interface Baglanti {
     id: string | null;
     ws: WebSocket;
     alive: boolean;
-    haritaSurum: number;
     sistemNo: number;
 }
 
@@ -41,7 +42,7 @@ export class OyunServer {
     private baglantilar = new Set<Baglanti>();
     /** Kimlik → etkin bağlantı (aynı adla ikinci sekme eskisini düşürür). */
     private aktif = new Map<string, Baglanti>();
-    private sefer = seferKur(Date.now() >>> 0, process.env.OYUN_GOD !== '0');
+    private evren = evrenKur(Date.now() >>> 0, process.env.OYUN_GOD !== '0');
     /** Son yazılan kayıt (JSON): geri bağlanan, disk yazımını beklemeden bunu okur. */
     private yazilan = new Map<string, string>();
     private tickNo = 0;
@@ -74,7 +75,7 @@ export class OyunServer {
         if (this.timer) clearInterval(this.timer);
         if (this.ping) clearInterval(this.ping);
         this.timer = this.ping = null;
-        for (const k of Object.values(this.sefer.katilimcilar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
+        for (const k of Object.values(this.evren.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
         this.wss?.close();
     }
 
@@ -82,7 +83,7 @@ export class OyunServer {
 
     private baglan(ws: WebSocket): void {
         ws.binaryType = 'nodebuffer';
-        const b: Baglanti = { id: null, ws, alive: true, haritaSurum: -1, sistemNo: -1 };
+        const b: Baglanti = { id: null, ws, alive: true, sistemNo: -1 };
         this.baglantilar.add(b);
         ws.on('pong', () => { b.alive = true; });
         ws.on('message', (veri, ikili) => {
@@ -91,14 +92,14 @@ export class OyunServer {
             try { m = JSON.parse(veri.toString()); } catch { return; }
             if (!m || typeof m !== 'object') return;
             if (m.t === 'ad' && typeof m.ad === 'string' && !b.id) this.giris(b, m.ad);
-            else if (m.t === 'n' && b.id) niyet(this.sefer, b.id, m.n);
+            else if (m.t === 'n' && b.id) evrenNiyet(this.evren, b.id, m.n);
             else if (m.t === 'ping' && typeof m.c === 'number') this.gonder(b, { t: 'pong', c: m.c });
         });
         ws.on('close', () => {
             this.baglantilar.delete(b);
             if (!b.id || this.aktif.get(b.id) !== b) return;
             this.aktif.delete(b.id);
-            ayril(this.sefer, b.id);
+            cikis(this.evren, b.id);
             this.cikanlariYaz();
             console.log(`[Oyun] - ${b.id} (${this.aktif.size} çevrimiçi)`);
         });
@@ -117,9 +118,9 @@ export class OyunServer {
         }
         b.id = id;
         this.aktif.set(id, b);
-        const k = this.sefer.katilimcilar[id] ?? null;
-        katil(this.sefer, id, ad, k ? k.kayit : this.kayitOku(id, ad));
-        this.gonder(b, { t: 'hos', id, ad, god: this.sefer.god });
+        const p = giris(this.evren, id, ad, () => this.kayitOku(id, ad));
+        this.gonder(b, { t: 'hos', id, ad, god: this.evren.god });
+        console.log(`[Oyun]   ${ad}: ${p.yer}${p.yedekKayit ? ' (riskte)' : ''}`);
         console.log(`[Oyun] + ${ad} (${this.aktif.size} çevrimiçi)`);
     }
 
@@ -158,43 +159,43 @@ export class OyunServer {
     }
 
     private cikanlariYaz(): void {
-        for (const k of this.sefer.cikanlar) if (k.kaydet) this.kaydet(k);
-        this.sefer.cikanlar.length = 0;
+        for (const k of this.evren.cikanlar) if (k.kaydet) this.kaydet(k);
+        this.evren.cikanlar.length = 0;
     }
 
     // ---------------------------------------------------------------- tick
 
     private tick(): void {
-        const s = this.sefer;
-        const onceki = s.durum;
-        seferAdim(s, DT);
+        const e = this.evren;
+        evrenAdim(e, DT);
         this.tickNo++;
-        if (s.durum !== onceki) console.log(`[Oyun] sefer: ${onceki} → ${s.durum}${s.dugum ? ` (${s.dugum})` : ''}`);
-
         this.cikanlariYaz();
         if (this.tickNo % D.TICK_HZ === 0) {
-            for (const k of Object.values(s.katilimcilar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
+            for (const k of Object.values(e.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
         }
-        if (!this.aktif.size) { s.dunya.olaylar.length = 0; return; }
-
-        const w = s.dunya;
-        const yeniSistem = [...this.aktif.values()].some(b => b.sistemNo !== s.sistemNo);
-        const ortak = durumOrtak(s, yeniSistem || this.tickNo % LISTE_ARALIK === 0);
-        // Radar ortak (§4): küçük düşman karesi bir kez kodlanır, herkese aynısı gider.
-        const suru = this.tickNo % SURU_ARALIK === 0 ? suruKodla(w) : null;
-        for (const [id, b] of this.aktif) {
-            if (b.ws.bufferedAmount > TAMPON_SINIRI) continue;
-            const k = s.katilimcilar[id];
-            if (!k) continue;
-            if (k.degisti) { this.gonder(b, benPaketi(k)); k.degisti = false; }
-            if (b.haritaSurum !== s.haritaSurum) {
-                this.gonder(b, { t: 'h', harita: s.harita, surum: s.haritaSurum });
-                b.haritaSurum = s.haritaSurum;
+        const liste = this.tickNo % LISTE_ARALIK === 0;
+        const suruAni = this.tickNo % SURU_ARALIK === 0;
+        // Her yerin ortak kısmı bir kez kodlanır, yalnızca o yerdekilere gider.
+        for (const y of Object.values(e.yerler)) {
+            const w = y.dunya;
+            const alicilar: [Pilot, Baglanti][] = [];
+            for (const p of Object.values(y.katilimcilar)) {
+                const b = this.aktif.get(p.id);
+                if (b && p.cevrimici) alicilar.push([p, b]);
             }
-            this.gonder(b, durumKisisel(ortak, w, id));
-            b.sistemNo = s.sistemNo;
-            if (suru && w.gemiler[id]) this.gonder(b, suru);
+            if (alicilar.length) {
+                const ortak = durumOrtak(y, liste || alicilar.some(([, b]) => b.sistemNo !== y.sistemNo));
+                // Radar ortak (§4): küçük düşman karesi bir kez kodlanır, yerdeki herkese aynısı gider.
+                const suru = suruAni ? suruKodla(w) : null;
+                for (const [p, b] of alicilar) {
+                    if (b.ws.bufferedAmount > TAMPON_SINIRI) continue;
+                    if (p.degisti) { this.gonder(b, benPaketi(p)); p.degisti = false; }
+                    this.gonder(b, durumKisisel(ortak, w, p.id, galaksiDurumu(p)));
+                    b.sistemNo = y.sistemNo;
+                    if (suru && w.gemiler[p.id]) this.gonder(b, suru);
+                }
+            }
+            w.olaylar.length = 0;   // gönderildi (adim silmez: niyetlerin olayları da gitsin)
         }
-        w.olaylar.length = 0;   // gönderildi (adim silmez: niyetlerin olayları da gitsin)
     }
 }

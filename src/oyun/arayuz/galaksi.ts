@@ -6,13 +6,14 @@
 // → toz şeritleri → Kervan Yolu ve hanlar. Uzaktan galaksi resim gibi görünür; yaklaştıkça ışıma ve toz
 // söner, tek tek yıldızlar, çizgiler ve ince ızgara öne çıkar (Elite'in galaksi haritası gibi).
 // Kendi WebGL tuvali var: ilk açılışta kurulur, yalnızca görüntü değişince çizer.
+// G2: bir sisteme tıklanınca rota çizilir; "Sıçra" (ya da oyunda J) rotadaki sıradaki sisteme sıçrar.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import { BOLGE_ADI, GK, HANLAR, YOL, YOL_DUSMUS, bukulme, galaksi, kolEni, kolNoktasi, obek, type Sistem } from '../../../shared/oyun/galaksi';
+import { BOLGE_ADI, GK, HANLAR, YOL, YOL_DUSMUS, bukulme, galaksi, kolEni, kolNoktasi, obek, rota, sistemBul, uzaklik, type Sistem } from '../../../shared/oyun/galaksi';
 import { zarci } from '../../../shared/oyun/harita';
 import { YILDIZLAR } from '../../../shared/sim/system';
 import type { Pencere } from './pencere';
@@ -20,7 +21,7 @@ import type { Pencere } from './pencere';
 /** 1 birim = 1000 ışık yılı. */
 const OLCEK = 1 / 1000;
 const EN = 800, BOY = 500;
-const YOL_RENK = '#ffe2a8', DUSMUS_RENK = '#b86bff';
+const YOL_RENK = '#ffe2a8', DUSMUS_RENK = '#b86bff', ROTA_RENK = '#7dffb0';
 const TEHLIKE_HEX = ['#4fdc7a', '#b8e04a', '#ffd24a', '#ff9a2e', '#ff4d5e'];
 const YILDIZ = new Map(YILDIZLAR.map(y => [y.kind, y]));
 const sayi = (v: number) => Math.round(v).toLocaleString('tr-TR');
@@ -291,7 +292,26 @@ function ton(s: Sistem, a: Float32Array, o: number): void {
     rgb(hex, a, o);
 }
 
+/** Oyunla bağ: bulunduğum yer, sıçrama niyeti, süren hazırlık. */
+export interface GalaksiBag {
+    burasi(): string | null;
+    /** null: hazırlığı kes. */
+    sicra(kod: string | null): void;
+    /** Hazırlanılan sıçramanın hedefi. */
+    hazirlik(): string | null;
+}
+
 export class GalaksiPenceresi {
+    /** Seçilen hedef ve oraya rota (bulunduğum yer dahil); yol yoksa rota null. */
+    hedef: Sistem | null = null;
+    rota: Sistem[] | null = null;
+    private burasiKod: string | null = null;
+    private rotaCizgi: Line2 | null = null;
+    private ilkAcilis = true;
+    private hedefEl!: HTMLElement;
+    private buradaEl!: HTMLElement;
+    private altEl!: HTMLElement;
+    private basilan: { x: number; y: number } | null = null;
     private kurulu = false;
     private donuyor = false;
     private r!: THREE.WebGLRenderer;
@@ -320,13 +340,85 @@ export class GalaksiPenceresi {
     };
     private katman!: { isima: THREE.Points; toz: THREE.Points; leke: THREE.Sprite; cizgiler: THREE.LineSegments; gok: THREE.Group };
 
-    constructor(private p: Pencere, private olcek: () => number) {}
+    constructor(private p: Pencere, private olcek: () => number, private bag: GalaksiBag) {}
 
     /** Pencere açılınca: ilk seferde kurar, çizimi başlatır (kapanınca kendiliğinden durur). */
     ac(): void {
         if (!this.kurulu) this.kur();
+        // Elite gibi: harita ilk açılışta bulunduğun yerde açılır (Sıfırla bütün galaksiyi gösterir).
+        const b = this.ilkAcilis ? sistemBul(this.bag.burasi() ?? '') : null;
+        if (b) {
+            this.ilkAcilis = false;
+            this.kontrol.target.set(b.x * OLCEK, b.y * OLCEK, b.z * OLCEK);
+            this.kamera.position.set(b.x * OLCEK, b.y * OLCEK + 34, b.z * OLCEK + 22);
+        }
         this.kirli = true;
+        this.altYaz();
         if (!this.donuyor) { this.donuyor = true; requestAnimationFrame(this.kare); }
+    }
+
+    /** Oyundan ~15 Hz: yer değiştiyse rota ilerler ya da yeniden hesaplanır. */
+    guncelle(): void {
+        const kod = this.bag.burasi();
+        if (kod !== this.burasiKod) {
+            this.burasiKod = kod;
+            const r = this.rota;
+            if (this.hedef && kod === this.hedef.kod) { this.hedef = null; this.rota = null; }
+            else if (r && r[1]?.kod === kod) r.shift();
+            else if (this.hedef) this.hedefSec(this.hedef);
+            this.rotaCiz();
+            this.kirli = true;
+        }
+        if (this.p.acik) this.altYaz();
+    }
+
+    /** Hedef seç (null: bırak); rota bulunduğum yerden çizilir. */
+    hedefSec(s: Sistem | null): void {
+        const b = sistemBul(this.bag.burasi() ?? '');
+        this.hedef = s && s.kod !== b?.kod ? s : null;
+        this.rota = this.hedef && b ? rota(b, this.hedef) : null;
+        this.rotaCiz();
+        this.altYaz();
+        this.kirli = true;
+    }
+
+    /** Rotada sıradaki sistem. */
+    siradaki(): Sistem | null {
+        return this.rota?.[1] ?? null;
+    }
+
+    private rotaCiz(): void {
+        if (!this.kurulu) return;
+        if (this.rotaCizgi) { this.sahne.remove(this.rotaCizgi); this.rotaCizgi.geometry.dispose(); this.rotaCizgi = null; }
+        const r = this.rota;
+        if (!r || r.length < 2) return;
+        const lg = new LineGeometry();
+        lg.setPositions(r.flatMap(q => [q.x * OLCEK, q.y * OLCEK, q.z * OLCEK]));
+        const mat = new LineMaterial({ color: new THREE.Color(ROTA_RENK).getHex(), linewidth: 2.4, transparent: true, opacity: 0.95, depthTest: false });
+        mat.resolution.set(EN, BOY);
+        this.rotaCizgi = new Line2(lg, mat);
+        this.rotaCizgi.renderOrder = 5;
+        this.sahne.add(this.rotaCizgi);
+    }
+
+    /** Alt şerit: hedef, sıçrama sayısı, Sıçra / Kes. */
+    private altYaz(): void {
+        if (!this.kurulu) return;
+        const h = this.hedef, r = this.rota, hz = this.bag.hazirlik();
+        let html: string;
+        if (hz) html = `<span>Sıçramaya hazırlanıyor: <b>${sistemBul(hz)?.ad ?? hz}</b></span><span class="ara"></span><button class="dugme kucuk-d" data-kes>Kes (J)</button>`;
+        else if (!h) html = `<span class="soluk">Bir sisteme ya da hana tıkla: rota çizilir. Bir sıçrama en çok ${sayi(GK.SICRAMA)} ışık yılı.</span>`;
+        else if (!r) html = `<span><b>${h.ad}</b> <span class="soluk">· buraya yol yok: çevresinde ${sayi(GK.SICRAMA)} ışık yılı içinde yıldız yok</span></span><span class="ara"></span><button class="dugme ikincil kucuk-d" data-birak>Bırak</button>`;
+        else html = `<span>Hedef <b style="color:${ROTA_RENK}">${h.ad}</b> · <b>${r.length - 1}</b> sıçrama <span class="soluk">· sıradaki ${r[1].ad}</span></span>
+            <span class="ara"></span><button class="dugme ikincil kucuk-d" data-birak>Bırak</button><button class="dugme kucuk-d" data-sicra>Sıçra (J)</button>`;
+        if (this.altEl.dataset.h === html) return;
+        this.altEl.innerHTML = html;
+        this.altEl.dataset.h = html;
+        const b = (s: string) => this.altEl.querySelector<HTMLElement>(s);
+        const sicra = b('[data-sicra]'), birak = b('[data-birak]'), kes = b('[data-kes]');
+        if (sicra) sicra.onclick = () => { const s = this.siradaki(); if (s) { this.bag.sicra(s.kod); this.p.kapat(); } };
+        if (birak) birak.onclick = () => this.hedefSec(null);
+        if (kes) kes.onclick = () => this.bag.sicra(null);
     }
 
     private kur(): void {
@@ -341,7 +433,9 @@ export class GalaksiPenceresi {
                 <span class="kucuk soluk">Sürükle: döndür · Sağ tık: kaydır · Teker: yakınlaş</span>
                 <button class="dugme ikincil kucuk-d" data-sifirla>Sıfırla</button>
             </div>
-            <div class="gh-sahne"><canvas></canvas><div class="gh-katman"></div></div>`;
+            <div class="gh-sahne"><canvas></canvas><div class="gh-katman"></div></div>
+            <div class="satir gh-alt"></div>`;
+        this.altEl = g.querySelector('.gh-alt')!;
         const tuval = this.tuval = g.querySelector('canvas')!;
         this.r = new THREE.WebGLRenderer({ canvas: tuval, antialias: true });
         this.r.setClearColor(0x010208);
@@ -444,15 +538,33 @@ export class GalaksiPenceresi {
         this.secimEl = document.createElement('div');
         this.secimEl.className = 'gh-secim';
         katman.appendChild(this.secimEl);
+        this.hedefEl = document.createElement('div');
+        this.hedefEl.className = 'gh-isaret hedef';
+        this.buradaEl = document.createElement('div');
+        this.buradaEl.className = 'gh-isaret burada';
+        this.buradaEl.innerHTML = '<i></i><span>Buradasın</span>';
+        katman.append(this.hedefEl, this.buradaEl);
         this.ipucuEl = document.createElement('div');
         this.ipucuEl.className = 'gp-ipucu';
         this.p.el.parentElement!.appendChild(this.ipucuEl);
 
         tuval.addEventListener('pointermove', e => { this.fare = e.buttons ? null : e; this.fareOynadi = true; });
+        // Tıklama (sürüklemeden): imlecin altındaki sistem hedef olur.
+        tuval.addEventListener('pointerdown', e => { this.basilan = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; });
+        tuval.addEventListener('pointerup', e => {
+            const b = this.basilan;
+            this.basilan = null;
+            if (!b || Math.hypot(e.clientX - b.x, e.clientY - b.y) > 4) return;
+            this.fare = e;
+            const s = this.sec(this.vp.elements);
+            if (s) this.hedefSec(s);
+        });
         tuval.addEventListener('pointerleave', () => { this.fare = null; this.fareOynadi = true; });
         g.querySelectorAll<HTMLElement>('[data-renk]').forEach(b => { b.onclick = () => this.renkModu(Number(b.dataset.renk)); });
         g.querySelector<HTMLElement>('[data-sifirla]')!.onclick = () => this.kontrol.reset();
         this.renkModu(0);
+        this.burasiKod = this.bag.burasi();
+        this.rotaCiz();
     }
 
     private renkModu(t: number): void {
@@ -530,6 +642,13 @@ export class GalaksiPenceresi {
         const c = d > 30 ? this.ekran(m, 0, 0, 0) : null;
         this.cokusEl.style.display = c ? '' : 'none';
         if (c) this.cokusEl.style.transform = `translate(${c[0].toFixed(1)}px, ${(c[1] - 34).toFixed(1)}px)`;
+        const isaret = (el: HTMLElement, s: Sistem | null) => {
+            const q = s ? this.ekran(m, s.x * OLCEK, s.y * OLCEK, s.z * OLCEK) : null;
+            el.style.display = q ? '' : 'none';
+            if (q) el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px)`;
+        };
+        isaret(this.buradaEl, sistemBul(this.bag.burasi() ?? ''));
+        isaret(this.hedefEl, this.hedef);
     }
 
     /** İmlecin altındaki han ya da sistem (birkaç piksel içinde en yakını). */
@@ -567,14 +686,15 @@ export class GalaksiPenceresi {
         this.secimEl.style.display = p ? 'block' : 'none';
         if (!s || !e || !p) { el?.classList.remove('acik'); return; }
         this.secimEl.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
-        const y = YILDIZ.get(s.yildiz)!, bas = HANLAR[0];
-        const t = Math.max(1, Math.min(5, Math.round(s.tehlike))), uzak = Math.hypot(s.x - bas.x, s.y - bas.y, s.z - bas.z);
+        const y = YILDIZ.get(s.yildiz)!, bas = sistemBul(this.bag.burasi() ?? '') ?? HANLAR[0];
+        const t = Math.max(1, Math.min(5, Math.round(s.tehlike))), uzak = uzaklik(s, bas);
         const yer = s.han ? `Kervan Yolu · ${s.han.sira + 1}. han${s.han.dusmus ? ' · Çöküş\'e düştü' : ''}` : BOLGE_ADI[s.bolge];
         const html = `<div class="baslik">${s.ad}</div>
             <div class="soluk">${yer}</div>
             <div class="ac">${y.ad}</div>
             <div>Tehlike <b style="color:${TEHLIKE_HEX[t - 1]}">${'●'.repeat(t)}</b><span class="soluk">${'●'.repeat(5 - t)}</span></div>
-            ${uzak > 1 ? `<div class="soluk">Sultanhanı'na ${sayi(uzak)} ışık yılı · en az ${Math.ceil(uzak / GK.SICRAMA)} sıçrama</div>` : '<div class="soluk">Yolun başı</div>'}`;
+            ${uzak > 1 ? `<div class="soluk">Buradan ${sayi(uzak)} ışık yılı · en az ${Math.ceil(uzak / GK.SICRAMA)} sıçrama</div>` : '<div class="vurgu">Buradasın</div>'}
+            <div class="soluk">Tıkla: rota çiz</div>`;
         if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
         el.classList.add('acik');
         // #arayuz ölçekli (zoom): konum ölçeksiz piksele çevrilir; ekrandan taşarsa imlecin soluna/üstüne.

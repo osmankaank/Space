@@ -37,6 +37,22 @@ export interface OyuncuSatiri {
     dr: number;
     hazir: 0 | 1;
     gm: 0 | 1;
+    /** Sıçrama hazırlığına kalan sn (G2); 0 değilse gemi parlar, ateş edemez. */
+    sj: number;
+}
+
+/** Kişisel galaksi durumu (G2, her pakette). */
+export interface Gx {
+    /** Hazırlanılan sıçramanın hedefi. */
+    hd: string | null;
+    /** Yolculuğa kalan sn; 0: yolda değil. */
+    yd: number;
+    /** Handa doğuşa kalan sn; -1: ölü değil. */
+    dg: number;
+    /** 1: handan ayrıldı, ambardakiler yanaşana kadar tehlikede. */
+    rk: 0 | 1;
+    /** Takip edilen pilot. */
+    tk: string | null;
 }
 
 /** [id, tür (1 Elit, 2 Boss), x, z, yön, can, maxCan, bayrak (DUSMAN_BAYRAK)]. */
@@ -70,6 +86,7 @@ export interface DurumPaketi {
         p: [number, number, number, string, number][];
     };
     ol: Olay[];
+    gx?: Gx;
 }
 
 export interface BenPaketi {
@@ -125,7 +142,7 @@ export function durumOrtak(s: Sefer, liste: boolean): Ortak {
             k: x.kilit, s: x.saldiri ? 1 : 0, olu: x.olu ? 1 : 0, dg: r1(x.dogus),
             kr: k.kayit.kredi, cd,
             dr: dronSayisi(x),
-            hazir: k.hazir ? 1 : 0, gm: x.olumsuz ? 1 : 0,
+            hazir: k.hazir ? 1 : 0, gm: x.olumsuz ? 1 : 0, sj: r1(x.sarj),
         });
     }
     const e: BuyukDusman[] = [];
@@ -164,12 +181,13 @@ export function olaySuz(ol: readonly Olay[], alici: string): Olay[] {
     });
 }
 
-export function durumKisisel(o: Ortak, w: Dunya, alici: string): string {
+export function durumKisisel(o: Ortak, w: Dunya, alici: string, gx?: Gx): string {
     let j = o.govde;
     if (o.liste) {
         const p = w.dusenler.filter(x => x.sahip === alici).map(x => [x.id, x.x, x.z, x.parca.tur, x.parca.n]);
         j += `,"L":{${o.liste},"p":${JSON.stringify(p)}}`;
     }
+    if (gx) j += `,"gx":${JSON.stringify(gx)}`;
     return `${j},"ol":${JSON.stringify(olaySuz(w.olaylar, alici))}}`;
 }
 

@@ -43,6 +43,8 @@ export interface Gemi {
     dogus: number;
     olumsuz: boolean;
     hizCarpani: number;
+    /** Sıçrama hazırlığına kalan sn (G2); hazırlanırken ateş edilmez. */
+    sarj: number;
 }
 
 export interface Dusman {
@@ -141,7 +143,7 @@ export interface Tasima {
 /** Silah kodları ('a' olayı): istemci mermiyi buna göre çizer. */
 export const SILAH_KODU = { lazer: 0, roket: 1, dron: 2, dusman: 3, boss: 4 } as const;
 /** Alan kodları ('b' olayı). */
-export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5 } as const;
+export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5, sicrama: 6 } as const;
 /** Ölüm kodları ('o' olayı). */
 export const OLUM_KODU = { suru: 0, elit: 1, boss: 2, gemi: 3, tasima: 4, avci: 5 } as const;
 
@@ -316,10 +318,12 @@ export interface SistemAyari {
     oyuncu?: number;
     /** Öğretici seferin kaçıncı sistemi (1-3). */
     ogretici?: number;
+    /** Yaratık zarı; verilmezse tohumdan (galakside gök tohumdan, yaratıklar her açılışta yeniden zarlanır). */
+    zar?: number;
 }
 
 export function sistemKur(a: SistemAyari): Dunya {
-    const zar = zarci(a.tohum ^ 0x5bd1e995);
+    const zar = zarci((a.zar ?? a.tohum) ^ 0x5bd1e995);
     const ogretici = a.ogretici ?? 0;
     const w: Dunya = {
         t: 0, tohum: a.tohum, seviye: a.seviye, dugumTur: a.tur, ogretici, oyuncu: Math.max(1, a.oyuncu ?? 1),
@@ -357,7 +361,7 @@ export function gemiEkle(w: Dunya, id: string, ad: string, yapi: Yapi): Gemi {
         yon: Math.PI, hedef: null,
         can: yapi.maxCan, kalkan: yapi.maxKalkan, kalkanBekle: 0,
         yapi, kilit: null, saldiri: false, cd: {}, dron: {}, alinan: 0,
-        olu: false, dogus: 0, olumsuz: false, hizCarpani: 1,
+        olu: false, dogus: 0, olumsuz: false, hizCarpani: 1, sarj: 0,
     };
     w.gemiler[id] = g;
     return g;
@@ -690,7 +694,7 @@ function gemiyeHasar(w: Dunya, hedef: string, miktar: number, kaynak: number): v
     }
 }
 
-function gemiOldu(w: Dunya, g: Gemi): void {
+export function gemiOldu(w: Dunya, g: Gemi): void {
     g.olu = true;
     g.can = 0;
     g.kalkan = 0;
@@ -698,6 +702,7 @@ function gemiOldu(w: Dunya, g: Gemi): void {
     g.kilit = null;
     g.saldiri = false;
     g.dron = {};
+    g.sarj = 0;
     w.olaylar.push(['o', -1, Math.round(g.x), Math.round(g.z), OLUM_KODU.gemi]);
     if (w.yedek > 0) {
         w.yedek--;
@@ -705,7 +710,8 @@ function gemiOldu(w: Dunya, g: Gemi): void {
         w.olaylar.push(['s', `${g.ad} düştü — yedek gemi geliyor (${w.yedek} kaldı)`]);
     } else {
         g.dogus = -1;
-        w.olaylar.push(['s', `${g.ad} düştü — yedek gemi kalmadı`]);
+        // yedek < 0: galaksi (G2), yedek gemi yok; evren son hanında doğurur.
+        w.olaylar.push(['s', w.yedek < 0 ? `${g.ad} düştü` : `${g.ad} düştü — yedek gemi kalmadı`]);
     }
     const hepsi = Object.values(w.gemiler);
     if (hepsi.length && hepsi.every(x => x.olu && x.dogus < 0)) w.kaybedildi = true;
@@ -858,7 +864,7 @@ type AtisKaynagi = 'bosluk' | 'tus' | 'tetik' | 'oto';
  * Silah hazır değilse ya da hedef yoksa ateşlemez, bekleme de başlamaz.
  */
 function ates(w: Dunya, g: Gemi, s: SilahYapi, kaynak: AtisKaynagi, hedef: Dusman | null = null, oran = 1): boolean {
-    if (g.olu || (g.cd[s.pid] ?? 0) > 0) return false;
+    if (g.olu || g.sarj > 0 || (g.cd[s.pid] ?? 0) > 0) return false;
     const sx = oran === 1 ? s : { ...s, hasar: s.hasar * oran };
     const kendi = kaynak === 'oto' || kaynak === 'tetik';
     const bul = (r: number) => {

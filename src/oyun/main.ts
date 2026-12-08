@@ -12,10 +12,13 @@ import { EffectsManager } from '../rendering/EffectsManager';
 import { MODEL_PATHS } from '../constants/models';
 import { DO_GEMI, doYukle, npcModeli } from '../cokus/do';
 import type { Niyet } from '../../shared/oyun/sefer';
+import { sistemBul } from '../../shared/oyun/galaksi';
+import { YILDIZLAR } from '../../shared/sim/system';
 import type { Vector3D } from '../types';
 import { Baglanti } from './baglanti';
 import { Istemci } from './istemci';
 import { Sahne } from './sahne';
+import { Sicrama } from './sicrama';
 import { Tahmin } from './tahmin';
 import { Yazilar } from './yazilar';
 import { PencereYoneticisi } from './arayuz/pencere';
@@ -36,6 +39,9 @@ class Oyun {
     private ist = new Istemci();
     private tahmin = new Tahmin();
     private yazilar = new Yazilar();
+    private sicrama = new Sicrama();
+    /** Tünelin ucundaki yıldızın rengi, sistem koduna göre (her kare aranmasın). */
+    private yildiz = { kod: '', renk: 0xffd48a };
     private sahne!: Sahne;
     private fx!: EffectsManager;
     private pen!: Pencereler;
@@ -215,6 +221,7 @@ class Oyun {
                 if (!(k === 'r' && this.pen.gemi.tutuyor())) this.beceri(BECERI_TUSU[k]);
             }
             else if (k === 'escape') this.niyet({ t: 'kilit', id: null });
+            else if (k === 'j') this.sicra();
             else yon.tus(k);
         });
     }
@@ -225,6 +232,24 @@ class Oyun {
         if (!me || me.olu) return;
         if (me.k === null) { this.yazilar.mesaj('Önce bir düşman seç: üstüne tıkla'); return; }
         this.niyet({ t: 'saldir', ac: !me.s });
+    }
+
+    /** J (G2): hazırlanıyorsa keser; değilse rotada sıradaki sisteme sıçramaya hazırlanır. */
+    private sicra(): void {
+        const d = this.bag.d, me = d?.g.find(x => x.id === this.bag.id);
+        if (!d?.gx || !me || me.olu) return;
+        if (me.sj > 0) { this.niyet({ t: 'sicra', kod: null }); return; }
+        const s = this.pen.galaksi.siradaki();
+        if (s) this.niyet({ t: 'sicra', kod: s.kod });
+        else this.yazilar.mesaj('Önce galaksi haritasından (H) bir hedef seç');
+    }
+
+    private yildizRengi(kod: string | null | undefined): number {
+        if (kod && kod !== this.yildiz.kod) {
+            const s = sistemBul(kod);
+            this.yildiz = { kod, renk: YILDIZLAR.find(y => y.kind === s?.yildiz)?.renk ?? 0xffd48a };
+        }
+        return this.yildiz.renk;
     }
 
     /** Q-R. Basılı tutunca yeniden gönderilir (tekrar); ilk basışta ateşlemezse nedeni söylenir. */
@@ -238,7 +263,9 @@ class Oyun {
         setTimeout(() => {
             const d = this.bag.d, son = d?.g.find(x => x.id === this.bag.id);
             if (!d || !son || son.olu || (son.cd[pid] ?? 0) > 0) return;
-            this.yazilar.mesaj(d.sf.d === 'hangar' || d.w.f === 'istasyon' ? 'Hangarda ve istasyonda ateş edilmez'
+            this.yazilar.mesaj(son.sj > 0 ? 'Sıçrama hazırlanırken ateş edilmez'
+                : d.gx && d.w.tur === 'istasyon' ? 'Handa ateş edilmez'
+                : d.sf.d === 'hangar' || d.w.f === 'istasyon' ? 'Hangarda ve istasyonda ateş edilmez'
                 : son.k === null ? 'Önce bir düşman seç: üstüne tıkla' : 'Hedef menzil dışında: yaklaş');
         }, 400);
     }
@@ -285,6 +312,10 @@ class Oyun {
             // Sayaç çizimden hemen önce sıfırlanır: GOD ölçümü önceki karenin sayısını okur.
             r.info.reset();
             this.sahne.ciz(r, sceneManager.camera, this.odak);
+            // Işık hızı: hazırlıkta yolculuğun hedefi gx.hd, yoldayken bulunduğum (varılacak) yer.
+            const gx = d.gx;
+            this.sicrama.guncelle(dt, me?.sj ?? 0, gx?.yd ?? 0, this.yildizRengi(gx && (gx.yd > 0 ? d.sf.dg : gx.hd)));
+            this.sicrama.ciz(r);
         } else {
             r.autoClear = true;
             sceneManager.render();

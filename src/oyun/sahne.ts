@@ -18,6 +18,8 @@ import type { World } from '../../shared/sim/types';
 import { D } from '../../shared/oyun/denge';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
 import { DUSMAN_BAYRAK, type AlanSatiri, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
+import { SICRAMA_HAZIRLIK } from '../../shared/oyun/evren';
+import { sistemBul } from '../../shared/oyun/galaksi';
 import type { Istemci, SuruG } from './istemci';
 
 const HDRI = '/assets/hdri/pvp_sector.hdr';
@@ -401,6 +403,8 @@ interface GemiCizim {
     model: THREE.Object3D;
     alevler: THREE.Object3D[];
     dronlar: THREE.Mesh[];
+    /** Sıçrama hazırlığında daralan halka (ilk hazırlıkta kurulur). */
+    sarj?: THREE.Mesh;
     yon: number;
     x: number; z: number;
 }
@@ -533,9 +537,11 @@ export class Sahne {
      * arkasını doldurup okunmaz yapmasın), öbürleri ufukta. Bölgeye özel gök
      * istenirse burası değişir.
      */
-    private sistemKur(tohum: number): void {
+    private sistemKur(d: DurumPaketi): void {
+        const tohum = d.w.tohum;
         this.kurulanTohum = tohum;
-        const s = generateSystem(tohum);
+        // Galakside (G2) yıldız, haritada gördüğünle aynı türden olsun.
+        const s = generateSystem(tohum, d.gx ? sistemBul(d.sf.dg ?? '')?.yildiz : undefined);
         const ters = tohum % 2 ? 1 : -1;
         s.star.pos = { x: -7200 * ters, z: -5600 };
         const yerler = [{ x: 3300 * ters, z: -2500 }, { x: -9800 * ters, z: 5200 }, { x: 9400 * ters, z: 8200 }];
@@ -563,7 +569,7 @@ export class Sahne {
 
     /** Paket geldiğinde, istemci kopyası olayları işlemeden ÖNCE çağrılır ('K' konumu için). */
     olaylar(d: DurumPaketi, benId: string | null): void {
-        if (d.w.tohum !== this.kurulanTohum) this.sistemKur(d.w.tohum);
+        if (d.w.tohum !== this.kurulanTohum) this.sistemKur(d);
         this.kivilcim = Math.min(this.kivilcim + 2, 14);
         this.suruPatlama = 30;
         for (const o of d.ol) this.olay(o, d, benId);
@@ -594,9 +600,12 @@ export class Sahne {
             }
             case 'b': {
                 const [, x, z, r, kod] = o;
+                const sicrama = kod === ALAN_KODU.sicrama;
                 const renk = kod === ALAN_KODU.sok ? 0x6fe8ff : kod === ALAN_KODU.enkaz ? 0xffd24a
-                    : kod === ALAN_KODU.boss ? TEHLIKE : 0xffa040;
-                this.izler.halka(x, z, r, renk, kod === ALAN_KODU.sok ? 0.45 : 0.35);
+                    : kod === ALAN_KODU.boss ? TEHLIKE : sicrama ? 0x8fd8ff : 0xffa040;
+                this.izler.halka(x, z, r, renk, kod === ALAN_KODU.sok ? 0.45 : sicrama ? 0.6 : 0.35);
+                // Sıçrama (kalkış ve varış): mavi halkanın içinde beyaz bir çakış.
+                if (sicrama) this.izler.halka(x, z, r * 0.45, 0xffffff, 0.3);
                 if (kod === ALAN_KODU.patlama || kod === ALAN_KODU.roket || kod === ALAN_KODU.mayin) this.patlama.ekle(x, z, Math.max(50, r * 0.9));
                 break;
             }
@@ -660,7 +669,7 @@ export class Sahne {
     // ---------------------------------------------------------------- her kare
 
     guncelle(d: DurumPaketi, benId: string | null, ben: BenimGemi | null, dt: number, tSunucu: number): void {
-        if (d.w.tohum !== this.kurulanTohum) this.sistemKur(d.w.tohum);
+        if (d.w.tohum !== this.kurulanTohum) this.sistemKur(d);
         if (this.gokDunya) {
             (this.gokDunya as { t: number }).t = tSunucu;
             this.gok.guncelle(this.gokDunya, dt);
@@ -717,6 +726,14 @@ export class Sahne {
             }
             if (benim) this.gorunenBen.set(c.x, 0, c.z);
             this.dronlar(c, s, t);
+            // Sıçrama hazırlığı: halka 5 sn'de gemiye doğru daralır ve parlar (ekip de görür).
+            if (s.sj > 0 && !c.sarj) { c.sarj = ring(1, 0.05, 0x8fd8ff, 0); c.sarj.position.y = -3; c.g.add(c.sarj); }
+            if (c.sarj) {
+                const h = THREE.MathUtils.clamp(1 - s.sj / SICRAMA_HAZIRLIK, 0, 1);
+                c.sarj.visible = s.sj > 0;
+                c.sarj.scale.setScalar(95 - 60 * h);
+                (c.sarj.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.7 * h;
+            }
         }
         for (const [id, c] of this.gemiler) {
             if (gorulen.has(id)) continue;

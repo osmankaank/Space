@@ -301,6 +301,7 @@ export const HANLAR: Sistem[] = HAN_YERI.map(({ ad, i, x, y, z }) => ({
 
 /** Kod ya da han adından sistem; yoksa null. */
 export function sistemBul(kod: string): Sistem | null {
+    if (typeof kod !== 'string') return null;
     const han = HANLAR.find(h => h.kod === kod);
     if (han) return han;
     const m = /^([A-Z])([A-Z])-(\d)(\d)-(\d+)$/.exec(kod);
@@ -309,4 +310,102 @@ export function sistemBul(kod: string): Sistem | null {
     const cx = sx * 10 + Number(m[3]), cz = sz * 10 + Number(m[4]);
     if (sx < 0 || sz < 0 || cx >= HUCRE_SAYISI || cz >= HUCRE_SAYISI) return null;
     return hucreSistemleri(cx, cz)[Number(m[5]) - 1] ?? null;
+}
+
+/** Açık (çalışan) han: yanaşılır, ölünce burada doğulur. */
+export const acikHan = (s: Sistem | null): boolean => !!s?.han && !s.han.dusmus;
+
+// ---------------------------------------------------------------- sıçrama ve rota (G2)
+
+export const uzaklik = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) =>
+    Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+const hucreNo = (v: number) => Math.floor((v + GK.R) / GK.HUCRE);
+let dizin: Map<number, Sistem[]> | null = null;
+/** Hücre → sistemler (hanlar dahil); ilk çağrıda galaksiyi üretir. */
+function dizinKur(): Map<number, Sistem[]> {
+    if (dizin) return dizin;
+    dizin = new Map();
+    for (const s of [...galaksi(), ...HANLAR]) {
+        const k = hucreNo(s.x) * HUCRE_SAYISI + hucreNo(s.z);
+        const a = dizin.get(k);
+        if (a) a.push(s); else dizin.set(k, [s]);
+    }
+    return dizin;
+}
+
+/** Bir sıçramada (GK.SICRAMA) gidilebilen sistemler. */
+export function komsular(s: Sistem): Sistem[] {
+    const d = dizinKur(), cx = hucreNo(s.x), cz = hucreNo(s.z), n = Math.ceil(GK.SICRAMA / GK.HUCRE);
+    const out: Sistem[] = [];
+    for (let a = cx - n; a <= cx + n; a++) {
+        for (let b = cz - n; b <= cz + n; b++) {
+            if (a < 0 || b < 0 || a >= HUCRE_SAYISI || b >= HUCRE_SAYISI) continue;
+            for (const t of d.get(a * HUCRE_SAYISI + b) ?? []) if (t !== s && uzaklik(s, t) <= GK.SICRAMA) out.push(t);
+        }
+    }
+    return out;
+}
+
+/**
+ * Az sıçramalı yol (eşitse kısa olanı), başı ve sonu dahil; yoksa null. Maliyet: sıçrama sayısı
+ * + 0,1 × yol/menzil. Ağırlıklı A* (tahmin ×1,3): kervan yolunda en iyiden en çok 1 sıçrama
+ * fazla, en uzun yolda ~60 ms (ağırlıksız ~0,5 sn sürüyordu, 2026-12-09 ölçümü).
+ */
+export function rota(a: Sistem, b: Sistem, sinir = 80_000): Sistem[] | null {
+    if (a.kod === b.kod) return [a];
+    // ~%1,4 sistemin hiç komşusu yok: aramadan bilinir (yoksa bütün galaksiyi tarardı).
+    if (!komsular(a).length || !komsular(b).length) return null;
+    const J = GK.SICRAMA;
+    const tahmin = (s: Sistem) => { const d = uzaklik(s, b); return 1.3 * (Math.ceil(d / J - 1e-9) + 0.1 * d / J); };
+    const g = new Map<string, number>([[a.kod, 0]]);
+    const once = new Map<string, Sistem>();
+    const kapali = new Set<string>();
+    // İkili yığın: [f, sistem]
+    const yigin: [number, Sistem][] = [[tahmin(a), a]];
+    const ekle = (f: number, s: Sistem) => {
+        yigin.push([f, s]);
+        for (let i = yigin.length - 1; i > 0;) {
+            const p = (i - 1) >> 1;
+            if (yigin[p][0] <= yigin[i][0]) break;
+            [yigin[p], yigin[i]] = [yigin[i], yigin[p]];
+            i = p;
+        }
+    };
+    const al = (): Sistem => {
+        const ust = yigin[0][1], son = yigin.pop()!;
+        if (yigin.length) {
+            yigin[0] = son;
+            for (let i = 0; ;) {
+                const l = 2 * i + 1, r = l + 1;
+                let k = i;
+                if (l < yigin.length && yigin[l][0] < yigin[k][0]) k = l;
+                if (r < yigin.length && yigin[r][0] < yigin[k][0]) k = r;
+                if (k === i) break;
+                [yigin[k], yigin[i]] = [yigin[i], yigin[k]];
+                i = k;
+            }
+        }
+        return ust;
+    };
+    while (yigin.length && sinir-- > 0) {
+        const s = al();
+        if (s.kod === b.kod) {
+            const yol = [s];
+            for (let p = once.get(s.kod); p; p = once.get(p.kod)) yol.push(p);
+            return yol.reverse();
+        }
+        if (kapali.has(s.kod)) continue;
+        kapali.add(s.kod);
+        const gs = g.get(s.kod)!;
+        for (const t of komsular(s)) {
+            if (kapali.has(t.kod)) continue;
+            const yeni = gs + 1 + 0.1 * uzaklik(s, t) / J;
+            if (yeni >= (g.get(t.kod) ?? Infinity)) continue;
+            g.set(t.kod, yeni);
+            once.set(t.kod, s);
+            ekle(yeni + tahmin(t), t);
+        }
+    }
+    return null;
 }

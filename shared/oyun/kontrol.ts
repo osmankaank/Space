@@ -4,7 +4,8 @@
 
 import { DUSMAN_BAYRAK, suruCoz, suruKodla, durumOrtak, durumKisisel } from './ag';
 import { D, kalabalik } from './denge';
-import { GK, HANLAR, HUCRE_SAYISI, galaksi, hucreSistemleri, sistemBul, tehlike, yogunluk, yolMesafesi, type Sistem } from './galaksi';
+import { GK, HANLAR, HUCRE_SAYISI, galaksi, hucreSistemleri, komsular, rota, sistemBul, tehlike, uzaklik, yogunluk, yolMesafesi, type Sistem } from './galaksi';
+import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, cikis, evrenAdim, evrenKur, evrenNiyet, giris, tehlikeSeviyesi, type Evren } from './evren';
 import { adim, beceri, bossuCagir, gemiEkle, git, hepsiniOldur, kilitle, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { haritaUret, oylamaSonucu, zarci } from './harita';
 import { acikKareler, birlestir, cubukDegistir, kaldir, kayitDuzelt, lazerSec, parcaEkle, plakaAc, yeniKayit, yerlestir, type Kayit } from './kayit';
@@ -593,6 +594,134 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
         sicrama++;
     }
     console.log(`galaksi: ${hepsi.length} sistem, ${ms.toFixed(0)} ms; Kervan Yolu ${sicrama} sıçrama (iki han arası ort. ${(sicrama / 23).toFixed(1)})`);
+}
+
+// ---------------------------------------------------------------- evren (G2): sıçrama, yanaşma, ölüm
+{
+    // Rota: en az sıçrama, her adım menzil içinde.
+    const t0 = performance.now();
+    const r1 = rota(HANLAR[0], HANLAR[1]);
+    const r2 = rota(HANLAR[0], HANLAR[17]);
+    const ms = performance.now() - t0;
+    for (const [r, ad] of [[r1, 'Ağzıkara'], [r2, 'Hatun']] as const) {
+        ok(r && r[0] === HANLAR[0] && r[r.length - 1].ad.startsWith(ad), `rota Sultanhanı → ${ad} bulundu`);
+        ok(r!.slice(1).every((s, i) => uzaklik(r![i], s) <= GK.SICRAMA), `rota adımları menzil içinde (${r!.length - 1} sıçrama)`);
+    }
+    ok(r2!.length - 1 >= Math.ceil(uzaklik(HANLAR[0], HANLAR[17]) / GK.SICRAMA), 'rota düz çizgiden kısa olamaz');
+    ok(ms < 1500, `rota süresi ${ms.toFixed(0)} ms`);
+    const yalniz = galaksi().find(s => !komsular(s).length)!;
+    ok(rota(HANLAR[0], yalniz) === null, `komşusuz sisteme yol yok (${yalniz.kod})`);
+    console.log(`rota: Sultanhanı → Ağzıkara ${r1!.length - 1}, → Hatun Han ${r2!.length - 1} sıçrama (${ms.toFixed(0)} ms, ilk çağrı dizini kurar)`);
+
+    // Kayıt: son han saklanır; düşmüş ya da bilinmeyen han Sultanhanı'na döner.
+    ok(yeniKayit().han === 'Sultanhanı' && kayitDuzelt({ ...yeniKayit(), han: undefined }).han === 'Sultanhanı', 'eski kayıt Sultanhanı\'nda başlar');
+    ok(kayitDuzelt({ ...yeniKayit(), han: 'Alay Han' }).han === 'Alay Han' && kayitDuzelt({ ...yeniKayit(), han: 'Alara Han' }).han === 'Sultanhanı', 'düşmüş hana doğulmaz');
+
+    const e = evrenKur(11);
+    const kos = (sn: number, kosul?: () => boolean) => {
+        for (let i = 0; i < sn * D.TICK_HZ; i++) {
+            for (const y of Object.values(e.yerler)) y.dunya.olaylar.length = 0;
+            evrenAdim(e, dt);
+            if (kosul?.()) return;
+        }
+    };
+    const p = giris(e, 'ali', 'Ali', () => yeniKayit('Ali'));
+    const han = e.yerler['Sultanhanı'];
+    ok(p.yer === 'Sultanhanı' && han?.han && han.dunya.gemiler.ali && !p.yedekKayit, 'yeni pilot Sultanhanı\'nda yanaşık başlar');
+    ok(han.dunya.dusmanlar.length === 0 && han.dunya.istasyon && p.tuccar?.length === 3, 'handa istasyon ve tüccar var, yaratık yok');
+    const komsu = komsular(HANLAR[0]).filter(s => !s.han).sort((a, b) => a.tehlike - b.tehlike)[0];
+    ok(komsu && komsu.tehlike < 1.6, `Sultanhanı'nın yanında kolay bir sistem var (${komsu?.kod}, tehlike ${komsu?.tehlike.toFixed(2)})`);
+
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: HANLAR[3].kod });
+    ok(!p.sicrama, 'menzil dışına sıçranmaz');
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: 'ZZ-99-9' });
+    ok(!p.sicrama, 'olmayan sisteme sıçranmaz');
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: komsu.kod });
+    ok(p.sicrama === komsu.kod && han.dunya.gemiler.ali.sarj === SICRAMA_HAZIRLIK, 'sıçrama hazırlığı başladı');
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: null });
+    ok(!p.sicrama && han.dunya.gemiler.ali.sarj === 0, 'hazırlık kesilebilir');
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: komsu.kod });
+    kos(SICRAMA_HAZIRLIK - 0.2);
+    ok(p.yolda === 0 && han.dunya.gemiler.ali, 'hazırlık sürerken gemi yerinde');
+    kos(0.3);
+    ok(p.yolda > 0 && p.yer === komsu.kod && !han.dunya.gemiler.ali && !e.yerler[komsu.kod].dunya.gemiler.ali, 'yolculukta gemi hiçbir yerde değil');
+    ok(p.yedekKayit !== null && !p.tuccar, 'handan ayrılınca kayıt yedeklendi (risk başladı)');
+    kos(SICRAMA_YOLU);
+    const y1 = e.yerler[komsu.kod];
+    const g1 = y1.dunya.gemiler.ali;
+    ok(p.yolda === 0 && g1 && !g1.olu && !y1.han, 'varıldı: gemi girişte');
+    ok(y1.dunya.seviye === tehlikeSeviyesi(komsu.tehlike) && y1.dunya.dusmanlar.length > 0, `tehlikeye göre düşman (seviye ${y1.dunya.seviye}, ${y1.dunya.dusmanlar.length} düşman)`);
+    ok(tehlikeSeviyesi(1) === 1 && tehlikeSeviyesi(2) === 6 && tehlikeSeviyesi(5) === 21, 'tehlike eski Bölge tabanlarına denk');
+
+    // Hazırlanırken ateş edilmez; saldırı kapanır.
+    const d = koy(y1.dunya, 'suru', g1.x + 200, g1.z, 1e6);
+    evrenNiyet(e, 'ali', { t: 'kilit', id: d.id });
+    evrenNiyet(e, 'ali', { t: 'saldir', ac: true });
+    ok(g1.saldiri, 'saldırı açık');
+    const geri = komsular(komsu).find(s => s.kod === 'Sultanhanı')!;
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: geri.kod });
+    ok(!g1.saldiri, 'hazırlık saldırıyı keser');
+    let atis = 0;
+    evrenNiyet(e, 'ali', { t: 'saldir', ac: true });
+    evrenNiyet(e, 'ali', { t: 'beceri', i: 1 });
+    atis += y1.dunya.olaylar.filter(o => o[0] === 'a' && o[1] === 'ali').length;
+    for (let i = 0; i < 20; i++) { evrenAdim(e, dt); atis += y1.dunya.olaylar.filter(o => o[0] === 'a' && o[1] === 'ali').length; y1.dunya.olaylar.length = 0; }
+    ok(atis === 0, 'hazırlanırken ateş edilmez');
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: null });
+
+    // Yolda bulunan parça ve Kredi; ölünce yedeğe dönülür, Kredi'nin yarısı kalır, son handa doğulur.
+    const once = { kredi: p.yedekKayit!.kredi, parca: p.yedekKayit!.parcalar.length };
+    evrenNiyet(e, 'ali', { t: 'god', k: 'parca', a: ['coklu', '1'] });
+    y1.dunya.kazanc.kredi += 101;
+    kos(0.1);
+    ok(p.kayit.parcalar.length === once.parca + 1 && p.kazanilan === 101, 'yolda parça ve Kredi bulundu');
+    evrenNiyet(e, 'ali', { t: 'god', k: 'kaybet' });
+    kos(0.1);
+    ok(g1.olu && p.olum > 0 && p.yer === komsu.kod, 'gemi düştü, doğuş sayılıyor');
+    kos(D.DOGUS_SURESI);
+    const hanG = e.yerler['Sultanhanı'].dunya.gemiler.ali;
+    ok(p.yer === 'Sultanhanı' && hanG && !hanG.olu && p.olum < 0, 'son handa doğdu');
+    ok(p.kayit.parcalar.length === once.parca && p.kayit.kredi === once.kredi + 50, `bulunan parça gitti, Kredi'nin yarısı kaldı (+${p.kayit.kredi - once.kredi})`);
+    ok(!p.yedekKayit && p.kaydet, 'handa: güvende, kayıt yazılacak');
+
+    // Bulunanla hana dönünce ambar güvende.
+    const sic = (kod: string) => { evrenNiyet(e, 'ali', { t: 'sicra', kod }); kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3); };
+    sic(komsu.kod);
+    evrenNiyet(e, 'ali', { t: 'god', k: 'parca', a: ['zincir', '2'] });
+    const parca = p.kayit.parcalar.length;
+    p.kaydet = false;
+    sic('Sultanhanı');
+    ok(p.yer === 'Sultanhanı' && !p.yedekKayit && p.kaydet && p.kayit.parcalar.length === parca && p.kayit.han === 'Sultanhanı', 'hana yanaşınca ambar güvende, kayıt yazılır');
+
+    // Riskteyken çıkış: pilot bellekte kalır, yer kapanır, dönünce aynı sistemde yeni gemiyle başlar.
+    sic(komsu.kod);
+    const no = e.yerler[komsu.kod].sistemNo;
+    cikis(e, 'ali');
+    ok(e.pilotlar.ali && !p.cevrimici && !e.yerler[komsu.kod].dunya.gemiler.ali, 'riskteyken çıkan pilot bellekte, gemisi saklandı');
+    kos(YER_OMRU + 1);
+    ok(!e.yerler[komsu.kod], 'boşalan yer kapandı');
+    ok(!e.yerler['Sultanhanı'], 'boş han da kapandı');
+    giris(e, 'ali', 'Ali', () => { throw new Error('bellekteki pilot diskten okunmaz'); });
+    ok(p.cevrimici && e.yerler[komsu.kod]?.sistemNo !== no && e.yerler[komsu.kod].dunya.gemiler.ali && p.yedekKayit, 'dönünce aynı sistemde, risk sürüyor');
+
+    // Yoldayken çıkış: hemen varır; hansa yanaşır ve bellekten çıkar.
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: 'Sultanhanı' });
+    kos(SICRAMA_HAZIRLIK + 0.2);
+    ok(p.yolda > 0, 'yolda');
+    cikis(e, 'ali');
+    ok(!e.pilotlar.ali && e.cikanlar.includes(p) && p.kayit.han === 'Sultanhanı' && !p.yedekKayit, 'yoldayken çıkan hana varır, kaydı yazılır');
+
+    // İki pilot: aynı yerdekiler aynı dünyada; Kredi yalnızca aynı yerdekilere.
+    const e2: Evren = evrenKur(5);
+    const a = giris(e2, 'a', 'A', () => yeniKayit('A'));
+    const b = giris(e2, 'b', 'B', () => yeniKayit('B'));
+    ok(Object.keys(e2.yerler['Sultanhanı'].dunya.gemiler).length === 2, 'aynı handaki iki pilot aynı dünyada');
+    evrenNiyet(e2, 'a', { t: 'sicra', kod: komsu.kod });
+    for (let i = 0; i < (SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) evrenAdim(e2, dt);
+    const kb = b.kayit.kredi;
+    e2.yerler[komsu.kod].dunya.kazanc.kredi += 40;
+    evrenAdim(e2, dt);
+    ok(a.kazanilan === 40 && b.kayit.kredi === kb, 'Kredi yalnızca aynı yerdekilere');
 }
 
 // ---------------------------------------------------------------- performans: 500 düşman
