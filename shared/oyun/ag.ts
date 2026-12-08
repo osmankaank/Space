@@ -55,6 +55,9 @@ export interface Gx {
     tk: string | null;
 }
 
+/** Çevrimiçi pilot (G2, saniyede bir herkese): [id, ad, yer (yoldaysa varacağı), yolda 0/1, takip ettiği]. */
+export type PilotSatiri = [string, string, string, 0 | 1, string | null];
+
 /** [id, tür (1 Elit, 2 Boss), x, z, yön, can, maxCan, bayrak (DUSMAN_BAYRAK)]. */
 export type BuyukDusman = [number, 1 | 2, number, number, number, number, number, number];
 /** [id, x, z, durum, kalan]. */
@@ -101,6 +104,7 @@ export type SunucuMesaji =
     | { t: 'hos'; id: string; ad: string; god: boolean }
     | BenPaketi
     | { t: 'h'; harita: Harita | null; surum: number }
+    | { t: 'pl'; p: PilotSatiri[] }
     | DurumPaketi
     | { t: 'pong'; c: number }
     | { t: 'red'; neden: string };

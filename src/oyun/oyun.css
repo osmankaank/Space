@@ -410,6 +410,10 @@ tspan.kotu { fill: var(--tehlike); }
 .gh-isaret.hedef::before { left: -11px; top: -11px; width: 22px; height: 22px; border-style: dashed; box-shadow: none; }
 .gh-isaret.burada { color: #4fd6ff; }
 .gh-isaret.burada span { position: absolute; left: 12px; top: -20px; font-weight: 600; letter-spacing: 0.04em; }
+.gh-isaret.pilot { color: #ffd36b; }
+.gh-isaret.pilot::before { left: -5px; top: -5px; width: 10px; height: 10px; background: currentColor; }
+.gh-isaret.pilot span { position: absolute; left: 10px; top: 1px; font-weight: 600; }
+.gh-isaret.pilot.lider { color: #7dffb0; }
 .gh-alt { margin-top: 8px; min-height: 26px; gap: 8px; }
 
 .gp-degerler { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }

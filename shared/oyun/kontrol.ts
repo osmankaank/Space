@@ -5,7 +5,7 @@
 import { DUSMAN_BAYRAK, suruCoz, suruKodla, durumOrtak, durumKisisel } from './ag';
 import { D, kalabalik } from './denge';
 import { GK, HANLAR, HUCRE_SAYISI, galaksi, hucreSistemleri, komsular, rota, sistemBul, tehlike, uzaklik, yogunluk, yolMesafesi, type Sistem } from './galaksi';
-import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, cikis, evrenAdim, evrenKur, evrenNiyet, giris, tehlikeSeviyesi, type Evren } from './evren';
+import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, cikis, evrenAdim, evrenKur, evrenNiyet, giris, pilotListesi, tehlikeSeviyesi, type Evren } from './evren';
 import { adim, beceri, bossuCagir, gemiEkle, git, hepsiniOldur, kilitle, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { haritaUret, oylamaSonucu, zarci } from './harita';
 import { acikKareler, birlestir, cubukDegistir, kaldir, kayitDuzelt, lazerSec, parcaEkle, plakaAc, yeniKayit, yerlestir, type Kayit } from './kayit';
@@ -722,6 +722,31 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     e2.yerler[komsu.kod].dunya.kazanc.kredi += 40;
     evrenAdim(e2, dt);
     ok(a.kazanilan === 40 && b.kayit.kredi === kb, 'Kredi yalnızca aynı yerdekilere');
+
+    // Takip: lider hazırlanınca aynı yerdeki takipçiler (zincir de) hazırlanır, keserse keser; birlikte varılır.
+    const e3: Evren = evrenKur(7);
+    giris(e3, 'l', 'Lider', () => yeniKayit('Lider'));
+    const f = giris(e3, 'f', 'Takipçi', () => yeniKayit('Takipçi'));
+    const z = giris(e3, 'z', 'Zincir', () => yeniKayit('Zincir'));
+    evrenNiyet(e3, 'f', { t: 'takip', id: 'f' });
+    evrenNiyet(e3, 'f', { t: 'takip', id: 'yok' });
+    evrenNiyet(e3, 'f', { t: 'takip', id: '__proto__' });
+    ok(f.takip === null, 'kendini ya da olmayan pilotu takip edemez');
+    evrenNiyet(e3, 'f', { t: 'takip', id: 'l' });
+    evrenNiyet(e3, 'z', { t: 'takip', id: 'f' });
+    evrenNiyet(e3, 'l', { t: 'sicra', kod: komsu.kod });
+    ok(f.sicrama === komsu.kod && z.sicrama === komsu.kod, 'takipçiler (zincir de) liderle hazırlanır');
+    evrenNiyet(e3, 'l', { t: 'sicra', kod: null });
+    ok(!f.sicrama && !z.sicrama && e3.yerler['Sultanhanı'].dunya.gemiler.f.sarj === 0, 'lider keserse takipçiler de keser');
+    evrenNiyet(e3, 'l', { t: 'sicra', kod: komsu.kod });
+    for (let i = 0; i < (SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) evrenAdim(e3, dt);
+    const yk = e3.yerler[komsu.kod];
+    ok(yk && ['l', 'f', 'z'].every(id => yk.dunya.gemiler[id]), 'üçü birlikte vardı');
+    ok(yk.dunya.oyuncu === 3, 'yaratıklar birlikte gelenlere göre zarlandı');
+    const pl = pilotListesi(e3);
+    ok(pl.length === 3 && pl.every(r => r[2] === komsu.kod && r[3] === 0) && pl.find(r => r[0] === 'z')?.[4] === 'f', 'pilot listesi: kim nerede, kimi takip ediyor');
+    cikis(e3, 'l');
+    ok(f.takip === null && pilotListesi(e3).length === 2, 'lider çıkınca takip biter, listeden düşer');
 }
 
 // ---------------------------------------------------------------- performans: 500 düşman

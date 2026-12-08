@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { D } from '../../shared/oyun/denge.js';
 import { kayitDuzelt, type Kayit } from '../../shared/oyun/kayit.js';
 import type { Katilimci } from '../../shared/oyun/sefer.js';
-import { cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, type Pilot } from '../../shared/oyun/evren.js';
+import { cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, type Pilot } from '../../shared/oyun/evren.js';
 import {
     LISTE_ARALIK, SURU_ARALIK, benPaketi, durumKisisel, durumOrtak, suruKodla,
     type IstemciMesaji, type SunucuMesaji,
@@ -107,7 +107,8 @@ export class OyunServer {
     }
 
     private giris(b: Baglanti, hamAd: string): void {
-        const ad = hamAd.trim().slice(0, 16) || 'Pilot';
+        // Ad başka oyunculara HTML içinde gösterilir: işaret karakterleri atılır.
+        const ad = hamAd.replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Pilot';
         const id = kimlik(ad);
         const eski = this.aktif.get(id);
         if (eski) {
@@ -196,6 +197,11 @@ export class OyunServer {
                 }
             }
             w.olaylar.length = 0;   // gönderildi (adim silmez: niyetlerin olayları da gitsin)
+        }
+        // Kim nerede (galaksi haritası, Ekip): saniyede bir, herkese aynı liste.
+        if (this.tickNo % D.TICK_HZ === 0) {
+            const pl = JSON.stringify({ t: 'pl', p: pilotListesi(e) } satisfies SunucuMesaji);
+            for (const b of this.aktif.values()) this.gonder(b, pl);
         }
     }
 }

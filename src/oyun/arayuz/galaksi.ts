@@ -16,6 +16,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { BOLGE_ADI, GK, HANLAR, YOL, YOL_DUSMUS, bukulme, galaksi, kolEni, kolNoktasi, obek, rota, sistemBul, uzaklik, type Sistem } from '../../../shared/oyun/galaksi';
 import { zarci } from '../../../shared/oyun/harita';
 import { YILDIZLAR } from '../../../shared/sim/system';
+import type { PilotSatiri } from '../../../shared/oyun/ag';
 import type { Pencere } from './pencere';
 
 /** 1 birim = 1000 ışık yılı. */
@@ -299,6 +300,10 @@ export interface GalaksiBag {
     sicra(kod: string | null): void;
     /** Hazırlanılan sıçramanın hedefi. */
     hazirlik(): string | null;
+    /** Öbür çevrimiçi pilotlar (ben hariç). */
+    pilotlar(): PilotSatiri[];
+    /** Takip ettiğim pilot. */
+    takip(): string | null;
 }
 
 export class GalaksiPenceresi {
@@ -310,6 +315,11 @@ export class GalaksiPenceresi {
     private ilkAcilis = true;
     private hedefEl!: HTMLElement;
     private buradaEl!: HTMLElement;
+    /** Pilot işaretleri (sistem başına bir tane, adlar yan yana). */
+    private pilotEl: HTMLElement[] = [];
+    private pilotImza = '';
+    /** Takip ettiğim pilotun en son görülen yeri: değişince rota oraya çizilir. */
+    private liderYer: string | null = null;
     private altEl!: HTMLElement;
     private basilan: { x: number; y: number } | null = null;
     private kurulu = false;
@@ -369,6 +379,15 @@ export class GalaksiPenceresi {
             this.rotaCiz();
             this.kirli = true;
         }
+        // Takip ettiğim pilot başka bir sistemdeyse rota onun yanına çizilir (yeri değiştikçe).
+        const lider = this.bag.pilotlar().find(r => r[0] === this.bag.takip());
+        const ly = lider?.[2] ?? null;
+        if (ly !== this.liderYer) {
+            this.liderYer = ly;
+            if (ly && ly !== kod && ly !== this.hedef?.kod) this.hedefSec(sistemBul(ly));
+        }
+        const imza = this.bag.pilotlar().map(r => r[0] + r[2] + r[3]).join() + this.bag.takip();
+        if (imza !== this.pilotImza) { this.pilotImza = imza; this.kirli = true; }
         if (this.p.acik) this.altYaz();
     }
 
@@ -649,6 +668,20 @@ export class GalaksiPenceresi {
         };
         isaret(this.buradaEl, sistemBul(this.bag.burasi() ?? ''));
         isaret(this.hedefEl, this.hedef);
+        // Öbür pilotlar: aynı sistemdekiler tek işarette; takip ettiğim yeşil.
+        const gruplar = new Map<string, PilotSatiri[]>();
+        for (const r of this.bag.pilotlar()) gruplar.set(r[2], [...(gruplar.get(r[2]) ?? []), r]);
+        const tk = this.bag.takip();
+        let i = 0;
+        for (const [kod, rs] of gruplar) {
+            const el = this.pilotEl[i] ??= this.p.govde.querySelector('.gh-katman')!.appendChild(document.createElement('div'));
+            i++;
+            el.className = `gh-isaret pilot${rs.some(r => r[0] === tk) ? ' lider' : ''}`;
+            const html = `<span>${rs.map(r => r[1] + (r[3] ? ' (yolda)' : '')).join(', ')}</span>`;
+            if (el.innerHTML !== html) el.innerHTML = html;
+            isaret(el, sistemBul(kod));
+        }
+        for (; i < this.pilotEl.length; i++) this.pilotEl[i].style.display = 'none';
     }
 
     /** İmlecin altındaki han ya da sistem (birkaç piksel içinde en yakını). */
@@ -694,6 +727,7 @@ export class GalaksiPenceresi {
             <div class="ac">${y.ad}</div>
             <div>Tehlike <b style="color:${TEHLIKE_HEX[t - 1]}">${'●'.repeat(t)}</b><span class="soluk">${'●'.repeat(5 - t)}</span></div>
             ${uzak > 1 ? `<div class="soluk">Buradan ${sayi(uzak)} ışık yılı · en az ${Math.ceil(uzak / GK.SICRAMA)} sıçrama</div>` : '<div class="vurgu">Buradasın</div>'}
+            ${this.bag.pilotlar().filter(r => r[2] === s.kod).map(r => `<div style="color:#ffd36b">${r[1]}${r[3] ? ' buraya geliyor' : ' burada'}</div>`).join('')}
             <div class="soluk">Tıkla: rota çiz</div>`;
         if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
         el.classList.add('acik');

@@ -8,7 +8,7 @@
 // Her yer bir Sefer gibi kurulur (durum hep 'sistem'): sefer.ts'teki niyetler, kazanç ve ağ
 // paketi olduğu gibi çalışır. Sefer akışı (hangar, oylama, sonuç) burada hiç çağrılmaz, uyur.
 
-import type { Gx } from './ag';
+import type { Gx, PilotSatiri } from './ag';
 import { D } from './denge';
 import { ALAN_KODU, adim, gemiOldu, sistemKur } from './dunya';
 import { GK, acikHan, sistemBul, uzaklik, type Sistem } from './galaksi';
@@ -143,11 +143,32 @@ function kalkis(e: Evren, p: Pilot, hedef: string): void {
     const y = e.yerler[p.yer];
     const g = y.dunya.gemiler[p.id];
     if (g) y.dunya.olaylar.push(['b', Math.round(g.x), Math.round(g.z), 110, ALAN_KODU.sicrama]);
+    // Birlikte sıçrayanlar (aynı yerden aynı hedefe): hedef kapalıysa yaratıklar hepsine göre zarlanır.
+    const birlikte = Object.values(y.katilimcilar).filter(q => q.sicrama === hedef).length;
     yerdenCik(y, p);
     // Handan ayrılınca risk başlar: bundan sonra bulunan her şey yanaşana kadar tehlikede.
     if (!p.yedekKayit) { p.yedekKayit = kopya(p.kayit); p.kazanilan = 0; }
     p.degisti = true;
-    yereKoy(e, p, hedef, SICRAMA_YOLU);
+    yereKoy(e, p, hedef, SICRAMA_YOLU, birlikte);
+}
+
+/**
+ * Sıçramaya hazırlan (hedef null: kes). Takipçiler (aynı yerde, sağ, yolda değil) liderle
+ * birlikte hazırlanır ya da keser; zincir (A → B → C) de yürür.
+ */
+function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<string>()): void {
+    gorulen.add(p.id);
+    const y = e.yerler[p.yer];
+    const g = y?.dunya.gemiler[p.id];
+    if (!g || g.olu || p.yolda > 0) return;
+    const onceki = p.sicrama;
+    p.sicrama = hedef;
+    g.sarj = hedef ? SICRAMA_HAZIRLIK : 0;
+    if (hedef) g.saldiri = false;
+    for (const f of Object.values(e.pilotlar)) {
+        if (f.takip !== p.id || gorulen.has(f.id) || !f.cevrimici || f.yer !== p.yer) continue;
+        if (hedef ? f.sicrama !== hedef : f.sicrama === onceki) hazirlan(e, f, hedef, gorulen);
+    }
 }
 
 /** Ölüm: kayıt handan ayrılırkenki hâline döner (Kredi'nin yarısı kalır), pilot son hanında doğar. */
@@ -202,6 +223,7 @@ export function cikis(e: Evren, id: string): void {
     p.cevrimici = false;
     p.sicrama = null;
     p.takip = null;
+    for (const f of Object.values(e.pilotlar)) if (f.takip === id) f.takip = null;
     const y = e.yerler[p.yer];
     const g = y?.dunya.gemiler[id];
     if (g) {
@@ -254,6 +276,11 @@ export function evrenAdim(e: Evren, dt: number): void {
     }
 }
 
+/** Çevrimiçi pilotlar (galaksi haritası ve Ekip penceresi için). */
+export function pilotListesi(e: Evren): PilotSatiri[] {
+    return Object.values(e.pilotlar).filter(p => p.cevrimici).map(p => [p.id, p.ad, p.yer, p.yolda > 0 ? 1 : 0, p.takip]);
+}
+
 /** Kişisel galaksi durumu (her pakette). */
 export function galaksiDurumu(p: Pilot): Gx {
     return {
@@ -274,16 +301,17 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
     switch (n.t) {
         case 'sicra': {
             if (!g || g.olu) return;
-            if (n.kod === null) { p.sicrama = null; g.sarj = 0; return; }
+            if (typeof n.kod !== 'string') { if (n.kod === null) hazirlan(e, p, null); return; }
             const hedef = sistemBul(n.kod);
             if (!hedef || hedef.kod === p.yer || uzaklik(y.sistem, hedef) > GK.SICRAMA) return;
-            p.sicrama = hedef.kod;
-            g.sarj = SICRAMA_HAZIRLIK;
-            g.saldiri = false;
+            hazirlan(e, p, hedef.kod);
             return;
         }
-        case 'takip':
+        case 'takip': {
+            if (n.id === null) p.takip = null;
+            else if (typeof n.id === 'string' && n.id !== id && e.pilotlar[n.id]?.cevrimici === true) p.takip = n.id;
             return;
+        }
         case 'hazir': case 'bolge': case 'oy': case 'tamam':
             return;   // sefer akışı uyur
         case 'god':

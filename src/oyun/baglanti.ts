@@ -2,7 +2,7 @@
 
 import {
     OYUN_PORT, suruCoz,
-    type BenPaketi, type DurumPaketi, type IstemciMesaji, type Niyet, type SunucuMesaji, type SuruKaresi,
+    type BenPaketi, type DurumPaketi, type IstemciMesaji, type Niyet, type PilotSatiri, type SunucuMesaji, type SuruKaresi,
 } from '../../shared/oyun/ag';
 import type { Harita } from '../../shared/oyun/harita';
 
@@ -16,6 +16,8 @@ export class Baglanti {
     d: DurumPaketi | null = null;
     ben: BenPaketi | null = null;
     harita: Harita | null = null;
+    /** Çevrimiçi pilotlar ve yerleri (G2, saniyede bir; ben dahil). */
+    pilotlar: PilotSatiri[] = [];
     ping = 0;
     red = '';
     /** Son bir saniyede gelen bayt (GOD penceresi). */
@@ -86,6 +88,7 @@ export class Baglanti {
             case 'd': this.d = m; this.onDurum(m); break;
             case 'ben': this.ben = m; this.onBen(m); break;
             case 'h': this.harita = m.harita; this.onHarita(); break;
+            case 'pl': this.pilotlar = m.p; break;
             case 'pong': this.ping = Math.round(performance.now() - m.c); break;
             case 'red':
                 this.durum = 'reddedildi';

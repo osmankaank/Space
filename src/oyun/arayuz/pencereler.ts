@@ -85,7 +85,7 @@ export class Pencereler {
         ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 140 }, true, { genislik: 260 });
         ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true);
         ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 270 }, true, { genislik: 220 });
-        ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: 'p', genislik: 220 });
+        ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: 'p', genislik: 280 });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: 'g' });
         ekle('yildiz', 'Yıldız haritası', 'yildiz', { orta: 0, ust: 150 }, false, { tus: 'm' });
         ekle('galaksi', 'Galaksi haritası', 'galaksi', { orta: 0, ust: 70 }, false, { tus: 'h', genislik: 822 });
@@ -101,6 +101,8 @@ export class Pencereler {
             burasi: () => (b.bag.d?.gx ? b.bag.d.sf.dg : null),
             sicra: (kod) => b.niyet({ t: 'sicra', kod }),
             hazirlik: () => b.bag.d?.gx?.hd ?? null,
+            pilotlar: () => (b.bag.d?.gx ? b.bag.pilotlar.filter(r => r[0] !== b.bag.id) : []),
+            takip: () => b.bag.d?.gx?.tk ?? null,
         });
         this.p.galaksi.onAc = () => this.galaksi.ac();
         if (this.p.galaksi.acik) this.galaksi.ac();   // açık kaydedilmişse onAc çağrılmaz
@@ -404,7 +406,9 @@ export class Pencereler {
             ? `<div class="kucuk" style="margin-top:4px">Rota: <b class="vurgu">${h.ad}</b> · ${r.length - 1} sıçrama · <span class="soluk">J: sıradakine sıçra</span></div>`
             : han || w.f === 'bitti' ? '<div class="kucuk soluk" style="margin-top:4px">Galaksi haritası (H): bir sistem seç, Sıçra</div>' : '';
         const risk = gx.rk && gx.yd <= 0 ? '<div class="kucuk uyari-k">Bulduğun her şey bir hana yanaşana kadar tehlikede</div>' : '';
-        yama(g, `<div class="kucuk soluk">${baslik}</div><div class="gorev-satir">${satir}</div>${bar ? cubuk(bar[0], 'gb') : ''}${rota}${risk}`);
+        const lider = gx.tk ? this.b.bag.pilotlar.find(r => r[0] === gx.tk) : null;
+        const takip = lider ? `<div class="kucuk soluk" style="margin-top:2px">Takip: <b style="color:#7dffb0">${lider[1]}</b>${lider[2] === d.sf.dg ? ' · o sıçrayınca sen de sıçrarsın' : ` · ${sistemBul(lider[2])?.ad ?? lider[2]}`}</div>` : '';
+        yama(g, `<div class="kucuk soluk">${baslik}</div><div class="gorev-satir">${satir}</div>${bar ? cubuk(bar[0], 'gb') : ''}${rota}${takip}${risk}`);
         if (bar) cubukYaz(g, 'gb', bar[1], bar[2], bar[3]);
     }
 
@@ -441,13 +445,25 @@ export class Pencereler {
     // ---------------------------------------------------------------- Ekip
 
     private ekip(d: DurumPaketi): void {
-        const digerleri = d.g.filter(o => o.id !== this.b.bag.id);
-        if (digerleri.length && !this.ekipAcildi) { this.ekipAcildi = true; this.p.ekip.ac(); }
+        const benId = this.b.bag.id, tk = d.gx?.tk ?? null;
+        const digerleri = d.g.filter(o => o.id !== benId);
+        // G2: başka sistemdekiler de listelenir (yeri tıklanınca galaksi haritasında rota çizilir).
+        const pl = d.gx ? this.b.bag.pilotlar : [];
+        const uzakta = pl.filter(r => r[0] !== benId && !digerleri.some(o => o.id === r[0]));
+        if ((digerleri.length || uzakta.length) && !this.ekipAcildi) { this.ekipAcildi = true; this.p.ekip.ac(); }
         const g = this.p.ekip.govde;
-        const html = digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span></div>
+        const takipD = (id: string) => d.gx ? `<button class="dugme kucuk-d ${tk === id ? 'secili' : 'ikincil'}" data-takip="${id}">${tk === id ? 'Takipte' : 'Takip et'}</button>` : '';
+        const beni = pl.filter(r => r[4] === benId).map(r => r[1]);
+        const html = (beni.length ? `<div class="kucuk soluk" style="margin-bottom:6px">Seni takip ediyor: <b>${beni.join(', ')}</b></div>` : '')
+            + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span>${takipD(o.id)}</div>
             <div class="satir">${cubuk('can ince', `c-${o.id}`)}</div><div class="satir">${cubuk('kalkan ince', `k-${o.id}`)}</div></div>`).join('')
+            + uzakta.map(([id, ad, yer, yolda]) => `<div class="satir" style="margin-bottom:6px"><span>${ad}</span><span class="ara"></span>
+                <button class="dugme ikincil kucuk-d" data-git="${yer}" title="Galaksi haritasında oraya rota çiz">${yolda ? '→ ' : ''}${sistemBul(yer)?.ad ?? yer}</button>${takipD(id)}</div>`).join('')
             || '<span class="soluk kucuk">Tek başınasın. Arkadaşın aynı sunucuya bağlanınca burada görünür.</span>';
-        yama(g, html);
+        if (yama(g, html)) {
+            g.querySelectorAll<HTMLElement>('[data-takip]').forEach(x => { x.onclick = () => this.b.niyet({ t: 'takip', id: x.dataset.takip === tk ? null : x.dataset.takip! }); });
+            g.querySelectorAll<HTMLElement>('[data-git]').forEach(x => { x.onclick = () => { this.galaksi.hedefSec(sistemBul(x.dataset.git!)); this.p.galaksi.ac(); }; });
+        }
         for (const o of digerleri) {
             cubukYaz(g, `c-${o.id}`, o.can, o.mc, false);
             cubukYaz(g, `k-${o.id}`, o.kal, o.mk, false);
