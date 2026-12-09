@@ -25,7 +25,7 @@ Temizlikten sonra (502 MB → 444 MB):
 | `.../spacemap/audio` | 10 ses paketi (`.swf`) | Lazer, patlama sesleri (henüz çıkarılmadı) |
 | `.../spacemap/main.swf` | Orijinal Flash istemcisi | Gerekirse görsel ayrıntı için decompile |
 | `.../do_img/global/items` | 1.715 öğe ikonu (PNG) | Cephane, lazer, gemi, dron ikonları — gelecek ekipman arayüzü |
-| `.../do_img/global/ranks` | 21 rütbe ikonu | Rütbe/Derinlik rozeti |
+| `.../do_img/global/ranks` | 21 rütbe ikonu | Rütbe rozeti |
 | `.../flashinput/translationItems.php` | Tüm öğelerin adı ve açıklaması (XML) | Mekanik kataloğu |
 | `.../server.sql` | Veritabanı: gemiler, haritalar (45), ekipman şeması | Gemi ve NPC istatistikleri |
 | `darkorbit-emulators-master/.../DarkOrbit 10.0` | C# sunucu kaynağı | **Kurallar** — aşağıdaki tüm sayılar |
@@ -61,21 +61,21 @@ sonra kısaltılmış biçimleri denenir (`asset_vru_pyramid_a` → `asset-vru-p
 
 **Yeni bir DarkOrbit modeli eklemek:**
 1. `tools/do_varlik.py` içindeki `GEMILER` listesine adını ekle, betiği çalıştır.
-2. `src/cokus/do.ts` → `DO_GEMI`'ye yolunu yaz.
+2. `src/oyun/do.ts` → `DO_GEMI`'ye yolunu yaz.
 3. Kullanacağın yerde `doModel(DO_GEMI.x) ?? eskiYol` — yoksa eski görsele düşer.
 
 ### Oyunda şu an kullanılanlar
 
 | ÇÖKÜŞ | DarkOrbit varlığı |
 |---|---|
-| Mürettebat avcısı | `goliath` (lazer namlusu ve motor işaretleriyle) |
-| Kancalar avcısı | `hooligan` (korsan) |
-| Yatak savunma dronu | `streuner` |
-| Kapı | `jumpgate-regular` |
-| Yataklar | maden `asset-mmo-asteroid`, istasyon `asset-mmo-miningstation-a`, batık `eic-scrap`, enkaz `zone_scrap_pirates1`, derin `asset-vru-pyramid-a` |
+| Oyuncu gemisi | `goliath` (lazer namlusu ve motor işaretleriyle) |
+| Gezgin ve Avcı | `lordakia` |
+| Elit / boss | `mordon` / `sibelon` |
+| Yaratık istasyonu | `eic-scrap` |
+| Han | `asset-mmo-miningstation-a` |
 | Gezegenler | 21 boyanmış gezegen, türe göre (`gezegen.json`: ışık açısı + disk oranı) |
 | Arka plan | Yıldız türüne göre 7 nebula |
-| Lazer | `laser2` yeşil x1, `laser1` mavi x2, türetilmiş mor x3, `laser5` RSB turuncu x4, `laser0` kırmızı düşman, `laser6` taret, `rocket1` roket |
+| Lazer | Gri prosedürel; Yeşil `laser2`, Mavi `laser1`, Mor türetilmiş `laser_mor`, Turuncu `laser5`; düşman `laser0`, boss `laser6`; roket `rocket1` |
 | Efektler | `impact_shield` (kalkan kubbesi), `impact_hull_laser` (gövde sıçraması), `explosion_atlas` (patlama) |
 
 ### Katalog — ileride
@@ -94,21 +94,21 @@ sonra kısaltılmış biçimleri denenir (`asset_vru_pyramid_a` → `asset-vru-p
 
 | Kural | DarkOrbit | ÇÖKÜŞ'te şu an |
 |---|---|---|
-| Lazer atış hızı | **Saniyede 1 atış**, tek büyük sayı (tüm lazerlerin toplamı) | Aynı ✓ — saniyede 4 ışınlık salvo, namlulardan |
-| Hasar zarı | Tablo: ×0,92 / 0,97 / 0,98 / 0,99 / 1,01 / 1,02 / 1,05 / 1,10 | ±%12 düzgün |
-| Lazer ıskası | %10 (PLD-8 altındayken %50) | %10 ✓ |
+| Lazer atış hızı | **Saniyede 1 atış**, tek büyük sayı (tüm lazerlerin toplamı) | Aynı ✓ — tek ışın; Çoğaltıcı aynı hedefe ek ışın |
+| Hasar zarı | Tablo: ×0,92 / 0,97 / 0,98 / 0,99 / 1,01 / 1,02 / 1,05 / 1,10 | Yok; %5 kritik, 2 kat |
+| Lazer ıskası | %10 (PLD-8 altındayken %50) | Iskalamaz |
 | Kalkan emilimi | 0,8 (formasyonla ±); saldıranın **kalkan delmesi** düşülür | 0,8 ✓, delme yok |
-| Kalkan dolumu | Çatışmadan **10 sn** sonra, saniyede %4 | 4 sn sonra %5/sn |
-| Can tamiri | Tamir botu: saniyede maks. canın 1/40'ı | Yok (yarık onarımı var) |
-| Menzil | Oyuncu 700, NPC 450 | 400 (ekrana göre), dron 280 |
-| Roket menzili | R-310: 400, PLT-2026: 600, PLT-2021/3030: 800 | 520 |
+| Kalkan dolumu | Çatışmadan **10 sn** sonra, saniyede %4 | 4 sn sonra %6/sn |
+| Can tamiri | Tamir botu: saniyede maks. canın 1/40'ı | Zırh: 4 sn hasar almayınca Zırh başına 15 can/sn |
+| Menzil | Oyuncu 700, NPC 450 | Lazer 430 (ekrana göre), düşman 235-380 |
+| Roket menzili | R-310: 400, PLT-2026: 600, PLT-2021/3030: 800 | 540 |
 | Roket şarjı | 3 sn (premium 1 sn) | 5 sn |
 | Roket ıskası | %10 | Iskalamaz |
 | RSB-75 | ×5 hasar, 3 sn'de bir | — |
 | SAB-50 | ×2, hasarı kendi kalkanına çeker | — |
-| Radyasyon | Harita dışında saniyede 20.000 | Çöküş: maks. gövdenin %1,5'i/sn |
+| Radyasyon | Harita dışında saniyede 20.000 | Yok |
 | Hareket | Sabit hız, düz çizgi, zamanla aradeğerleme | Aynı ✓ |
-| NPC davranışı | Her saniye hedefin çevresinde **300 br'lik çemberde** rastgele bir noktaya gider | Aynı ✓ (Kancalar 300 br, dron 182 br); kalkanı biten Kancalar menzil dışına çekilir |
+| NPC davranışı | Her saniye hedefin çevresinde **300 br'lik çemberde** rastgele bir noktaya gider | Benzer ✓: düşman kendi mesafesinde (160-235 br) dolanır, menzilden ateş eder |
 
 Kaynak: `Game/Objects/Players/Managers/AttackManager.cs`, `Attackable.cs`,
 `Player.cs`, `Npc.cs`, `AI/NpcAI.cs`, `Movements/Movement.cs`.
@@ -133,8 +133,8 @@ anlık kalkan (3 sn, 30 sn)
 
 ## 5. Dron formasyonları (emülatör, `Player.cs` stat hesapları)
 
-Tamamen **yana güç**: her formasyon bir şeyi alır, bir şeyi verir. Tasarım
-anayasasıyla (§2.5) birebir uyumlu. Değiştirme şarjı 3 sn.
+Tamamen **yana güç**: her formasyon bir şeyi alır, bir şeyi verir.
+Değiştirme şarjı 3 sn.
 
 | Formasyon | Hasar | Kalkan | Can | Hız | Roket | Diğer |
 |---|---|---|---|---|---|---|
@@ -189,7 +189,7 @@ HON50/EP50 **+%50**. Aynı türden booster'lar toplanır.
 
 ## 9. Ekipman, dron, P.E.T.
 
-- **İki konfig:** her gemide iki ayrı ekipman düzeni (lazer, jeneratör, dron), savaşta geçilir. ÇÖKÜŞ §7'deki "Yük / Kavga konfigi"nin kaynağı. DarkOrbit'te tuş **C**.
+- **İki konfig:** her gemide iki ayrı ekipman düzeni (lazer, jeneratör, dron), savaşta geçilir. DarkOrbit'te tuş **C**.
 - **Yuvalar:** lazer (LF-3, LF-4), jeneratör: kalkan SG3N-B02, hız G3N-7900 (`flashAPI/inventory.php`)
 - **Bilinen değerler:** LF-3 150 hasar · LF-4 200 · SG3N-B02 10.000 kalkan, %80 emilim · G3N-7900 +10 hız
 - **Dronlar:** 8 Iris + Apis + Zeus; Flax. Tasarımlar: Havoc (hasar seti), Hercules (can seti). Formasyonlar (§5) dronlara bağlı.
@@ -209,31 +209,22 @@ HON50/EP50 **+%50**. Aynı türden booster'lar toplanır.
 - **Olaylar (`Game/Events`):** Düello, Jackpot Battle, Spaceball, Ultimate Battle Arena. Galaksi kapısı: Hades.
 - **Toplanabilirler:** bonus kutusu, kargo kutusu, yeşil / kırmızı / mavi / gümüş / altın ganimet (booty) kutuları
 - **İstasyonlar:** ana üs, hangar, tamir, cevher ticareti, görev veren, battlestation (uydu modülleriyle)
-- **Cevher zinciri (`translationItems.php`):** Prometium + Endurium → Prometid, vb. ÇÖKÜŞ rafinerisinin doğrudan karşılığı.
+- **Cevher zinciri (`translationItems.php`):** Prometium + Endurium → Prometid, vb.
 
 ---
 
 ## 12. ÇÖKÜŞ'e eşleme
 
-Tasarım anayasası §2.5: **"güç yukarı değil yana büyür."** DarkOrbit'in
-kalıcı ilerlemesi dikeydir (LF-3 → LF-4, seviye). Bu yüzden aşağıdaki
-eşleme dikey güç eklemez, seçenek ekler.
+Bugünkü tasarım `docs/TASARIM.md`'de; bölüm numaraları oradan.
 
-| DarkOrbit | ÇÖKÜŞ'te nereye | Faz | Anayasa |
-|---|---|---|---|
-| Formasyonlar | Avcının sefer içi duruşu, V ile sıradaki, 3 sn şarj (7 tanesi: `shared/sim/fighter.ts` FORMASYONLAR) | ✅ yapıldı | ✅ yana |
-| İki konfig (C) | GDD §7 Yük/Kavga konfigi, geçişte 3 sn silah susar | ✅ yapıldı | ✅ |
-| Cephane türleri (SAB, RSB, PLD, DCR, R-IC3) | Rafineride üretilen sefer içi cephane | 2-3 | ✅ tüketilir |
-| Roket türleri, roketatar | Rafineri ürünü; menzil türe göre | 2-3 | ✅ |
-| Mayın, EMP, ISH, SMB | Taktik sarf malzemesi (Hac doktrini mayın bırakır, §10.1) | 3 | ✅ |
-| Gemi tasarımları + yetenekler | Kalıcı "avcı gövdeleri": her biri bir yetenekle gelir, ham istatistik aynı | 3 | ✅ yetenek = seçenek |
-| Tech (Backup Shields, Chain Impulse…) | Kovan modülü (§6.3) ya da reaktör yeteneği | 3 | ⚠ tonaj/güç bütçesine bağlanmalı |
-| Booster | Sözleşme ödülü, tek sefer | 3 | ✅ geçici |
-| Dronlar | Avcıya takılan dron = formasyonun taşıyıcısı | 3 | ⚠ sayısı sabit olmalı |
-| Ekipman seviyeleri (LF-3→4) | **Alınmamalı**, dikey güç | — | ❌ |
-| Seviye / rütbe | Derinlik (§11.3) rütbe ikonlarıyla gösterilir (I → rank_2 … X → rank_20); ham güç vermez | ✅ yapıldı | ✅ kozmetik |
-| NPC aileleri | Yatak savunması Derinliğe göre: Streuner, Lordakia, Mordon, Saimon, Sibelon; güç §12.2 zorluk çarpanından (Faz 3: aile başına davranış) | ✅ yapıldı (görsel + ad) | ✅ |
-| Galaksi kapısı | "Derin Sistem" özel seferi | 4 | ✅ |
-| Ganimet kutuları | Düşen kargo konteynerinin türleri | 2 | ✅ |
-| NPC çember hareketi | Kancalar avcıları + dronlar | ✅ yapıldı | ✅ |
-| 1 sn'lik tek salvo | Avcı silah kadansı | ✅ yapıldı | ✅ |
+| DarkOrbit | ÇÖKÜŞ'te | Durum |
+|---|---|---|
+| Tıkla-uç, seç-saldır, 1 sn'lik lazer, kalkan emilimi, NPC çember hareketi | Uçuş ve savaş (§2, §4) | ✅ |
+| Pasif ve saldırgan NPC'ler | Av (§4) | ✅ |
+| Roket, mayın, dronlar | Roket, Mayın ve Dron silahları (§3) | ✅ |
+| İstasyonlar | Hanlar (§5) | ✅ |
+| NPC aileleri | Düşman görünüşü (yukarıda "Oyunda şu an kullanılanlar") | ✅ yalnız görsel |
+| Ekipman seviyeleri (LF-3 → LF-4) | Parça renkleri Gri → Turuncu (§3) | ✅ |
+| Cephane ve roket türleri, dron formasyonları | Silaha özel destekler (§3) | sonra |
+| EMP, ISH, SMB, Afterburner | Cihazlar: EMP, Anlık Kalkan, Akıllı Bomba, Hız Patlaması (§3) | sonra |
+| Gemi tasarımları | Gemi 2-5 (§13, H5) | sonra |

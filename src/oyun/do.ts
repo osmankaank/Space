@@ -14,13 +14,8 @@ const KOK = '/assets/do/';
 
 export const DO_GEMI = {
     avci: `${KOK}gemi/goliath.glb`,
-    rakip: `${KOK}gemi/hooligan.glb`,
-    kapi: `${KOK}gemi/jumpgate-regular.glb`,
-    maden: `${KOK}gemi/asset-mmo-asteroid.glb`,
     istasyon: `${KOK}gemi/asset-mmo-miningstation-a.glb`,
     batik: `${KOK}gemi/eic-scrap.glb`,
-    enkaz: `${KOK}gemi/zone_scrap_pirates1.glb`,
-    derin: `${KOK}gemi/asset-vru-pyramid-a.glb`,
 };
 
 /**
@@ -28,8 +23,8 @@ export const DO_GEMI = {
  * II Lordakia, III Mordon, IV Saimon, V Sibelon. Model yoksa ad yine kalır.
  */
 export const NPC_AILE = ['Streuner', 'Lordakia', 'Mordon', 'Saimon', 'Sibelon'];
-export const npcAilesi = (derinlik: number) => NPC_AILE[Math.min(NPC_AILE.length, Math.max(1, derinlik)) - 1];
-export const npcModeli = (derinlik: number) => `${KOK}gemi/${npcAilesi(derinlik).toLowerCase()}.glb`;
+export const npcAilesi = (kademe: number) => NPC_AILE[Math.min(NPC_AILE.length, Math.max(1, kademe)) - 1];
+export const npcModeli = (kademe: number) => `${KOK}gemi/${npcAilesi(kademe).toLowerCase()}.glb`;
 
 /** DarkOrbit modeli yüklendiyse yolu, yoksa null — çağıran eski görsele düşer. */
 export const doModel = (yol: string): string | null => (modelLibrary.isModelCached(yol) ? yol : null);

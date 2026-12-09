@@ -227,7 +227,7 @@ Yeni özel düşmanlar sonra gelir; her biri bir yapı sorusu sorar (Bölüm 13)
 | 10 | 11 | 3-6 | 50 |
 | 15 | 13 | 4-8 | 80 |
 | 20 | 16 | 5-10 | 120 |
-| 25 | 18 | 7-14 | 180 |
+| 25 | 18 | 7-14 | 190 |
 
 - **Yaratık istasyonları** (kodda `enkaz`): yaklaşınca savunucular uyanır. Seviye 1'de 2 savunucu,
   her seviyede +1 (en çok 8); seviye 3'ten bir de Elit. Hepsini kesince istasyon temizlenir: Kredi, bazen kutu.
