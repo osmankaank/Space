@@ -4,7 +4,7 @@ dist
 Darkorbit Files/
 public/assets/do/
 
-# Kalıcı Kovan kaydı (yerel oyun verisi)
+# Oyuncu kayıtları (yerel oyun verisi)
 data/
 
 # Yerel/gizli ayarlar ve araç çıktıları

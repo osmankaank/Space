@@ -1,52 +1,20 @@
 @echo off
-REM ================================================
-REM Orbital Command - Game Launcher
-REM Starts both client (Vite) and server (WebSocket)
-REM ================================================
+REM ÇÖKÜŞ başlatıcı: sunucu (ws://localhost:3003) ve istemci (http://localhost:3000/cokus.html)
+chcp 65001 >nul
 
-setlocal enabledelayedexpansion
-
-echo.
-echo ================================================
-echo          ORBITAL COMMAND - LAUNCHER
-echo ================================================
-echo.
-
-REM Check if server dependencies are installed
-if not exist "server\node_modules" (
-    echo Installing server dependencies...
-    echo.
-    cd server
+if not exist "node_modules" call npm install
+if not exist "server
+ode_modules" (
+    pushd server
     call npm install
-    cd ..
-    echo.
-    echo Server dependencies installed!
-    echo.
+    popd
 )
 
-REM Start client in new window
-echo Starting client on localhost:3000...
-start "Orbital Command - Client" cmd /k npm run dev
-
-REM Wait 3 seconds for client to start
-timeout /t 3 /nobreak
-
-REM Start server in new window
-echo Starting server on localhost:3001...
-cd server
-start "Orbital Command - Server" cmd /k npm run dev
-cd ..
+start "COKUS - Sunucu" cmd /k "cd server && npm run dev"
+start "COKUS - Istemci" cmd /k npm run dev
 
 echo.
-echo ================================================
-echo Orbital Command is launching!
+echo  COKUS aciliyor: http://localhost:3000/cokus.html
+echo  Pencerelerden birini kapatmak o parcayi durdurur.
 echo.
-echo COKUS  (Faz 0): http://localhost:3000/cokus.html
-echo Orbital Command : http://localhost:3000/index.html
-echo Server: ws://localhost:3001 (relay) + ws://localhost:3002 (COKUS sim)
-echo.
-echo Close either window to stop that service.
-echo ================================================
-echo.
-
 pause

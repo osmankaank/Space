@@ -9,8 +9,7 @@
 // kullanıcının Samanyolu çizimindeki gibi döner: Kervan Yolu çubuğun sağ üst ucundan çıkar,
 // çubuğun üstünden sola, aşağıdan sağa dolanıp dış uca varır.
 
-import { YILDIZLAR, generateSystem } from '../sim/system';
-import type { StarType } from '../sim/types';
+import { YILDIZLAR, generateSystem, type StarType } from './sistem';
 import { zarci } from './harita';
 
 export const GK = {

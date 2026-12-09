@@ -2,7 +2,6 @@
 // destek taşları, beceri tuşları. Sunucu yetkili (:3003); istemci yalnız kendi gemisini tahmin
 // eder, gerisini çizer.
 
-import './oyun.css';
 import * as THREE from 'three';
 import { eventBus, GameEvents } from '../core/EventBus';
 import { inputManager } from '../core/InputManager';
@@ -10,10 +9,10 @@ import { sceneManager } from '../rendering/SceneManager';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import { EffectsManager } from '../rendering/EffectsManager';
 import { MODEL_PATHS } from '../constants/models';
-import { DO_GEMI, doYukle, npcModeli } from '../cokus/do';
+import { DO_GEMI, doYukle, npcModeli } from './do';
 import type { Niyet } from '../../shared/oyun/sefer';
 import { sistemBul } from '../../shared/oyun/galaksi';
-import { YILDIZLAR } from '../../shared/sim/system';
+import { YILDIZLAR } from '../../shared/oyun/sistem';
 import type { Vector3D } from '../types';
 import { Baglanti } from './baglanti';
 import { Istemci } from './istemci';
@@ -63,9 +62,7 @@ class Oyun {
 
     async init(): Promise<void> {
         const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-        sceneManager.setPostQuality('low');
         sceneManager.setPixelRatioCap(1.25);
-        sceneManager.setLightingRig('none');
         sceneManager.init(canvas);
         sceneManager.setZoomLimits(ZOOM_MIN, ZOOM_MAX, ZOOM);
         sceneManager.renderer.info.autoReset = false;
@@ -82,7 +79,6 @@ class Oyun {
             MODEL_PATHS.motherships.mothership_1, MODEL_PATHS.structures.base,
         ]);
         await doHazir;
-        sceneManager.applyAnisotropyToScene();
 
         this.fx = new EffectsManager(sceneManager.scene);
         this.fx.init();

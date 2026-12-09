@@ -8,13 +8,11 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import type { EffectsManager } from '../rendering/EffectsManager';
-import { ShipFactory } from '../rendering/ShipFactory';
 import { MODEL_PATHS } from '../constants/models';
-import { GokKatmani } from '../cokus/gok';
-import { DOKU, DO_GEMI, DoEfektler, doModel, npcModeli } from '../cokus/do';
-import { box, engineFlame, fitTo, isinDokusu, ring, tint } from '../cokus/render';
-import { generateSystem } from '../../shared/sim/system';
-import type { World } from '../../shared/sim/types';
+import { GokKatmani, type GokDunya } from './gok';
+import { DOKU, DO_GEMI, DoEfektler, doModel, npcModeli } from './do';
+import { box, engineFlame, fitTo, isinDokusu, ring, tint } from './cizim';
+import { generateSystem } from '../../shared/oyun/sistem';
 import { D } from '../../shared/oyun/denge';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
 import { DUSMAN_BAYRAK, type AlanSatiri, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
@@ -409,7 +407,6 @@ interface GemiCizim {
     x: number; z: number;
 }
 
-const shipFactory = ShipFactory.getInstance();
 const dronGeo = new THREE.OctahedronGeometry(6, 0).scale(1, 0.5, 1.3);
 const dronMat = new THREE.MeshStandardMaterial({ color: 0x9fb8d8, emissive: 0x2f6ad0, emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.35 });
 
@@ -418,7 +415,7 @@ function gemiKur(benim: boolean): GemiCizim {
     const doYol = doModel(DO_GEMI.avci);
     const model = doYol
         ? fitTo(modelLibrary.createModelContainer({ path: doYol }, () => box(20, 8, 40, 0x8a94a8)), 50)
-        : tint(shipFactory.createShip('earth', 'phoenix'), benim ? BEN_RENK : DOST_RENK, benim ? 0.45 : 0.28);
+        : tint(modelLibrary.createModelContainer({ path: MODEL_PATHS.ships.phoenix }, () => box(12, 4, 18, 0x556677)), benim ? BEN_RENK : DOST_RENK, benim ? 0.45 : 0.28);
     g.add(model);
     const halka = ring(31, 2.5, benim ? BEN_RENK : DOST_RENK, benim ? 0.5 : 0.3);
     halka.position.y = -4;
@@ -472,7 +469,7 @@ export class Sahne {
     private kilit2!: THREE.Mesh;
     private yildizIsigi!: THREE.HemisphereLight;
     private kurulanTohum = -1;
-    private gokDunya: World | null = null;
+    private gokDunya: GokDunya | null = null;
     private kivilcim = 0;
     /** Paket başına sürü patlaması: boss düşünce tüm sürü aynı anda ölür, ekran patlamayla dolmasın. */
     private suruPatlama = 0;
@@ -557,7 +554,7 @@ export class Sahne {
         if (sis && !sis.han && !sira) { s.star.radius = Math.min(s.star.radius, 1000); s.star.pos = kiyi(s.star.radius, -ters); }
         if (sira > 0 && s.planets[0]) s.planets[0].pos = kiyi(s.planets[0].radius, ters);
         for (const p of s.planets) p.orbit.radius = Math.hypot(p.pos.x - s.star.pos.x, p.pos.z - s.star.pos.z);
-        this.gokDunya = { seed: tohum, star: s.star, planets: s.planets, t: 0, degistirici: [] } as unknown as World;
+        this.gokDunya = { seed: tohum, star: s.star, planets: s.planets, t: 0 };
         this.yildizIsigi.color.setHex(s.star.isik);
 
         for (const g of this.buyukler.values()) this.sahne.remove(g.g);
@@ -678,7 +675,7 @@ export class Sahne {
     guncelle(d: DurumPaketi, benId: string | null, ben: BenimGemi | null, dt: number, tSunucu: number): void {
         if (d.w.tohum !== this.kurulanTohum) this.sistemKur(d);
         if (this.gokDunya) {
-            (this.gokDunya as { t: number }).t = tSunucu;
+            this.gokDunya.t = tSunucu;
             this.gok.guncelle(this.gokDunya, dt);
         }
         const k = 1 - Math.exp(-12 * dt);

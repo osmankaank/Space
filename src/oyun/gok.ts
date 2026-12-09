@@ -16,10 +16,12 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { GOK_ILERI, buildPlanet, buildStar, gezegenMalzemesi, kenarRengi, orbitRing } from './bodies';
+import { GOK_ILERI, buildPlanet, buildStar, gezegenMalzemesi, kenarRengi, orbitRing } from './cisimler';
 import { doDoku, gezegenManifest, type GezegenGorseli } from './do';
-import { B } from '../../shared/sim/balance';
-import type { Planet, World } from '../../shared/sim/types';
+import { SISTEM_YARICAPI, type Planet, type Star } from '../../shared/oyun/sistem';
+
+/** Gök katmanının çizdiği sistem: tohum değişince gök baştan kurulur, t yörünge ve yüzey zamanı. */
+export interface GokDunya { seed: number; star: Star; planets: Planet[]; t: number; }
 
 /** Gök katmanı gemilerin bu oranında akar. Küçüldükçe gezegenler daha "aşağıda". */
 export const PARALAKS = 0.3;
@@ -123,15 +125,6 @@ export class GokKatmani {
     private nebula: THREE.Texture | null = null;
     private hdri: THREE.Texture | null = null;
     private odakYer = new THREE.Vector3();
-    /**
-     * Ölü Yıldız (§13.2): gök katmanının üstüne siyah perde. Yıldız ve gezegen
-     * malzemeleri tone mapping dışı — pozlamayla sönmüyorlar, perdeyle hepsi birden.
-     */
-    private sonuk = false;
-    private perde = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({
-        color: 0x000000, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false,
-    }));
-    private perdeKamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     constructor() {
         this.tozEkle();
@@ -178,7 +171,7 @@ export class GokKatmani {
     }
 
     /** Yeni sefer = yeni sistem: eski gök sökülür, yenisi kurulur. */
-    private kur(w: World): void {
+    private kur(w: GokDunya): void {
         for (const o of this.nesneler) sok(o);
         this.nesneler = [];
         this.gezegenler.clear();
@@ -273,9 +266,8 @@ export class GokKatmani {
         k.mat = gezegenMalzemeleri(k.g);
     }
 
-    guncelle(w: World, dt: number): void {
+    guncelle(w: GokDunya, dt: number): void {
         if (this.tohum !== w.seed) this.kur(w);
-        this.sonuk = w.degistirici.includes('oluYildiz');
         const s = w.star.pos;
 
         if (this.yildiz) {
@@ -321,8 +313,8 @@ export class GokKatmani {
             const oran = ana.aspect / (img.width / img.height);
             const fx = Math.min(1, oran) * NEBULA_GORUNEN;
             const fy = Math.min(1, 1 / oran) * NEBULA_GORUNEN;
-            const px = THREE.MathUtils.clamp(odak.x / B.SISTEM_YARICAPI, -1, 1) * NEBULA_KAYMA;
-            const pz = THREE.MathUtils.clamp(odak.z / B.SISTEM_YARICAPI, -1, 1) * NEBULA_KAYMA;
+            const px = THREE.MathUtils.clamp(odak.x / SISTEM_YARICAPI, -1, 1) * NEBULA_KAYMA;
+            const pz = THREE.MathUtils.clamp(odak.z / SISTEM_YARICAPI, -1, 1) * NEBULA_KAYMA;
             n.repeat.set(fx, fy);
             // Doku v'si yukarı doğru artar; kuzeye (−z) uçunca görselin üstü görünür.
             n.offset.set((1 - fx) / 2 * (1 + px), (1 - fy) / 2 * (1 - pz));
@@ -340,6 +332,5 @@ export class GokKatmani {
         k.lookAt(this.odakYer);
         k.layers.mask = ana.layers.mask;   // L ile gizlenen yörünge çizgileri
         r.render(this.sahne, k);
-        if (this.sonuk) r.render(this.perde, this.perdeKamera);
     }
 }

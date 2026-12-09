@@ -5,7 +5,7 @@
 import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { SICRAMA_HAZIRLIK } from '../../../shared/oyun/evren';
 import { GK, sistemBul, sistemKodu, sistemYerleri, uzaklik, yakitBedeli } from '../../../shared/oyun/galaksi';
-import { YILDIZLAR, generateSystem } from '../../../shared/sim/system';
+import { YILDIZLAR, generateSystem } from '../../../shared/oyun/sistem';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import { DUGUM_ADI, type Dugum, type Harita } from '../../../shared/oyun/harita';
 import { CUBUK_TUSLARI, NADIRLIK, TURLER, parcaAdi, type Nadirlik, type SilahYapi, type TurId } from '../../../shared/oyun/parca';

@@ -11,7 +11,7 @@
 // modelleri de aynı ışığı alır (dokulu sürüm).
 
 import * as THREE from 'three';
-import type { Planet, Star } from '../../shared/sim/types';
+import type { Planet, Star } from '../../shared/oyun/sistem';
 
 const rnd = (seed: number) => {
     let a = seed >>> 0;
