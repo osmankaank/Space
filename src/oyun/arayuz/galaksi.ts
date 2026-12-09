@@ -1,4 +1,4 @@
-// Galaksi haritası penceresi (H, §17): Samanyolu'nun bütün sistemleri, Kervan Yolu ve hanlar.
+// Galaksi haritası penceresi (H, §5): Samanyolu'nun bütün sistemleri, Kervan Yolu ve hanlar.
 // Sistemler ortak üreticiden gelir (shared/oyun/galaksi); bu pencere yalnızca gösterir.
 //
 // Arkadan öne: uzak gökyüzü (yıldızlar, başka galaksiler) → galaksi düzlemindeki ızgara → ışıma

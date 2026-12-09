@@ -505,10 +505,10 @@ function krediBirak(w: Dunya, x: number, z: number, toplam: number, adet = 1): v
     }
 }
 
-/** Ganimet herkese ayrı düşer (§9): her oyuncu için kendi parçası. `tur` verilirse o tür (renk zarla). */
+/** Ganimet herkese ayrı düşer (§6): her oyuncu için kendi parçası. `tur` verilirse o tür (renk zarla). */
 function parcaBirak(w: Dunya, x: number, z: number, kayma: number, evrensel = false, tur: TurId | null = null): void {
     let i = 0;
-    const sv = w.seviye + Math.round(5 * w.zengin);   // yoldan uzakta bir Bölge yukarıdan: bir renk iyi
+    const sv = w.seviye + Math.round(5 * w.zengin);   // yoldan uzakta 5 seviye yukarıdan: bir renk iyi
     for (const g of Object.values(w.gemiler)) {
         const a = (i++ / 4) * PI2 + w.zar();
         const parca: ParcaZari = tur ? { tur, n: tur === 'plaka' ? 0 : renkZarla(w.zar, sv, kayma) }

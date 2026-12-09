@@ -1,4 +1,4 @@
-// Oyunun pencereleri (§11, §12). Her biri yüzen bir Pencere'nin içini doldurur.
+// Oyunun pencereleri (§8, §9). Her biri yüzen bir Pencere'nin içini doldurur.
 // Sık değişen sayılar ve çubuklar doğrudan güncellenir; iskelet yalnızca
 // yapısı değişince yeniden kurulur (düğmeler titremesin).
 

@@ -1,4 +1,4 @@
-// Galaksi (YENIDEN_TASARIM §17): Samanyolu biçiminde tek, ortak bir galaksi.
+// Galaksi (TASARIM §5): Samanyolu biçiminde tek, ortak bir galaksi.
 //
 // Hiçbir sistem saklanmaz. Galaksi 500 ışık yıllık hücrelere bölünür. Bir hücrede kaç
 // sistem olduğu yıldız yoğunluğundan; her sistemin yeri, yıldızı ve tohumu hücrenin
@@ -189,7 +189,7 @@ export function yolMesafesi(x: number, z: number): number {
     return en;
 }
 
-/** Tehlike = merkeze yakınlık + yoldan uzaklık (§17). Yolun dış ucu ~1, yolun iç ucu ~3,7, yoldan uzak çekirdek 5. */
+/** Tehlike = merkeze yakınlık + yoldan uzaklık (§5). Yolun dış ucu ~1, yolun iç ucu ~3,7, yoldan uzak çekirdek 5. */
 export function tehlike(x: number, z: number, yolD = yolMesafesi(x, z)): number {
     const r = Math.hypot(x, z) / GK.R;
     const c = Math.min(1, Math.max(0, (GK.KOL_SON - r) / (GK.KOL_SON - 0.9 * R0)));
@@ -460,5 +460,5 @@ export function rotaYakiti(r: Sistem[], depo: number): { gerek: number; yeter: n
     return { gerek, yeter };
 }
 
-/** Ganimet zenginliği 0-1: yoldan uzaklaştıkça artar, yoksa herkes yolda kalır (§17). */
+/** Ganimet zenginliği 0-1: yoldan uzaklaştıkça artar, yoksa herkes yolda kalır (§5). */
 export const zenginlik = (s: Sistem) => (s.han ? 0 : Math.min(1, yolMesafesi(s.x, s.z) / GK.YOL_UZAK));

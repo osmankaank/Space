@@ -62,7 +62,7 @@ interface YildizTanim {
     /** Sahne ışığının rengi ve şiddeti. */
     isik: number;
     isikGuc: number;
-    /** Çekiliş ağırlığı — karadelik nadir (§13 "nadiren denk gelen"). */
+    /** Çekiliş ağırlığı — karadelik nadir. */
     agirlik: number;
 }
 

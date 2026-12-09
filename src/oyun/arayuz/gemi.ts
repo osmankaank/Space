@@ -1,4 +1,4 @@
-// Gemi penceresi (§3, §12; v5 taslağı, v6 notları): yuvalı ızgara, tek çerçeveli
+// Gemi penceresi (§3, §9; v5 taslağı, v6 notları): yuvalı ızgara, tek çerçeveli
 // parçalar, yuvarlak destek taşları, kenar ışıkları, Bağlantılar paneli, değer
 // kartları; sağda yana açılıp kapanan ambar (ızgara / liste). Parçanın üstüne
 // gelince değerleri imlecin yanında küçük bir kartta (pencere boyu değişmez).
@@ -203,7 +203,7 @@ export class GemiPenceresi {
         return !!this.tut;
     }
 
-    /** Handa birleştirme ve satış açılır (§5). */
+    /** Handa birleştirme ve satış açılır (§3). */
     izin(birlestir: boolean, sat: boolean): void {
         if (birlestir === this.izinler.birlestir && sat === this.izinler.sat) return;
         this.izinler = { birlestir, sat };

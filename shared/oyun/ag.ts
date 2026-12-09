@@ -1,4 +1,4 @@
-// Ağ (§10): 20 Hz JSON durum (küçük düşmanlar hariç) + 10 Hz ikili küçük düşman
+// Ağ (§7): 20 Hz JSON durum (küçük düşmanlar hariç) + 10 Hz ikili küçük düşman
 // karesi. Sunucu ortak kısmı tick başına bir kez dizgeye çevirir, oyuncuya özel
 // olayları sonuna ekler. v5: yalnızca ekibin radarındaki düşmanlar gider (§4).
 

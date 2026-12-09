@@ -24,7 +24,7 @@ export const DO_GEMI = {
 };
 
 /**
- * Yatak savunma dronu Derinliğe göre DarkOrbit NPC ailesi (§21): I Streuner,
+ * Kademeye göre DarkOrbit NPC ailesi: I Streuner,
  * II Lordakia, III Mordon, IV Saimon, V Sibelon. Model yoksa ad yine kalır.
  */
 export const NPC_AILE = ['Streuner', 'Lordakia', 'Mordon', 'Saimon', 'Sibelon'];

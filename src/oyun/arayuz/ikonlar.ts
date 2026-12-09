@@ -1,4 +1,4 @@
-// Tek stil simgeler (§12): 24×24, tek çizgi kalınlığı, renk = currentColor.
+// Tek stil simgeler (§9): 24×24, tek çizgi kalınlığı, renk = currentColor.
 // Bir parçanın simgesi her yerde aynı: ızgarada, çubukta, ganimette.
 
 const YOL: Record<string, string> = {

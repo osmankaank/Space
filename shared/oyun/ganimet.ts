@@ -12,9 +12,9 @@ const AGIRLIK: number[][] = [
 ];
 
 /**
- * Renk zarı. `kayma`: Elit düğümü, boss sandığı gibi yerlerde dağılım bu
- * kadar renk yukarı kayar. Bölge 2+ (seviye 6+) kendiliğinden kayar (§8:
- * Bölge 2'de çoğunlukla Yeşil düşer).
+ * Renk zarı. `kayma`: boss ganimeti gibi yerlerde dağılım bu kadar renk
+ * yukarı kayar. Her 5 seviyede bir (seviye 6, 11, 16, 21: tehlike 2-5)
+ * kendiliğinden bir renk kayar.
  */
 export function renkZarla(zar: () => number, seviye: number, kayma = 0): Nadirlik {
     const L = Math.max(1, seviye);

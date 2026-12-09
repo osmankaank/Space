@@ -1,4 +1,4 @@
-// Yeni modun kendi kendine denetimi. Çalıştır:
+// Oyunun kendi kendine denetimi. Çalıştır:
 //   cd server && npx tsx ../shared/oyun/kontrol.ts
 // Hata varsa atar; sonda süre ölçümleri yazar.
 
@@ -55,7 +55,7 @@ const dt = 1 / D.TICK_HZ;
     ok(!yerlestir(k, { p: m.id, x: 4, y: 3, r: 0 }), 'iki parçanın (iki Zırh) üstüne konmaz');
     ok(yerlestir(k, { p: z.id, x: 6, y: 1, r: 0 }), 'boş kareye konur');
 
-    // Yer değiştirme (§12): tek parçanın üstüne bırakılan parça onun yerine geçer, o ambara iner.
+    // Yer değiştirme (§9): tek parçanın üstüne bırakılan parça onun yerine geçer, o ambara iner.
     const eskiZirh = k.izgara.find(q => q.x === 4 && q.y === 3)!.p;
     const z2 = parcaEkle(k, 'zirh', 2);
     ok(yerlestir(k, { p: z2.id, x: 4, y: 3, r: 0 }), 'üstüne bırakınca yer değiştirir');
@@ -391,7 +391,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(dolu > 30 && dolu < 90 && bos > 110, `boss bazen kutu bırakır, çoğu kez boş (${dolu} dolu / ${bos} boş)`);
 }
 
-// ---------------------------------------------------------------- galaksi (§17)
+// ---------------------------------------------------------------- galaksi (§5)
 {
     const t0 = performance.now();
     const hepsi = galaksi();

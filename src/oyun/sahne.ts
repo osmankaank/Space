@@ -1,5 +1,5 @@
-// Sahne (§13): sunucunun dünyasını çizer, hiçbir şeyi değiştirmez.
-// Gök (yıldız, gezegenler) ayrı geçişte, oyun düzlemi üstte (cokus/gok.ts).
+// Sahne: sunucunun dünyasını çizer, hiçbir şeyi değiştirmez.
+// Gök (yıldız, gezegenler) ayrı geçişte, oyun düzlemi üstte (gok.ts).
 // Sürü ve Kredi InstancedMesh: 500 düşman birkaç çizim çağrısı. Mermi,
 // patlama, şimşek ve halka efektleri havuzdan gelir — kare başına yeni
 // malzeme/doku yok.
@@ -528,10 +528,9 @@ export class Sahne {
     /**
      * Sistem değişti: gök yeniden kurulur, eski sistemin her şeyi sökülür.
      *
-     * shortcut: gök için eski modun sistem üreticisi kullanılıyor ama yerler
-     * sabit: yıldız uzakta, bir gezegen oyun alanının kıyısında (savaşın
-     * arkasını doldurup okunmaz yapmasın), öbürleri ufukta. Bölgeye özel gök
-     * istenirse burası değişir.
+     * shortcut: gök sistem üreticisinden gelir ama yerler sabit: yıldız uzakta,
+     * bir gezegen oyun alanının kıyısında (savaşın arkasını doldurup okunmaz
+     * yapmasın), öbürleri ufukta. Yer türüne özel gök istenirse burası değişir.
      */
     private sistemKur(d: DurumPaketi): void {
         const tohum = d.w.tohum;
@@ -711,7 +710,7 @@ export class Sahne {
                 c.z += (s.z - c.z) * k;
                 yon = c.yon + fark(c.yon, s.yon) * k;
             }
-            // Dönüşte yatış (eski moddaki gibi), alev yalnızca hareket varken uzar.
+            // Dönüşte yatış, alev yalnızca hareket varken uzar.
             const donus = fark(c.yon, yon);
             c.yon = yon;
             c.g.position.set(c.x, Y, c.z);

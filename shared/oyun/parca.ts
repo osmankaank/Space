@@ -1,4 +1,4 @@
-// Parçalar, ızgara, yuvalar ve bağlantılar (YENIDEN_TASARIM §3).
+// Parçalar, ızgara, yuvalar ve bağlantılar (TASARIM §3).
 //
 // Kurallar:
 //   1. Lazerler saldırı silahıdır: Boşluk seçili lazerle saldırır, çubukta
@@ -97,7 +97,7 @@ export const TURLER: Record<TurId, TurTanim> = {
 
 export const turVarMi = (t: unknown): t is TurId => typeof t === 'string' && Object.prototype.hasOwnProperty.call(TURLER, t);
 
-// ---------------------------------------------------------------- değerler (§16)
+// ---------------------------------------------------------------- değerler (§10)
 
 export interface SilahTemel {
     hasar: number;

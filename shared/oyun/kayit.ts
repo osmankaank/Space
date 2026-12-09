@@ -198,7 +198,7 @@ export function lazerSec(k: Kayit, pid: string): boolean {
 
 /**
  * Parçayı ızgaraya koy ya da taşı. Tam olarak bir parçanın üstüne gelirse
- * yer değiştirir: o parça ambara iner (istemci onu imlece alır, §12).
+ * yer değiştirir: o parça ambara iner (istemci onu imlece alır, §9).
  * İki parçanın üstüne, gemi dışına ya da kilitli kareye konmaz.
  */
 export function yerlestir(k: Kayit, y: Yerlesim): boolean {

@@ -1,4 +1,4 @@
-// Sahnenin üstündeki yazılar (§11): hasar sayıları, gemi/düşman etiketleri,
+// Sahnenin üstündeki yazılar (§8): hasar sayıları, gemi/düşman etiketleri,
 // olay mesajları. Pencerelerden ayrı katman: ölçek (zoom) uygulanmaz, dünya
 // konumuna yapışır.
 

@@ -1,4 +1,4 @@
-// Kendi gemimin tahmini (§10): tıklandığı karede döner ve yürür, sunucu
+// Kendi gemimin tahmini (§7): tıklandığı karede döner ve yürür, sunucu
 // 20 Hz'te düzeltir. Sunucu da aynı gemiHareket'i çağırır — ikisi aynı yolu çizer.
 
 import type { OyuncuSatiri } from '../../shared/oyun/ag';

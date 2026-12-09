@@ -1,4 +1,4 @@
-// Evren (YENIDEN_TASARIM §17): tek ortak galakside her dolu yer ayrı bir dünya. Yer = bir
+// Evren (TASARIM §5): tek ortak galakside her dolu yer ayrı bir dünya. Yer = bir
 // sistemin varış yeri (han ya da yıldız yakını; kod = sistem kodu) ya da bir gezegeni (kod = SİSTEM/n).
 // Sistemler arası sıçrama yakıt yer; sistemin içinde yolculuk bedava.
 //

@@ -1,6 +1,6 @@
 // ================================================
-// ÇÖKÜŞ — yeni mod sunucusu (docs/YENIDEN_TASARIM.md)
-// :3003, 20 Hz. İstemci niyet gönderir; sunucu evreni koşturur (G2, §17): her
+// ÇÖKÜŞ — oyun sunucusu (docs/TASARIM.md)
+// :3003, 20 Hz. İstemci niyet gönderir; sunucu evreni koşturur (G2, §5): her
 // dolu sistem ayrı bir dünya, oyuncu yalnızca kendi yerinin paketini alır.
 // Kayıtlar oyuncu başına data/oyun/<ad>.json. Handan ayrılınca diske yazılmaz:
 // sunucu çökerse yoldaki kazanç kaybolur, son yanaşılan handaki kayıt sağlam kalır.
@@ -66,7 +66,7 @@ export class OyunServer {
                 b.ws.ping();
             }
         }, PING_ARALIGI);
-        console.log(`\n  ◈ ÇÖKÜŞ — yeni mod ◈`);
+        console.log(`\n  ◈ ÇÖKÜŞ ◈`);
         console.log(`  ws://localhost:${this.port}  (${D.TICK_HZ} Hz, kayıtlar ${KLASOR})\n`);
     }
 

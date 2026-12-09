@@ -3,8 +3,7 @@ REM ÇÖKÜŞ başlatıcı: sunucu (ws://localhost:3003) ve istemci (http://loca
 chcp 65001 >nul
 
 if not exist "node_modules" call npm install
-if not exist "server
-ode_modules" (
+if not exist "server\node_modules" (
     pushd server
     call npm install
     popd

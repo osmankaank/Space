@@ -1,4 +1,4 @@
-// Yeni modun bütün ayar sayıları tek yerde (YENIDEN_TASARIM §16). Hepsi
+// Oyunun bütün ayar sayıları tek yerde (TASARIM §10). Hepsi
 // başlangıç tahmini; oynayarak ayarlanacak. v5: yavaş ve anlaşılır oyun —
 // düşman sayısı 1'den başlar, zorlukla birlikte yavaş yavaş artar.
 
@@ -56,7 +56,7 @@ export const D = {
     /** Hasar Tetikleyici: toplam Can + Kalkan'ın bu kadarı hasar alındıkça bir kez. */
     HASAR_TETIK: 0.1,
 
-    // --- düşmanlar (§4, §16) ---
+    // --- düşmanlar (§4, §10) ---
     /** Gezgin (kodda 'suru'): pasif, 1-3'lü gruplar. */
     GEZGIN: { can: 1100, hiz: 100, hasar: 60, yaricap: 18, bekleme: 1.6, menzil: 235, mesafe: 160, kredi: 2.5, puan: 1 } as DusmanDegeri,
     /** Avcı: saldırgan, seviye 2'den gruplara karışır. */
@@ -115,7 +115,7 @@ export const D = {
     /** Savunucu: seviye 1'de 2, her seviyede +1, en çok 8; seviye 3'ten bir de Elit. */
     ENKAZ_SAVUNUCU: [2, 8] as [number, number],
 
-    // --- ganimet (§16; oyuncu: kutu kesinlikle seyrek, eli boş dönmek olağan) ---
+    // --- ganimet (§10; oyuncu: kutu kesinlikle seyrek, eli boş dönmek olağan) ---
     /** Parça (kutu) düşme şansı: Gezgin/Avcı, Elit, yaratık istasyonu, boss. */
     KUCUK_PARCA: 0.003,
     ELIT_PARCA: 0.1,

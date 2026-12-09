@@ -1,4 +1,4 @@
-// Yüzen pencereler ve rıhtım (YENIDEN_TASARIM §12).
+// Yüzen pencereler ve rıhtım (TASARIM §9).
 // Her pencere başlığından sürüklenir, kenarlara ve diğer pencerelere yapışır,
 // sol üstteki yuvarlak simgeye tek tıkla rıhtıma küçülür (basılı tutup
 // sürükleyince taşınır), raptiyeyle sabitlenir. Yerleşim tarayıcıda saklanır.
