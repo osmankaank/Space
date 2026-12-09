@@ -540,16 +540,23 @@ export class Sahne {
     private sistemKur(d: DurumPaketi): void {
         const tohum = d.w.tohum;
         this.kurulanTohum = tohum;
-        // Galakside (G2) yıldız, haritada gördüğünle aynı türden olsun.
-        const s = generateSystem(tohum, d.gx ? sistemBul(d.sf.dg ?? '')?.yildiz : undefined);
+        // Galakside gök sistemin tohumundan (her yer aynı yıldız ve gezegenler), haritadakiyle aynı yıldız türü.
+        const sis = d.gx ? sistemBul(d.sf.dg ?? '') : null;
+        const sira = sis ? Number((d.sf.dg ?? '').split('/')[1] ?? 0) : 0;
+        const s = generateSystem(sis?.tohum ?? tohum, sis?.yildiz);
         const ters = tohum % 2 ? 1 : -1;
         s.star.pos = { x: -7200 * ters, z: -5600 };
+        // G3: bulunduğun yerin gezegeni listenin başına (kıyı yeri onun).
+        if (sira > 0 && s.planets[sira - 1]) s.planets.unshift(...s.planets.splice(sira - 1, 1));
         const yerler = [{ x: 3300 * ters, z: -2500 }, { x: -9800 * ters, z: 5200 }, { x: 9400 * ters, z: 8200 }];
-        s.planets = s.planets.slice(0, yerler.length).map((p, i) => {
-            p.pos = { ...yerler[i] };
-            p.orbit.radius = Math.hypot(p.pos.x - s.star.pos.x, p.pos.z - s.star.pos.z);
-            return p;
-        });
+        s.planets = s.planets.slice(0, yerler.length);
+        s.planets.forEach((p, i) => { p.pos = { ...yerler[i] }; });
+        // G3: yerin gövdesi varışta ekranın kıyısında görünür (Elite'te yıldızın yanına düşmek gibi);
+        // gök ×0,3 kaydığı için ortadaki savaşın arkasına gelmez. Yıldız ekranı kaplamasın diye küçülür.
+        const kiyi = (r: number, yon: number) => ({ x: D.GIRIS.x + yon * (480 + r), z: D.GIRIS.z - 450 });
+        if (sis && !sis.han && !sira) { s.star.radius = Math.min(s.star.radius, 1000); s.star.pos = kiyi(s.star.radius, -ters); }
+        if (sira > 0 && s.planets[0]) s.planets[0].pos = kiyi(s.planets[0].radius, ters);
+        for (const p of s.planets) p.orbit.radius = Math.hypot(p.pos.x - s.star.pos.x, p.pos.z - s.star.pos.z);
         this.gokDunya = { seed: tohum, star: s.star, planets: s.planets, t: 0, degistirici: [] } as unknown as World;
         this.yildizIsigi.color.setHex(s.star.isik);
 

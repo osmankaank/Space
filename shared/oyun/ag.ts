@@ -53,6 +53,8 @@ export interface Gx {
     rk: 0 | 1;
     /** Takip edilen pilot. */
     tk: string | null;
+    /** Yakıt (G3, aşağı yuvarlanmış). */
+    yk: number;
 }
 
 /** Çevrimiçi pilot (G2, saniyede bir herkese): [id, ad, yer (yoldaysa varacağı), yolda 0/1, takip ettiği]. */

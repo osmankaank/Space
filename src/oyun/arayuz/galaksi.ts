@@ -13,7 +13,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import { BOLGE_ADI, GK, HANLAR, YOL, YOL_DUSMUS, bukulme, galaksi, kolEni, kolNoktasi, obek, rota, sistemBul, uzaklik, type Sistem } from '../../../shared/oyun/galaksi';
+import { BOLGE_ADI, GK, HANLAR, YOL, YOL_DUSMUS, bukulme, galaksi, kolEni, kolNoktasi, obek, rota, rotaYakiti, sistemBul, sistemKodu, uzaklik, zenginlik, type Sistem } from '../../../shared/oyun/galaksi';
 import { zarci } from '../../../shared/oyun/harita';
 import { YILDIZLAR } from '../../../shared/sim/system';
 import type { PilotSatiri } from '../../../shared/oyun/ag';
@@ -22,7 +22,7 @@ import type { Pencere } from './pencere';
 /** 1 birim = 1000 ışık yılı. */
 const OLCEK = 1 / 1000;
 const EN = 800, BOY = 500;
-const YOL_RENK = '#ffe2a8', DUSMUS_RENK = '#b86bff', ROTA_RENK = '#7dffb0';
+const YOL_RENK = '#ffe2a8', DUSMUS_RENK = '#b86bff', ROTA_RENK = '#7dffb0', YAKITSIZ_RENK = '#ffa23a';
 const TEHLIKE_HEX = ['#4fdc7a', '#b8e04a', '#ffd24a', '#ff9a2e', '#ff4d5e'];
 const YILDIZ = new Map(YILDIZLAR.map(y => [y.kind, y]));
 const sayi = (v: number) => Math.round(v).toLocaleString('tr-TR');
@@ -304,14 +304,21 @@ export interface GalaksiBag {
     pilotlar(): PilotSatiri[];
     /** Takip ettiğim pilot. */
     takip(): string | null;
+    /** Yakıt (G3); galakside değilsem null. */
+    yakit(): number | null;
 }
+
+/** Ganimet noktaları 1-3: yoldan uzaklaştıkça artar (G3). */
+export const ganimetNokta = (s: Sistem) => 1 + Math.round(2 * zenginlik(s));
 
 export class GalaksiPenceresi {
     /** Seçilen hedef ve oraya rota (bulunduğum yer dahil); yol yoksa rota null. */
     hedef: Sistem | null = null;
     rota: Sistem[] | null = null;
     private burasiKod: string | null = null;
-    private rotaCizgi: Line2 | null = null;
+    /** Rota: deponun yettiği kısım yeşil, sonrası turuncu (yolda yıldız yakınında dolmak gerek). */
+    private rotaCizgi: Line2[] = [];
+    private yeterCizilen = -1;
     private ilkAcilis = true;
     private hedefEl!: HTMLElement;
     private buradaEl!: HTMLElement;
@@ -381,13 +388,15 @@ export class GalaksiPenceresi {
         }
         // Takip ettiğim pilot başka bir sistemdeyse rota onun yanına çizilir (yeri değiştikçe).
         const lider = this.bag.pilotlar().find(r => r[0] === this.bag.takip());
-        const ly = lider?.[2] ?? null;
+        const ly = lider ? sistemKodu(lider[2]) : null;
         if (ly !== this.liderYer) {
             this.liderYer = ly;
             if (ly && ly !== kod && ly !== this.hedef?.kod) this.hedefSec(sistemBul(ly));
         }
         const imza = this.bag.pilotlar().map(r => r[0] + r[2] + r[3]).join() + this.bag.takip();
         if (imza !== this.pilotImza) { this.pilotImza = imza; this.kirli = true; }
+        // Yıldız yakınında yakıt doldukça rotanın yeşil kısmı uzar.
+        if ((this.yakitHesabi()?.yeter ?? -1) !== this.yeterCizilen) { this.rotaCiz(); this.kirli = true; }
         if (this.p.acik) this.altYaz();
     }
 
@@ -406,18 +415,35 @@ export class GalaksiPenceresi {
         return this.rota?.[1] ?? null;
     }
 
+    /** Rotanın toplam yakıtı ve deponun kaç sıçramaya yettiği (G3); yoldaki açık handa depo dolar. */
+    yakitHesabi(): { gerek: number; yeter: number; depo: number } | null {
+        const r = this.rota, depo = this.bag.yakit();
+        if (!r || r.length < 2 || depo === null) return null;
+        return { ...rotaYakiti(r, depo), depo };
+    }
+
     private rotaCiz(): void {
+        const yh = this.yakitHesabi();
+        this.yeterCizilen = yh?.yeter ?? -1;
         if (!this.kurulu) return;
-        if (this.rotaCizgi) { this.sahne.remove(this.rotaCizgi); this.rotaCizgi.geometry.dispose(); this.rotaCizgi = null; }
+        for (const c of this.rotaCizgi) { this.sahne.remove(c); c.geometry.dispose(); (c.material as LineMaterial).dispose(); }
+        this.rotaCizgi = [];
         const r = this.rota;
         if (!r || r.length < 2) return;
-        const lg = new LineGeometry();
-        lg.setPositions(r.flatMap(q => [q.x * OLCEK, q.y * OLCEK, q.z * OLCEK]));
-        const mat = new LineMaterial({ color: new THREE.Color(ROTA_RENK).getHex(), linewidth: 2.4, transparent: true, opacity: 0.95, depthTest: false });
-        mat.resolution.set(EN, BOY);
-        this.rotaCizgi = new Line2(lg, mat);
-        this.rotaCizgi.renderOrder = 5;
-        this.sahne.add(this.rotaCizgi);
+        const k = yh ? yh.yeter : r.length - 1;
+        const parca = (l: Sistem[], renk: string) => {
+            if (l.length < 2) return;
+            const lg = new LineGeometry();
+            lg.setPositions(l.flatMap(q => [q.x * OLCEK, q.y * OLCEK, q.z * OLCEK]));
+            const mat = new LineMaterial({ color: new THREE.Color(renk).getHex(), linewidth: 2.4, transparent: true, opacity: 0.95, depthTest: false });
+            mat.resolution.set(EN, BOY);
+            const c = new Line2(lg, mat);
+            c.renderOrder = 5;
+            this.sahne.add(c);
+            this.rotaCizgi.push(c);
+        };
+        parca(r.slice(0, k + 1), ROTA_RENK);
+        parca(r.slice(k), YAKITSIZ_RENK);
     }
 
     /** Alt şerit: hedef, sıçrama sayısı, Sıçra / Kes. */
@@ -428,8 +454,14 @@ export class GalaksiPenceresi {
         if (hz) html = `<span>Sıçramaya hazırlanıyor: <b>${sistemBul(hz)?.ad ?? hz}</b></span><span class="ara"></span><button class="dugme kucuk-d" data-kes>Kes (J)</button>`;
         else if (!h) html = `<span class="soluk">Bir sisteme ya da hana tıkla: rota çizilir. Bir sıçrama en çok ${sayi(GK.SICRAMA)} ışık yılı.</span>`;
         else if (!r) html = `<span><b>${h.ad}</b> <span class="soluk">· buraya yol yok: çevresinde ${sayi(GK.SICRAMA)} ışık yılı içinde yıldız yok</span></span><span class="ara"></span><button class="dugme ikincil kucuk-d" data-birak>Bırak</button>`;
-        else html = `<span>Hedef <b style="color:${ROTA_RENK}">${h.ad}</b> · <b>${r.length - 1}</b> sıçrama <span class="soluk">· sıradaki ${r[1].ad}</span></span>
-            <span class="ara"></span><button class="dugme ikincil kucuk-d" data-birak>Bırak</button><button class="dugme kucuk-d" data-sicra>Sıçra (J)</button>`;
+        else {
+            const yh = this.yakitHesabi();
+            const yakit = !yh ? '' : yh.yeter >= r.length - 1 ? ` · yakıt <b>${yh.gerek}</b> <span class="soluk">${yh.gerek > yh.depo ? '· yoldaki handa depo dolar' : `/ ${yh.depo}`}</span>`
+                : ` · yakıt <b>${yh.gerek}</b> <span class="uyari-k">· deponda ${yh.depo}: ${yh.yeter ? `${yh.yeter} sıçramaya yeter, ` : ''}turuncu yerde yıldız yakınında dol</span>`;
+            const yok = yh && yh.yeter === 0;
+            html = `<span>Hedef <b style="color:${ROTA_RENK}">${h.ad}</b> · <b>${r.length - 1}</b> sıçrama${yakit}</span>
+            <span class="ara"></span><button class="dugme ikincil kucuk-d" data-birak>Bırak</button><button class="dugme kucuk-d" data-sicra${yok ? ' disabled title="Yakıt yetmiyor: yıldız yakınında ya da handa dolar"' : ''}>Sıçra (J)</button>`;
+        }
         if (this.altEl.dataset.h === html) return;
         this.altEl.innerHTML = html;
         this.altEl.dataset.h = html;
@@ -670,7 +702,7 @@ export class GalaksiPenceresi {
         isaret(this.hedefEl, this.hedef);
         // Öbür pilotlar: aynı sistemdekiler tek işarette; takip ettiğim yeşil.
         const gruplar = new Map<string, PilotSatiri[]>();
-        for (const r of this.bag.pilotlar()) gruplar.set(r[2], [...(gruplar.get(r[2]) ?? []), r]);
+        for (const r of this.bag.pilotlar()) { const k = sistemKodu(r[2]); gruplar.set(k, [...(gruplar.get(k) ?? []), r]); }
         const tk = this.bag.takip();
         let i = 0;
         for (const [kod, rs] of gruplar) {
@@ -720,14 +752,15 @@ export class GalaksiPenceresi {
         if (!s || !e || !p) { el?.classList.remove('acik'); return; }
         this.secimEl.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
         const y = YILDIZ.get(s.yildiz)!, bas = sistemBul(this.bag.burasi() ?? '') ?? HANLAR[0];
-        const t = Math.max(1, Math.min(5, Math.round(s.tehlike))), uzak = uzaklik(s, bas);
+        const t = Math.max(1, Math.min(5, Math.round(s.tehlike))), uzak = uzaklik(s, bas), z = ganimetNokta(s);
         const yer = s.han ? `Kervan Yolu · ${s.han.sira + 1}. han${s.han.dusmus ? ' · Çöküş\'e düştü' : ''}` : BOLGE_ADI[s.bolge];
         const html = `<div class="baslik">${s.ad}</div>
             <div class="soluk">${yer}</div>
             <div class="ac">${y.ad}</div>
             <div>Tehlike <b style="color:${TEHLIKE_HEX[t - 1]}">${'●'.repeat(t)}</b><span class="soluk">${'●'.repeat(5 - t)}</span></div>
+            <div>Ganimet <b style="color:#ffd36b">${'●'.repeat(z)}</b><span class="soluk">${'●'.repeat(3 - z)}</span></div>
             ${uzak > 1 ? `<div class="soluk">Buradan ${sayi(uzak)} ışık yılı · en az ${Math.ceil(uzak / GK.SICRAMA)} sıçrama</div>` : '<div class="vurgu">Buradasın</div>'}
-            ${this.bag.pilotlar().filter(r => r[2] === s.kod).map(r => `<div style="color:#ffd36b">${r[1]}${r[3] ? ' buraya geliyor' : ' burada'}</div>`).join('')}
+            ${this.bag.pilotlar().filter(r => sistemKodu(r[2]) === s.kod).map(r => `<div style="color:#ffd36b">${r[1]}${r[3] ? ' buraya geliyor' : ' burada'}</div>`).join('')}
             <div class="soluk">Tıkla: rota çiz</div>`;
         if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
         el.classList.add('acik');

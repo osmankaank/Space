@@ -234,14 +234,14 @@ class Oyun {
         this.niyet({ t: 'saldir', ac: !me.s });
     }
 
-    /** J (G2): hazırlanıyorsa keser; değilse rotada sıradaki sisteme sıçramaya hazırlanır. */
+    /** J: hazırlanıyorsa keser; değilse sistemde seçili yere (G3) ya da rotada sıradaki sisteme hazırlanır. */
     private sicra(): void {
         const d = this.bag.d, me = d?.g.find(x => x.id === this.bag.id);
         if (!d?.gx || !me || me.olu) return;
         if (me.sj > 0) { this.niyet({ t: 'sicra', kod: null }); return; }
-        const s = this.pen.galaksi.siradaki();
-        if (s) this.niyet({ t: 'sicra', kod: s.kod });
-        else this.yazilar.mesaj('Önce galaksi haritasından (H) bir hedef seç');
+        const h = this.pen.sicraHedefi();
+        if ('kod' in h) this.niyet({ t: 'sicra', kod: h.kod });
+        else if (h.neden) this.yazilar.mesaj(h.neden);
     }
 
     private yildizRengi(kod: string | null | undefined): number {

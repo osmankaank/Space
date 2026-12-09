@@ -192,6 +192,7 @@
 .cubuk.kalkan > i { background: var(--kalkan); }
 .cubuk.tehlike > i { background: var(--tehlike); }
 .cubuk.sicrama > i { background: #8fd8ff; }
+.cubuk.yakit > i { background: #ffb347; }
 .cubuk.ince { height: 5px; }
 .cubuk > b {
   position: absolute;
@@ -499,6 +500,20 @@ tspan.kotu { fill: var(--tehlike); }
 .harita-svg .dugum.secenek circle { stroke-dasharray: 4 3; animation: don 3s linear infinite; }
 .harita-svg .dugum.oyum circle { fill: rgba(79, 214, 255, 0.25); }
 .harita-svg .dugum.burada circle { stroke: var(--vurgu) !important; stroke-width: 3; }
+/* G3: sistem haritası (Yıldız haritası, galakside) */
+.sistem-svg { display: block; }
+.sistem-svg .yorunge { stroke: rgba(132, 148, 171, 0.3); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.sistem-svg .yer { cursor: pointer; }
+.sistem-svg .yer.burada { cursor: default; }
+.sistem-svg .yer text { fill: var(--yazi); font-size: 11px; text-anchor: middle; font-family: var(--yazi-tipi); }
+.sistem-svg .yer .tur { fill: var(--soluk); font-size: 8.5px; letter-spacing: 0.08em; }
+.sistem-svg .yer .burada-y { fill: var(--vurgu); font-size: 10px; }
+.sistem-svg .yer .pilot-y { fill: #ffd36b; font-size: 10px; font-weight: 600; }
+.sistem-svg .yer .halka { fill: none; stroke-width: 2; }
+.sistem-svg .yer.burada .halka { stroke: var(--vurgu); }
+.sistem-svg .yer.secili .halka { stroke: #7dffb0; stroke-dasharray: 4 3; animation: don 3s linear infinite; transform-box: fill-box; transform-origin: center; }
+.sistem-svg .yer.gidiyor .halka { stroke: #8fd8ff; stroke-dasharray: 2 3; }
+.sistem-svg .yer:not(.burada):hover text:not(.tur) { fill: #7dffb0; }
 @keyframes don { to { stroke-dashoffset: -28; } }
 .oylar { display: flex; gap: 4px; justify-content: center; }
 

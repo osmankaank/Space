@@ -166,6 +166,8 @@ export interface Dunya {
     t: number;
     tohum: number;
     seviye: number;
+    /** Ganimet zenginliği 0-1 (SistemAyari.zengin). */
+    zengin: number;
     dugumTur: DugumTur | 'hangar';
     /** Öğretici seferin kaçıncı sistemi (1-3); 0: öğretici değil. */
     ogretici: number;
@@ -320,6 +322,8 @@ export interface SistemAyari {
     ogretici?: number;
     /** Yaratık zarı; verilmezse tohumdan (galakside gök tohumdan, yaratıklar her açılışta yeniden zarlanır). */
     zar?: number;
+    /** Ganimet zenginliği 0-1 (galakside yoldan uzaklık, G3): Kredi ×(1+z), parçalar 5z seviye yukarıdan zarlanır. */
+    zengin?: number;
 }
 
 export function sistemKur(a: SistemAyari): Dunya {
@@ -327,6 +331,7 @@ export function sistemKur(a: SistemAyari): Dunya {
     const ogretici = a.ogretici ?? 0;
     const w: Dunya = {
         t: 0, tohum: a.tohum, seviye: a.seviye, dugumTur: a.tur, ogretici, oyuncu: Math.max(1, a.oyuncu ?? 1),
+        zengin: Math.max(0, Math.min(1, a.zengin ?? 0)),
         faz: a.tur === 'hangar' ? 'hangar' : a.tur === 'istasyon' ? 'istasyon' : 'savas',
         fazT: 0, bar: 0, gereken: ogretici === 1 ? 4 : D.BAR_TAM, bossUyari: -1,
         gemiler: {}, dusmanlar: [], enkazlar: [], krediler: [], dusenler: [], mayinlar: [],
@@ -521,7 +526,7 @@ function bossDogur(w: Dunya): void {
 
 function krediBirak(w: Dunya, x: number, z: number, toplam: number, adet = 1): void {
     // Toplam tam korunur (küçük Kredi'de parçacık başına yuvarlama şişirmesin); her parçacık en az 1.
-    const t = Math.max(1, Math.round(toplam));
+    const t = Math.max(1, Math.round(toplam * (1 + w.zengin)));
     adet = Math.min(adet, t);
     for (let i = 0; i < adet; i++) {
         const deger = Math.floor(t / adet) + (i < t % adet ? 1 : 0);
@@ -541,11 +546,12 @@ function krediBirak(w: Dunya, x: number, z: number, toplam: number, adet = 1): v
 /** Ganimet herkese ayrı düşer (§9): her oyuncu için kendi parçası. `tur` verilirse o tür (renk zarla). */
 function parcaBirak(w: Dunya, x: number, z: number, kayma: number, evrensel = false, tur: TurId | null = null): void {
     let i = 0;
+    const sv = w.seviye + Math.round(5 * w.zengin);   // yoldan uzakta bir Bölge yukarıdan: bir renk iyi
     for (const g of Object.values(w.gemiler)) {
         const a = (i++ / 4) * PI2 + w.zar();
         const parca: ParcaZari = w.ilkDusus ? { tur: w.ilkDusus, n: 0 }
-            : tur ? { tur, n: tur === 'plaka' ? 0 : renkZarla(w.zar, w.seviye, kayma) }
-                : parcaZarla(w.zar, w.seviye, kayma, evrensel);
+            : tur ? { tur, n: tur === 'plaka' ? 0 : renkZarla(w.zar, sv, kayma) }
+                : parcaZarla(w.zar, sv, kayma, evrensel);
         const p: DusenParca = {
             id: w.sonrakiId++, x: Math.round(x + Math.sin(a) * 40), z: Math.round(z + Math.cos(a) * 40), parca, sahip: g.id,
         };

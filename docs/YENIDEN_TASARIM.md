@@ -861,6 +861,20 @@ Kullanıcıyla konuşularak netleşti (2026-12-07/08). Zindan hissi yok: düğü
 - Yeni oyuncular ve eski kayıtlar Sultanhanı'nda başlar; gemi ve parçalar kalır. Sefer akışı (hangar, oylama, taşıma gemisi, yedek gemiler) uyuyor, silinmedi.
 - Rota yalnız oyuncunun ekranında tutulur; sayfa yenilenirse yeniden seçilir.
 
+**Pilotlar ve Takip et** (G2-3, 2026-12-09)
+- Sunucu saniyede bir çevrimiçi pilotları (kim, nerede, kimi takip ediyor) herkese yollar. Galaksi haritasında pilot işaretleri; Ekip penceresinde başka yerdekiler ve yerleri (tıkla: rota ya da sistem haritası).
+- **Takip et:** lider hazırlanınca aynı yerdeki takipçiler (zincir de: A → B → C) birlikte hazırlanır, keserse keser. Takip edilen başka sistemdeyse rota oraya çizilir; aynı sistemde başka yerdeyse orası seçilir. Lider çıkınca takip biter.
+
+**Sistemin içi, yakıt, ganimet** (G3, 2026-12-09; kullanıcı "rapor vermeden G3'e geç" dedi, kararlar aşağıda)
+- **Yerler:** her sistemin bir varış yeri var (hansa han, değilse "Kızıl Dev yakını" gibi yıldız yakını) ve her gezegeni bir yer (`YL-28-2/2` gibi; adları sistem üreticisinden). Her yer kendi dünyası: yaratıklar ve ganimet ayrı zarlanır, tehlike sistemin tehlikesi.
+- Galaksiden sıçrayınca hep varış yerine gelinir; başka sistemin gezegenine doğrudan gidilmez. Sistemin içinde **Yıldız haritası (M)**: solda yıldız, sağa doğru gezegenler, kim nerede; bir yere tıkla, **Git (J)**. Hazırlık yine 5 sn, yolculuk 2 sn, yakıt harcanmaz.
+- Bulunduğun yerin gövdesi (yıldız ya da gezegen) varışta ekranın kenarında büyük görünür; ortadaki savaşı kapatmaz.
+- **Yakıt:** depo 100. Sıçrama her 100 ışık yılı için 1 yakıt (1-10). Açık bir hana yanaşınca depo dolar. Han olmayan sistemin yıldız yakınında saniyede 1 dolar (hazırlanırken dolmaz). Yakıtı yetmeyen hazırlanamaz; takipçinin yetmezse geride kalır ve yerdeki herkes "ad: yakıt yetmiyor" görür.
+- Durum penceresinde Yakıt çubuğu. Galaksi haritasında rota deponun yettiği yere kadar yeşil, ötesi turuncu (yoldaki açık hanlarda depo dolmuş sayılır); alt yazı "deponda 100: 10 sıçramaya yeter, turuncu yerde yıldız yakınında dol".
+- **Ganimet:** zenginlik = yoldan uzaklık / 6.000 ışık yılı (en çok 1, hanlarda 0). Kredi × (1 + zenginlik); parçalar 5 × zenginlik seviye yukarıdan zarlanır (en uzakta yaklaşık bir renk iyi). Haritada, sistem haritasında ve Görev'de "ganimet ●●●" (1-3 nokta).
+- **Ölçüm:** yolda sıçrama ortalama 853 ışık yılı (9 yakıt); iki han arası 8 sıçrama, bir depo yeter. Kollar arası sistemler en yakın handan ~21 sıçrama, yabani kol ~44: oraya bir depoyla gidilmez, yolda yıldız yakınında dolmak gerekir.
+- **Yoldan çıkmaya değiyor mu?** Yolda: Kredi ×1, depo handa dolar, tehlike düşük. Uzakta: Kredi ×2, parçalar bir renk iyi; ama tehlike yüksek, han yok (ölürsen son handa doğarsın, bulduğun gider) ve yakıt için yıldız yakınında beklemek gerekir. Öz denetim (aynı boss): Kredi 2.600 → 5.200, parça rengi ortalaması 1,22 → 2,11. Asıl cevap oynayınca.
+
 **Yük ölçümü** (2026-12-08, gerçek oyun koduyla): 8 ayrı sistem, her birinde ~22 yaratık → tick başına 0,35 ms (bütçe 50 ms), oyuncu başına ~6,6 KB/s. 1.000.000 sistemin adı ve konumu 33 ms'de hesaplanır.
 
 **Dilimler**
@@ -868,8 +882,8 @@ Kullanıcıyla konuşularak netleşti (2026-12-07/08). Zindan hissi yok: düğü
 | Dilim | Ne | Soru |
 |---|---|---|
 | G1 ✓ | Galaksi üreticisi (`shared/oyun/galaksi.ts`): Samanyolu biçimi, adres kodları, Kervan Yolu, 24 han, tehlike kuralı. Oyunda Galaksi haritası penceresi (H): döndür, yakınlaş, sisteme bak. | Galaksinin biçimi istediğin gibi mi? |
-| G2 (1-2 ✓, 3 sırada) | Her yer için ayrı dünya tutan sunucu; handan ayrıl, sıçra, yanaş; ölünce handa doğ. Sefer akışı uyur. Sırada: haritada öbür pilotlar ve "Takip et". | 8 kişi istediği yere gidip birbirini bulabiliyor mu? |
-| G3 | Sistemin içi: yerler, tehlikeye göre düşman ve ganimet, yakıt | Yoldan çıkmaya değiyor mu? |
+| G2 ✓ | Her yer için ayrı dünya tutan sunucu; handan ayrıl, sıçra, yanaş; ölünce handa doğ; haritada öbür pilotlar ve "Takip et". Sefer akışı uyur. | 8 kişi istediği yere gidip birbirini bulabiliyor mu? |
+| G3 ✓ | Sistemin içi: yerler (varış yeri ve gezegenler, Yıldız haritası M), yakıt, yoldan uzaklaştıkça zenginleşen ganimet | Yoldan çıkmaya değiyor mu? |
 | G4 | Çöküş cephesi (bölge bölge), keşif ve ilk keşfeden | Ortak bir amaç hissediliyor mu? |
 | G5 | Yer türleri tek tek (asteroit kuşağı, yıldız yakını, gaz devi, kara delik…), hikâye sistemleri | |
 

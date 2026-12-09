@@ -1,4 +1,6 @@
-// Evren (G2, YENIDEN_TASARIM §17): tek ortak galakside her dolu sistem ayrı bir dünya.
+// Evren (G2-G3, YENIDEN_TASARIM §17): tek ortak galakside her dolu yer ayrı bir dünya. Yer = bir
+// sistemin varış yeri (han ya da yıldız yakını; kod = sistem kodu) ya da bir gezegeni (kod = SİSTEM/n).
+// Sistemler arası sıçrama yakıt yer; sistemin içinde yolculuk bedava.
 //
 // Handan ayrılınca kayıt yedeklenir (risk başlar). Açık bir hana varınca yanaşılır: yedek
 // silinir, kayıt diske yazılır (ambar güvende). Ölünce kayıt yedeğe döner (bulunan parçalar
@@ -11,7 +13,7 @@
 import type { Gx, PilotSatiri } from './ag';
 import { D } from './denge';
 import { ALAN_KODU, adim, gemiOldu, sistemKur } from './dunya';
-import { GK, acikHan, sistemBul, uzaklik, type Sistem } from './galaksi';
+import { GK, acikHan, karis, sistemBul, sistemKodu, uzaklik, yakitBedeli, yerCoz, zenginlik, type Sistem, type YerTanim } from './galaksi';
 import { parcaZarla } from './ganimet';
 import { zarci } from './harita';
 import { kopya, yeniKayit, type Kayit } from './kayit';
@@ -22,6 +24,8 @@ import { gemiyiKoy, kazancIsle, mesaj, niyet, yapiOf, yapiYenile, type Katilimci
 export const SICRAMA_HAZIRLIK = 5;
 /** Yolculuk (sn): gemi hiçbir sistemde değildir, istemci tüneli çizer. */
 export const SICRAMA_YOLU = 3.5;
+/** Sistemin içinde başka bir yere yolculuk (sn, G3): hazırlık aynı, yakıt yok. */
+export const SEYIR_YOLU = 2;
 /** Boşalan yer bu kadar sn sonra kapanır. */
 export const YER_OMRU = 60;
 
@@ -41,6 +45,8 @@ export interface Pilot extends Katilimci {
 export interface Yer extends Sefer {
     kod: string;
     sistem: Sistem;
+    /** Sistemin içinde hangi yer (G3): varış (han ya da yıldız yakını) ya da bir gezegen. */
+    tanim: YerTanim;
     /** Açık han: istasyon, tüccar, yanaşma; yaratık yok. */
     han: boolean;
     /** İçinde çevrimiçi kimse olmadan geçen sn. */
@@ -66,18 +72,20 @@ export function evrenKur(tohum = Date.now() >>> 0, god = true): Evren {
 export const tehlikeSeviyesi = (t: number) => Math.max(1, Math.round(1 + (t - 1) * 5));
 
 function yerAc(e: Evren, kod: string, oyuncu = 1): Yer {
-    const sistem = sistemBul(kod)!;
-    const han = acikHan(sistem);
+    const { sistem, yer: tanim } = yerCoz(kod)!;
+    const han = tanim.tur === 'han' && acikHan(sistem);
     const dunya = sistemKur({
         // Gök (yıldız, gezegenler) adresten gelir, her seferinde aynı; yaratıklar her açılışta yeni.
-        tohum: sistem.tohum, seviye: tehlikeSeviyesi(sistem.tehlike), tur: han ? 'istasyon' : 'savas',
-        yedek: -1, oyuncu, zar: (e.zar() * 0xffffffff) >>> 0,
+        // Dünya tohumu yer başına ayrı: istemci yer değişince sahneyi yeniden kurar (gökü sistemin tohumundan çizer).
+        tohum: tanim.sira ? karis(sistem.tohum, tanim.sira, 0x7e1) : sistem.tohum,
+        seviye: tehlikeSeviyesi(sistem.tehlike), tur: han ? 'istasyon' : 'savas',
+        yedek: -1, oyuncu, zar: (e.zar() * 0xffffffff) >>> 0, zengin: zenginlik(sistem),
     });
     const y: Yer = {
         durum: 'sistem', bolge: 1, harita: null, haritaSurum: 0, ogretici: false, dugum: kod, gecilen: [],
         dunya, sistemNo: e.sonrakiNo++, oylama: null, hedefDugum: null, gecisKalan: 0, sonucKalan: 0,
         kazandi: null, finalYenildi: false, katilimcilar: {}, cikanlar: [], god: e.god, zar: e.zar,
-        kod, sistem, han, bos: 0,
+        kod, sistem, tanim, han, bos: 0,
     };
     e.yerler[kod] = y;
     return y;
@@ -117,6 +125,7 @@ function yanas(y: Yer, p: Pilot): void {
     p.yedekKayit = null;
     p.kazanilan = 0;
     p.kayit.han = y.kod;
+    p.kayit.yakit = GK.DEPO;
     p.kaydet = true;
     p.degisti = true;
     const sv = y.dunya.seviye;
@@ -145,11 +154,19 @@ function kalkis(e: Evren, p: Pilot, hedef: string): void {
     if (g) y.dunya.olaylar.push(['b', Math.round(g.x), Math.round(g.z), 110, ALAN_KODU.sicrama]);
     // Birlikte sıçrayanlar (aynı yerden aynı hedefe): hedef kapalıysa yaratıklar hepsine göre zarlanır.
     const birlikte = Object.values(y.katilimcilar).filter(q => q.sicrama === hedef).length;
+    const bedel = sicramaBedeli(y, hedef);
     yerdenCik(y, p);
     // Handan ayrılınca risk başlar: bundan sonra bulunan her şey yanaşana kadar tehlikede.
     if (!p.yedekKayit) { p.yedekKayit = kopya(p.kayit); p.kazanilan = 0; }
+    p.kayit.yakit = Math.max(0, p.kayit.yakit - bedel);
     p.degisti = true;
-    yereKoy(e, p, hedef, SICRAMA_YOLU, birlikte);
+    yereKoy(e, p, hedef, sistemKodu(hedef) === y.sistem.kod ? SEYIR_YOLU : SICRAMA_YOLU, birlikte);
+}
+
+/** Bu yerden hedefe gitmenin yakıtı: başka sisteme uzaklığa göre, sistemin içinde bedava. */
+function sicramaBedeli(y: Yer, hedef: string): number {
+    const s = sistemBul(hedef);
+    return !s || s.kod === y.sistem.kod ? 0 : yakitBedeli(uzaklik(y.sistem, s));
 }
 
 /**
@@ -161,6 +178,8 @@ function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<st
     const y = e.yerler[p.yer];
     const g = y?.dunya.gemiler[p.id];
     if (!g || g.olu || p.yolda > 0) return;
+    // Yakıtı yetmeyen hazırlanmaz (takipçi de); yerdeki herkes görür, lider de bilsin.
+    if (hedef && p.kayit.yakit < sicramaBedeli(y, hedef)) { mesaj(y, `${p.ad}: yakıt yetmiyor`); return; }
     const onceki = p.sicrama;
     p.sicrama = hedef;
     g.sarj = hedef ? SICRAMA_HAZIRLIK : 0;
@@ -272,6 +291,8 @@ export function evrenAdim(e: Evren, dt: number): void {
         if (p.sicrama) {
             g.sarj = Math.max(0, g.sarj - dt);
             if (g.sarj <= 0) kalkis(e, p, p.sicrama);
+        } else if (y.tanim.tur === 'yildiz') {
+            p.kayit.yakit = Math.min(GK.DEPO, p.kayit.yakit + GK.YAKIT_DOLUM * dt);   // yıldızdan yakıt
         }
     }
 }
@@ -285,7 +306,7 @@ export function pilotListesi(e: Evren): PilotSatiri[] {
 export function galaksiDurumu(p: Pilot): Gx {
     return {
         hd: p.sicrama, yd: Math.round(p.yolda * 10) / 10, dg: Math.round(p.olum * 10) / 10,
-        rk: p.yedekKayit ? 1 : 0, tk: p.takip,
+        rk: p.yedekKayit ? 1 : 0, tk: p.takip, yk: Math.floor(p.kayit.yakit),
     };
 }
 
@@ -301,10 +322,12 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
     switch (n.t) {
         case 'sicra': {
             if (!g || g.olu) return;
-            if (typeof n.kod !== 'string') { if (n.kod === null) hazirlan(e, p, null); return; }
-            const hedef = sistemBul(n.kod);
-            if (!hedef || hedef.kod === p.yer || uzaklik(y.sistem, hedef) > GK.SICRAMA) return;
-            hazirlan(e, p, hedef.kod);
+            if (n.kod === null) { hazirlan(e, p, null); return; }
+            const h = yerCoz(n.kod);
+            if (!h || h.yer.kod === p.yer) return;
+            // Sistemin içinde her yere gidilir; başka sisteme yalnız varış yerine ve menzil içine sıçranır.
+            if (h.sistem.kod !== y.sistem.kod && (h.yer.sira !== 0 || uzaklik(y.sistem, h.sistem) > GK.SICRAMA)) return;
+            hazirlan(e, p, h.yer.kod);
             return;
         }
         case 'takip': {

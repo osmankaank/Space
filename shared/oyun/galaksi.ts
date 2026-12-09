@@ -9,7 +9,7 @@
 // kullanıcının Samanyolu çizimindeki gibi döner: Kervan Yolu çubuğun sağ üst ucundan çıkar,
 // çubuğun üstünden sola, aşağıdan sağa dolanıp dış uca varır.
 
-import { YILDIZLAR } from '../sim/system';
+import { YILDIZLAR, generateSystem } from '../sim/system';
 import type { StarType } from '../sim/types';
 import { zarci } from './harita';
 
@@ -30,8 +30,12 @@ export const GK = {
     EGIM: Math.tan(13 * Math.PI / 180),
     /** Ana kolların (ve Kervan Yolu'nun) dış ucu (R'nin kesri). */
     KOL_SON: 0.93,
-    /** Yoldan bu kadar uzakta tehlike tavana çıkar (ışık yılı). */
+    /** Yoldan bu kadar uzakta tehlike ve ganimet tavana çıkar (ışık yılı). */
     YOL_UZAK: 6_000,
+    /** Yakıt deposu (G3): her 100 ışık yılı 1 yakıt, yani dolu depo ~11 sıçrama. */
+    DEPO: 100,
+    /** Yıldız yakınında saniyede dolan yakıt (sıçramaya hazırlanırken dolmaz). */
+    YAKIT_DOLUM: 1,
 } as const;
 
 export type Bolge = 'yol' | 'yabani' | 'kol' | 'cekirdek' | 'bosluk';
@@ -302,6 +306,7 @@ export const HANLAR: Sistem[] = HAN_YERI.map(({ ad, i, x, y, z }) => ({
 /** Kod ya da han adından sistem; yoksa null. */
 export function sistemBul(kod: string): Sistem | null {
     if (typeof kod !== 'string') return null;
+    kod = sistemKodu(kod);   // yer kodu da olur (G3): `KOD/2` → KOD
     const han = HANLAR.find(h => h.kod === kod);
     if (han) return han;
     const m = /^([A-Z])([A-Z])-(\d)(\d)-(\d+)$/.exec(kod);
@@ -409,3 +414,52 @@ export function rota(a: Sistem, b: Sistem, sinir = 80_000): Sistem[] | null {
     }
     return null;
 }
+
+// ---------------------------------------------------------------- sistemin içi: yerler, yakıt, ganimet (G3)
+
+/** Yer kodu: varış yeri sistemin kendi kodu, gezegenler `KOD/1`, `KOD/2`… */
+export function sistemKodu(yer: string): string { return yer.split('/')[0]; }
+
+export interface YerTanim {
+    kod: string;
+    /** 0: varış yeri (han ya da yıldız yakını); 1…: gezegenler, içten dışa. */
+    sira: number;
+    ad: string;
+    tur: 'han' | 'yildiz' | 'gezegen';
+}
+
+/** Sistemin yerleri: varış (hanlı sistemde han, öbürlerinde yıldız yakını) ve her gezegen. Gökle aynı tohumdan. */
+export function sistemYerleri(s: Sistem): YerTanim[] {
+    const g = generateSystem(s.tohum, s.yildiz);
+    return [
+        { kod: s.kod, sira: 0, ad: s.han ? s.ad : `${g.star.ad} yakını`, tur: s.han ? 'han' : 'yildiz' },
+        ...g.planets.map((p, i): YerTanim => ({ kod: `${s.kod}/${i + 1}`, sira: i + 1, ad: p.ad, tur: 'gezegen' })),
+    ];
+}
+
+/** Yer kodundan sistem ve yer; geçersizse null (istemciden gelen kod buradan geçer). */
+export function yerCoz(kod: unknown): { sistem: Sistem; yer: YerTanim } | null {
+    if (typeof kod !== 'string') return null;
+    const sistem = sistemBul(kod);
+    const yer = sistem ? sistemYerleri(sistem).find(y => y.kod === kod) : undefined;
+    return sistem && yer ? { sistem, yer } : null;
+}
+
+/** Bir sıçramanın yakıtı: her 100 ışık yılı 1 (1-10). Sistemin içinde gitmek bedava. */
+export const yakitBedeli = (ly: number) => Math.max(1, Math.ceil(ly / 100 - 1e-9));
+
+/** Rotanın toplam yakıtı ve depodakinin kaç sıçramaya yettiği; yoldaki açık handa depo dolar (G3). */
+export function rotaYakiti(r: Sistem[], depo: number): { gerek: number; yeter: number } {
+    let gerek = 0, yeter = 0, kalan = depo;
+    for (let i = 1; i < r.length; i++) {
+        const b = yakitBedeli(uzaklik(r[i - 1], r[i]));
+        gerek += b;
+        if (yeter !== i - 1 || kalan < b) continue;
+        kalan = acikHan(r[i]) ? GK.DEPO : kalan - b;
+        yeter = i;
+    }
+    return { gerek, yeter };
+}
+
+/** Ganimet zenginliği 0-1: yoldan uzaklaştıkça artar, yoksa herkes yolda kalır (§17). */
+export const zenginlik = (s: Sistem) => (s.han ? 0 : Math.min(1, yolMesafesi(s.x, s.z) / GK.YOL_UZAK));

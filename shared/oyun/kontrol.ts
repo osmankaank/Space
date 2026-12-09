@@ -4,8 +4,8 @@
 
 import { DUSMAN_BAYRAK, suruCoz, suruKodla, durumOrtak, durumKisisel } from './ag';
 import { D, kalabalik } from './denge';
-import { GK, HANLAR, HUCRE_SAYISI, galaksi, hucreSistemleri, komsular, rota, sistemBul, tehlike, uzaklik, yogunluk, yolMesafesi, type Sistem } from './galaksi';
-import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, cikis, evrenAdim, evrenKur, evrenNiyet, giris, pilotListesi, tehlikeSeviyesi, type Evren } from './evren';
+import { GK, HANLAR, HUCRE_SAYISI, galaksi, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
+import { SEYIR_YOLU, SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, tehlikeSeviyesi, type Evren } from './evren';
 import { adim, beceri, bossuCagir, gemiEkle, git, hepsiniOldur, kilitle, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { haritaUret, oylamaSonucu, zarci } from './harita';
 import { acikKareler, birlestir, cubukDegistir, kaldir, kayitDuzelt, lazerSec, parcaEkle, plakaAc, yeniKayit, yerlestir, type Kayit } from './kayit';
@@ -747,6 +747,107 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     ok(pl.length === 3 && pl.every(r => r[2] === komsu.kod && r[3] === 0) && pl.find(r => r[0] === 'z')?.[4] === 'f', 'pilot listesi: kim nerede, kimi takip ediyor');
     cikis(e3, 'l');
     ok(f.takip === null && pilotListesi(e3).length === 2, 'lider çıkınca takip biter, listeden düşer');
+}
+
+// ---------------------------------------------------------------- G3: sistemin içi, yakıt, ganimet
+{
+    // Yerler: varış (han ya da yıldız yakını) ve gezegenler; kod istemciden gelir, doğrulanır.
+    const komsu = komsular(HANLAR[0]).filter(s => !s.han).sort((a, b) => a.tehlike - b.tehlike)[0];
+    const yh = sistemYerleri(HANLAR[0]), ys = sistemYerleri(komsu);
+    ok(yh[0].tur === 'han' && yh[0].kod === 'Sultanhanı' && yh.length > 1 && yh.slice(1).every((y, i) => y.tur === 'gezegen' && y.kod === `Sultanhanı/${i + 1}`), `hanlı sistemde varış yeri han, sonra ${yh.length - 1} gezegen`);
+    ok(ys[0].tur === 'yildiz' && ys[0].kod === komsu.kod && ys.length >= 4 && ys.length <= 6, `sistemde yıldız yakını ve ${ys.length - 1} gezegen (${ys.map(y => y.ad).join(', ')})`);
+    ok(JSON.stringify(sistemYerleri(komsu)) === JSON.stringify(ys), 'yerler her seferinde aynı');
+    ok(yerCoz(`${komsu.kod}/1`)?.yer.sira === 1 && !yerCoz(`${komsu.kod}/0`) && !yerCoz(`${komsu.kod}/9`) && !yerCoz(`${komsu.kod}/01`)
+        && !yerCoz('__proto__') && !yerCoz(7) && !yerCoz(null), 'yer kodu doğrulanır');
+    ok(sistemBul(`${komsu.kod}/2`)?.kod === komsu.kod && sistemKodu(`${komsu.kod}/2`) === komsu.kod, 'yer kodundan sistem bulunur');
+    ok(kayitDuzelt({ ...yeniKayit(), han: 'Sultanhanı/1' }).han === 'Sultanhanı', 'gezegen yeri doğuş yeri olamaz');
+
+    // Yakıt: kayıtta, sınırlı; eski kayıt dolu depoyla başlar.
+    ok(yeniKayit().yakit === GK.DEPO && kayitDuzelt({ ...yeniKayit(), yakit: undefined }).yakit === GK.DEPO
+        && kayitDuzelt({ ...yeniKayit(), yakit: -5 }).yakit === 0 && kayitDuzelt({ ...yeniKayit(), yakit: 1e9 }).yakit === GK.DEPO, 'yakıt kayıtta, sınırlı');
+    ok(yakitBedeli(1) === 1 && yakitBedeli(100) === 1 && yakitBedeli(101) === 2 && yakitBedeli(GK.SICRAMA) === 10, 'yakıt: her 100 ışık yılı 1');
+    {
+        // Rota yakıtı: Sultanhanı → Ağzıkara → Alay. Ağzıkara'ya tam yetecek yakıtla handa depo dolar, yol sürer.
+        const r1 = rota(HANLAR[0], HANLAR[1])!, r2 = rota(HANLAR[1], HANLAR[2])!, r = [...r1, ...r2.slice(1)];
+        const g1 = rotaYakiti(r1, 0).gerek, t = rotaYakiti(r, g1);
+        ok(t.gerek === g1 + rotaYakiti(r2, 0).gerek && rotaYakiti(r, 0).yeter === 0, 'rota yakıtı toplanır; boş depo hiç yetmez');
+        ok(t.yeter > r1.length - 1 && rotaYakiti(r, g1 - 1).yeter < r1.length - 1, `yoldaki handa depo dolar (${t.yeter}/${r.length - 1} sıçrama)`);
+    }
+
+    const e = evrenKur(21);
+    const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) { for (const y of Object.values(e.yerler)) y.dunya.olaylar.length = 0; evrenAdim(e, dt); } };
+    const p = giris(e, 'ali', 'Ali', () => yeniKayit('Ali'));
+
+    // Sistemin içinde: handan gezegene; hazırlık aynı, yolculuk kısa, yakıt harcanmaz.
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: 'Sultanhanı/1' });
+    ok(p.sicrama === 'Sultanhanı/1', 'sistemin içinde bir yere hazırlanılır');
+    kos(SICRAMA_HAZIRLIK + 0.1);
+    ok(p.yolda > 0 && p.yolda <= SEYIR_YOLU && p.yer === 'Sultanhanı/1', 'sistemin içinde yolculuk kısa');
+    kos(SEYIR_YOLU);
+    const yg = e.yerler['Sultanhanı/1'];
+    ok(yg?.dunya.gemiler.ali && !yg.han && yg.tanim.tur === 'gezegen' && yg.dunya.dusmanlar.length > 0, 'gezegen av yeri: yaratık var, han değil');
+    ok(yg.dunya.tohum !== HANLAR[0].tohum && yg.dunya.seviye === tehlikeSeviyesi(HANLAR[0].tehlike), 'yer başına ayrı dünya, tehlike sistemin');
+    ok(p.kayit.yakit === GK.DEPO && p.yedekKayit, 'sistemin içinde yakıt harcanmaz; handan ayrılınca risk başlar');
+
+    // Başka sisteme: yalnız varış yerine; uzaklığa göre yakıt.
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: `${komsu.kod}/1` });
+    ok(!p.sicrama, 'başka sistemin gezegenine doğrudan sıçranmaz');
+    const bedel = yakitBedeli(uzaklik(HANLAR[0], komsu));
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: komsu.kod });
+    kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3);
+    const yy = e.yerler[komsu.kod];
+    ok(p.yer === komsu.kod && yy.tanim.tur === 'yildiz' && p.kayit.yakit >= GK.DEPO - bedel && p.kayit.yakit < GK.DEPO - bedel + 0.6, `sıçrama ${bedel} yakıt harcadı`);
+    yy.dunya.gemiler.ali.olumsuz = true;
+
+    // Yıldız yakınında yakıt dolar; hazırlanırken dolmaz.
+    const y0 = p.kayit.yakit;
+    kos(2);
+    ok(Math.abs(p.kayit.yakit - Math.min(GK.DEPO, y0 + 2 * GK.YAKIT_DOLUM)) < 0.01 && galaksiDurumu(p).yk === Math.floor(p.kayit.yakit), 'yıldız yakınında yakıt dolar');
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: 'Sultanhanı' });
+    const y1 = p.kayit.yakit;
+    kos(1);
+    ok(p.kayit.yakit === y1, 'hazırlanırken yakıt dolmaz');
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: null });
+
+    // Yakıt yetmezse sıçranmaz; takipçi de kalır, yerdeki herkes nedenini görür.
+    p.kayit.yakit = bedel - 0.5;
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: 'Sultanhanı' });
+    ok(!p.sicrama && yy.dunya.olaylar.some(o => o[0] === 's' && o[1] === 'Ali: yakıt yetmiyor'), 'yakıt yetmezse sıçranmaz');
+    const v = giris(e, 'veli', 'Veli', () => yeniKayit('Veli'));
+    evrenNiyet(e, 'veli', { t: 'sicra', kod: komsu.kod });
+    kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3);
+    yy.dunya.gemiler.veli.olumsuz = true;
+    p.kayit.yakit = GK.DEPO;
+    v.kayit.yakit = 0;
+    evrenNiyet(e, 'veli', { t: 'takip', id: 'ali' });
+    evrenNiyet(e, 'ali', { t: 'sicra', kod: 'Sultanhanı' });
+    ok(p.sicrama === 'Sultanhanı' && !v.sicrama, 'yakıtı yetmeyen takipçi kalır');
+
+    // Hana yanaşınca depo dolar.
+    kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3);
+    ok(p.yer === 'Sultanhanı' && p.kayit.yakit === GK.DEPO && v.yer === komsu.kod, 'hana yanaşınca depo dolar');
+
+    // Ganimet: yolda zenginlik 0, yoldan uzakta 1. Kredi iki katı, parça bir renk iyi.
+    const uzak = galaksi().find(s => yolMesafesi(s.x, s.z) > GK.YOL_UZAK)!;
+    ok(zenginlik(HANLAR[0]) === 0 && zenginlik(uzak) === 1 && zenginlik(komsu) < 0.5, `ganimet zenginliği yolda 0, yoldan uzakta 1 (${komsu.kod}: ${zenginlik(komsu).toFixed(2)})`);
+    const bossOldur = (zengin: number, tohum: number) => {
+        const w = sistemKur({ tohum, seviye: 1, tur: 'savas', yedek: -1, zar: tohum, zengin });
+        gemiEkle(w, 'a', 'A', yapiOf(yeniKayit())).olumsuz = true;
+        bossuCagir(w);
+        for (let i = 0; i < 5 * D.TICK_HZ && w.faz !== 'boss'; i++) adim(w, dt);
+        hepsiniOldur(w);
+        return { kredi: w.krediler.reduce((n, k) => n + k.deger, 0), renk: w.dusenler.map(q => q.parca.n as number) };
+    };
+    let k0 = 0, k1 = 0;
+    const r0: number[] = [], r1: number[] = [];
+    for (let t = 1; t <= 40; t++) {
+        const a = bossOldur(0, t), b = bossOldur(1, t);
+        k0 += a.kredi; k1 += b.kredi; r0.push(...a.renk); r1.push(...b.renk);
+    }
+    const ort = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
+    ok(k0 > 0 && Math.abs(k1 / k0 - 2) < 0.05, `yoldan uzakta Kredi iki katı (${k0} → ${k1})`);
+    ok(r1.length > 5 && ort(r1) >= ort(r0) + 0.7, `yoldan uzakta parça bir renk iyi (ortalama ${ort(r0).toFixed(2)} → ${ort(r1).toFixed(2)}, ${r1.length} parça)`);
+    console.log(`G3: ${komsu.kod} yerleri ${ys.map(y => y.ad).join(', ')}; yoldan uzakta Kredi ${k0} → ${k1}, parça rengi ${ort(r0).toFixed(2)} → ${ort(r1).toFixed(2)}`);
 }
 
 // ---------------------------------------------------------------- performans: 500 düşman

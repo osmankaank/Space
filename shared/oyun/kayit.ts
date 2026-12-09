@@ -7,7 +7,7 @@ import {
     BIRLESTIRME_BEDELI, CUBUK_BOYU, TURLER, cakisanlar, gemiTanim, kareYuvasi, kilitliKareler, satisFiyati, sigarMi, turVarMi,
     type Nadirlik, type Parca, type TurId, type Yerlesim,
 } from './parca';
-import { HANLAR, acikHan, sistemBul } from './galaksi';
+import { GK, HANLAR, acikHan } from './galaksi';
 
 export interface Kayit {
     /** 2: Gemi 1'in v5 maskesi (34 + 8 kare), yuvalar, Eylem çubuğu. 3: Kalkan 2 kare, çubuk [0] lazer. */
@@ -27,6 +27,8 @@ export interface Kayit {
     ogretici: boolean;
     /** Son yanaşılan han (G2): giriş ve ölünce doğuş yeri. */
     han: string;
+    /** Yakıt (G3): sıçramalar harcar, handa ve yıldız yakınında dolar. */
+    yakit: number;
     sonrakiId: number;
     istatistik: { sefer: number; donus: number; kesilen: number };
 }
@@ -53,7 +55,7 @@ export const acikKareler = (k: Pick<Kayit, 'gemi' | 'acilan'>): string[] => k.ac
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
         surum: 3, ad, kredi: 0, gemi: 1, acilan: {}, parcalar: [], izgara: [], cubuk: [], bolge: 1, ogretici: false,
-        han: HANLAR[0].kod, sonrakiId: 1, istatistik: { sefer: 0, donus: 0, kesilen: 0 },
+        han: HANLAR[0].kod, yakit: GK.DEPO, sonrakiId: 1, istatistik: { sefer: 0, donus: 0, kesilen: 0 },
     };
     for (const [tur] of BASLANGIC) parcaEkle(k, tur, 0);
     baslangicDiz(k);
@@ -94,7 +96,9 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         cubuk: [],
         bolge: sayi(h.bolge, 1, 1, 5),
         ogretici: h.ogretici === true,
-        han: typeof h.han === 'string' && acikHan(sistemBul(h.han)) ? h.han : HANLAR[0].kod,
+        // Yalnız hanın kendisi: `Sultanhanı/2` gibi bir gezegen yeri doğuş yeri olamaz.
+        han: typeof h.han === 'string' && acikHan(HANLAR.find(x => x.kod === h.han) ?? null) ? h.han : HANLAR[0].kod,
+        yakit: sayi(h.yakit, GK.DEPO, 0, GK.DEPO),
         sonrakiId: sayi(h.sonrakiId, 1, 1, 1e9),
         istatistik: {
             sefer: sayi(h.istatistik?.sefer, 0, 0, 1e9),
