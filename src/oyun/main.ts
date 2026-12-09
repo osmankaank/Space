@@ -1,6 +1,5 @@
-// ÇÖKÜŞ — yeni mod (YENIDEN_TASARIM v5): ekip seferi, yıldız haritası,
-// destek taşları, beceri tuşları. Sunucu yetkili (:3003); istemci yalnız kendi gemisini tahmin
-// eder, gerisini çizer.
+// ÇÖKÜŞ istemcisi: tek ortak galaksi, sıçrama, gemi ızgarası, beceri tuşları.
+// Sunucu yetkili (:3003); istemci yalnız kendi gemisini tahmin eder, gerisini çizer.
 
 import * as THREE from 'three';
 import { eventBus, GameEvents } from '../core/EventBus';
@@ -10,7 +9,7 @@ import { modelLibrary } from '../rendering/ModelLibrary';
 import { EffectsManager } from '../rendering/EffectsManager';
 import { MODEL_PATHS } from '../constants/models';
 import { DO_GEMI, doYukle, npcModeli } from './do';
-import type { Niyet } from '../../shared/oyun/sefer';
+import type { Niyet } from '../../shared/oyun/evren';
 import { sistemBul } from '../../shared/oyun/galaksi';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
 import type { Vector3D } from '../types';
@@ -76,7 +75,7 @@ class Oyun {
             DO_GEMI.avci, DO_GEMI.batik, DO_GEMI.istasyon,
             npcModeli(2), npcModeli(3), npcModeli(5),
             MODEL_PATHS.ships.phoenix, MODEL_PATHS.ships.titan, MODEL_PATHS.ships.spectre,
-            MODEL_PATHS.motherships.mothership_1, MODEL_PATHS.structures.base,
+            MODEL_PATHS.structures.base,
         ]);
         await doHazir;
 
@@ -110,7 +109,6 @@ class Oyun {
         };
         this.bag.onSuru = (k) => this.ist.suruKaresi(k);
         this.bag.onBen = (b) => this.pen.benDegisti(b);
-        this.bag.onHarita = () => this.pen.haritaDegisti();
 
         inputManager.init(canvas, sceneManager.camera);
         inputManager.setCursorCheckCallback((p) => (this.bag.d && this.sahne.dusmanBul(p.x, p.z, SECIM) !== null ? 'enemy' : null));
@@ -260,8 +258,7 @@ class Oyun {
             const d = this.bag.d, son = d?.g.find(x => x.id === this.bag.id);
             if (!d || !son || son.olu || (son.cd[pid] ?? 0) > 0) return;
             this.yazilar.mesaj(son.sj > 0 ? 'Sıçrama hazırlanırken ateş edilmez'
-                : d.gx && d.w.tur === 'istasyon' ? 'Handa ateş edilmez'
-                : d.sf.d === 'hangar' || d.w.f === 'istasyon' ? 'Hangarda ve istasyonda ateş edilmez'
+                : d.w.tur === 'istasyon' ? 'Handa ateş edilmez'
                 : son.k === null ? 'Önce bir düşman seç: üstüne tıkla' : 'Hedef menzil dışında: yaklaş');
         }, 400);
     }
@@ -310,7 +307,7 @@ class Oyun {
             this.sahne.ciz(r, sceneManager.camera, this.odak);
             // Işık hızı: hazırlıkta yolculuğun hedefi gx.hd, yoldayken bulunduğum (varılacak) yer.
             const gx = d.gx;
-            this.sicrama.guncelle(dt, me?.sj ?? 0, gx?.yd ?? 0, this.yildizRengi(gx && (gx.yd > 0 ? d.sf.dg : gx.hd)));
+            this.sicrama.guncelle(dt, me?.sj ?? 0, gx.yd, this.yildizRengi(gx.yd > 0 ? d.w.yer : gx.hd));
             this.sicrama.ciz(r);
         } else {
             r.autoClear = true;

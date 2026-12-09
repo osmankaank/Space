@@ -267,8 +267,6 @@ body {
 /* ---------------------------------------------------------------- durum */
 
 .durum-pen .cubuk { height: 14px; }
-.yedekler { display: flex; gap: 2px; color: var(--vurgu); }
-.yedekler .bos { color: rgba(132, 148, 171, 0.35); }
 
 /* ---------------------------------------------------------------- eylem çubuğu */
 
@@ -521,17 +519,7 @@ tspan.kotu { fill: var(--tehlike); }
 
 /* ---------------------------------------------------------------- yıldız haritası */
 
-.harita-svg { display: block; }
-.harita-svg .bag { stroke: rgba(132, 148, 171, 0.35); stroke-width: 2; }
-.harita-svg .bag.gecildi { stroke: var(--vurgu); }
-.harita-svg .dugum circle { fill: rgba(7, 13, 26, 0.95); stroke-width: 2; }
-.harita-svg .dugum text { fill: var(--yazi); font-size: 11px; text-anchor: middle; font-family: var(--yazi-tipi); }
-.harita-svg .dugum .tur { fill: var(--soluk); font-size: 9px; letter-spacing: 0.08em; }
-.harita-svg .dugum.secenek { cursor: pointer; }
-.harita-svg .dugum.secenek circle { stroke-dasharray: 4 3; animation: don 3s linear infinite; }
-.harita-svg .dugum.oyum circle { fill: rgba(79, 214, 255, 0.25); }
-.harita-svg .dugum.burada circle { stroke: var(--vurgu) !important; stroke-width: 3; }
-/* G3: sistem haritası (Yıldız haritası, galakside) */
+/* Sistem haritası: bulunduğun sistemin yıldızı, hanı ve gezegenleri */
 .sistem-svg { display: block; }
 .sistem-svg .yorunge { stroke: rgba(132, 148, 171, 0.3); stroke-width: 1.5; stroke-dasharray: 3 4; }
 .sistem-svg .yer { cursor: pointer; }
@@ -569,18 +557,6 @@ tspan.kotu { fill: var(--tehlike); }
 .kart .ad { color: var(--yazi); font-size: 13px; }
 .kart .ac { color: var(--soluk); font-size: 11px; min-height: 28px; }
 .kart.alindi { opacity: 0.35; cursor: default; }
-
-.sonuc-baslik { font-size: 22px; letter-spacing: 0.12em; text-align: center; margin: 4px 0 8px; }
-.sonuc-baslik.kazandi { color: var(--vurgu); }
-.sonuc-baslik.kaybetti { color: var(--tehlike); }
-.parca-cip {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 6px; margin: 2px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  font-size: 11px;
-}
-.parca-cip.kayip { opacity: 0.4; text-decoration: line-through; }
 
 /* ---------------------------------------------------------------- GOD */
 

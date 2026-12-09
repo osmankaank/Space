@@ -5,12 +5,11 @@
 import { DUSMAN_BAYRAK, suruCoz, suruKodla, durumOrtak, durumKisisel } from './ag';
 import { D, kalabalik } from './denge';
 import { GK, HANLAR, HUCRE_SAYISI, galaksi, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
-import { SEYIR_YOLU, SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, tehlikeSeviyesi, type Evren } from './evren';
+import { SEYIR_YOLU, SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, tehlikeSeviyesi, type Evren, type Yer } from './evren';
 import { adim, beceri, bossuCagir, gemiEkle, git, hepsiniOldur, kilitle, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
-import { haritaUret, oylamaSonucu, zarci } from './harita';
 import { acikKareler, birlestir, cubukDegistir, kaldir, kayitDuzelt, lazerSec, parcaEkle, plakaAc, yeniKayit, yerlestir, type Kayit } from './kayit';
 import { yapiHesapla, type TurId } from './parca';
-import { katil, niyet, seferAdim, seferKur, type Sefer } from './sefer';
+import { zarci } from './sistem';
 
 let sayac = 0;
 function ok(kosul: unknown, mesaj: string): void {
@@ -89,7 +88,7 @@ const dt = 1 / D.TICK_HZ;
     for (const q of [...k7.izgara]) if (TURLER_GOVDE.includes(k7.parcalar.find(p => p.id === q.p)!.tur)) kaldir(k7, q.p);
     const y7 = yapiOf(k7);
     ok(y7.hiz === 0 && y7.maxKalkan === 0 && y7.yenileme === 0 && y7.maxCan === 2500, 'gövde parçası yoksa hız, kalkan, yenileme 0');
-    const w7 = sistemKur({ tohum: 1, seviye: 1, tur: 'hangar', yedek: 3 });
+    const w7 = sistemKur({ tohum: 1, seviye: 1, tur: 'istasyon' });
     const g7 = gemiEkle(w7, 'a', 'A', y7);
     const x7 = g7.x;
     git(w7, g7, g7.x + 400, g7.z);
@@ -157,38 +156,9 @@ const dt = 1 / D.TICK_HZ;
     ok(lz.tamam && k2.cubuk[0] === lz.yeni!.id, 'birleşen Lazer Boşluk\'ta kaldı');
 }
 
-// ---------------------------------------------------------------- harita ve oylama
-{
-    for (let t = 1; t <= 300; t++) {
-        const h = haritaUret(t * 7919, 1 + (t % 5));
-        const son = Math.max(...h.dugumler.map(d => d.sutun));
-        ok(h.dugumler.some(d => d.tur === 'istasyon'), `İstasyon garanti (tohum ${t})`);
-        ok(h.dugumler.filter(d => d.tur === 'final').length === 1, 'tek Final');
-        for (const d of h.dugumler) {
-            if (d.sutun < son) ok(d.baglar.length >= 1, `${d.id} çıkışsız`);
-            if (d.sutun > 0) ok(h.dugumler.some(o => o.baglar.includes(d.id)), `${d.id} girişsiz`);
-        }
-        // Başlangıçtan Final'e yol var.
-        const gorulen = new Set([h.baslangic]);
-        const sira = [h.baslangic];
-        while (sira.length) {
-            const id = sira.pop()!;
-            const d = h.dugumler.find(x => x.id === id)!;
-            for (const b of d.baglar) if (!gorulen.has(b)) { gorulen.add(b); sira.push(b); }
-        }
-        ok(h.dugumler.filter(d => d.tur === 'final').every(d => gorulen.has(d.id)), 'Final\'e yol');
-    }
-    const zar = zarci(1);
-    ok(oylamaSonucu({ a: 'x', b: 'x', c: 'y' }, ['x', 'y'], zar) === 'x', 'çoğunluk kazanır');
-    ok(oylamaSonucu({}, ['x', 'y'], zar) === null, 'oy yoksa null');
-    const esit = new Set<string>();
-    for (let i = 0; i < 50; i++) esit.add(oylamaSonucu({ a: 'x', b: 'y' }, ['x', 'y', 'ev'], zar)!);
-    ok(esit.size === 2 && !esit.has('ev'), 'eşitlikte eşitler arasından rastgele');
-}
-
 // ---------------------------------------------------------------- av: kalabalık, huylar, radar (§4)
 function bosSistem(seviye = 1): { w: Dunya; g: Gemi; k: Kayit } {
-    const w = sistemKur({ tohum: 11, seviye, tur: 'savas', yedek: 3 });
+    const w = sistemKur({ tohum: 11, seviye, tur: 'savas' });
     w.dusmanlar = [];
     w.enkazlar = [];
     const k = yeniKayit();
@@ -197,7 +167,7 @@ function bosSistem(seviye = 1): { w: Dunya; g: Gemi; k: Kayit } {
 }
 /** Düşmanı elle koy (dusmanYap dışa açık değil): başka bir sistemin Gezgin'ini kalıp olarak al, değerleri türe göre yaz. */
 function koy(w: Dunya, tur: Dusman['tur'], x: number, z: number, can?: number): Dusman {
-    const kaynak = sistemKur({ tohum: 99, seviye: 1, tur: 'savas', yedek: 0 }).dusmanlar[0];
+    const kaynak = sistemKur({ tohum: 99, seviye: 1, tur: 'savas' }).dusmanlar[0];
     const s = tur === 'elit' ? D.ELIT : tur === 'avci' ? D.AVCI : D.GEZGIN;
     const d: Dusman = {
         ...kaynak, id: 1000 + w.dusmanlar.length, tur, x, z, evX: x, evZ: z, gezX: x, gezZ: z,
@@ -213,15 +183,13 @@ function don(w: Dunya, sn: number, her?: () => void): void {
 {
     // Kalabalık eğrisi: seviye 1'de ~9, en çok ~12 düşman; girişin çevresi boş.
     for (const tohum of [1, 2, 3, 4, 5]) {
-        const w = sistemKur({ tohum, seviye: 1, tur: 'savas', yedek: 3 });
+        const w = sistemKur({ tohum, seviye: 1, tur: 'savas' });
         ok(w.dusmanlar.length >= 6 && w.dusmanlar.length <= 12, `seviye 1'de ${w.dusmanlar.length} düşman`);
         ok(w.dusmanlar.every(d => d.tur === 'suru' && !d.saldirgan), 'seviye 1: hepsi pasif Gezgin');
         ok(w.dusmanlar.every(d => hipot(d.x - D.GIRIS.x, d.z - D.GIRIS.z) > D.GIRIS_BOS - 200), 'girişin çevresinde düşman yok');
     }
     ok(kalabalik(1).grup === 6 && kalabalik(25).boy[1] === 14 && kalabalik(3).grup === 7, 'kalabalık eğrisi');
-    const og = sistemKur({ tohum: 3, seviye: 1, tur: 'savas', yedek: 3, ogretici: 1 });
-    ok(og.dusmanlar.length === 4 && og.enkazlar.length === 0 && og.gereken === 4, 'öğretici: 4 tek Gezgin, 4 puanla boss');
-    const s5 = sistemKur({ tohum: 3, seviye: 5, tur: 'savas', yedek: 3 });
+    const s5 = sistemKur({ tohum: 3, seviye: 5, tur: 'savas' });
     ok(s5.dusmanlar.some(d => d.tur === 'avci') && s5.dusmanlar.some(d => d.tur === 'elit'), 'seviye 5: Avcı ve Elit var');
 
     // Pasif düşman vurulmadan saldırmaz.
@@ -387,109 +355,10 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(oto >= 2, `Otomatik Ateşleyici bize saldırana ateşler (${oto})`);
 }
 
-// ---------------------------------------------------------------- sefer: baştan sona
-/** Basit pilot: en yakın düşmanı seç, yanına uç, Boşluk. */
-function pilot(s: Sefer, id: string): void {
-    const w = s.dunya, g = w.gemiler[id];
-    if (!g || g.olu || s.durum !== 'sistem') return;
-    let d = w.dusmanlar.find(x => x.id === g.kilit && !x.olu);
-    if (!d) {
-        d = w.dusmanlar.filter(x => !x.olu).sort((a, b) => hipot(a.x - g.x, a.z - g.z) - hipot(b.x - g.x, b.z - g.z))[0];
-        if (!d) return;
-        niyet(s, id, { t: 'kilit', id: d.id });
-    }
-    if (hipot(d.x - g.x, d.z - g.z) > 330) niyet(s, id, { t: 'git', x: d.x, z: d.z });
-    if (!g.saldiri) niyet(s, id, { t: 'saldir', ac: true });
-}
-function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
-    for (let i = 0; i < sn * D.TICK_HZ; i++) {
-        if (ucan) pilot(s, ucan);
-        s.dunya.olaylar.length = 0;   // sunucu gibi: olaylar gönderilmiş say
-        seferAdim(s, dt);
-        if (kosul?.()) return;
-    }
-}
-{
-    const s = seferKur(42);
-    const k = katil(s, 'ali', 'Ali', yeniKayit('Ali'));
-    ok(s.dunya.gemiler.ali && s.durum === 'hangar', 'hangarda gemi var');
-    niyet(s, 'ali', { t: 'hazir', ac: true });
-    kos(s, 0.2);
-    ok(s.durum === 'sistem' && s.ogretici && s.harita!.dugumler.length === 3, 'öğretici sefer başladı');
-    ok(s.dunya.yedek === 3, 'tek kişide 3 yedek');
-    ok(k.yedekKayit !== null, 'sefer başı kaydı alındı');
-    ok(s.dunya.dusmanlar.length === 4 && s.dunya.ogretici === 1, 'öğretici ilk sistem: 4 Gezgin');
-
-    // Ölümsüz pilot: 4 Gezgin kesilir, boss çubuğu dolar, boss gelir.
-    const g = s.dunya.gemiler.ali;
-    niyet(s, 'ali', { t: 'god', k: 'olumsuz' });
-    kos(s, 240, () => s.dunya.faz === 'boss', 'ali');
-    ok(k.kayit.istatistik.kesilen >= 4, `Gezginler kesildi (${k.kayit.istatistik.kesilen})`);
-    ok(s.dunya.faz === 'boss' && s.dunya.dusmanlar.some(d => d.tur === 'boss'), 'boss geldi');
-    ok(g.can === g.yapi.maxCan || g.olumsuz, 'ölümsüz');
-    const boss = s.dunya.dusmanlar.find(d => d.tur === 'boss')!;
-    ok(boss.maxCan < D.BOSS.can * 0.5, 'öğreticinin ilk boss\'u küçük');
-
-    niyet(s, 'ali', { t: 'god', k: 'oldur' });
-    kos(s, 0.1);
-    ok(s.dunya.faz === 'sandik', 'boss yenildi: kart seçimi yok, düşenler toplanır');
-    kos(s, D.SANDIK_SURESI + 1, () => !!s.oylama);
-    ok(s.oylama && s.oylama.secenekler.includes('ev'), 'oylama açıldı');
-
-    // Tek kişi: ilk oy hemen geçerli. Sıradaki sisteme sıçra.
-    const sonraki = s.oylama!.secenekler[0];
-    niyet(s, 'ali', { t: 'oy', s: sonraki });
-    ok(s.durum === 'gecis', 'sıçrama başladı');
-    kos(s, D.GECIS_SURESI + 0.2);
-    ok(s.durum === 'sistem' && s.dugum === sonraki && s.dunya.ilkDusus === 'coklu', 'ikinci sistem, Çoğaltıcı düşecek');
-    ok(s.dunya.ogretici === 2 && s.dunya.dusmanlar.length >= 6, 'öğretici ikinci sistem: gruplar');
-
-    // Destekli kurulum (seferde bulunmuş gibi), sonra eve dön → taşıma gemisi → sıçrar.
-    for (const [tur, x, y] of [['coklu', 3, 1], ['patlama', 4, 1], ['hizli', 1, 1]] as const) {
-        niyet(s, 'ali', { t: 'god', k: 'parca', a: [tur, '3'] });
-        niyet(s, 'ali', { t: 'yerlestir', p: k.kayit.parcalar[k.kayit.parcalar.length - 1].id, x, y, r: 0 });
-    }
-    ok(s.dunya.gemiler.ali.yapi.silahlar.find(x => x.tur === 'lazer')!.coklu === 3, 'seferde takılan parça hemen geçerli');
-    niyet(s, 'ali', { t: 'god', k: 'olumsuz' });   // yeni sistem = yeni gemi
-    niyet(s, 'ali', { t: 'god', k: 'gec' });
-    kos(s, 0.2, () => !!s.oylama);
-    niyet(s, 'ali', { t: 'oy', s: 'ev' });
-    ok(s.dunya.faz === 'tahliye' && s.dunya.tasima, 'taşıma gemisi geldi');
-    const kredi = k.kayit.kredi;
-    let dalgaDusman = 0;
-    kos(s, D.TAHLIYE_SURESI + 1, () => {
-        dalgaDusman = Math.max(dalgaDusman, s.dunya.dusmanlar.filter(d => d.ofke === 'T').length);
-        return s.durum === 'sonuc';
-    }, 'ali');
-    ok(dalgaDusman >= 2, `tahliye dalgası taşıma gemisine saldırdı (${dalgaDusman})`);
-    ok(s.durum === 'sonuc' && s.kazandi === true, `sefer kazanıldı (taşıma canı ${s.dunya.tasima?.can})`);
-    ok(k.sonuc?.kazandi && k.kayit.kredi >= kredi && k.kayit.ogretici, 'kazanç kaldı, öğretici bitti');
-    ok(k.kaydet, 'kayıt diske yazılacak');
-    niyet(s, 'ali', { t: 'tamam' });
-    kos(s, 0.1);
-    ok(s.durum === 'hangar' && s.dunya.gemiler.ali, 'hangara dönüldü');
-
-    // İkinci sefer (öğretici değil) ve kayıp: kayıt geri döner, Kredi'nin yarısı kalır.
-    const yedekParca = k.kayit.parcalar.length;
-    const yedekKredi = k.kayit.kredi;
-    niyet(s, 'ali', { t: 'hazir', ac: true });
-    kos(s, 0.1);
-    ok(s.durum === 'sistem' && !s.ogretici && s.harita!.dugumler.length > 3, 'dallanan harita');
-    niyet(s, 'ali', { t: 'god', k: 'parca', a: ['zincir', '2'] });
-    k.kazanilan = 101;   // seferde 101 Kredi toplanmış say
-    k.kayit.kredi += 101;
-    niyet(s, 'ali', { t: 'god', k: 'kaybet' });
-    kos(s, 0.1);
-    ok(s.durum === 'sonuc' && s.kazandi === false, 'sefer kaybedildi');
-    ok(k.kayit.parcalar.length === yedekParca, 'bulunan parça kayboldu');
-    ok(k.kayit.kredi === yedekKredi + 50, `Kredi'nin yarısı kaldı (${k.kayit.kredi - yedekKredi})`);
-    ok(k.sonuc!.parcalar.length === 1 && k.sonuc!.kredi === 50, 'sonuç ekranı kaybı gösterir');
-}
-
 // ---------------------------------------------------------------- boss çubuğu ve ganimet (v6)
 {
     // Çubuk zamanla dolmaz; her yaratık istasyonu (enkaz) 1/sayı doldurur.
-    const w = sistemKur({ tohum: 5, seviye: 1, tur: 'savas', yedek: 3 });
+    const w = sistemKur({ tohum: 5, seviye: 1, tur: 'savas' });
     const g = gemiEkle(w, 'a', 'A', yapiOf(yeniKayit()));
     g.olumsuz = true;
     don(w, 30);
@@ -504,7 +373,7 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     // Boss ne düşürürse o (kart yok); bazen hiçbir şey.
     let dolu = 0, bos = 0;
     for (let t = 1; t <= 200; t++) {
-        const b = sistemKur({ tohum: t, seviye: 1, tur: 'savas', yedek: 3 });
+        const b = sistemKur({ tohum: t, seviye: 1, tur: 'savas' });
         gemiEkle(b, 'a', 'A', yapiOf(yeniKayit()));
         bossuCagir(b);
         don(b, 3.2);
@@ -520,27 +389,6 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     }
     // Beklenen dolu: 200 × (1 − (1 − BOSS_PARCA)(1 − PLAKA_BOSS)) ≈ 56.
     ok(dolu > 30 && dolu < 90 && bos > 110, `boss bazen kutu bırakır, çoğu kez boş (${dolu} dolu / ${bos} boş)`);
-}
-
-// ---------------------------------------------------------------- co-op: oylama süresi
-{
-    const s = seferKur(7);
-    katil(s, 'a', 'A', yeniKayit('A'));
-    katil(s, 'b', 'B', yeniKayit('B'));
-    niyet(s, 'a', { t: 'hazir', ac: true });
-    kos(s, 0.1);
-    ok(s.durum === 'hangar', 'herkes hazır olmadan başlamaz');
-    niyet(s, 'b', { t: 'hazir', ac: true });
-    kos(s, 0.1);
-    ok(s.durum === 'sistem' && s.dunya.yedek === 4, 'iki kişide 4 yedek');
-    ok(s.dunya.oyuncu === 2, 'sistem ekip büyüklüğünü bilir');
-    niyet(s, 'a', { t: 'god', k: 'gec' });
-    kos(s, 0.2, () => !!s.oylama);
-    ok(s.oylama && s.oylama.kalan < 0, 'süre ilk oya kadar başlamaz');
-    niyet(s, 'a', { t: 'oy', s: s.oylama!.secenekler[0] });
-    ok(s.oylama && s.oylama.kalan === D.OYLAMA_SURESI, 'ilk oyla 15 sn başlar');
-    kos(s, D.OYLAMA_SURESI + 0.2, () => s.durum === 'gecis');
-    ok(s.durum === 'gecis', 'süre bitince tek oy kazanır');
 }
 
 // ---------------------------------------------------------------- galaksi (§17)
@@ -673,8 +521,14 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     const once = { kredi: p.yedekKayit!.kredi, parca: p.yedekKayit!.parcalar.length };
     evrenNiyet(e, 'ali', { t: 'god', k: 'parca', a: ['coklu', '1'] });
     y1.dunya.kazanc.kredi += 101;
+    const kesilen = p.kayit.istatistik.kesilen;
+    y1.dunya.kazanc.kesilen.ali = 3;
     kos(0.1);
     ok(p.kayit.parcalar.length === once.parca + 1 && p.kazanilan === 101, 'yolda parça ve Kredi bulundu');
+    ok(p.kayit.istatistik.kesilen === kesilen + 3, 'kesilen düşman kayda işlenir');
+    const coklu = p.kayit.parcalar[p.kayit.parcalar.length - 1], yapiOnce = p.yapi;
+    evrenNiyet(e, 'ali', { t: 'yerlestir', p: coklu.id, x: 3, y: 1, r: 0 });
+    ok(coklu.tur === 'coklu' && p.kayit.izgara.some(z => z.p === coklu.id) && p.yapi !== yapiOnce, 'niyetle parça yerleşir, yapı yenilenir');
     evrenNiyet(e, 'ali', { t: 'god', k: 'kaybet' });
     kos(0.1);
     ok(g1.olu && p.olum > 0 && p.yer === komsu.kod, 'gemi düştü, doğuş sayılıyor');
@@ -831,7 +685,7 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
     const uzak = galaksi().find(s => yolMesafesi(s.x, s.z) > GK.YOL_UZAK)!;
     ok(zenginlik(HANLAR[0]) === 0 && zenginlik(uzak) === 1 && zenginlik(komsu) < 0.5, `ganimet zenginliği yolda 0, yoldan uzakta 1 (${komsu.kod}: ${zenginlik(komsu).toFixed(2)})`);
     const bossOldur = (zengin: number, tohum: number) => {
-        const w = sistemKur({ tohum, seviye: 1, tur: 'savas', yedek: -1, zar: tohum, zengin });
+        const w = sistemKur({ tohum, seviye: 1, tur: 'savas', zar: tohum, zengin });
         gemiEkle(w, 'a', 'A', yapiOf(yeniKayit())).olumsuz = true;
         bossuCagir(w);
         for (let i = 0; i < 5 * D.TICK_HZ && w.faz !== 'boss'; i++) adim(w, dt);
@@ -852,7 +706,7 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
 
 // ---------------------------------------------------------------- performans: 500 düşman
 {
-    const w = sistemKur({ tohum: 9, seviye: 5, tur: 'savas', yedek: 3 });
+    const w = sistemKur({ tohum: 9, seviye: 5, tur: 'savas' });
     const k = yeniKayit();
     const ekle = (tur: TurId, x: number, y: number) => { const p = parcaEkle(k, tur, 3); yerlestir(k, { p: p.id, x, y, r: 0 }); };
     ekle('coklu', 3, 1);
@@ -872,8 +726,8 @@ function kos(s: Sefer, sn: number, kosul?: () => boolean, ucan?: string): void {
         toplam += ms;
         enKotu = Math.max(enKotu, ms);
         bayt += suruKodla(w).byteLength / 2;   // 10 Hz
-        const s = { dunya: w, katilimcilar: {}, durum: 'sistem', bolge: 1, ogretici: false, dugum: null, gecilen: [], haritaSurum: 0, sistemNo: 1, oylama: null, gecisKalan: 0, hedefDugum: null, sonucKalan: 0, kazandi: null } as unknown as Sefer;
-        json += durumKisisel(durumOrtak(s, i % 40 === 0), w, 'a').length;
+        const y = { dunya: w, katilimcilar: {}, sistemNo: 1, kod: 'X' } as unknown as Yer;
+        json += durumKisisel(durumOrtak(y, i % 40 === 0), w, 'a', { hd: null, yd: 0, dg: -1, rk: 0, tk: null, yk: 100 }).length;
     }
     console.log(`500 düşman: tick ort ${(toplam / N).toFixed(2)} ms, en kötü ${enKotu.toFixed(2)} ms (bütçe 50 ms)`);
     console.log(`ağ: küçük düşman ${(bayt / N * D.TICK_HZ / 1024).toFixed(1)} KB/s + durum ${(json / N * D.TICK_HZ / 1024).toFixed(1)} KB/s`);

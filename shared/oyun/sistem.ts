@@ -115,8 +115,9 @@ function orbitSpeed(radius: number, yon: number): number {
 
 // ---------------------------------------------------------------- üretici
 
-function rng(seed: number): () => number {
-    let a = seed >>> 0;
+/** Tohumlu sayı üreteci (mulberry32): aynı tohum hep aynı diziyi verir. */
+export function zarci(tohum: number): () => number {
+    let a = tohum >>> 0;
     return () => {
         a = (a + 0x6d2b79f5) >>> 0;
         let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -143,7 +144,7 @@ export interface StarSystem {
 }
 
 export function generateSystem(seed: number, zorlaYildiz?: StarType): StarSystem {
-    const r = rng(seed);
+    const r = zarci(seed);
     // Ağırlıklı çekiliş her hâlükârda tüketilir ki tohumun geri kalanı
     // (gezegenler) yıldız seçiminden etkilenmesin.
     const cekilen = agirlikliYildiz(r);

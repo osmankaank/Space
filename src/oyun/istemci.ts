@@ -117,7 +117,6 @@ export class Istemci {
     konum(d: DurumPaketi | null, id: string | number): { x: number; z: number } | null {
         if (!d) return null;
         if (typeof id === 'string') {
-            if (id === 'T') return d.T ? { x: d.T[0], z: d.T[1] } : null;
             const g = d.g.find(x => x.id === id);
             return g ? { x: g.x, z: g.z } : null;
         }

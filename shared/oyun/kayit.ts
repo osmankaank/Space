@@ -1,5 +1,5 @@
 // Oyuncunun kalıcı kaydı: Kredi, parçalar, ızgara, açılmış kareler, Eylem
-// çubuğu, açılmış Bölge. Sunucu data/oyun/<ad>.json'a yazar. Ağdan ya da
+// çubuğu, son han ve yakıt. Sunucu data/oyun/<ad>.json'a yazar. Ağdan ya da
 // diskten gelen her şey kayitDuzelt'ten geçer: bozuk bir dosya oyunu
 // çökertmez, sadece onarılır.
 
@@ -21,16 +21,12 @@ export interface Kayit {
     izgara: Yerlesim[];
     /** Eylem çubuğu: [0] Boşluk'un seçili lazeri, [1-4] Q, W, E, R → lazer olmayan takılı silah. */
     cubuk: (string | null)[];
-    /** Açılmış en yüksek Bölge. */
-    bolge: number;
-    /** İlk (öğretici) sefer bitti mi. */
-    ogretici: boolean;
-    /** Son yanaşılan han (G2): giriş ve ölünce doğuş yeri. */
+    /** Son yanaşılan han: giriş ve ölünce doğuş yeri. */
     han: string;
-    /** Yakıt (G3): sıçramalar harcar, handa ve yıldız yakınında dolar. */
+    /** Yakıt: sıçramalar harcar, handa ve yıldız yakınında dolar. */
     yakit: number;
     sonrakiId: number;
-    istatistik: { sefer: number; donus: number; kesilen: number };
+    istatistik: { kesilen: number };
 }
 
 /**
@@ -54,8 +50,8 @@ export const acikKareler = (k: Pick<Kayit, 'gemi' | 'acilan'>): string[] => k.ac
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 3, ad, kredi: 0, gemi: 1, acilan: {}, parcalar: [], izgara: [], cubuk: [], bolge: 1, ogretici: false,
-        han: HANLAR[0].kod, yakit: GK.DEPO, sonrakiId: 1, istatistik: { sefer: 0, donus: 0, kesilen: 0 },
+        surum: 3, ad, kredi: 0, gemi: 1, acilan: {}, parcalar: [], izgara: [], cubuk: [],
+        han: HANLAR[0].kod, yakit: GK.DEPO, sonrakiId: 1, istatistik: { kesilen: 0 },
     };
     for (const [tur] of BASLANGIC) parcaEkle(k, tur, 0);
     baslangicDiz(k);
@@ -94,17 +90,11 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         parcalar: [],
         izgara: [],
         cubuk: [],
-        bolge: sayi(h.bolge, 1, 1, 5),
-        ogretici: h.ogretici === true,
         // Yalnız hanın kendisi: `Sultanhanı/2` gibi bir gezegen yeri doğuş yeri olamaz.
         han: typeof h.han === 'string' && acikHan(HANLAR.find(x => x.kod === h.han) ?? null) ? h.han : HANLAR[0].kod,
         yakit: sayi(h.yakit, GK.DEPO, 0, GK.DEPO),
         sonrakiId: sayi(h.sonrakiId, 1, 1, 1e9),
-        istatistik: {
-            sefer: sayi(h.istatistik?.sefer, 0, 0, 1e9),
-            donus: sayi(h.istatistik?.donus, 0, 0, 1e9),
-            kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12),
-        },
+        istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12) },
     };
     // Açılmış kareler: yalnızca o geminin gerçekten kilitli kareleri.
     if (h.acilan && typeof h.acilan === 'object') {

@@ -462,7 +462,6 @@ export class Sahne {
     private ucanKredi: { x: number; z: number; kim: string; t: number }[] = [];
     private mermiler: Mermi[] = [];
     private mermiMat = new Map<THREE.Texture, THREE.MeshBasicMaterial>();
-    private tasima: { g: THREE.Group; x: number; z: number; yon: number } | null = null;
     private istasyon: THREE.Group | null = null;
     private istasyonYer = '';
     private kilit1!: THREE.Mesh;
@@ -538,8 +537,8 @@ export class Sahne {
         const tohum = d.w.tohum;
         this.kurulanTohum = tohum;
         // Galakside gök sistemin tohumundan (her yer aynı yıldız ve gezegenler), haritadakiyle aynı yıldız türü.
-        const sis = d.gx ? sistemBul(d.sf.dg ?? '') : null;
-        const sira = sis ? Number((d.sf.dg ?? '').split('/')[1] ?? 0) : 0;
+        const sis = sistemBul(d.w.yer);
+        const sira = sis ? Number(d.w.yer.split('/')[1] ?? 0) : 0;
         const s = generateSystem(sis?.tohum ?? tohum, sis?.yildiz);
         const ters = tohum % 2 ? 1 : -1;
         s.star.pos = { x: -7200 * ters, z: -5600 };
@@ -565,7 +564,6 @@ export class Sahne {
         this.alanlar.clear();
         for (const m of this.mermiler) { m.aktif = false; m.m.visible = false; }
         this.ucanKredi.length = 0;
-        if (this.tasima) { this.sahne.remove(this.tasima.g); this.tasima = null; }
         this.suru.temizle();
     }
 
@@ -618,10 +616,9 @@ export class Sahne {
                 const [, , x, z, kod] = o;
                 const kucuk = kod === OLUM_KODU.suru || kod === OLUM_KODU.avci;
                 if (kucuk && this.suruPatlama-- <= 0) break;
-                const boy = kucuk ? (kod === OLUM_KODU.avci ? 50 : 40) : kod === OLUM_KODU.elit ? 150 : kod === OLUM_KODU.boss ? 380
-                    : kod === OLUM_KODU.tasima ? 440 : 120;
+                const boy = kucuk ? (kod === OLUM_KODU.avci ? 50 : 40) : kod === OLUM_KODU.elit ? 150 : kod === OLUM_KODU.boss ? 380 : 120;
                 this.patlama.ekle(x, z, boy);
-                if (kod === OLUM_KODU.boss || kod === OLUM_KODU.tasima) {
+                if (kod === OLUM_KODU.boss) {
                     for (let i = 0; i < 5; i++) this.patlama.ekle(x + (Math.random() - 0.5) * boy, z + (Math.random() - 0.5) * boy, boy * 0.5);
                 }
                 break;
@@ -660,11 +657,10 @@ export class Sahne {
 
     // ---------------------------------------------------------------- konumlar
 
-    /** Çizilen (yumuşatılmış) konum: oyuncu, 'T', Sürü ya da Elit/Boss. */
+    /** Çizilen (yumuşatılmış) konum: oyuncu, Sürü ya da Elit/Boss. */
     konum(id: string | number, d: DurumPaketi | null, benId: string | null): { x: number; z: number } | null {
         if (typeof id === 'string') {
             if (id === benId) return this.gorunenBen;
-            if (id === 'T') return this.tasima ?? (d?.T ? { x: d.T[0], z: d.T[1] } : null);
             return this.gemiler.get(id) ?? this.ist.konum(d, id);
         }
         return this.buyukler.get(id) ?? this.ist.konum(d, id);
@@ -686,7 +682,6 @@ export class Sahne {
         this.enkazlarCiz(d);
         this.alanlarCiz(d);
         this.yerdekiler(dt, tSunucu);
-        this.tasimaCiz(d, k);
         this.istasyonCiz(d);
         this.mermilerCiz(dt, d, benId);
         this.kilitCiz(d, benId, tSunucu);
@@ -932,35 +927,8 @@ export class Sahne {
         }
     }
 
-    private tasimaCiz(d: DurumPaketi, k: number): void {
-        if (!d.T) {
-            if (this.tasima) { this.sahne.remove(this.tasima.g); this.tasima = null; }
-            return;
-        }
-        const [x, z, yon] = d.T;
-        if (!this.tasima) {
-            const g = new THREE.Group();
-            const model = fitTo(modelLibrary.createModelContainer({ path: MODEL_PATHS.motherships.mothership_1 },
-                () => box(120, 50, 300, 0x8a94a8)), D.TASIMA_YARICAP * 2.6);
-            // mothership_1: pruva -Z; sim'de +Z ileri.
-            model.rotation.y = Math.PI;
-            g.add(model);
-            const r = ring(D.TASIMA_YARICAP + 30, 4, DOST_RENK, 0.4);
-            r.position.y = -10;
-            g.add(r);
-            this.sahne.add(g);
-            this.tasima = { g, x, z, yon };
-        }
-        const T = this.tasima;
-        T.x += (x - T.x) * k;
-        T.z += (z - T.z) * k;
-        T.yon += fark(T.yon, yon) * k;
-        T.g.position.set(T.x, 14, T.z);
-        T.g.rotation.y = T.yon;
-    }
-
     private istasyonCiz(d: DurumPaketi): void {
-        const yer = d.w.ist ?? (d.w.f === 'hangar' ? { x: D.GIRIS.x, z: D.GIRIS.z - 520 } : null);
+        const yer = d.w.ist;
         const anahtar = yer ? `${yer.x},${yer.z}` : '';
         if (anahtar === this.istasyonYer) return;
         this.istasyonYer = anahtar;
@@ -1001,7 +969,7 @@ export class Sahne {
         if (m.kod === SILAH_KODU.roket) { this.patlama.ekle(m.tx, m.tz, 46); return; }
         if (this.kivilcim < 1) return;
         this.kivilcim--;
-        if (typeof m.hedef === 'string' && m.hedef !== 'T') {
+        if (typeof m.hedef === 'string') {
             const g = this.gemiler.get(m.hedef);
             const sat = d.g.find(x => x.id === m.hedef);
             if (g && sat && sat.kal > 0 && this.doFx.kalkan(g.g, yon + Math.PI, 34)) return;

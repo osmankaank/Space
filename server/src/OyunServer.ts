@@ -12,7 +12,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { D } from '../../shared/oyun/denge.js';
 import { kayitDuzelt, type Kayit } from '../../shared/oyun/kayit.js';
-import type { Katilimci } from '../../shared/oyun/sefer.js';
 import { cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, type Pilot } from '../../shared/oyun/evren.js';
 import {
     LISTE_ARALIK, SURU_ARALIK, benPaketi, durumKisisel, durumOrtak, suruKodla,
@@ -143,7 +142,7 @@ export class OyunServer {
     }
 
     /** Önce geçici dosya, sonra yeniden adlandırma: yazarken çökerse eski kayıt sağlam kalır. */
-    private kaydet(k: Katilimci): void {
+    private kaydet(k: Pilot): void {
         const j = JSON.stringify(k.kayit);
         k.kaydet = false;
         if (this.yazilan.get(k.id) === j) return;

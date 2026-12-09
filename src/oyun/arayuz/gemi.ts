@@ -9,7 +9,7 @@
 import type { BenPaketi } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
 import { acikKareler, kaldir, yerlestir } from '../../../shared/oyun/kayit';
-import type { Niyet } from '../../../shared/oyun/sefer';
+import type { Niyet } from '../../../shared/oyun/evren';
 import {
     BIRLESTIRME_BEDELI, GOVDE, KRITIK_SANS, NADIRLIK, SILAH, TURLER, YUVA_ADIM, ZIRH_YENILEME, cakisanlar, destekMetni, dondur,
     gemiHucreleri, gemiTanim, govdeRengi, kareYuvasi, kendiYuvasi, kilitliKareler, parcaAdi, satisFiyati, yapiHesapla, yerlesimHucreleri,
@@ -203,7 +203,7 @@ export class GemiPenceresi {
         return !!this.tut;
     }
 
-    /** İstasyonda ve hangarda birleştirme ve satış açılır (§5). */
+    /** Handa birleştirme ve satış açılır (§5). */
     izin(birlestir: boolean, sat: boolean): void {
         if (birlestir === this.izinler.birlestir && sat === this.izinler.sat) return;
         this.izinler = { birlestir, sat };
@@ -337,7 +337,7 @@ export class GemiPenceresi {
         let alt: string;
         if (sec) {
             const ayni = kayit.parcalar.filter(q => q.tur === sec.tur && q.n === sec.n).length;
-            const yer = this.izinler.sat ? '' : ' title="Satış ve birleştirme: hangarda ve istasyonda"';
+            const yer = this.izinler.sat ? '' : ' title="Satış ve birleştirme: yalnız handa"';
             const birles = sec.n < 4 && ayni >= 3
                 ? `<button class="dugme kucuk-d" data-birlestir="${sec.id}"${yer} ${this.izinler.birlestir ? '' : 'disabled'}>3→1 · ${BIRLESTIRME_BEDELI[sec.n]} Kr</button>` : '';
             const sat = `<button class="dugme ikincil kucuk-d" data-sat="${sec.id}"${yer} ${this.izinler.sat ? '' : 'disabled'}>Sat +${satisFiyati(sec)}</button>`;

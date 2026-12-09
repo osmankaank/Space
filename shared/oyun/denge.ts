@@ -100,10 +100,10 @@ export const D = {
 
     // --- boss çubuğu (§4, v6) ---
     /** Çubuk zamanla dolmaz. Tam çubuk bu kadar puan: her yaratık istasyonu (enkaz) BAR_TAM/sayı,
-     *  her düşman kendi 'puan'ı kadar (Gezgin %1, Avcı %2, Elit %5). Öğretici ilk sistemde 4 puan. */
+     *  her düşman kendi 'puan'ı kadar (Gezgin %1, Avcı %2, Elit %5). */
     BAR_TAM: 100,
     BOSS_UYARI: 10,
-    /** Boss ölünce düşenleri toplamak için bekleme (sn); sonra yıldız haritası. */
+    /** Boss ölünce düşenleri toplamak için bekleme (sn). */
     SANDIK_SURESI: 8,
     /** Boss saldırıları arası (sn). */
     BOSS_SALDIRI: 3.4,
@@ -127,20 +127,6 @@ export const D = {
     /** Otomatik Ateşleyici (seviye 4'ten): Elit ve boss. */
     OTO_ELIT: 0.0025,
     OTO_BOSS: 0.015,
-
-    // --- sefer ---
-    YEDEK_TABAN: 3,
-    OYLAMA_SURESI: 15,
-    GECIS_SURESI: 2.5,
-    TAHLIYE_SURESI: 60,
-    /** Tahliye dalgaları (§6): bu kadar sn'de bir, iki yönden. */
-    DALGA_ARA: 12,
-    // shortcut: taşıma canı v5 sayılarıyla kabaca ayarlandı (hiç korumazsan ~60 sn'de düşer); oynayınca ayarlanır.
-    TASIMA_CAN: 5000,
-    TASIMA_YARICAP: 140,
-    /** Taşıma gemisi zırhlı: düşman hasarının bu kadarını alır. */
-    TASIMA_ZIRH: 0.4,
-    SONUC_SURESI: 25,
 };
 
 /** Seviye L için düşman çarpanları. */

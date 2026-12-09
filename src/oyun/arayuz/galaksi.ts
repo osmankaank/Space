@@ -14,7 +14,7 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { BOLGE_ADI, GK, HANLAR, YOL, YOL_DUSMUS, bukulme, galaksi, kolEni, kolNoktasi, obek, rota, rotaYakiti, sistemBul, sistemKodu, uzaklik, zenginlik, type Sistem } from '../../../shared/oyun/galaksi';
-import { zarci } from '../../../shared/oyun/harita';
+import { zarci } from '../../../shared/oyun/sistem';
 import { YILDIZLAR } from '../../../shared/oyun/sistem';
 import type { PilotSatiri } from '../../../shared/oyun/ag';
 import type { Pencere } from './pencere';

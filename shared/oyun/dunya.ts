@@ -1,4 +1,4 @@
-// Bir yıldız sistemi: düşman grupları, elitler, enkazlar, boss, taşıma gemisi (§4, §6).
+// Bir yer (galakside bir sistem ya da gezegen): düşman grupları, elitler, yaratık istasyonları, boss.
 // Sunucu 20 Hz koşturur; istemci yalnızca kendi gemisini tahmin eder
 // (gemiHareket burada, ikisi de aynı fonksiyonu çağırır). Three.js YOK.
 //
@@ -10,10 +10,12 @@
 
 import { D, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
 import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
-import { zarci, type DugumTur } from './harita';
 import { KRITIK_CARPAN, type SilahYapi, type TurId, type Yapi } from './parca';
+import { zarci } from './sistem';
 
-export type Faz = 'hangar' | 'savas' | 'boss' | 'sandik' | 'bitti' | 'istasyon' | 'tahliye';
+export type Faz = 'savas' | 'boss' | 'sandik' | 'bitti' | 'istasyon';
+/** Yerin türü: açık han (istasyon, yaratık yok) ya da yaratıklı yer. */
+export type YerTur = 'savas' | 'istasyon';
 /** 'suru' ekranda Gezgin'dir (kod adı eski). */
 export type DusmanTur = 'suru' | 'avci' | 'elit' | 'boss';
 
@@ -39,8 +41,6 @@ export interface Gemi {
     /** Hasar Tetikleyici birikimi. */
     alinan: number;
     olu: boolean;
-    /** Doğuşa kalan sn; -1: yedek yok, sıradaki sistemi bekler. */
-    dogus: number;
     olumsuz: boolean;
     hizCarpani: number;
     /** Sıçrama hazırlığına kalan sn (G2); hazırlanırken ateş edilmez. */
@@ -66,13 +66,12 @@ export interface Dusman {
     /** Boss saldırı sayacı ve sırası. */
     saldiriT: number;
     sira: number;
-    final: boolean;
     olu: boolean;
     /** Saldırgan: yaklaşınca saldırır. Pasif: yalnızca vurulunca (§4). */
     saldirgan: boolean;
-    /** Kime saldırıyor: gemi id ya da 'T' (taşıma gemisi); null: sakin. */
+    /** Kime saldırıyor (gemi id); null: sakin. */
     ofke: string | null;
-    /** Vazgeçmez (boss, çağrılanlar, tahliye dalgası). */
+    /** Vazgeçmez (boss ve çağırdıkları). */
     inatci: boolean;
     /** Yeri: dolaşma merkezi; vazgeçince buraya döner. */
     evX: number; evZ: number;
@@ -134,18 +133,12 @@ interface Ucan {
     kritik: boolean;
 }
 
-export interface Tasima {
-    x: number; z: number; yon: number;
-    can: number; maxCan: number;
-    kalan: number;
-}
-
 /** Silah kodları ('a' olayı): istemci mermiyi buna göre çizer. */
 export const SILAH_KODU = { lazer: 0, roket: 1, dron: 2, dusman: 3, boss: 4 } as const;
 /** Alan kodları ('b' olayı). */
 export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5, sicrama: 6 } as const;
 /** Ölüm kodları ('o' olayı). */
-export const OLUM_KODU = { suru: 0, elit: 1, boss: 2, gemi: 3, tasima: 4, avci: 5 } as const;
+export const OLUM_KODU = { suru: 0, elit: 1, boss: 2, gemi: 3, avci: 5 } as const;
 
 export type Olay =
     | ['a', string | number, string | number, number, number, number]
@@ -168,9 +161,7 @@ export interface Dunya {
     seviye: number;
     /** Ganimet zenginliği 0-1 (SistemAyari.zengin). */
     zengin: number;
-    dugumTur: DugumTur | 'hangar';
-    /** Öğretici seferin kaçıncı sistemi (1-3); 0: öğretici değil. */
-    ogretici: number;
+    tur: YerTur;
     /** Sistem kurulurken ekip büyüklüğü (düşman canı ve grup sayısı). */
     oyuncu: number;
     faz: Faz;
@@ -191,22 +182,13 @@ export interface Dunya {
     alanlar: KirmiziAlan[];
     ucanlar: Ucan[];
     soklar: { sahip: string; silah: SilahYapi; kalan: number }[];
-    tasima: Tasima | null;
-    /** Tahliye: sıradaki dalgaya kalan sn. */
-    dalgaT: number;
-    /** Ekibin ortak yedek gemisi (§7). */
-    yedek: number;
     istasyon: { x: number; z: number } | null;
     olaylar: Olay[];
-    /** Bu tick'in kazancı — sefer okuyup kalıcı kayda işler, sonra boşaltır. */
+    /** Bu tick'in kazancı — evren okuyup kalıcı kayda işler, sonra boşaltır. */
     kazanc: { kredi: number; parcalar: { oyuncu: string; parca: ParcaZari }[]; kesilen: Record<string, number> };
-    kaybedildi: boolean;
-    sicradi: boolean;
     sonrakiId: number;
     /** Yeniden doğacak grupların kalan süreleri. */
     yeniden: number[];
-    /** Öğretici: sıradaki parça düşüşü bu tür olur (§8: ilk destek Çoğaltıcı). */
-    ilkDusus: TurId | null;
     /** Tohumlu zar — JSON'a girmez. */
     zar: () => number;
 }
@@ -314,12 +296,9 @@ export const gorunur = (w: Dunya, d: Dusman) => d.tur === 'boss' || radarda(w, d
 export interface SistemAyari {
     tohum: number;
     seviye: number;
-    tur: DugumTur | 'hangar';
-    yedek: number;
+    tur: YerTur;
     /** Ekip büyüklüğü; verilmezse 1. */
     oyuncu?: number;
-    /** Öğretici seferin kaçıncı sistemi (1-3). */
-    ogretici?: number;
     /** Yaratık zarı; verilmezse tohumdan (galakside gök tohumdan, yaratıklar her açılışta yeniden zarlanır). */
     zar?: number;
     /** Ganimet zenginliği 0-1 (galakside yoldan uzaklık, G3): Kredi ×(1+z), parçalar 5z seviye yukarıdan zarlanır. */
@@ -328,24 +307,21 @@ export interface SistemAyari {
 
 export function sistemKur(a: SistemAyari): Dunya {
     const zar = zarci((a.zar ?? a.tohum) ^ 0x5bd1e995);
-    const ogretici = a.ogretici ?? 0;
     const w: Dunya = {
-        t: 0, tohum: a.tohum, seviye: a.seviye, dugumTur: a.tur, ogretici, oyuncu: Math.max(1, a.oyuncu ?? 1),
+        t: 0, tohum: a.tohum, seviye: a.seviye, tur: a.tur, oyuncu: Math.max(1, a.oyuncu ?? 1),
         zengin: Math.max(0, Math.min(1, a.zengin ?? 0)),
-        faz: a.tur === 'hangar' ? 'hangar' : a.tur === 'istasyon' ? 'istasyon' : 'savas',
-        fazT: 0, bar: 0, gereken: ogretici === 1 ? 4 : D.BAR_TAM, bossUyari: -1,
+        faz: a.tur === 'istasyon' ? 'istasyon' : 'savas',
+        fazT: 0, bar: 0, gereken: D.BAR_TAM, bossUyari: -1,
         gemiler: {}, dusmanlar: [], enkazlar: [], krediler: [], dusenler: [], mayinlar: [],
-        alanlar: [], ucanlar: [], soklar: [], tasima: null, dalgaT: 0, yedek: a.yedek,
+        alanlar: [], ucanlar: [], soklar: [],
         istasyon: a.tur === 'istasyon' ? { x: D.GIRIS.x, z: D.GIRIS.z - 520 } : null,
         olaylar: [], kazanc: { kredi: 0, parcalar: [], kesilen: {} },
-        kaybedildi: false, sicradi: false,
         sonrakiId: 1, yeniden: [],
-        ilkDusus: null,
         zar,
     };
-    if (a.tur !== 'hangar' && a.tur !== 'istasyon') {
-        // Enkazlar girişten 1400-3000 br uzakta, birbirinden ayrık açılarda. Öğreticinin ilk sisteminde yok.
-        const sayi = ogretici === 1 ? 0 : D.ENKAZ_SAYI;
+    if (a.tur === 'savas') {
+        // Enkazlar girişten 1400-3000 br uzakta, birbirinden ayrık açılarda.
+        const sayi = D.ENKAZ_SAYI;
         const taban = zar() * PI2;
         for (let i = 0; i < sayi; i++) {
             const aci = taban + (i / sayi) * PI2 + (zar() - 0.5) * 0.8;
@@ -366,7 +342,7 @@ export function gemiEkle(w: Dunya, id: string, ad: string, yapi: Yapi): Gemi {
         yon: Math.PI, hedef: null,
         can: yapi.maxCan, kalkan: yapi.maxKalkan, kalkanBekle: 0,
         yapi, kilit: null, saldiri: false, cd: {}, dron: {}, alinan: 0,
-        olu: false, dogus: 0, olumsuz: false, hizCarpani: 1, sarj: 0,
+        olu: false, olumsuz: false, hizCarpani: 1, sarj: 0,
     };
     w.gemiler[id] = g;
     return g;
@@ -400,20 +376,17 @@ function dusmanYap(w: Dunya, tur: DusmanTur, x: number, z: number, o: DogusAyari
     const L = w.seviye;
     const s = DEGER[tur];
     const oyuncu = Math.max(w.oyuncu, Object.keys(w.gemiler).length, 1);
-    const final = tur === 'boss' && w.dugumTur === 'final';
-    // Öğreticinin ilk boss'u küçük (§8).
-    const kucuk = tur === 'boss' && w.ogretici === 1;
-    const can = s.can * seviyeCan(L) * (1 + D.OYUNCU_CAN * (oyuncu - 1)) * (final ? 1.8 : 1) * (kucuk ? 0.3 : 1);
+    const can = s.can * seviyeCan(L) * (1 + D.OYUNCU_CAN * (oyuncu - 1));
     const p = alanaKis(x, z, 60);
     const d: Dusman = {
         id: w.sonrakiId++, tur, x: p.x, z: p.z, yon: w.zar() * PI2,
         can, maxCan: can,
         hiz: s.hiz * (0.92 + w.zar() * 0.16),
-        hasar: s.hasar * seviyeHasar(L) * (kucuk ? 0.6 : 1),
+        hasar: s.hasar * seviyeHasar(L),
         yaricap: s.yaricap,
         cd: 0.5 + w.zar() * s.bekleme,
         yavas: 0, yavasOran: 0,
-        enkaz: o.enkaz ?? null, saldiriT: 2, sira: 0, final, olu: false,
+        enkaz: o.enkaz ?? null, saldiriT: 2, sira: 0, olu: false,
         saldirgan: o.saldirgan ?? tur === 'avci',
         ofke: o.ofke ?? null, inatci: o.inatci ?? false,
         evX: p.x, evZ: p.z, gezX: p.x, gezZ: p.z, uzak: 0, donus: false,
@@ -431,7 +404,7 @@ function grupKur(w: Dunya, x: number, z: number, n: number, o: DogusAyari = {}, 
     const l: Dusman[] = [];
     for (let i = 0; i < n && w.dusmanlar.length < D.DUSMAN_TAVAN; i++) {
         const a = w.zar() * PI2, r = n === 1 ? 0 : 40 + w.zar() * yaricap;
-        const tur: DusmanTur = w.seviye >= 2 && w.ogretici !== 1 && w.zar() < D.AVCI_PAY ? 'avci' : 'suru';
+        const tur: DusmanTur = w.seviye >= 2 && w.zar() < D.AVCI_PAY ? 'avci' : 'suru';
         l.push(dusmanYap(w, tur, x + Math.sin(a) * r, z + Math.cos(a) * r, { ...o, grup }));
     }
     return l;
@@ -475,21 +448,10 @@ function elitGrubu(w: Dunya, x: number, z: number, o: DogusAyari = {}): Dusman {
 
 /** Sistem açılınca düşmanlar haritaya dağılır (§4 kalabalık eğrisi). */
 function nufus(w: Dunya): void {
-    if (w.ogretici === 1) {
-        // Öğretici ilk sistem: girişin çevresinde 4 tek Gezgin (pasif).
-        const taban = w.zar() * PI2;
-        for (let i = 0; i < 4; i++) {
-            const a = taban + (i / 4) * PI2 + (w.zar() - 0.5) * 0.6;
-            const r = 650 + w.zar() * 450;
-            grupKur(w, D.GIRIS.x + Math.sin(a) * r, D.GIRIS.z + Math.cos(a) * r, 1, { tekrar: true });
-        }
-        return;
-    }
-    const elitDugum = w.dugumTur === 'elit';
     const { grup } = kalabalik(w.seviye);
-    const gruplar = Math.round((grup + (w.oyuncu - 1)) * (elitDugum ? 0.5 : 1));
+    const gruplar = grup + (w.oyuncu - 1);
     for (let i = 0; i < gruplar; i++) normalGrup(w, false);
-    const elit = elitDugum ? 3 + (w.seviye >= 4 ? 1 : 0) : w.ogretici ? 0 : w.seviye >= 4 ? 2 : w.seviye >= 2 ? 1 : 0;
+    const elit = w.seviye >= 4 ? 2 : w.seviye >= 2 ? 1 : 0;
     for (let i = 0; i < elit; i++) {
         const yer = grupYeri(w, false);
         if (yer) elitGrubu(w, yer.x, yer.z);
@@ -519,7 +481,7 @@ function bossDogur(w: Dunya): void {
     dusmanYap(w, 'boss', p.x, p.z, { saldirgan: true, inatci: true, ofke: m?.id ?? null });
     w.faz = 'boss';
     w.fazT = 0;
-    w.olaylar.push(['s', w.dugumTur === 'final' ? 'FİNAL BOSS geldi!' : 'Boss geldi!']);
+    w.olaylar.push(['s', 'Boss geldi!']);
 }
 
 // ---------------------------------------------------------------- ganimet
@@ -549,29 +511,26 @@ function parcaBirak(w: Dunya, x: number, z: number, kayma: number, evrensel = fa
     const sv = w.seviye + Math.round(5 * w.zengin);   // yoldan uzakta bir Bölge yukarıdan: bir renk iyi
     for (const g of Object.values(w.gemiler)) {
         const a = (i++ / 4) * PI2 + w.zar();
-        const parca: ParcaZari = w.ilkDusus ? { tur: w.ilkDusus, n: 0 }
-            : tur ? { tur, n: tur === 'plaka' ? 0 : renkZarla(w.zar, sv, kayma) }
-                : parcaZarla(w.zar, sv, kayma, evrensel);
+        const parca: ParcaZari = tur ? { tur, n: tur === 'plaka' ? 0 : renkZarla(w.zar, sv, kayma) }
+            : parcaZarla(w.zar, sv, kayma, evrensel);
         const p: DusenParca = {
             id: w.sonrakiId++, x: Math.round(x + Math.sin(a) * 40), z: Math.round(z + Math.cos(a) * 40), parca, sahip: g.id,
         };
         w.dusenler.push(p);
         w.olaylar.push(['p', p.id, p.x, p.z, parca.tur, parca.n, g.id]);
     }
-    w.ilkDusus = null;
 }
 
-const elitKaymasi = (w: Dunya) => (w.dugumTur === 'elit' ? 1 : 0);
 const barEkle = (w: Dunya, puan: number) => { if (w.faz === 'savas') w.bar = Math.min(1, w.bar + puan / w.gereken); };
-/** Kutu düşer mi? Öğreticinin zorunlu ilk düşüşü her zaman düşer. */
-const sans = (w: Dunya, p: number) => !!w.ilkDusus || w.zar() < p;
+/** Kutu düşer mi? */
+const sans = (w: Dunya, p: number) => w.zar() < p;
 
 // ---------------------------------------------------------------- öfke (§4)
 
 /** Düşman bu gemiye kızar; çevresindeki sakin düşmanlar da gelir. */
 function kizdir(w: Dunya, d: Dusman, kim: string): void {
     // Başka bir gemiyle kavgadaysa ona devam eder (boss gemiler arasında gidip gelmesin).
-    if (d.ofke && d.ofke !== 'T' && d.ofke !== kim && !d.donus) return;
+    if (d.ofke && d.ofke !== kim && !d.donus) return;
     d.ofke = kim;
     d.donus = false;
     d.uzak = 0;
@@ -624,22 +583,22 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
     } else if (d.tur === 'elit') {
         barEkle(w, D.ELIT.puan);
         krediBirak(w, d.x, d.z, D.ELIT.kredi * sk, 6);
-        if (sans(w, D.ELIT_PARCA)) parcaBirak(w, d.x, d.z, elitKaymasi(w), w.seviye >= 3 && w.zar() < 0.08);
+        if (sans(w, D.ELIT_PARCA)) parcaBirak(w, d.x, d.z, 0, w.seviye >= 3 && w.zar() < 0.08);
         if (w.zar() < D.PLAKA_ELIT) parcaBirak(w, d.x, d.z, 0, false, 'plaka');
-        if (w.seviye >= 4 && w.zar() < D.OTO_ELIT) parcaBirak(w, d.x, d.z, elitKaymasi(w), false, 'otomatik');
+        if (w.seviye >= 4 && w.zar() < D.OTO_ELIT) parcaBirak(w, d.x, d.z, 0, false, 'otomatik');
     } else {
-        krediBirak(w, d.x, d.z, D.BOSS.kredi * sk * (d.final ? 2 : 1), 24);
+        krediBirak(w, d.x, d.z, D.BOSS.kredi * sk, 24);
         // Ne düşerse o (v6: kart seçimi yok); bazen hiç kutu düşmez.
-        if (sans(w, D.BOSS_PARCA)) parcaBirak(w, d.x, d.z, 1 + elitKaymasi(w) + (d.final ? 1 : 0), w.seviye >= 3);
+        if (sans(w, D.BOSS_PARCA)) parcaBirak(w, d.x, d.z, 1, w.seviye >= 3);
         if (w.zar() < D.PLAKA_BOSS) parcaBirak(w, d.x, d.z, 0, false, 'plaka');
-        if (w.seviye >= 4 && w.zar() < D.OTO_BOSS) parcaBirak(w, d.x, d.z, 1 + elitKaymasi(w), false, 'otomatik');
+        if (w.seviye >= 4 && w.zar() < D.OTO_BOSS) parcaBirak(w, d.x, d.z, 1, false, 'otomatik');
         // Boss öldü: alanlar söner, düşmanlar çekilir, düşenler toplanır.
         w.alanlar.length = 0;
         for (const x of w.dusmanlar) if (!x.olu) { x.olu = true; w.olaylar.push(['o', x.id, Math.round(x.x), Math.round(x.z), OLUM_KODU[x.tur]]); }
         w.yeniden.length = 0;
         w.faz = 'sandik';
         w.fazT = 0;
-        w.olaylar.push(['s', d.final ? 'Final boss yenildi!' : 'Boss yenildi!']);
+        w.olaylar.push(['s', 'Boss yenildi!']);
     }
     if (d.enkaz) {
         const e = w.enkazlar.find(x => x.id === d.enkaz);
@@ -655,29 +614,15 @@ function enkazAc(w: Dunya, e: Enkaz): void {
     e.durum = 2;
     w.olaylar.push(['b', e.x, e.z, 260, ALAN_KODU.enkaz]);
     krediBirak(w, e.x, e.z, D.ENKAZ_KREDI * seviyeKredi(w.seviye), 10);
-    if (sans(w, D.ENKAZ_PARCA)) parcaBirak(w, e.x, e.z, elitKaymasi(w), w.seviye >= 3 && w.zar() < 0.12);
+    if (sans(w, D.ENKAZ_PARCA)) parcaBirak(w, e.x, e.z, 0, w.seviye >= 3 && w.zar() < 0.12);
     if (w.zar() < D.PLAKA_ENKAZ) parcaBirak(w, e.x, e.z, 0, false, 'plaka');
     // Her yaratık istasyonu çubuğun eşit payı: 3 istasyon → %33'er.
     barEkle(w, w.gereken / Math.max(1, w.enkazlar.length));
     w.olaylar.push(['s', `Yaratık istasyonu temizlendi! Boss çubuğu +%${Math.round(100 / Math.max(1, w.enkazlar.length))}`]);
 }
 
-/** Oyuncuya ya da taşıma gemisine hasar. `kaynak`: düşman id (-1: kırmızı alan). */
+/** Oyuncuya hasar. `kaynak`: düşman id (-1: kırmızı alan). */
 function gemiyeHasar(w: Dunya, hedef: string, miktar: number, kaynak: number): void {
-    if (hedef === 'T') {
-        const t = w.tasima;
-        if (!t || t.can <= 0) return;
-        miktar *= D.TASIMA_ZIRH;
-        t.can -= miktar;
-        w.olaylar.push(['v', 'T', Math.round(miktar), Math.round(t.x), Math.round(t.z), kaynak, 0]);
-        if (t.can <= 0) {
-            t.can = 0;
-            w.kaybedildi = true;
-            w.olaylar.push(['o', -1, Math.round(t.x), Math.round(t.z), OLUM_KODU.tasima]);
-            w.olaylar.push(['s', 'Taşıma gemisi düştü!']);
-        }
-        return;
-    }
     const g = w.gemiler[hedef];
     if (!g || g.olu || g.olumsuz) return;
     g.kalkanBekle = D.KALKAN_BEKLEME;
@@ -710,17 +655,8 @@ export function gemiOldu(w: Dunya, g: Gemi): void {
     g.dron = {};
     g.sarj = 0;
     w.olaylar.push(['o', -1, Math.round(g.x), Math.round(g.z), OLUM_KODU.gemi]);
-    if (w.yedek > 0) {
-        w.yedek--;
-        g.dogus = D.DOGUS_SURESI;
-        w.olaylar.push(['s', `${g.ad} düştü — yedek gemi geliyor (${w.yedek} kaldı)`]);
-    } else {
-        g.dogus = -1;
-        // yedek < 0: galaksi (G2), yedek gemi yok; evren son hanında doğurur.
-        w.olaylar.push(['s', w.yedek < 0 ? `${g.ad} düştü` : `${g.ad} düştü — yedek gemi kalmadı`]);
-    }
-    const hepsi = Object.values(w.gemiler);
-    if (hepsi.length && hepsi.every(x => x.olu && x.dogus < 0)) w.kaybedildi = true;
+    // Yedek gemi yok: evren pilotu son yanaştığı handa doğurur.
+    w.olaylar.push(['s', `${g.ad} düştü`]);
 }
 
 // ---------------------------------------------------------------- silahlar (§3: hepsi beceri)
@@ -899,7 +835,7 @@ function ates(w: Dunya, g: Gemi, s: SilahYapi, kaynak: AtisKaynagi, hedef: Dusma
             break;
         }
         case 'mayin':
-            if (w.faz === 'hangar' || w.faz === 'istasyon') return false;
+            if (w.faz === 'istasyon') return false;
             // Kendiliğinden atış yalnızca bize saldıran biri yakındaysa (boşa mayın halısı olmasın).
             if (kendi && !bul(500)) return false;
             mayinBirak(w, g, sx);
@@ -1025,22 +961,17 @@ function mayinlar(w: Dunya, dt: number): void {
 interface Hedef { id: string; x: number; z: number; r: number }
 
 function hedefBul(w: Dunya, id: string): Hedef | null {
-    if (id === 'T') {
-        const t = w.tasima;
-        return t && t.can > 0 ? { id: 'T', x: t.x, z: t.z, r: D.TASIMA_YARICAP } : null;
-    }
     const g = w.gemiler[id];
     return g && !g.olu ? { id, x: g.x, z: g.z, r: D.GEMI_YARICAP } : null;
 }
 
-/** Vazgeçmeyen düşman hedefini kaybedince en yakın gemiye (ya da taşıma gemisine) döner. */
+/** Vazgeçmeyen düşman hedefini kaybedince en yakın gemiye döner. */
 function yeniHedef(w: Dunya, d: Dusman): string | null {
     let en: string | null = null, enD = Infinity;
     for (const g of canliGemiler(w)) {
         const dd = hipot(g.x - d.x, g.z - d.z);
         if (dd < enD) { enD = dd; en = g.id; }
     }
-    if (w.tasima && w.tasima.can > 0 && hipot(w.tasima.x - d.x, w.tasima.z - d.z) < enD) en = 'T';
     return en;
 }
 
@@ -1133,23 +1064,20 @@ function dusmanlar(w: Dunya, dt: number): void {
 function bossSaldirisi(w: Dunya, b: Dusman, dt: number): void {
     b.saldiriT -= dt;
     if (b.saldiriT > 0) return;
-    b.saldiriT = D.BOSS_SALDIRI * (b.final ? 0.75 : 1);
+    b.saldiriT = D.BOSS_SALDIRI;
     const gs = canliGemiler(w);
     if (!gs.length) return;
     const hasar = b.hasar * 3.2;
     const alan = (a: Omit<KirmiziAlan, 'id' | 'kalan'>) => w.alanlar.push({ ...a, id: w.sonrakiId++, kalan: a.toplam });
     switch (b.sira++ % 4) {
-        case 0:   // daire: her oyuncunun altına (final: bir de yanına)
-            for (const g of gs) {
-                alan({ sekil: 0, x: g.x, z: g.z, r: 150, r2: 0, x2: 0, z2: 0, toplam: 1.5, hasar });
-                if (b.final) alan({ sekil: 0, x: g.x + 220 * (w.zar() - 0.5) * 2, z: g.z + 220 * (w.zar() - 0.5) * 2, r: 130, r2: 0, x2: 0, z2: 0, toplam: 1.7, hasar });
-            }
+        case 0:   // daire: her oyuncunun altına
+            for (const g of gs) alan({ sekil: 0, x: g.x, z: g.z, r: 150, r2: 0, x2: 0, z2: 0, toplam: 1.5, hasar });
             break;
         case 1:   // halka: boss'un çevresi, içi güvenli
             alan({ sekil: 1, x: b.x, z: b.z, r: 200, r2: 560, x2: 0, z2: 0, toplam: 1.6, hasar: hasar * 1.2 });
             break;
         case 2: { // çağrı (§4): yanına küçük bir grup (seviye 1'de 2 Gezgin)
-            const n = Math.round((2 + Math.floor((w.seviye - 1) / 2)) * (b.final ? 1.5 : 1));
+            const n = 2 + Math.floor((w.seviye - 1) / 2);
             grupKur(w, b.x, b.z, n, { saldirgan: true, inatci: true, ofke: yeniHedef(w, b) }, 200);
             w.olaylar.push(['s', 'Boss yardım çağırdı!']);
             break;
@@ -1186,25 +1114,8 @@ function alanlar(w: Dunya, dt: number): void {
 
 // ---------------------------------------------------------------- yönetmen
 
-/** Tahliye dalgası (§6): iki yönden, taşıma gemisine saldıran düşmanlar. */
-function dalga(w: Dunya): void {
-    const t = w.tasima;
-    if (!t) return;
-    const L = w.seviye;
-    const [a, b] = w.ogretici ? [2, 2] : [2 + Math.floor((L - 1) / 2), 3 + Math.floor(3 * (L - 1) / 4)];
-    const n = Math.round(a + w.zar() * (b - a));
-    const aci = w.zar() * PI2;
-    for (let yon = 0; yon < 2; yon++) {
-        const k = yon === 0 ? Math.ceil(n / 2) : Math.floor(n / 2);
-        const ac = aci + yon * Math.PI + (w.zar() - 0.5) * 0.8;
-        const r = 950 + w.zar() * 200;
-        if (k > 0) grupKur(w, t.x + Math.sin(ac) * r, t.z + Math.cos(ac) * r, k, { saldirgan: true, inatci: true, ofke: 'T' });
-    }
-}
-
 function yonet(w: Dunya, dt: number): void {
-    const savas = w.faz === 'savas' || w.faz === 'boss' || w.faz === 'tahliye';
-    if (!savas) return;
+    if (w.faz !== 'savas' && w.faz !== 'boss') return;
 
     // Yeniden doğma: harita boşalmaz, kalabalıklaşmaz da (§4).
     for (let i = w.yeniden.length - 1; i >= 0; i--) {
@@ -1212,11 +1123,6 @@ function yonet(w: Dunya, dt: number): void {
         if (w.yeniden[i] > 0) continue;
         w.yeniden.splice(i, 1);
         normalGrup(w, true);
-    }
-
-    if (w.faz === 'tahliye' && w.tasima) {
-        w.dalgaT -= dt;
-        if (w.dalgaT <= 0) { w.dalgaT = D.DALGA_ARA; dalga(w); }
     }
 
     // Boss çubuğu (§4, v6): yalnızca istasyonlar ve kesilen düşmanlar doldurur (barEkle).
@@ -1271,31 +1177,6 @@ function ganimetler(w: Dunya): void {
     });
 }
 
-/** Sistemden çıkarken yerde kalan parçalar sahiplerine gider (emek boşa gitmesin). */
-export function kalanParcalariTopla(w: Dunya): void {
-    for (const p of w.dusenler) if (w.gemiler[p.sahip]) w.kazanc.parcalar.push({ oyuncu: p.sahip, parca: p.parca });
-    w.dusenler = [];
-}
-
-// ---------------------------------------------------------------- taşıma gemisi
-
-export function tahliyeBaslat(w: Dunya): void {
-    if (w.tasima) return;
-    const gs = canliGemiler(w);
-    const m = gs.length
-        ? { x: gs.reduce((n, g) => n + g.x, 0) / gs.length, z: gs.reduce((n, g) => n + g.z, 0) / gs.length }
-        : { ...D.GIRIS };
-    const p = alanaKis(m.x + 260, m.z - 180, 400);
-    const oyuncu = Math.max(1, Object.keys(w.gemiler).length);
-    const can = D.TASIMA_CAN * (1 + 0.5 * (oyuncu - 1)) * seviyeHasar(w.seviye);
-    w.tasima = { x: p.x, z: p.z, yon: Math.PI * 0.5, can, maxCan: can, kalan: D.TAHLIYE_SURESI };
-    w.faz = 'tahliye';
-    w.fazT = 0;
-    w.dalgaT = 3;
-    w.alanlar.length = 0;
-    w.olaylar.push(['s', 'Taşıma gemisi geldi — 60 saniye koruyun!']);
-}
-
 // ---------------------------------------------------------------- adım
 
 export function adim(w: Dunya, dt: number): void {
@@ -1306,13 +1187,7 @@ export function adim(w: Dunya, dt: number): void {
     izgara(w).kur(w.dusmanlar);
 
     for (const g of Object.values(w.gemiler)) {
-        if (g.olu) {
-            if (g.dogus > 0) {
-                g.dogus -= dt;
-                if (g.dogus <= 0) gemiDogur(w, g);
-            }
-            continue;
-        }
+        if (g.olu) continue;
         const bak = g.saldiri ? kilitli(w, g) : null;
         gemiHareket(g, dt, bak);
         if (g.kalkanBekle > 0) g.kalkanBekle -= dt;
@@ -1342,29 +1217,8 @@ export function adim(w: Dunya, dt: number): void {
     ganimetler(w);
 
     if (w.faz === 'sandik' && w.fazT >= D.SANDIK_SURESI) { w.faz = 'bitti'; w.fazT = 0; }
-    if (w.tasima && w.faz === 'tahliye' && !w.kaybedildi) {
-        w.tasima.kalan -= dt;
-        if (w.tasima.kalan <= 0) {
-            w.tasima.kalan = 0;
-            w.sicradi = true;
-            w.olaylar.push(['s', 'Taşıma gemisi sıçradı — eve dönüyoruz!']);
-        }
-    }
 
     if (w.dusmanlar.some(d => d.olu)) w.dusmanlar = w.dusmanlar.filter(d => !d.olu);
-}
-
-export function gemiDogur(w: Dunya, g: Gemi): void {
-    g.olu = false;
-    g.dogus = 0;
-    g.can = g.yapi.maxCan;
-    g.kalkan = g.yapi.maxKalkan;
-    g.x = D.GIRIS.x + (w.zar() - 0.5) * 120;
-    g.z = D.GIRIS.z;
-    g.hedef = null;
-    g.cd = {};
-    g.dron = {};
-    g.alinan = 0;
 }
 
 // ---------------------------------------------------------------- niyetler (sistem içi)

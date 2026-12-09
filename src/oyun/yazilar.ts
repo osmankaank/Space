@@ -141,17 +141,13 @@ export class Yazilar {
         for (const [id, tur, , , , can, maxCan, bayrak] of d.e) {
             const p = sahne.konum(id, d, benId);
             if (!p) continue;
-            const ad = tur === 2 ? (d.w.tur === 'final' ? 'Final Boss' : 'Boss') : 'Elit';
+            const ad = tur === 2 ? 'Boss' : 'Elit';
             yerlestir(`e${id}`, tur === 2 ? 'gemi-etiket dusman' : huy(bayrak), `<div>${ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, tur === 2 ? 110 : 56);
         }
         for (const s of ist.suru.values()) {
             const ad = s.bayrak & DUSMAN_BAYRAK.avci ? 'Avcı' : 'Gezgin';
             // Can yüzdeye 5'lik adımla yuvarlanır: etiket her karede yeniden yazılmasın.
             yerlestir(`s${s.id}`, `${huy(s.bayrak)} ufak`, `<div>${ad}</div>${cubuk('tehlike', Math.ceil(s.can * 20) / 20)}`, s.x, s.z, 30);
-        }
-        if (d.T) {
-            const p = sahne.konum('T', d, benId);
-            if (p) yerlestir('T', 'gemi-etiket', `<div>Taşıma gemisi · ${Math.ceil(d.T[5])} sn</div>${cubuk('can', d.T[3] / d.T[4])}`, p.x, p.z, 130);
         }
         for (const [id, x, z, durum, kalan] of d.en) {
             if (durum === 2) continue;

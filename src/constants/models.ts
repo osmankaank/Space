@@ -4,9 +4,6 @@ export const MODEL_PATHS = {
         spectre: '/assets/models/spectre.glb',   // Fast enemy
         titan: '/assets/models/titan.glb',       // Boss
     },
-    motherships: {
-        mothership_1: '/assets/models/mothership_1.glb',
-    },
     structures: {
         base: '/assets/models/base.glb',
     },

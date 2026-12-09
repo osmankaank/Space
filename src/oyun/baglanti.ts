@@ -4,7 +4,6 @@ import {
     OYUN_PORT, suruCoz,
     type BenPaketi, type DurumPaketi, type IstemciMesaji, type Niyet, type PilotSatiri, type SunucuMesaji, type SuruKaresi,
 } from '../../shared/oyun/ag';
-import type { Harita } from '../../shared/oyun/harita';
 
 export type BagDurum = 'baglaniyor' | 'acik' | 'kapali' | 'reddedildi';
 
@@ -15,7 +14,6 @@ export class Baglanti {
     god = false;
     d: DurumPaketi | null = null;
     ben: BenPaketi | null = null;
-    harita: Harita | null = null;
     /** Çevrimiçi pilotlar ve yerleri (G2, saniyede bir; ben dahil). */
     pilotlar: PilotSatiri[] = [];
     ping = 0;
@@ -25,7 +23,6 @@ export class Baglanti {
 
     onDurum: (d: DurumPaketi) => void = () => {};
     onBen: (b: BenPaketi) => void = () => {};
-    onHarita: () => void = () => {};
     onSuru: (k: SuruKaresi) => void = () => {};
     onBag: () => void = () => {};
 
@@ -87,7 +84,6 @@ export class Baglanti {
             case 'hos': this.id = m.id; this.ad = m.ad; this.god = m.god; this.onBag(); break;
             case 'd': this.d = m; this.onDurum(m); break;
             case 'ben': this.ben = m; this.onBen(m); break;
-            case 'h': this.harita = m.harita; this.onHarita(); break;
             case 'pl': this.pilotlar = m.p; break;
             case 'pong': this.ping = Math.round(performance.now() - m.c); break;
             case 'red':

@@ -10,7 +10,7 @@
 // çubuğun üstünden sola, aşağıdan sağa dolanıp dış uca varır.
 
 import { YILDIZLAR, generateSystem, type StarType } from './sistem';
-import { zarci } from './harita';
+import { zarci } from './sistem';
 
 export const GK = {
     /** Diskin kenarı (ışık yılı). */

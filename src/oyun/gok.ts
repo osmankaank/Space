@@ -170,7 +170,7 @@ export class GokKatmani {
         return o;
     }
 
-    /** Yeni sefer = yeni sistem: eski gök sökülür, yenisi kurulur. */
+    /** Yeni yer = yeni gök: eski gök sökülür, yenisi kurulur. */
     private kur(w: GokDunya): void {
         for (const o of this.nesneler) sok(o);
         this.nesneler = [];

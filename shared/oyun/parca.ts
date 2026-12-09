@@ -23,8 +23,6 @@ export const NADIRLIK = [
     { ad: 'Turuncu', carpan: 4, css: '#ff9a2e' },
 ] as const;
 
-export const nadirlikRengi = (n: number) => NADIRLIK[Math.max(0, Math.min(4, n))].css;
-
 export type Sinif = 'silah' | 'destek' | 'govde' | 'plaka';
 export type SilahTur = 'lazer' | 'roket' | 'mayin' | 'yildirim' | 'sok' | 'dron';
 export type TetikTur = 'hasarTetik' | 'kritikTetik' | 'otomatik';
@@ -97,7 +95,6 @@ export const TURLER: Record<TurId, TurTanim> = {
     plaka: { id: 'plaka', ad: 'Gövde Plakası', sinif: 'plaka', sekil: TEK, seviye: 1, agirlik: 0, aciklama: 'Kilitli bir kareye bırak: kare kalıcı açılır' },
 };
 
-export const turTanim = (t: TurId) => TURLER[t];
 export const turVarMi = (t: unknown): t is TurId => typeof t === 'string' && Object.prototype.hasOwnProperty.call(TURLER, t);
 
 // ---------------------------------------------------------------- değerler (§16)
