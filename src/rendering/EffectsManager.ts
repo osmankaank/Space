@@ -31,7 +31,7 @@ export class EffectsManager {
 
     showMoveIndicator(position: Vector3D): void {
         if (!this.moveIndicator) return;
-        this.moveIndicator.position.set(position.x, 1, position.z);
+        this.moveIndicator.position.set(position.x, position.y, position.z);
         this.moveIndicator.visible = true;
         setTimeout(() => {
             if (this.moveIndicator) this.moveIndicator.visible = false;

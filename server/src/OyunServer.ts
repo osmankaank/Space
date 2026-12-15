@@ -12,10 +12,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { D } from '../../shared/oyun/denge.js';
 import { kayitDuzelt, type Kayit } from '../../shared/oyun/kayit.js';
-import { cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, type Pilot } from '../../shared/oyun/evren.js';
 import {
-    LISTE_ARALIK, SURU_ARALIK, benPaketi, durumKisisel, durumOrtak, suruKodla,
-    type IstemciMesaji, type SunucuMesaji,
+    aktifBolge, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, type Pilot,
+} from '../../shared/oyun/evren.js';
+import {
+    LISTE_ARALIK, SURU_ARALIK, benPaketi, bosSuruKaresi, sistemDurumPaketi, sistemGemileri, suruKodla,
+    type DurumPaketi, type IstemciMesaji, type SunucuMesaji,
 } from '../../shared/oyun/ag.js';
 
 const DT = 1 / D.TICK_HZ;
@@ -29,6 +31,7 @@ interface Baglanti {
     ws: WebSocket;
     alive: boolean;
     sistemNo: number;
+    bolgeKod: string | null;
 }
 
 /** Ad → oyuncu kimliği ve dosya adı. Türkçe harfler kalır, gerisi '_'. */
@@ -45,6 +48,9 @@ export class OyunServer {
     /** Son yazılan kayıt (JSON): geri bağlanan, disk yazımını beklemeden bunu okur. */
     private yazilan = new Map<string, string>();
     private tickNo = 0;
+    /** Gerçek zamanda geçen, henüz adımlanmamış süre (sn). */
+    private birikim = 0;
+    private sonTick = performance.now();
     private timer: ReturnType<typeof setInterval> | null = null;
     private ping: ReturnType<typeof setInterval> | null = null;
 
@@ -82,7 +88,7 @@ export class OyunServer {
 
     private baglan(ws: WebSocket): void {
         ws.binaryType = 'nodebuffer';
-        const b: Baglanti = { id: null, ws, alive: true, sistemNo: -1 };
+        const b: Baglanti = { id: null, ws, alive: true, sistemNo: -1, bolgeKod: null };
         this.baglantilar.add(b);
         ws.on('pong', () => { b.alive = true; });
         ws.on('message', (veri, ikili) => {
@@ -167,7 +173,15 @@ export class OyunServer {
 
     private tick(): void {
         const e = this.evren;
-        evrenAdim(e, DT);
+        // Windows'ta zamanlayıcı 15,6 ms'lik dilimlerle uyanabilir: 50 ms'lik setInterval 62,5 ms'de bir gelir ve
+        // dünya gerçek zamanın %80'iyle akardı; istemci tahmini gerçek zamanla gittiği için gemi geri çekiştirilirdi.
+        // Adım hep DT; geçen gerçek süre kadar adım atılır. 4 ms pay: zamanlayıcı biraz erken gelirse atlanmasın.
+        // Uzun duraklama (en çok 4 adım) telafi edilmez.
+        const simdi = performance.now();
+        this.birikim = Math.min(this.birikim + (simdi - this.sonTick) / 1000, 4 * DT);
+        this.sonTick = simdi;
+        if (this.birikim < DT - 0.004) return;
+        while (this.birikim >= DT - 0.004) { evrenAdim(e, DT); this.birikim -= DT; }
         this.tickNo++;
         this.cikanlariYaz();
         if (this.tickNo % D.TICK_HZ === 0) {
@@ -175,27 +189,50 @@ export class OyunServer {
         }
         const liste = this.tickNo % LISTE_ARALIK === 0;
         const suruAni = this.tickNo % SURU_ARALIK === 0;
-        // Her yerin ortak kısmı bir kez kodlanır, yalnızca o yerdekilere gider.
-        for (const y of Object.values(e.yerler)) {
-            const w = y.dunya;
-            const alicilar: [Pilot, Baglanti][] = [];
-            for (const p of Object.values(y.katilimcilar)) {
+        // Tek birleşik sistem odaları (20 Hz durum + 10 Hz göreli ikili sürü)
+        for (const su of Object.values(e.sistemler)) {
+            const gemiler = sistemGemileri(su);
+            const suruCache = new Map<string, Uint8Array>();
+            const bosSuru = suruAni ? bosSuruKaresi(su.t) : null;
+            for (const p of Object.values(su.katilimcilar)) {
                 const b = this.aktif.get(p.id);
-                if (b && p.cevrimici) alicilar.push([p, b]);
-            }
-            if (alicilar.length) {
-                const ortak = durumOrtak(y, liste || alicilar.some(([, b]) => b.sistemNo !== y.sistemNo));
-                // Radar ortak (§4): küçük düşman karesi bir kez kodlanır, yerdeki herkese aynısı gider.
-                const suru = suruAni ? suruKodla(w) : null;
-                for (const [p, b] of alicilar) {
-                    if (b.ws.bufferedAmount > TAMPON_SINIRI) continue;
-                    if (p.degisti) { this.gonder(b, benPaketi(p)); p.degisti = false; }
-                    this.gonder(b, durumKisisel(ortak, w, p.id, galaksiDurumu(p)));
-                    b.sistemNo = y.sistemNo;
-                    if (suru && w.gemiler[p.id]) this.gonder(b, suru);
+                if (!b || !p.cevrimici || p.yolda > 0 || b.ws.bufferedAmount > TAMPON_SINIRI) continue;
+                if (p.degisti) { this.gonder(b, benPaketi(p)); p.degisti = false; }
+                if (p.incele) { this.gonder(b, p.incele); p.incele = null; }
+                const bolge = aktifBolge(su, p);
+                const bolgeKod = bolge?.kod ?? null;
+                const tamListe = liste || b.sistemNo !== su.sistemNo || b.bolgeKod !== bolgeKod;
+                this.gonder(b, sistemDurumPaketi(su, gemiler, p, galaksiDurumu(e, p), tamListe));
+                b.sistemNo = su.sistemNo;
+                b.bolgeKod = bolgeKod;
+                if (suruAni) {
+                    if (bolge) {
+                        let buf = suruCache.get(bolge.kod);
+                        if (!buf) { buf = suruKodla(bolge.dunya); suruCache.set(bolge.kod, buf); }
+                        this.gonder(b, buf);
+                    } else if (bosSuru) {
+                        this.gonder(b, bosSuru);
+                    }
                 }
             }
-            w.olaylar.length = 0;   // gönderildi (adim silmez: niyetlerin olayları da gitsin)
+            su.olaylar.length = 0;
+            for (const bolge of su.bolgeler.values()) bolge.dunya.olaylar.length = 0;
+        }
+        // Hyperspace Witchspace yolculuğundaki pilotlar (yolda > 0)
+        for (const p of Object.values(e.pilotlar)) {
+            if (!p.cevrimici || p.yolda <= 0) continue;
+            const b = this.aktif.get(p.id);
+            if (!b || b.ws.bufferedAmount > TAMPON_SINIRI) continue;
+            if (p.degisti) { this.gonder(b, benPaketi(p)); p.degisti = false; }
+            const pkt: DurumPaketi = {
+                t: 'd',
+                w: {
+                    t: 0, tohum: 0, sis: p.sistem, sv: 1, tur: 'savas', f: 'savas', ft: 0,
+                    bar: 0, bu: -1, ist: null, sn: b.sistemNo, yer: p.sistem, bad: null, ba: null,
+                },
+                g: [], poi: [], e: [], en: [], al: [], ol: [], gx: galaksiDurumu(e, p),
+            };
+            this.gonder(b, pkt);
         }
         // Kim nerede (galaksi haritası, Ekip): saniyede bir, herkese aynı liste.
         if (this.tickNo % D.TICK_HZ === 0) {

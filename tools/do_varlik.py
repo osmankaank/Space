@@ -28,16 +28,26 @@ CIKTI = os.path.join(KOK, 'public', 'assets', 'do')
 # çalıştır. Oyun her birinin yokluğunda kendi prosedürel görseline düşer —
 # public/assets/do/ .gitignore'da, temiz bir klonda bu klasör yoktur.
 GEMILER = [
-    'goliath',                       # mürettebat avcısı
-    'hooligan',                      # Kancalar (korsan) avcısı
-    'streuner',                      # yatak savunma dronu — Derinlik I
-    'lordakia', 'mordon', 'saimon', 'sibelon',   # Derinlik II-V NPC aileleri
-    'jumpgate-regular',              # Kapı
-    'asset-mmo-asteroid',            # maden yatağı
-    'asset-mmo-miningstation-a',     # istasyon
-    'eic-scrap',                     # batık
-    'zone_scrap_pirates1',           # enkaz
-    'asset-vru-pyramid-a',           # derin yatak
+    # 5 Oyuncu Gemisi (Saka, Gölge, Kündekâr, Burç, Kervansaray)
+    'goliath', 'spearhead', 'cyborg', 'citadel', 'aegis-veteran',
+    # 4 Dikey Halka (Kervan, Sessiz, Derinlik, Aşırı)
+    'jumpgate-regular', 'galaxygate-alfa', 'galaxygate-beta', 'galaxygate-gamma',
+    # Han İstasyonu, Objektifler, Enkazlar, Dronlar, Madenler, Mayınlar
+    'building-tradeport',
+    'asset-mmo-miningstation-a',
+    'asset-vru-pyramid-a',
+    'demaner-freighter',
+    'destroyed-module', 'eic-scrap', 'mmo-scrap', 'zone_scrap_pirates1',
+    'galaxygate-hades',
+    'corsair', 'hooligan',
+    'asset-eic-satellite1',
+    'low-relay', 'ore-palladium',
+    'drone-iris-6',
+    'ore-prometium', 'ore-endurium',
+    'asset-mmo-asteroid', 'asset-mmo-asteroid-b',
+    'i-oil', 'stickybomb',
+    # NPC Aileleri, Elitler & Bosslar
+    'streuner', 'lordakia', 'mordon', 'saimon', 'sibelon', 'battleray', 'cubikon',
 ]
 # Gezegen türü → DarkOrbit'in boyanmış gezegenleri (graphics/backgrounds/planets).
 # Işık görsele gömülü; yönü dönüştürmede ölçülür, oyun aydınlık yüzü yıldıza çevirir.

@@ -22,12 +22,19 @@ export class InputManager {
     // Hold-to-move: while the left button is down the target follows the cursor.
     private holdMoveInterval: number | null = null;
     private readonly HOLD_MOVE_RATE = 50; // ms between updates
+    // The camera follows the ship, so the cursor's world point slides ahead while the button is down:
+    // following it during an ordinary click (~100-200 ms) made the ship stop past the clicked point.
+    private readonly HOLD_DELAY = 250;
+    private mouseDownAt = 0;
 
     private cursorCheckCallback: CursorCheckCallback | null = null;
     private currentCursor = 'default';
 
-    init(canvas: HTMLCanvasElement, camera: THREE.Camera): void {
+    /** planeY: height the cursor ray hits. Ships drawn above y=0 must use their own height, or with the
+     *  tilted camera the ship stops visibly past the clicked spot. */
+    init(canvas: HTMLCanvasElement, camera: THREE.Camera, planeY = 0): void {
         if (this.isInitialized) return;
+        this.groundPlane.constant = -planeY;
         this.canvas = canvas;
         this.camera = camera;
 
@@ -62,7 +69,7 @@ export class InputManager {
         this.mousePosition = { x: event.clientX - rect.left, y: event.clientY - rect.top };
         const worldPos = this.getWorldPosition(this.mousePosition);
         this.updateCursor(worldPos);
-        if (this.isMouseDown) {
+        if (this.isHolding()) {
             eventBus.emit(GameEvents.PLAYER_MOVE, { targetPosition: worldPos, continuous: true, ctrlKey: event.ctrlKey });
         }
     };
@@ -82,6 +89,7 @@ export class InputManager {
         const worldPos = this.getWorldPosition(this.mousePosition);
         if (event.button === 0) {
             this.isMouseDown = true;
+            this.mouseDownAt = performance.now();
             if (event.ctrlKey) {
                 eventBus.emit(GameEvents.PLAYER_MOVE, { targetPosition: worldPos, continuous: false, ctrlKey: true });
             } else {
@@ -104,12 +112,18 @@ export class InputManager {
         this.stopHoldToMove();
         this.holdMoveInterval = window.setInterval(() => {
             if (!this.isMouseDown) return this.stopHoldToMove();
+            if (!this.isHolding()) return;
             eventBus.emit(GameEvents.PLAYER_MOVE, {
                 targetPosition: this.getWorldPosition(this.mousePosition),
                 continuous: true,
                 ctrlKey: this.keys.has('control'),
             });
         }, this.HOLD_MOVE_RATE);
+    }
+
+    /** Left button held past a click: the target follows the cursor. */
+    private isHolding(): boolean {
+        return this.isMouseDown && performance.now() - this.mouseDownAt >= this.HOLD_DELAY;
     }
 
     private stopHoldToMove(): void {

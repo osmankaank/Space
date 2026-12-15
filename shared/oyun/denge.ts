@@ -63,6 +63,17 @@ export const D = {
     AVCI: { can: 2000, hiz: 115, hasar: 90, yaricap: 20, bekleme: 1.4, menzil: 270, mesafe: 180, kredi: 4, puan: 2 } as DusmanDegeri,
     ELIT: { can: 3000, hiz: 90, hasar: 180, yaricap: 42, bekleme: 1.5, menzil: 325, mesafe: 205, kredi: 15, puan: 5 } as DusmanDegeri,
     BOSS: { can: 15000, hiz: 75, hasar: 200, yaricap: 95, bekleme: 1.6, menzil: 380, mesafe: 235, kredi: 65, puan: 0 } as DusmanDegeri,
+    /** 6 yeni bölgesel arketip (Faz 3: BotW / Elden Ring düşman çeşitliliği). */
+    KALKANLI: { can: 2800, hiz: 84, hasar: 110, yaricap: 28, bekleme: 1.55, menzil: 260, mesafe: 175, kredi: 7, puan: 3 } as DusmanDegeri,
+    TOPCU: { can: 1750, hiz: 74, hasar: 260, yaricap: 26, bekleme: 2.9, menzil: 520, mesafe: 440, kredi: 8, puan: 3 } as DusmanDegeri,
+    YUVA: { can: 4400, hiz: 54, hasar: 75, yaricap: 38, bekleme: 2.1, menzil: 300, mesafe: 250, kredi: 14, puan: 4 } as DusmanDegeri,
+    MAYINCI: { can: 1950, hiz: 122, hasar: 165, yaricap: 22, bekleme: 1.8, menzil: 260, mesafe: 190, kredi: 7, puan: 3 } as DusmanDegeri,
+    BAGLAYICI: { can: 2150, hiz: 96, hasar: 85, yaricap: 24, bekleme: 1.7, menzil: 360, mesafe: 270, kredi: 8, puan: 3 } as DusmanDegeri,
+    BEKCI: { can: 7800, hiz: 72, hasar: 190, yaricap: 52, bekleme: 1.7, menzil: 350, mesafe: 220, kredi: 30, puan: 8 } as DusmanDegeri,
+    /** Faz E: 3 yeni derin taktik düşman. */
+    KAPAN: { can: 2100, hiz: 108, hasar: 135, yaricap: 24, bekleme: 1.8, menzil: 260, mesafe: 185, kredi: 9, puan: 3 } as DusmanDegeri,
+    TASIYICI: { can: 3400, hiz: 78, hasar: 0, yaricap: 32, bekleme: 9.0, menzil: 380, mesafe: 290, kredi: 11, puan: 4 } as DusmanDegeri,
+    YANSITICI: { can: 2900, hiz: 82, hasar: 120, yaricap: 28, bekleme: 1.7, menzil: 290, mesafe: 195, kredi: 10, puan: 4 } as DusmanDegeri,
     /** Seviye başına can ve hasar büyümesi. */
     SEVIYE_CAN: 1.15,
     SEVIYE_HASAR: 1.07,
@@ -97,6 +108,8 @@ export const D = {
     /** Yeniden doğma: grup tamamen ölünce [en az, en çok] sn sonra, bütün gemilerden uzakta. */
     YENIDEN: [25, 40] as [number, number],
     YENIDEN_UZAK: 1500,
+    /** H2: yakıt toplayanı sezen grup bu uzakta (radarın içinde, kıyıya yakın) doğar ve gelir. */
+    SEZME_UZAK: 1300,
 
     // --- boss çubuğu (§4, v6) ---
     /** Çubuk zamanla dolmaz. Tam çubuk bu kadar puan: her yaratık istasyonu (enkaz) BAR_TAM/sayı,
@@ -115,18 +128,28 @@ export const D = {
     /** Savunucu: seviye 1'de 2, her seviyede +1, en çok 8; seviye 3'ten bir de Elit. */
     ENKAZ_SAVUNUCU: [2, 8] as [number, number],
 
-    // --- ganimet (§10; oyuncu: kutu kesinlikle seyrek, eli boş dönmek olağan) ---
+    // --- ganimet (§10; Konsey: düşmandan ekipman düşme oranları %50 düşürüldü) ---
     /** Parça (kutu) düşme şansı: Gezgin/Avcı, Elit, yaratık istasyonu, boss. */
-    KUCUK_PARCA: 0.003,
-    ELIT_PARCA: 0.1,
-    ENKAZ_PARCA: 0.06,
-    BOSS_PARCA: 0.25,
-    PLAKA_ELIT: 0.015,
-    PLAKA_ENKAZ: 0.02,
-    PLAKA_BOSS: 0.04,
+    KUCUK_PARCA: 0.0015,
+    ELIT_PARCA: 0.05,
+    ENKAZ_PARCA: 0.03,
+    BOSS_PARCA: 0.125,
+    PLAKA_ELIT: 0.0075,
+    PLAKA_ENKAZ: 0.01,
+    PLAKA_BOSS: 0.02,
     /** Otomatik Ateşleyici (seviye 4'ten): Elit ve boss. */
-    OTO_ELIT: 0.0025,
-    OTO_BOSS: 0.015,
+    OTO_ELIT: 0.00125,
+    OTO_BOSS: 0.0075,
+
+    // --- Öz damlaları (kesilen düşmanlardan çok yavaş dolum) ve yıldız korona ısısı ---
+    FTL_ESIK: 520,
+    OZ_GEZGIN: 0.08,
+    OZ_AVCI: 0.15,
+    OZ_ELIT: 0.9,
+    OZ_BOSS: 3.5,
+    KORONA_ISI_HIZ: 4.5,
+    KORONA_ISI_SOGUMA: 8,
+    KORONA_ISI_HASAR: 45,
 };
 
 /** Seviye L için düşman çarpanları. */

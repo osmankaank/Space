@@ -8,15 +8,92 @@
 // JSON) okundu: süre, doku, karışım modu, parlaklık eğrisi birebir.
 
 import * as THREE from 'three';
+import type { HalkaTur } from '../../shared/oyun/halka';
 import { modelLibrary } from '../rendering/ModelLibrary';
 
 const KOK = '/assets/do/';
+const G = (ad: string) => `${KOK}gemi/${ad}.glb`;
 
 export const DO_GEMI = {
-    avci: `${KOK}gemi/goliath.glb`,
-    istasyon: `${KOK}gemi/asset-mmo-miningstation-a.glb`,
-    batik: `${KOK}gemi/eic-scrap.glb`,
+    avci: G('goliath'),
+    /** 5 Oyuncu Gemisi: 1 Saka · 2 Gölge · 3 Kündekâr · 4 Burç · 5 Kervansaray */
+    gemiler: {
+        1: G('goliath'),
+        2: G('spearhead'),
+        3: G('cyborg'),
+        4: G('citadel'),
+        5: G('aegis-veteran'),
+    } as Record<number, string>,
+    /** 4 Dikey Fiziksel Halka Arketipi (100% içi boş DarkOrbit kapı halkaları) */
+    halkalar: {
+        kervan: G('jumpgate-regular'),
+        sessiz: G('galaxygate-alfa'),
+        derin: G('galaxygate-beta'),
+        asiri: G('galaxygate-gamma'),
+    } as Record<HalkaTur, string>,
+    istasyon: G('building-tradeport'),
+    batik: G('zone_scrap_pirates1'),
+    maden: G('asset-mmo-miningstation-a'),
+    kasa: G('asset-vru-pyramid-a'),
+    kervan: G('demaner-freighter'),
+    kruvazor: G('destroyed-module'),
+    enkazParca: G('mmo-scrap'),
+    yarik: G('galaxygate-hades'),
+    korsan: G('corsair'),
+    karaborsa: G('asset-eic-satellite1'),
+    role: G('low-relay'),
+    cekirdek: G('ore-palladium'),
+    dron: G('drone-iris-6'),
+    kredi: G('ore-prometium'),
+    plazma: G('ore-endurium'),
+    asteroit: G('asset-mmo-asteroid-b'),
+    asteroitKucuk: G('asset-mmo-asteroid'),
+    ganimet: G('i-oil'),
+    mayin: G('stickybomb'),
+    elit: G('battleray'),
+    boss: G('cubikon'),
+    kalkanli: G('saimon'),
+    topcu: G('sibelon'),
+    yuva: G('battleray'),
+    mayinci: G('mordon'),
+    baglayici: G('hooligan'),
+    bekci: G('cubikon'),
+    kapan: G('mordon'),
+    tasiyici: G('aegis-veteran'),
+    yansitici: G('saimon'),
 };
+
+/** Açılışta önyüklenecek tüm gerçek DarkOrbit GLB varlıkları. */
+export const DO_PRELOAD: string[] = Array.from(new Set([
+    ...Object.values(DO_GEMI.gemiler),
+    ...Object.values(DO_GEMI.halkalar),
+    DO_GEMI.istasyon,
+    DO_GEMI.batik,
+    DO_GEMI.maden,
+    DO_GEMI.kasa,
+    DO_GEMI.kervan,
+    DO_GEMI.kruvazor,
+    DO_GEMI.enkazParca,
+    DO_GEMI.yarik,
+    DO_GEMI.korsan,
+    DO_GEMI.karaborsa,
+    DO_GEMI.role,
+    DO_GEMI.cekirdek,
+    DO_GEMI.dron,
+    DO_GEMI.kredi,
+    DO_GEMI.plazma,
+    DO_GEMI.asteroit,
+    DO_GEMI.asteroitKucuk,
+    DO_GEMI.ganimet,
+    DO_GEMI.mayin,
+    DO_GEMI.elit,
+    DO_GEMI.boss,
+    G('lordakia'),
+    G('mordon'),
+    G('saimon'),
+    G('sibelon'),
+    G('hooligan'),
+]));
 
 /**
  * Kademeye göre DarkOrbit NPC ailesi: I Streuner,
@@ -44,7 +121,7 @@ export const DOKU: Record<string, THREE.Texture | null> = {};
 export async function doYukle(): Promise<void> {
     const adlar = [
         ...[0, 1, 2, 3, 5, 6].map(i => `sprite/laser${i}`), 'sprite/laser_mor', 'sprite/rocket1',
-        'efekt/impact_shield', 'efekt/impact_hull_laser', 'efekt/explosion_atlas',
+        'efekt/impact_shield', 'efekt/impact_hull_laser',
     ];
     await Promise.all(adlar.map(async a => { DOKU[a] = await doDoku(`${a}.png`); }));
 }

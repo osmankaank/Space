@@ -1,97 +1,124 @@
-// ÇÖKÜŞ istemcisi: tek ortak galaksi, sıçrama, gemi ızgarası, beceri tuşları.
-// Sunucu yetkili (:3003); istemci yalnız kendi gemisini tahmin eder, gerisini çizer.
+// ÇÖKÜŞ — tek kesintisiz yıldız sistemi istemcisi (Seçenek A · Floating Origin · Witchspace Hyperspace).
 
 import * as THREE from 'three';
+import type { Niyet } from '../../shared/oyun/ag';
+import { sistemBul } from '../../shared/oyun/galaksi';
+import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
+import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
 import { eventBus, GameEvents } from '../core/EventBus';
 import { inputManager } from '../core/InputManager';
-import { sceneManager } from '../rendering/SceneManager';
-import { modelLibrary } from '../rendering/ModelLibrary';
 import { EffectsManager } from '../rendering/EffectsManager';
-import { MODEL_PATHS } from '../constants/models';
-import { DO_GEMI, doYukle, npcModeli } from './do';
-import type { Niyet } from '../../shared/oyun/evren';
-import { sistemBul } from '../../shared/oyun/galaksi';
-import { YILDIZLAR } from '../../shared/oyun/sistem';
+import { modelLibrary } from '../rendering/ModelLibrary';
+import { sceneManager } from '../rendering/SceneManager';
 import type { Vector3D } from '../types';
+import { createVfxTextureAtlas, type VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
+import { VfxPipeline } from '../vfx/VfxPipeline';
+import { PencereYoneticisi } from './arayuz/pencere';
+import { Pencereler } from './arayuz/pencereler';
 import { Baglanti } from './baglanti';
+import { DO_PRELOAD, doYukle } from './do';
 import { Istemci } from './istemci';
-import { Sahne } from './sahne';
+import { Sahne, Y } from './sahne';
+import { ses } from './ses';
 import { Sicrama } from './sicrama';
 import { Tahmin } from './tahmin';
 import { Yazilar } from './yazilar';
-import { PencereYoneticisi } from './arayuz/pencere';
-import { Pencereler } from './arayuz/pencereler';
+import './oyun.css';
 
-// DarkOrbit ile aynı: zoom 50-350, varsayılan 200 (sabit, oyuncu tekerle oynar).
-const ZOOM_MIN = 50, ZOOM_MAX = 350, ZOOM = 200;
-/** Tıklamada düşman seçme toleransı (br, düşmanın kenarından). */
-const SECIM = 30;
 const AD = 'oyun.ad';
-/** Q, W, E, R → eylem çubuğunun 1-4. kutusu (0 Boşluk). */
+const SECIM = 44;
 const BECERI_TUSU: Record<string, number> = { q: 1, w: 2, e: 3, r: 4 };
-/** Basılı tutulan beceri tuşu bu aralıkla yeniden gönderilir (sunucu beklemeye bakar). */
-const BECERI_TEKRAR = 200;
+const BECERI_TEKRAR = 150;
+const SIFIR = new THREE.Vector3(0, 0, 0);
+const YON_A = new THREE.Vector3();
+const YON_B = new THREE.Vector3();
 
 class Oyun {
     private bag = new Baglanti();
     private ist = new Istemci();
     private tahmin = new Tahmin();
-    private yazilar = new Yazilar();
-    private sicrama = new Sicrama();
-    /** Tünelin ucundaki yıldızın rengi, sistem koduna göre (her kare aranmasın). */
-    private yildiz = { kod: '', renk: 0xffd48a };
-    private sahne!: Sahne;
     private fx!: EffectsManager;
+    private sahne!: Sahne;
+    private yazilar!: Yazilar;
     private pen!: Pencereler;
-    private boot = document.getElementById('boot')!;
+    private atlas!: VfxTextureAtlas;
+    private vfx!: VfxPipeline;
+    sicrama!: Sicrama;
+    private boot!: HTMLElement;
+
     private hazir = false;
     private son = 0;
     private tSunucu = 0;
-    private fps = 60;
     private sonArayuz = 0;
     private sonMini = 0;
     private sonPing = 0;
-    private sonBeceri = [0, 0, 0, 0, 0];
     private sonGit = 0;
-    private sonMotorUyari = 0;
     private bekleyenGit: { x: number; z: number } | null = null;
-    /** Basılı sol tık bir düşmanı seçtiyse, tutup sürüklemek gemiyi yürütmez. */
+    private sonGazGonder = 0;
+    private gazKirli = false;
+    private wasFtl = false;
+    private wasSarj = false;
+    private wasOrtuyor = false;
+    private sonMotorUyari = 0;
+    private sonKilitUyari = 0;
+    private sonAnaCiz = 0;
+    private sonBeceri = [0, 0, 0, 0, 0];
     private secimTiki = false;
-    private odak = new THREE.Vector3(0, 0, 2600);
+    private fps = 60;
+    private diag = {
+        fps: 60, drawCalls: 0, triangles: 0, geometries: 0, textures: 0,
+        shipId: 1, halka: 'kervan', biome: 'yok', activeObjectives: 0, ox: 0, oz: 0,
+    };
+    private yildiz: { kod: string; tur: StarType; renk: number } = { kod: '', tur: 'sari', renk: YILDIZLAR[0].renk };
 
     async init(): Promise<void> {
+        this.boot = document.getElementById('boot')!;
+        this.adSor();
+
         const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
         sceneManager.setPixelRatioCap(1.25);
         sceneManager.init(canvas);
-        sceneManager.setZoomLimits(ZOOM_MIN, ZOOM_MAX, ZOOM);
+        sceneManager.setZoomLimits(60, 450, 450);
         sceneManager.renderer.info.autoReset = false;
+        sceneManager.camera.layers.enable(1);
 
-        this.adSor();
+        this.atlas = createVfxTextureAtlas(window.innerWidth < 768);
+        this.vfx = new VfxPipeline(sceneManager.renderer);
+        sceneManager.onResizeChange((w, h, dpr) => this.vfx.resize(w, h, dpr));
 
-        // DarkOrbit varlıkları yalnızca yerel; olmayan sessizce atlanır, her
-        // görsel kendi yedeğine düşer. fitTo yedek kutuyu ölçmesin diye önceden.
-        const doHazir = doYukle();
-        await modelLibrary.preloadModels([
-            DO_GEMI.avci, DO_GEMI.batik, DO_GEMI.istasyon,
-            npcModeli(2), npcModeli(3), npcModeli(5),
-            MODEL_PATHS.ships.phoenix, MODEL_PATHS.ships.titan, MODEL_PATHS.ships.spectre,
-            MODEL_PATHS.structures.base,
-        ]);
-        await doHazir;
-
+        this.sicrama = new Sicrama(this.atlas);
         this.fx = new EffectsManager(sceneManager.scene);
         this.fx.init();
         this.sahne = new Sahne(sceneManager.scene, this.fx, this.ist);
-        this.sahne.init();
+        this.yazilar = new Yazilar();
 
         const yon = new PencereYoneticisi();
+        const doHazir = doYukle();
+        await modelLibrary.preloadModels(DO_PRELOAD);
+        await doHazir;
+        this.sahne.init(this.atlas);
+
         this.pen = new Pencereler({
             bag: this.bag, ist: this.ist, yon,
             niyet: (n) => this.niyet(n),
             bosluk: () => this.bosluk(),
             beceri: (i) => this.beceri(i),
             git: (x, z) => this.git(x, z, true),
+            scGazAyarla: (g) => this.gazAyarla(g),
             benimKonum: () => this.tahmin.durum(),
+            ekranYon: (wx, wz) => {
+                const b = this.tahmin.durum();
+                if (!b) return null;
+                const dx = wx - b.x, dz = wz - b.z, dl = Math.hypot(dx, dz);
+                if (dl < 1) return null;
+                const ox = this.sahne.ox, oz = this.sahne.oz, cam = sceneManager.camera;
+                YON_A.set(b.x - ox, 0, b.z - oz).project(cam);
+                YON_B.set(b.x - ox + (dx / dl) * 300, 0, b.z - oz + (dz / dl) * 300).project(cam);
+                const sx = (YON_B.x - YON_A.x) * window.innerWidth * 0.5;
+                const sy = -(YON_B.y - YON_A.y) * window.innerHeight * 0.5;
+                if (!Number.isFinite(sx) || !Number.isFinite(sy) || (Math.abs(sx) < 1e-6 && Math.abs(sy) < 1e-6)) return null;
+                return Math.atan2(sx, -sy) * 180 / Math.PI;
+            },
             olcum: () => {
                 const i = sceneManager.renderer.info.render;
                 return { fps: Math.round(this.fps), cagri: i.calls, ucgen: i.triangles };
@@ -100,21 +127,31 @@ class Oyun {
 
         this.bag.onBag = () => { this.bootCiz(); if (this.bag.god) this.pen.godAc(); };
         this.bag.onDurum = (d) => {
+            if (d.gx.yd > 0) { this.bekleyenGit = null; this.gazKirli = false; }
             this.sahne.olaylar(d, this.bag.id);
             this.ist.durum(d);
             this.yazilar.olaylar(d, this.bag.id);
-            this.tahmin.duzelt(d.g.find(x => x.id === this.bag.id));
+            this.tahmin.duzelt(d, d.g.find(x => x.id === this.bag.id));
             this.tSunucu = Math.abs(this.tSunucu - d.w.t) > 0.5 ? d.w.t : this.tSunucu + (d.w.t - this.tSunucu) * 0.1;
-            if (this.boot.classList.contains('hidden') === false && this.bag.durum === 'acik') this.bootCiz();
+            if (!this.boot.classList.contains('hidden') && this.bag.durum === 'acik') this.bootCiz();
         };
         this.bag.onSuru = (k) => this.ist.suruKaresi(k);
         this.bag.onBen = (b) => this.pen.benDegisti(b);
+        this.bag.onIncele = (p) => this.pen.inceleGoster(p);
 
-        inputManager.init(canvas, sceneManager.camera);
-        inputManager.setCursorCheckCallback((p) => (this.bag.d && this.sahne.dusmanBul(p.x, p.z, SECIM) !== null ? 'enemy' : null));
+        inputManager.init(canvas, sceneManager.camera, Y);
+        const sesAc = () => ses.ac();
+        window.addEventListener('pointerdown', sesAc, { passive: true });
+        window.addEventListener('keydown', sesAc, { passive: true });
+        inputManager.setCursorCheckCallback((p) => {
+            if (this.tahmin.ftlOran > 0.1) return null;
+            const wx = p.x + this.sahne.ox, wz = p.z + this.sahne.oz;
+            return this.bag.d && this.sahne.dusmanBul(wx, wz, SECIM) !== null ? 'enemy' : null;
+        });
         this.girdi(yon);
 
         this.hazir = true;
+        (window as unknown as { __THREE_GAME_DIAGNOSTICS__: Oyun['diag'] }).__THREE_GAME_DIAGNOSTICS__ = this.diag;
         const ad = localStorage.getItem(AD);
         if (ad) this.bag.baglan(ad);
         this.bootCiz();
@@ -124,7 +161,6 @@ class Oyun {
 
     // ---------------------------------------------------------------- açılış
 
-    /** Ad yoksa sorulur; varsa doğrudan bağlanır (Ayarlar'dan değişir). */
     private adSor(): void {
         if (localStorage.getItem(AD)) return;
         this.boot.innerHTML = `ÇÖKÜŞ<small>PİLOT ADIN</small>
@@ -144,7 +180,7 @@ class Oyun {
 
     private bootCiz(): void {
         const b = this.bag;
-        if (!localStorage.getItem(AD)) return;   // ad soruluyor
+        if (!localStorage.getItem(AD)) return;
         if (b.durum === 'acik' && b.d) { this.boot.classList.add('hidden'); return; }
         this.boot.classList.remove('hidden');
         if (!this.hazir) { this.boot.innerHTML = 'ÇÖKÜŞ<small>SİSTEM YÜKLENİYOR</small>'; return; }
@@ -164,19 +200,36 @@ class Oyun {
         this.bag.niyet(n);
     }
 
-    /** Uçuş emri: yerelde hemen yürü, sunucuya en çok 20/sn gönder (son emir hep gider). */
     private git(x: number, z: number, isaret: boolean): void {
         if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-        // Motor yoksa hız 0 (v6): gemi gidemez; sürüklerken mesaj yağmasın.
         if (this.bag.ben?.yapi.hiz === 0) {
             const simdi = performance.now();
             if (simdi - this.sonMotorUyari > 2500) { this.sonMotorUyari = simdi; this.yazilar.mesaj('Motor takılı değil: gemi gidemez (G ile bir Motor tak)'); }
             return;
         }
         this.tahmin.git(x, z);
-        if (isaret) this.sahne.isaret(x, z);
+        if (isaret && this.tahmin.ftlOran < 0.25) this.sahne.isaret(x, z);
         this.bekleyenGit = { x, z };
         this.gitGonder(performance.now());
+    }
+
+    private gazAyarla(gaz: number): void {
+        const g = Math.max(0, Math.min(1, gaz));
+        if (g > 0) {
+            const kb = this.tahmin.kilitBilgi();
+            if (kb.kilit) {
+                this.tahmin.gazAyarla(0);
+                const simdi = performance.now();
+                if (simdi - this.sonKilitUyari > 2500) {
+                    this.sonKilitUyari = simdi;
+                    const ad = kb.govde ?? 'Gök cismi';
+                    this.yazilar.mesaj(`Yakın alan (${ad}): Hızlı uçuş için ${mesafeYaz(kb.mesafe)} uzaklaş`);
+                }
+                return;
+            }
+        }
+        this.tahmin.gazAyarla(g);
+        this.gazKirli = true;
     }
 
     private gitGonder(simdi: number): void {
@@ -186,135 +239,224 @@ class Oyun {
         this.sonGit = simdi;
     }
 
-    private girdi(yon: PencereYoneticisi): void {
-        // Sol tık (DarkOrbit): düşmanın üstündeysen seç, boşluktaysan oraya git.
-        // Seçmek ateş etmek değildir; BOŞLUK saldırır, tekrar BOŞLUK ateşi keser.
-        eventBus.on<{ worldPosition: Vector3D }>(GameEvents.INPUT_CLICK, (e) => {
-            const p = e.worldPosition;
-            const id = this.sahne.dusmanBul(p.x, p.z, SECIM);
-            this.secimTiki = id !== null;
-            if (id !== null) this.niyet({ t: 'kilit', id });
-            else this.git(p.x, p.z, true);
-        });
-        // Basılı tutup sürükleme = yürü. Ctrl+tık: saldırıyı bırak, oraya git (kilit kalır).
-        eventBus.on<{ targetPosition: Vector3D; continuous?: boolean; ctrlKey?: boolean }>(GameEvents.PLAYER_MOVE, (e) => {
-            if (e.continuous && this.secimTiki) {
-                if (inputManager.isMouseButtonDown('left')) return;
-                this.secimTiki = false;
-            }
-            if (e.ctrlKey && !e.continuous) this.niyet({ t: 'saldir', ac: false });
-            this.git(e.targetPosition.x, e.targetPosition.z, !e.continuous);
-        });
-        eventBus.on<{ worldPosition: Vector3D }>(GameEvents.INPUT_RIGHT_CLICK, (e) => this.git(e.worldPosition.x, e.worldPosition.z, true));
+    private gazGonder(simdi: number): void {
+        if (!this.gazKirli || simdi - this.sonGazGonder < 50) return;
+        this.niyet({ t: 'gaz', gaz: Math.round(this.tahmin.gaz * 100) / 100 });
+        this.gazKirli = false;
+        this.sonGazGonder = simdi;
+    }
 
-        eventBus.on<{ key: string }>(GameEvents.INPUT_KEY_DOWN, (e) => {
-            const k = e.key;
+    private girdi(yon: PencereYoneticisi): void {
+        eventBus.on<{ screenPosition?: { x: number; y: number }; worldPosition: Vector3D; ctrlKey: boolean }>(GameEvents.INPUT_CLICK, (e) => {
+            if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor) return;
+            const wx = e.worldPosition.x + this.sahne.ox;
+            const wz = e.worldPosition.z + this.sahne.oz;
+            const ben = this.tahmin.durum();
+            const ftl = (ben?.hiz ?? 0) > SC.FTL_ESIK || (ben?.gaz ?? 0) > 0.05;
+
+            if (!ftl) {
+                const dusman = this.sahne.dusmanBul(wx, wz, SECIM);
+                if (dusman !== null) {
+                    this.secimTiki = true;
+                    this.niyet({ t: 'kilit', id: dusman });
+                    if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
+                    return;
+                }
+            }
+            if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
+            this.secimTiki = false;
+            this.git(wx, wz, true);
+        });
+        eventBus.on<{ targetPosition: Vector3D; continuous: boolean; ctrlKey: boolean }>(GameEvents.PLAYER_MOVE, (e) => {
+            if ((e.continuous && this.secimTiki) || !this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor) return;
+            if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
+            this.git(e.targetPosition.x + this.sahne.ox, e.targetPosition.z + this.sahne.oz, !e.continuous);
+        });
+        eventBus.on<{ key: string }>(GameEvents.INPUT_KEY_DOWN, ({ key }) => {
+            const k = key.toLowerCase();
+            if (k === 'l') { sceneManager.camera.layers.toggle(1); return; }
+            if (k === 'k') { this.pen.hikayeAc(); return; }
+            if (k === 'j') { this.sicra(); return; }
+            const yolda = (this.bag.d?.gx.yd ?? 0) > 0 || this.sicrama.ortuyor;
+            if (k === 'c') { if (!yolda) this.gazAyarla(0.75); return; }
+            if (k === 'x') { if (!yolda) this.gazAyarla(0); return; }
+            if (k === 'v') { this.niyet({ t: 'gemiV' }); return; }
+            if (k === 'tab') { this.niyet({ t: 'tarama' }); return; }
+
             if (k === ' ') this.bosluk();
             else if (BECERI_TUSU[k]) {
-                // Gemi penceresinde parça tutarken R döndürür, ateş etmez.
                 if (!(k === 'r' && this.pen.gemi.tutuyor())) this.beceri(BECERI_TUSU[k]);
             }
             else if (k === 'escape') this.niyet({ t: 'kilit', id: null });
-            else if (k === 'j') this.sicra();
             else yon.tus(k);
         });
     }
 
-    /** Boşluk: saldırı kapalıysa açar, açıksa keser (hedef seçili kalır). */
     bosluk(): void {
         const me = this.bag.d?.g.find(x => x.id === this.bag.id);
         if (!me || me.olu) return;
+        if (me.v > SC.FTL_ESIK || me.gaz > 0.05) { this.yazilar.mesaj('Hızlı uçuşta silahlar kilitli (X ile yavaşla)'); return; }
         if (me.k === null) { this.yazilar.mesaj('Önce bir düşman seç: üstüne tıkla'); return; }
         this.niyet({ t: 'saldir', ac: !me.s });
     }
 
-    /** J: hazırlanıyorsa keser; değilse sistemde seçili yere (G3) ya da rotada sıradaki sisteme hazırlanır. */
+    /** J: yalnız yıldızlar arası Witchspace Hyperspace (sistemin her yerinden açılır). */
     private sicra(): void {
-        const d = this.bag.d, me = d?.g.find(x => x.id === this.bag.id);
-        if (!d?.gx || !me || me.olu) return;
-        if (me.sj > 0) { this.niyet({ t: 'sicra', kod: null }); return; }
+        const gx = this.bag.gx;
+        if (!gx) return;
+        if (gx.hd) { this.niyet({ t: 'sicra', kod: null }); return; }
         const h = this.pen.sicraHedefi();
         if ('kod' in h) this.niyet({ t: 'sicra', kod: h.kod });
         else if (h.neden) this.yazilar.mesaj(h.neden);
     }
 
-    private yildizRengi(kod: string | null | undefined): number {
+    private yildizBilgi(kod: string | null | undefined): { tur: StarType; renk: number } {
         if (kod && kod !== this.yildiz.kod) {
             const s = sistemBul(kod);
-            this.yildiz = { kod, renk: YILDIZLAR.find(y => y.kind === s?.yildiz)?.renk ?? 0xffd48a };
+            const yt = YILDIZLAR.find(y => y.kind === s?.yildiz) ?? YILDIZLAR[0];
+            this.yildiz = { kod, tur: yt.kind, renk: yt.renk };
         }
-        return this.yildiz.renk;
+        return this.yildiz;
     }
 
-    /** Q-R. Basılı tutunca yeniden gönderilir (tekrar); ilk basışta ateşlemezse nedeni söylenir. */
     beceri(i: number, tekrar = false): void {
         this.sonBeceri[i] = performance.now();
         this.niyet({ t: 'beceri', i });
         const pid = this.bag.ben?.yapi.cubuk[i];
         const me = this.bag.d?.g.find(x => x.id === this.bag.id);
         if (tekrar || !pid || !me || me.olu || (me.cd[pid] ?? 0) > 0) return;
-        // Sunucu ateşlediyse bekleme başlar; başlamadıysa hedef yok ya da menzil dışı.
         setTimeout(() => {
             const d = this.bag.d, son = d?.g.find(x => x.id === this.bag.id);
             if (!d || !son || son.olu || (son.cd[pid] ?? 0) > 0) return;
             this.yazilar.mesaj(son.sj > 0 ? 'Sıçrama hazırlanırken ateş edilmez'
-                : d.w.tur === 'istasyon' ? 'Handa ateş edilmez'
+                : son.v > SC.FTL_ESIK || son.gaz > 0.05 ? 'Hızlı uçuşta silahlar kilitli (X ile yavaşla)'
+                : son.hn === 1 ? 'İstasyonda ateş edilmez'
                 : son.k === null ? 'Önce bir düşman seç: üstüne tıkla' : 'Hedef menzil dışında: yaklaş');
         }, 400);
     }
 
     // ---------------------------------------------------------------- döngü
 
-    private dongu = (): void => {
-        const simdi = performance.now();
-        const dt = Math.min((simdi - this.son) / 1000, 0.1);
+    private dongu = (t: number): void => {
+        const simdi = t;
+        const dt = Math.min(Math.max(0, (simdi - this.son) / 1000), 0.1);
         this.son = simdi;
         if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
         const r = sceneManager.renderer;
-
         const d = this.bag.d;
+
         if (d) {
             const benId = this.bag.id;
             this.tSunucu += dt;
+
+            // Hyperspace sırasında eski sistem komutlarını temizle ve gaz girdilerini yoksay
+            if (d.gx.yd > 0 || this.sicrama.ortuyor) {
+                this.bekleyenGit = null;
+                this.gazKirli = false;
+            } else {
+                // Kesintisiz Seçenek A gaz tuşları: Shift artır, S azalt (W ve Ctrl asla kullanılmaz)
+                if (inputManager.isKeyDown('shift')) this.gazAyarla(this.tahmin.gaz + dt * 0.72);
+                if (inputManager.isKeyDown('s')) this.gazAyarla(this.tahmin.gaz - dt * 0.95);
+            }
+
             this.ist.ilerlet(dt);
             const me = d.g.find(x => x.id === benId);
             const bak = me && me.s && me.k !== null ? this.sahne.konum(me.k, d, benId) : null;
-            this.tahmin.ilerlet(dt, bak);
+            this.tahmin.ilerlet(dt, this.tSunucu, bak);
             const ben = this.tahmin.durum();
             this.sahne.guncelle(d, benId, ben, dt, this.tSunucu);
 
-            if (ben) this.odak.set(ben.x, 0, ben.z);
-            else if (me) this.odak.set(me.x, 0, me.z);
-            sceneManager.followTarget(this.odak);
+            // Hıza göre kesintisiz kamera yakınlaştırması & Supercruise kenar ışıması
+            const ftlOran = this.tahmin.ftlOran;
+            const scKameraOlcek = 1.0 + Math.pow(ftlOran, 0.75) * 2.1;
+            sceneManager.setSupercruiseScale(scKameraOlcek);
+
+            const gx = d.gx;
+            const yb = this.yildizBilgi(gx.yd > 0 ? d.w.sis : gx.hd);
+            this.sicrama.guncelle(dt, me?.sj ?? 0, gx.yd, yb.tur, yb.renk);
+            this.vfx.setSupercruiseVignette(this.sicrama.ortuyor ? 0 : ftlOran * 0.75);
+            this.uygulaVfx(dt);
+
+            // Floating Origin: kamera her kare (0, 0, 0) merkezinde!
+            sceneManager.followTarget(SIFIR, dt);
             sceneManager.camera.updateMatrixWorld();
+            this.sahne.gokKameraHazirla(sceneManager.camera);
             this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);
             this.fx.update(dt);
 
-            // Q/W/E/R basılı tutulursa silah hazır oldukça yeniden ateşlenir.
-            if (me && !me.olu) {
-                for (const [t, i] of Object.entries(BECERI_TUSU)) {
-                    if (inputManager.isKeyDown(t) && simdi - this.sonBeceri[i] > BECERI_TEKRAR && !(t === 'r' && this.pen.gemi.tutuyor())) this.beceri(i, true);
+            if (me && !me.olu && me.v <= SC.FTL_ESIK && me.gaz <= 0.05) {
+                for (const [key, i] of Object.entries(BECERI_TUSU)) {
+                    if (inputManager.isKeyDown(key) && simdi - this.sonBeceri[i] > BECERI_TEKRAR && !(key === 'r' && this.pen.gemi.tutuyor())) this.beceri(i, true);
                 }
             }
             this.gitGonder(simdi);
+            this.gazGonder(simdi);
 
-            if (simdi - this.sonArayuz > 66) { this.sonArayuz = simdi; this.pen.guncelle(); }
-            if (simdi - this.sonMini > 100) { this.sonMini = simdi; this.pen.miniCiz(); }
+            if (simdi - this.sonArayuz > 66) {
+                this.sonArayuz = simdi;
+                this.pen.guncelle();
+                const ri = r.info.render, mi = r.info.memory;
+                this.diag.fps = Math.round(this.fps);
+                this.diag.drawCalls = ri.calls;
+                this.diag.triangles = ri.triangles;
+                this.diag.geometries = mi.geometries;
+                this.diag.textures = mi.textures;
+                this.diag.shipId = me?.gid ?? 1;
+                this.diag.halka = me?.ht ?? 'kervan';
+                this.diag.biome = d.biy?.tur ?? 'yok';
+                this.diag.activeObjectives = d.obj?.length ?? 0;
+                this.diag.ox = Math.round(this.sahne.ox);
+                this.diag.oz = Math.round(this.sahne.oz);
+            }
+            if (simdi - this.sonMini > 80) { this.sonMini = simdi; this.pen.miniCiz(); }
             if (simdi - this.sonPing > 2000) { this.sonPing = simdi; this.bag.pingAt(); }
 
-            // Sayaç çizimden hemen önce sıfırlanır: GOD ölçümü önceki karenin sayısını okur.
-            r.info.reset();
-            this.sahne.ciz(r, sceneManager.camera, this.odak);
-            // Işık hızı: hazırlıkta yolculuğun hedefi gx.hd, yoldayken bulunduğum (varılacak) yer.
-            const gx = d.gx;
-            this.sicrama.guncelle(dt, me?.sj ?? 0, gx.yd, this.yildizRengi(gx.yd > 0 ? d.w.yer : gx.hd));
-            this.sicrama.ciz(r);
+            // Galaksi haritası açıkken iki WebGL bağlamı GPU için yarışmasın: ana sahneyi ~15 FPS'ye indir.
+            const galaksiAcik = this.pen.galaksiAcik();
+            if (!galaksiAcik || simdi - this.sonAnaCiz >= 66) {
+                this.sonAnaCiz = simdi;
+                r.info.reset();
+                const aspect = sceneManager.camera.aspect;
+                this.vfx.render(rend => {
+                    if (this.sicrama.ortuyor) this.sicrama.ciz(rend, aspect);
+                    else {
+                        this.sahne.ciz(rend, sceneManager.camera);
+                        this.sicrama.ciz(rend, aspect);
+                    }
+                });
+            }
         } else {
             r.autoClear = true;
             sceneManager.render();
         }
         requestAnimationFrame(this.dongu);
     };
+
+    private uygulaVfx(dt: number): void {
+        const etki = this.sicrama.etki;
+        this.vfx.setBreachWarp(etki.chroma, etki.flash, etki.bloomEk);
+        this.vfx.setDarkVignette(etki.karanlikVinyet);
+        if (etki.sokTetik) {
+            this.vfx.triggerShockwave(0.5, 0.5, 1.0, 0.52);
+            ses.sicrama('giris');
+        }
+        const sarjNow = !!this.bag.gx?.hd && !this.sicrama.ortuyor;
+        if (sarjNow && !this.wasSarj) ses.sicrama('sarj');
+        this.wasSarj = sarjNow;
+        if (this.wasOrtuyor && !this.sicrama.ortuyor) ses.sicrama('cikis');
+        this.wasOrtuyor = this.sicrama.ortuyor;
+
+        const ftlOran = this.sicrama.ortuyor ? 0 : this.tahmin.ftlOran;
+        const nowFtl = !this.sicrama.ortuyor && ftlOran > 0.04;
+        if (!this.wasFtl && nowFtl) {
+            this.vfx.triggerShockwave(0.5, 0.5, 0.42, 0.34);
+            ses.ftlGiris();
+        }
+        this.wasFtl = nowFtl;
+
+        sceneManager.setEffects(etki.fovEk + ftlOran * 3.8, etki.sarsinti + ftlOran * 0.035);
+        this.vfx.update(dt);
+    }
 }
 
 const oyun = new Oyun();

@@ -39,6 +39,7 @@ const YOL: Record<string, string> = {
     durum: '<path d="M2.5 12 h4 l2.5 -6 l4 12 l2.5 -6 h6"/>',
     eylem: '<rect x="2.5" y="8" width="5.5" height="8" rx="1"/><rect x="9.25" y="8" width="5.5" height="8" rx="1"/><rect x="16" y="8" width="5.5" height="8" rx="1"/>',
     gorev: '<path d="M5 21.5 V3.5 M5 4 h12 l-2.5 4 l2.5 4 H5"/>',
+    hikaye: '<path d="M12 6 C9.5 4.5 6 4 3 4.5 V19 C6 18.5 9.5 19 12 20.5 C14.5 19 18 18.5 21 19 V4.5 C18 4 14.5 4.5 12 6 Z M12 6 V20.5"/>',
     hedef: '<circle cx="12" cy="12" r="7"/><path d="M12 2 v5 M12 17 v5 M2 12 h5 M17 12 h5"/>',
     mini: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 L18.4 5.6"/>',
     ganimet: '<path d="M3.5 8 L12 4 l8.5 4 v8.5 L12 20.5 l-8.5 -4 z"/><path d="M3.5 8 L12 12 l8.5 -4 M12 12 v8.5"/>',
@@ -57,6 +58,11 @@ const YOL: Record<string, string> = {
     dondur: '<path d="M19 12 a7 7 0 1 1 -2.1 -5"/><path d="M17.5 3 v4.2 h-4.2"/>',
     liste: '<path d="M9 6 h11 M9 12 h11 M9 18 h11"/><path d="M4 6 h1 M4 12 h1 M4 18 h1"/>',
     izgara: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+    kanliGuc: '<path d="M12 3 C8 9 6 12 6 15 a6 6 0 0 0 12 0 c0 -3 -2 -6 -6 -12 z"/><path d="M9.5 14.5 l5 -3"/>',
+    asiriIvme: '<path d="M4 17 l6 -5 l-6 -5 M11 17 l6 -5 l-6 -5 M19 6 v12"/>',
+    cokusKirigi: '<polygon points="12,2 20,9 16,22 8,22 4,9"/><path d="M12 7 v10 M8 12 h8"/>',
+    halka: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>',
+    yetenek: '<polygon points="12,2 15,9 22,12 15,15 12,22 9,15 2,12 9,9"/>',
 };
 
 export function ikon(ad: string, boy = 18, ek = ''): string {

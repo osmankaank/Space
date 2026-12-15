@@ -9,8 +9,8 @@
 // kullanıcının Samanyolu çizimindeki gibi döner: Kervan Yolu çubuğun sağ üst ucundan çıkar,
 // çubuğun üstünden sola, aşağıdan sağa dolanıp dış uca varır.
 
-import { YILDIZLAR, generateSystem, type StarType } from './sistem';
-import { zarci } from './sistem';
+import { hikayeYeri } from './hikaye';
+import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, zarci, type StarSystem, type StarType, type V2 } from './sistem';
 
 export const GK = {
     /** Diskin kenarı (ışık yılı). */
@@ -31,15 +31,19 @@ export const GK = {
     KOL_SON: 0.93,
     /** Yoldan bu kadar uzakta tehlike ve ganimet tavana çıkar (ışık yılı). */
     YOL_UZAK: 6_000,
-    /** Yakıt deposu (G3): her 100 ışık yılı 1 yakıt, yani dolu depo ~11 sıçrama. */
+    /** Yakıt deposu (Öz): her 100 ışık yılı 1,5 yakıt (min 2). */
     DEPO: 100,
-    /** Yıldız yakınında saniyede dolan yakıt (sıçramaya hazırlanırken dolmaz). */
-    YAKIT_DOLUM: 1,
+    /** Yıldız koronasında saniyede dolan Öz (aşırı yavaş son çare). */
+    YAKIT_DOLUM: 0.06,
+    /** Yıldızdan Öz toplarken her bu kadar sn'de yaratıklar sezer, bir grup gelir. */
+    YAKIT_SEZME: 20,
+    /** Handa Öz birim fiyatı (Kredi); hanın seviyesiyle Kredi kazancı gibi artar. */
+    YAKIT_FIYAT: 1.5,
 } as const;
 
 export type Bolge = 'yol' | 'yabani' | 'kol' | 'cekirdek' | 'bosluk';
 export const BOLGE_ADI: Record<Bolge, string> = {
-    yol: 'Kervan Yolu', yabani: 'Yabani kol', kol: 'Küçük kol', cekirdek: 'Çekirdek', bosluk: 'Kollar arası',
+    yol: 'Sarmal Yol', yabani: 'Yabani kol', kol: 'Küçük kol', cekirdek: 'Çekirdek', bosluk: 'Kollar arası',
 };
 
 export interface Sistem {
@@ -421,31 +425,67 @@ export function sistemKodu(yer: string): string { return yer.split('/')[0]; }
 
 export interface YerTanim {
     kod: string;
-    /** 0: varış yeri (han ya da yıldız yakını); 1…: gezegenler, içten dışa. */
+    /** 0: varış/han · 1..6: gezegen · 11..62: ay · 70+: kuşak · 80: yıldız korona · 90: hikâye · 95: acil. */
     sira: number;
     ad: string;
-    tur: 'han' | 'yildiz' | 'gezegen';
+    tur: 'han' | 'yildiz' | 'gezegen' | 'ay' | 'kusak' | 'hikaye' | 'acil';
 }
 
-/** Sistemin yerleri: varış (hanlı sistemde han, öbürlerinde yıldız yakını) ve her gezegen. Gökle aynı tohumdan. */
+/** Sistemin yerleri: han/yıldız, gezegenler, aylar ve asteroit kuşakları. Gökle aynı tohumdan. */
 export function sistemYerleri(s: Sistem): YerTanim[] {
-    const g = generateSystem(s.tohum, s.yildiz);
-    return [
-        { kod: s.kod, sira: 0, ad: s.han ? s.ad : `${g.star.ad} yakını`, tur: s.han ? 'han' : 'yildiz' },
-        ...g.planets.map((p, i): YerTanim => ({ kod: `${s.kod}/${i + 1}`, sira: i + 1, ad: p.ad, tur: 'gezegen' })),
+    const g = generateSystem(s.tohum, s.yildiz, !!s.han);
+    const out: YerTanim[] = [
+        { kod: s.kod, sira: 0, ad: s.han ? s.ad : `${g.star.ad} koronası`, tur: s.han ? 'han' : 'yildiz' },
     ];
+    if (s.han) out.push({ kod: `${s.kod}/yildiz`, sira: 80, ad: `${g.star.ad} koronası`, tur: 'yildiz' });
+    g.planets.forEach((p, i) => {
+        out.push({ kod: `${s.kod}/${i + 1}`, sira: i + 1, ad: p.ad, tur: 'gezegen' });
+        p.moons.forEach((m, mi) => {
+            out.push({ kod: `${s.kod}/${m.id}`, sira: (i + 1) * 10 + (mi + 1), ad: m.ad, tur: 'ay' });
+        });
+    });
+    g.belts.forEach((b, bi) => {
+        out.push({ kod: `${s.kod}/${b.id}`, sira: 70 + bi + 1, ad: b.ad, tur: 'kusak' });
+    });
+    return out;
 }
 
-/** Yer kodundan sistem ve yer; geçersizse null (istemciden gelen kod buradan geçer). */
+/** Yer kodundan sistem ve yer (gezegen, ay, kuşak, yıldız korona, hikâye, acil); geçersizse null. */
 export function yerCoz(kod: unknown): { sistem: Sistem; yer: YerTanim } | null {
     if (typeof kod !== 'string') return null;
-    const sistem = sistemBul(kod);
-    const yer = sistem ? sistemYerleri(sistem).find(y => y.kod === kod) : undefined;
-    return sistem && yer ? { sistem, yer } : null;
+    const sistem = sistemBul(kod), h = hikayeYeri(kod);
+    if (!sistem) return null;
+    if (h && h.sistem === sistem.kod) return { sistem, yer: { kod, sira: 90, ad: h.ad, tur: 'hikaye' } };
+    const acilM = /^[^/]+\/acil_(-?\d+)_(-?\d+)$/.exec(kod);
+    if (acilM) {
+        const gx = Number(acilM[1]), gz = Number(acilM[2]);
+        if (Number.isInteger(gx) && Number.isInteger(gz) && Math.hypot(gx * 1000, gz * 1000) <= SISTEM_YARICAPI * 1.15) {
+            return { sistem, yer: { kod, sira: 95, ad: 'Derin Uzay', tur: 'acil' } };
+        }
+        return null;
+    }
+    const yer = sistemYerleri(sistem).find(y => y.kod === kod);
+    return yer ? { sistem, yer } : null;
 }
 
-/** Bir sıçramanın yakıtı: her 100 ışık yılı 1 (1-10). Sistemin içinde gitmek bedava. */
-export const yakitBedeli = (ly: number) => Math.max(1, Math.ceil(ly / 100 - 1e-9));
+/** Hikâye yerinin sistem içindeki deterministik koordinatı (han/gezegenle çakışmaz). */
+export function hikayeKonumu(sys: StarSystem, yerKod: string): V2 {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < yerKod.length; i++) { h ^= yerKod.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    const z = zarci(h >>> 0);
+    const a = z() * Math.PI * 2;
+    const p0 = sys.planets[0];
+    if (p0) {
+        // 1. gezegenin dış tarafında (~24.000–36.000 br uzakta): Supercruise ile 5–8 sn'lik net bir rota
+        const r = 24_000 + z() * 12_000;
+        return { x: Math.round(p0.pos.x + Math.cos(a) * r), z: Math.round(p0.pos.z + Math.sin(a) * r) };
+    }
+    const r = Math.min(SISTEM_YARICAPI * 0.42, Math.max(sys.star.kutleR + 14_000, 40_000 + z() * 35_000));
+    return { x: Math.round(Math.cos(a) * r), z: Math.round(Math.sin(a) * r) };
+}
+
+/** Bir Hyperspace sıçramasının Öz bedeli: her 100 ışık yılı 1,5 Öz (en az 2). */
+export const yakitBedeli = (ly: number) => Math.max(2, Math.ceil((ly / 100) * 1.5 - 1e-9));
 
 /** Rotanın toplam yakıtı ve depodakinin kaç sıçramaya yettiği; yoldaki açık handa depo dolar (G3). */
 export function rotaYakiti(r: Sistem[], depo: number): { gerek: number; yeter: number } {

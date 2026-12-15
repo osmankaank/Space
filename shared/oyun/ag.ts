@@ -1,11 +1,16 @@
-// Ağ (§7): 20 Hz JSON durum (küçük düşmanlar hariç) + 10 Hz ikili küçük düşman
-// karesi. Sunucu ortak kısmı tick başına bir kez dizgeye çevirir, oyuncuya özel
-// olayları sonuna ekler. v5: yalnızca ekibin radarındaki düşmanlar gider (§4).
+// Ağ (Seçenek A · Birleşik Tek Sistem Paketi):
+//   - 20 Hz birleşik JSON `DurumPaketi` (sistem POI'leri + tüm sistem pilotları + aktif yakın balon).
+//   - 10 Hz göreli ikili sürü karesi (`originX, originZ` + `Int16(dx, dz)` → milyonluk koordinatta taşmaz).
 
+import { biyomPaketle, type BiyomPaket } from './biyom';
 import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
-import type { Niyet, Pilot, TuccarSatiri, Yer } from './evren';
+import { aktifBolge, aktifHikayeKodu, odaPoiListesi, tehlikeSeviyesi, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
+import type { HalkaTur } from './halka';
 import type { Kayit } from './kayit';
-import type { Yapi } from './parca';
+import type { Kontrat } from './kontrat';
+import { objPaketle, type ObjPaket } from './objektif';
+import type { Parca, Yapi, Yerlesim } from './parca';
+import type { ScPoi } from './supercruise';
 
 export const OYUN_PORT = 3003;
 export const SURU_ARALIK = 2;          // her 2 tick'te bir (10 Hz)
@@ -13,28 +18,48 @@ export const LISTE_ARALIK = 40;        // yerdeki Kredi/mayın/parça tam listes
 
 // ---------------------------------------------------------------- mesajlar
 
-/** Oyuncu satırı. Kısa adlar: saniyede 20 kez gider. */
 export interface OyuncuSatiri {
     id: string; ad: string;
     x: number; z: number; yon: number;
     /** Uçuş hedefi. */
     h: [number, number] | null;
     can: number; kal: number; mc: number; mk: number;
-    /** Hız (hız çarpanı dahil) — tahmin bununla yürür. */
+    /** Normal motor hızı (hız çarpanı dahil). */
     hz: number;
+    /** Anlık gerçek hız (br/sn; > 520 = Supercruise FTL). */
+    v: number;
+    /** Supercruise gaz oranı (0..1). */
+    gaz: number;
+    /** Kütleçekim fren oranı (0..1). */
+    ck: number;
+    /** Öz imzası (0..100). */
+    im: number;
+    /** Kilitli Nav hedefi POI kodu. */
+    hp: string | null;
+    /** Açık han güvenli alanında mı. */
+    hn: 0 | 1;
     /** Seçili düşman. */
     k: number | null;
     /** Saldırı açık. */
     s: 0 | 1;
     olu: 0 | 1;
     kr: number;
-    /** Silah parça id → kalan bekleme. */
     cd: Record<string, number>;
-    /** Dron sayısı (çizim). */
     dr: number;
     gm: 0 | 1;
-    /** Sıçrama hazırlığına kalan sn (G2); 0 değilse gemi parlar, ateş edemez. */
+    /** Hyperspace hazırlığına kalan sn. */
     sj: number;
+    /** Yıldız korona ısısı (0..100). */
+    isi: number;
+    /** Faz 3: gemi id (1..5), takılı 1. ve 2. Halka türü, Öz oranı (0..1), V yetenek bekleme/aktif/duruş, montaj kilidi. */
+    gid: number;
+    ht: HalkaTur;
+    h2t?: HalkaTur | null;
+    oz: number;
+    vc: number;
+    va: 0 | 1;
+    vd: 0 | 1 | 2;
+    hm?: number;
 }
 
 /** Kişisel galaksi durumu (her pakette). */
@@ -49,15 +74,32 @@ export interface Gx {
     rk: 0 | 1;
     /** Takip edilen pilot. */
     tk: string | null;
-    /** Yakıt (G3, aşağı yuvarlanmış). */
+    /** Yakıt (Öz, 1 ondalık). */
     yk: number;
+    /** Aktif Halka kapasitesi (Öz). */
+    hkap?: number;
+    /** Aktif Halka Hyperspace menzili (ly; süper şarj varsa 2×). */
+    hmz?: number;
+    /** Öz imzası (0..100). */
+    imza: number;
+    /** Açık han güvenli alanında mı. */
+    hn: 0 | 1;
+    /** Aranan kalan süre (sn; 0 = temiz). */
+    ar?: number;
+    /** 1: Nötron jeti 2× Hyperspace aşırı yüklemesi hazır. */
+    ss?: 0 | 1;
 }
 
-/** Çevrimiçi pilot (G2, saniyede bir herkese): [id, ad, yer (yoldaysa varacağı), yolda 0/1, takip ettiği]. */
+/** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, takip ettiği]. */
 export type PilotSatiri = [string, string, string, 0 | 1, string | null];
 
-/** [id, tür (1 Elit, 2 Boss), x, z, yön, can, maxCan, bayrak (DUSMAN_BAYRAK)]. */
-export type BuyukDusman = [number, 1 | 2, number, number, number, number, number, number];
+/** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı), x, z, yön, can, maxCan, bayrak]. */
+export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11, number, number, number, number, number, number];
+
+export const BUYUK_TUR_KOD: Partial<Record<Dusman['tur'], 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11>> = {
+    elit: 1, boss: 2, kalkanli: 3, topcu: 4, yuva: 5, mayinci: 6, baglayici: 7, bekci: 8,
+    kapan: 9, tasiyici: 10, yansitici: 11,
+};
 /** [id, x, z, durum, kalan]. */
 export type EnkazSatiri = [string, number, number, number, number];
 /** [id, şekil, x, z, r, r2, x2, z2, kalan, toplam]. */
@@ -66,22 +108,40 @@ export type AlanSatiri = [number, number, number, number, number, number, number
 export interface DurumPaketi {
     t: 'd';
     w: {
-        t: number; tohum: number; sv: number; tur: YerTur; f: Faz; ft: number;
-        bar: number; bu: number; ist: { x: number; z: number } | null;
-        /** Yerin bu açılışının numarası (değişince sahne yeniden kurulur). */
+        t: number;
+        tohum: number;
+        /** Bulunulan yıldız sisteminin kodu. */
+        sis: string;
+        sv: number;
+        tur: YerTur;
+        f: Faz;
+        ft: number;
+        bar: number;
+        bu: number;
+        ist: { x: number; z: number } | null;
+        /** Sistem odasının açılış numarası (sistem değişince sahne yeniden kurulur). */
         sn: number;
-        /** Bulunulan yerin kodu: sistem kodu ya da SİSTEM/n. */
+        /** Aktif yerel bölge kodu (gezegen/han/ay/hikâye) ya da açık uzayda sistem kodu. */
         yer: string;
+        /** Aktif yerel bölge adı (HUD başlığı için; açık uzayda null). */
+        bad: string | null;
+        /** Hikâye boss'unun adı (H3); null: "Boss". */
+        ba: string | null;
     };
     g: OyuncuSatiri[];
+    poi: ScPoi[];
     e: BuyukDusman[];
     en: EnkazSatiri[];
     al: AlanSatiri[];
-    /** Tam listeler (her 2 sn ve sistem değişince). */
+    /** Aktif yerel balonun biyom durumu (kayalık/iyon/korona/nötron). */
+    biy?: BiyomPaket;
+    /** Sistemdeki görünür objektifler (keşfedilmiş + hareketli kervan/ödül avı). */
+    obj?: ObjPaket[];
     L?: {
         k: [number, number, number, number][];
         m: [number, number, number, string][];
-        p: [number, number, number, string, number][];
+        /** [id, x, z, tur, n, bayrak?] — bayrak 0 normal, 1 eşsiz, 2 mühür. */
+        p: [number, number, number, string, number, number?][];
     };
     ol: Olay[];
     gx: Gx;
@@ -92,11 +152,24 @@ export interface BenPaketi {
     kayit: Kayit;
     yapi: Yapi;
     tuccar: TuccarSatiri[] | null;
+    satilan?: Parca[] | null;
+    kontratlar?: Kontrat[] | null;
+}
+
+export interface IncelePaketi {
+    t: 'incele';
+    ad: string;
+    gemi: number;
+    parcalar: Parca[];
+    izgara: Yerlesim[];
+    acilan: string[];
+    yapi: Yapi;
 }
 
 export type SunucuMesaji =
     | { t: 'hos'; id: string; ad: string; god: boolean }
     | BenPaketi
+    | IncelePaketi
     | { t: 'pl'; p: PilotSatiri[] }
     | DurumPaketi
     | { t: 'pong'; c: number }
@@ -114,55 +187,6 @@ export type { Niyet };
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-export interface Ortak {
-    /** Kapanış '}' olmadan; sonuna oyuncuya özel kısım eklenir. */
-    govde: string;
-    /** Tam listelerin ortak kısmı ("k":…,"m":…) ya da null. */
-    liste: string | null;
-}
-
-/** Herkese aynı giden kısım: tick başına bir kez dizgeye çevrilir. */
-export function durumOrtak(y: Yer, liste: boolean): Ortak {
-    const w = y.dunya;
-    const g: OyuncuSatiri[] = [];
-    for (const k of Object.values(y.katilimcilar)) {
-        const x = w.gemiler[k.id];
-        if (!x) continue;
-        const cd: Record<string, number> = {};
-        for (const [pid, v] of Object.entries(x.cd)) if (v > 0) cd[pid] = r1(v);
-        g.push({
-            id: x.id, ad: x.ad,
-            x: Math.round(x.x), z: Math.round(x.z), yon: r2(x.yon),
-            h: x.hedef ? [Math.round(x.hedef.x), Math.round(x.hedef.z)] : null,
-            can: Math.round(x.can), kal: Math.round(x.kalkan), mc: x.yapi.maxCan, mk: x.yapi.maxKalkan,
-            hz: Math.round(x.yapi.hiz * x.hizCarpani),
-            k: x.kilit, s: x.saldiri ? 1 : 0, olu: x.olu ? 1 : 0,
-            kr: k.kayit.kredi, cd,
-            dr: dronSayisi(x),
-            gm: x.olumsuz ? 1 : 0, sj: r1(x.sarj),
-        });
-    }
-    const e: BuyukDusman[] = [];
-    for (const d of w.dusmanlar) {
-        if (d.olu || (d.tur !== 'elit' && d.tur !== 'boss') || !gorunur(w, d)) continue;
-        e.push([d.id, d.tur === 'elit' ? 1 : 2, Math.round(d.x), Math.round(d.z), r2(d.yon), Math.round(d.can), Math.round(d.maxCan), dusmanBayragi(d)]);
-    }
-    const p: Omit<DurumPaketi, 'ol' | 'L' | 'gx'> = {
-        t: 'd',
-        w: {
-            t: r2(w.t), tohum: w.tohum, sv: w.seviye, tur: w.tur, f: w.faz, ft: r1(w.fazT),
-            bar: r2(Math.min(1, w.bar)), bu: r1(w.bossUyari), ist: w.istasyon, sn: y.sistemNo, yer: y.kod,
-        },
-        g, e,
-        en: w.enkazlar.map(x => [x.id, x.x, x.z, x.durum, x.kalan]),
-        al: w.alanlar.map(a => [a.id, a.sekil, Math.round(a.x), Math.round(a.z), a.r, a.r2, Math.round(a.x2), Math.round(a.z2), r2(a.kalan), a.toplam]),
-    };
-    const l = liste
-        ? `"k":${JSON.stringify(w.krediler.map(k => [k.id, k.x, k.z, k.deger]))},"m":${JSON.stringify(w.mayinlar.map(m => [m.id, Math.round(m.x), Math.round(m.z), m.sahip]))}`
-        : null;
-    return { govde: JSON.stringify(p).slice(0, -1), liste: l };
-}
-
 /** Oyuncuya özel olay süzgeci: başkasının düşmana vuruşu ve başkasının parçası gitmez. */
 export function olaySuz(ol: readonly Olay[], alici: string): Olay[] {
     return ol.filter(o => {
@@ -172,23 +196,108 @@ export function olaySuz(ol: readonly Olay[], alici: string): Olay[] {
     });
 }
 
-export function durumKisisel(o: Ortak, w: Dunya, alici: string, gx: Gx): string {
-    let j = o.govde;
-    if (o.liste) {
-        const p = w.dusenler.filter(x => x.sahip === alici).map(x => [x.id, x.x, x.z, x.parca.tur, x.parca.n]);
-        j += `,"L":{${o.liste},"p":${JSON.stringify(p)}}`;
+/** Sistemdeki tüm online pilotların satırlarını tek seferde kur (tick başına 1 kez). */
+export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
+    const g: OyuncuSatiri[] = [];
+    for (const k of Object.values(su.katilimcilar)) {
+        const x = su.gemiler[k.id];
+        if (!x) continue;
+        const cd: Record<string, number> = {};
+        for (const [pid, v] of Object.entries(x.cd)) if (v > 0) cd[pid] = r1(v);
+        g.push({
+            id: x.id, ad: x.ad,
+            x: Math.round(x.x), z: Math.round(x.z), yon: r2(x.yon),
+            h: x.hedef ? [Math.round(x.hedef.x), Math.round(x.hedef.z)] : null,
+            can: Math.round(x.can), kal: Math.round(x.kalkan), mc: x.yapi.maxCan, mk: x.yapi.maxKalkan,
+            hz: Math.round(x.yapi.hiz * x.hizCarpani),
+            v: Math.round(x.hiz),
+            gaz: r2(x.scGaz),
+            ck: r2(x.cekim),
+            im: x.imza,
+            hp: x.hedefPoi,
+            hn: k.hanIcinde ? 1 : 0,
+            k: x.kilit, s: x.saldiri ? 1 : 0, olu: x.olu ? 1 : 0,
+            kr: k.kayit.kredi, cd,
+            dr: dronSayisi(x),
+            gm: x.olumsuz ? 1 : 0, sj: r1(x.sarj), isi: Math.round(x.isi),
+            gid: x.gemiId, ht: x.halkaTur, h2t: x.halka2Tur,
+            oz: r2(x.ozOran), vc: r1(x.vCd), va: x.vAktif ? 1 : 0, vd: x.vDurus,
+            hm: x.halkaMontajT > 0 ? r1(x.halkaMontajT) : undefined,
+        });
     }
-    j += `,"gx":${JSON.stringify(gx)}`;
-    return `${j},"ol":${JSON.stringify(olaySuz(w.olaylar, alici))}}`;
+    return g;
+}
+
+/** Tek birleşik 20 Hz DurumPaketi (pilotun aktif balonuna göre süzülmüş). */
+export function sistemDurumPaketi(
+    su: SistemOdasi,
+    gemiler: OyuncuSatiri[],
+    p: Pilot,
+    gx: Gx,
+    liste: boolean,
+): DurumPaketi {
+    const b = aktifBolge(su, p);
+    const w = b?.dunya ?? null;
+    const e: BuyukDusman[] = [];
+    if (w) {
+        for (const d of w.dusmanlar) {
+            const tk = BUYUK_TUR_KOD[d.tur];
+            if (d.olu || !tk || !gorunur(w, d)) continue;
+            e.push([d.id, tk, Math.round(d.x), Math.round(d.z), r2(d.yon), Math.round(d.can), Math.round(d.maxCan), dusmanBayragi(d)]);
+        }
+    }
+    const ol: Olay[] = [...su.olaylar, ...(w ? olaySuz(w.olaylar, p.id) : [])];
+    const myG = su.gemiler[p.id];
+    const ox = myG?.x ?? 0, oz = myG?.z ?? 0;
+    const obj = su.objektifler
+        .filter(o => !o.gizli && o.durum !== 'tamam' && o.durum !== 'basarisiz')
+        .map(o => objPaketle(o, ox, oz));
+    const pkt: DurumPaketi = {
+        t: 'd',
+        w: {
+            t: r2(su.t),
+            tohum: su.sistem.tohum,
+            sis: su.kod,
+            sv: w ? w.seviye : tehlikeSeviyesi(su.sistem.tehlike),
+            tur: w ? w.tur : 'savas',
+            f: w ? w.faz : 'savas',
+            ft: w ? r1(w.fazT) : 0,
+            bar: w ? r2(Math.min(1, w.bar)) : 0,
+            bu: w ? r1(w.bossUyari) : -1,
+            ist: w?.istasyon ?? (su.sys.hanPos ? { x: Math.round(su.sys.hanPos.x), z: Math.round(su.sys.hanPos.z) } : null),
+            sn: su.sistemNo,
+            yer: b ? b.tanim.kod : su.kod,
+            bad: b ? b.tanim.ad : null,
+            ba: w?.bossAd ?? null,
+        },
+        g: gemiler,
+        poi: odaPoiListesi(su, aktifHikayeKodu(p)),
+        e,
+        en: w ? w.enkazlar.map(x => [x.id, Math.round(x.x), Math.round(x.z), x.durum, x.kalan]) : [],
+        al: w ? w.alanlar.map(a => [a.id, a.sekil, Math.round(a.x), Math.round(a.z), a.r, a.r2, Math.round(a.x2), Math.round(a.z2), r2(a.kalan), a.toplam]) : [],
+        biy: w ? biyomPaketle(w.biyom, w.merkezX, w.merkezZ) : undefined,
+        obj: obj.length ? obj : undefined,
+        ol,
+        gx,
+    };
+    if (liste) {
+        pkt.L = {
+            k: w ? w.krediler.map(k => [k.id, Math.round(k.x), Math.round(k.z), k.deger]) : [],
+            m: w ? w.mayinlar.map(m => [m.id, Math.round(m.x), Math.round(m.z), m.sahip]) : [],
+            p: w ? w.dusenler.filter(x => x.sahip === p.id).map(x => [x.id, Math.round(x.x), Math.round(x.z), x.parca.tur, x.parca.n, x.bayrak]) : [],
+        };
+    }
+    return pkt;
 }
 
 export function benPaketi(p: Pilot): BenPaketi {
-    return { t: 'ben', kayit: p.kayit, yapi: p.yapi, tuccar: p.tuccar };
+    const satilan = p.hanIcinde ? (p.kayit.istasyonlar?.[p.sistem]?.satilan ?? []) : null;
+    return { t: 'ben', kayit: p.kayit, yapi: p.yapi, tuccar: p.tuccar, satilan, kontratlar: p.pano };
 }
 
-// ---------------------------------------------------------------- ikili küçük düşman karesi
+// ---------------------------------------------------------------- göreli ikili küçük düşman karesi
 
-/** Düşman bayrağı bitleri: yavaş, saldırgan huy, öfkeli (birine saldırıyor), Avcı. */
+/** Düşman bayrağı bitleri: yavaş, saldırgan huy, öfkeli, Avcı. */
 export const DUSMAN_BAYRAK = { yavas: 1, saldirgan: 2, ofkeli: 4, avci: 8 } as const;
 
 export function dusmanBayragi(d: Dusman): number {
@@ -197,13 +306,14 @@ export function dusmanBayragi(d: Dusman): number {
 }
 
 export const SURU_KARE = 1;
-const BASLIK = 7;      // u8 tür, f32 zaman, u16 adet
-const SATIR = 10;      // u32 id, i16 x, i16 z, u8 can, u8 bayrak
+const BASLIK = 15;     // u8 tür, f32 zaman, f32 originX, f32 originZ, u16 adet
+const SATIR = 10;      // u32 id, i16 dx, i16 dz, u8 can, u8 bayrak
 
 const kucukMu = (d: Dusman) => d.tur === 'suru' || d.tur === 'avci';
+const clampI16 = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v)));
 
-/** Ekibin radarındaki küçük düşmanlar (Gezgin, Avcı); herkese aynı kare gider (radar ortak). */
-export function suruKodla(w: Dunya): Uint8Array {
+/** Göreli ikili sürü paketi: her balon kendi (merkezX, merkezZ) ofsetine göre Int16 kodlar → asla taşmaz. */
+export function suruKodla(w: Dunya, ox = w.merkezX, oz = w.merkezZ): Uint8Array {
     const liste: Dusman[] = [];
     for (const d of w.dusmanlar) if (!d.olu && kucukMu(d) && gorunur(w, d)) liste.push(d);
     const n = Math.min(liste.length, 65535);
@@ -211,16 +321,30 @@ export function suruKodla(w: Dunya): Uint8Array {
     const v = new DataView(buf);
     v.setUint8(0, SURU_KARE);
     v.setFloat32(1, w.t, true);
-    v.setUint16(5, n, true);
+    v.setFloat32(5, ox, true);
+    v.setFloat32(9, oz, true);
+    v.setUint16(13, n, true);
     let o = BASLIK;
     for (let i = 0; i < n; i++, o += SATIR) {
         const d = liste[i];
         v.setUint32(o, d.id, true);
-        v.setInt16(o + 4, Math.round(d.x), true);
-        v.setInt16(o + 6, Math.round(d.z), true);
+        v.setInt16(o + 4, clampI16(d.x - ox), true);
+        v.setInt16(o + 6, clampI16(d.z - oz), true);
         v.setUint8(o + 8, Math.max(0, Math.min(255, Math.round(d.can / d.maxCan * 255))));
         v.setUint8(o + 9, dusmanBayragi(d));
     }
+    return new Uint8Array(buf);
+}
+
+/** Boş sürü karesi (açık uzayda eski balon düşmanlarını temizlemek için). */
+export function bosSuruKaresi(t: number): Uint8Array {
+    const buf = new ArrayBuffer(BASLIK);
+    const v = new DataView(buf);
+    v.setUint8(0, SURU_KARE);
+    v.setFloat32(1, t, true);
+    v.setFloat32(5, 0, true);
+    v.setFloat32(9, 0, true);
+    v.setUint16(13, 0, true);
     return new Uint8Array(buf);
 }
 
@@ -228,8 +352,8 @@ export interface SuruKaresi {
     t: number;
     n: number;
     id: Uint32Array;
-    x: Int16Array;
-    z: Int16Array;
+    x: Float32Array;
+    z: Float32Array;
     can: Uint8Array;
     bayrak: Uint8Array;
 }
@@ -238,16 +362,18 @@ export function suruCoz(buf: ArrayBuffer): SuruKaresi | null {
     const v = new DataView(buf);
     if (buf.byteLength < BASLIK || v.getUint8(0) !== SURU_KARE) return null;
     const t = v.getFloat32(1, true);
-    const n = v.getUint16(5, true);
+    const ox = v.getFloat32(5, true);
+    const oz = v.getFloat32(9, true);
+    const n = v.getUint16(13, true);
     if (buf.byteLength < BASLIK + n * SATIR) return null;
     const k: SuruKaresi = {
-        t, n, id: new Uint32Array(n), x: new Int16Array(n), z: new Int16Array(n), can: new Uint8Array(n), bayrak: new Uint8Array(n),
+        t, n, id: new Uint32Array(n), x: new Float32Array(n), z: new Float32Array(n), can: new Uint8Array(n), bayrak: new Uint8Array(n),
     };
     let o = BASLIK;
     for (let i = 0; i < n; i++, o += SATIR) {
         k.id[i] = v.getUint32(o, true);
-        k.x[i] = v.getInt16(o + 4, true);
-        k.z[i] = v.getInt16(o + 6, true);
+        k.x[i] = ox + v.getInt16(o + 4, true);
+        k.z[i] = oz + v.getInt16(o + 6, true);
         k.can[i] = v.getUint8(o + 8);
         k.bayrak[i] = v.getUint8(o + 9);
     }

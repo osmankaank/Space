@@ -1,6 +1,25 @@
 // Ganimet zarları: hangi parça, hangi renk.
 
-import { TURLER, type Nadirlik, type Sinif, type TurId } from './parca';
+import { DESTEK, TURLER, ZAR_MAX, ZAR_MIN, type DestekTur, type Nadirlik, type SilahTur, type Sinif, type TurId } from './parca';
+
+/** Değer zarı: 85..115 (tam sayı). */
+export const zarAt = (zar: () => number): number => Math.min(ZAR_MAX, ZAR_MIN + Math.floor(zar() * (ZAR_MAX - ZAR_MIN + 1)));
+
+/** Renge göre gömülü taş sayısı: Gri 0, Yeşil/Mavi 1, Mor/Turuncu 2. */
+const TAS_SAYISI = [0, 1, 1, 2, 2];
+
+/** Silaha gömülü destek taşları: bu silaha gerçekten etki eden, tekrarsız, sıradan (evrensel/tetik/lanetli değil). */
+export function gomuluTasZarla(zar: () => number, tur: SilahTur, n: Nadirlik): DestekTur[] {
+    const havuz = (Object.keys(DESTEK) as DestekTur[]).filter(dt => {
+        const t = TURLER[dt];
+        return !t.evrensel && !t.tetik && !t.lanetli && DESTEK[dt].etkiler(tur, false);
+    });
+    const out: DestekTur[] = [];
+    for (let i = 0; i < TAS_SAYISI[Math.max(0, Math.min(4, n))] && havuz.length > 0; i++) {
+        out.push(havuz.splice(Math.min(havuz.length - 1, Math.floor(zar() * havuz.length)), 1)[0]);
+    }
+    return out;
+}
 
 /** Seviye 1-5 için renk ağırlıkları (Gri, Yeşil, Mavi, Mor, Turuncu). */
 const AGIRLIK: number[][] = [
@@ -44,7 +63,7 @@ export function turZarla(zar: () => number, seviye: number, evrensel = false): T
     return adaylar[adaylar.length - 1].id;
 }
 
-export interface ParcaZari { tur: TurId; n: Nadirlik }
+export interface ParcaZari { tur: TurId; n: Nadirlik; essiz?: string }
 
 export const parcaZarla = (zar: () => number, seviye: number, kayma = 0, evrensel = false): ParcaZari =>
     ({ tur: turZarla(zar, seviye, evrensel), n: renkZarla(zar, seviye, kayma) });

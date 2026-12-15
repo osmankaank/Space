@@ -1,12 +1,12 @@
 # ÇÖKÜŞ — Tasarım ve Plan
 
-> **Durum (2026-12-09):** Galaksi G1-G3 yapıldı ve oynandı ("oldukça keyifliydi; düzeltilecek ve
-> dengelenecek mekanikler var"). Sonra temizlik yapıldı: eski oyunlar, eski Çöküş modu ve hiç
-> çalışmayan sefer akışı (hangar, düğüm haritası, oylama, taşıma gemisi, yedek gemi, Bölge, öğretici)
-> silindi. Silinmeden önceki hâl `temizlik-oncesi` git etiketinde duruyor.
+> **Durum (2026-12-13):** Hedef **Arkadaş Sürümü**: arkadaşlarla oynanacak ilk sürüm, sıra
+> Faz 0 → A → B → C → D (Bölüm 13). Konsey kararları onaylandı: tek kesintisiz yıldız sistemi,
+> sistemin içinde Öz yanmaz, Halka gemide sabit mekanik parça, eşya derinliği ve Han Merkezi (Bölüm 3).
+> Faz 0 bu belgedir. Kodun bu kararlardan ayrıldığı yerler Faz A'da düzelir.
 >
-> Bu belge eski `YENIDEN_TASARIM.md`'nin yerine geçer: bugünkü oyunu, ilkeleri, hikâye yolunu
-> ve yapım sırasını anlatır. Koddaki `§` atıfları bu belgenin bölümleridir.
+> Bu belge tek doğru kaynaktır: bugünkü oyunu, ilkeleri, hikâye yolunu ve yapım sırasını anlatır.
+> Koddaki `§` atıfları bu belgenin bölümleridir. Temizlik öncesi hâl: `temizlik-oncesi` git etiketi.
 
 **Çalıştırma**
 - `npm --prefix server run dev` (oyun sunucusu, ws :3003) ve `npm run dev` → `http://localhost:3000/cokus.html`.
@@ -21,27 +21,25 @@
 
 Kullanıcının sözleriyle konuşularak konuldu (2026-12-09). Her tasarım kararı bunlara bakar.
 
-1. **Zorluk doğal ve sert sınırlardan gelir:** yakıt deposu, tehlike, mesafe, ölünce bulunanın
-   gitmesi. "Seviye 10 gerekir" gibi yapay kapı yok. Bu sınırlar gevşetilmez: oyuncu istediği
-   yere durmadan ilerleyememeli.
+1. **Zorluk doğal ve mekaniklerin sınırlarından gelir:** yakıt deposu, tehlike, mesafe, ölünce bulunanın
+   gitmesi. "Seviye 10 gerekir" gibi yapay kapı yok.
 2. **"Oyunu kolaylaştırıp kolay hikâyede ilerlesinler" mantığı yok.** Bir yer çok zor geliyorsa
    önce daha iyi bir ödül ya da daha açık bir işaret aranır, zorluk düşürülmez.
 3. **Path of Exile gibi, Witcher 3 gibi değil:** hayatta kalma, yavaş ama keyifli büyüme, bol
-   içerik, bol oynanış. Hikâye arka planda durur; çoğu oyuncu ayrıntısını okumaz. Yalnız kilit
-   anlar (merkezdeki kopuş, öbür uca fırlatılma) çarpıcı ve akılda kalıcı olur.
+   içerik, bol oynanış. Hikâye yan planda durur. Hikayedeki kilit
+   anlar önemlidir. (merkezdeki kopuş, öbür uca fırlatılma) çarpıcı ve akılda kalıcı olur.
 4. **Yavaş ve anlaşılır tempo:** düşman 1'den başlar, düz bir çizgiyle artar. Zorluk düşük başlar,
    yavaşça artar. Kalabalığı biçme hissi geç gelen bir ödüldür, baştan verilmez.
-5. **DarkOrbit savaşı ve arayüzü:** tıkla-uç, seç-saldır, yüzen pencereler. Yakınlaştırma 50-350, değişmez.
+5. **DarkOrbit savaşı ve arayüzü:** tıkla-uç, seç-saldır, yüzen pencereler. Yakınlaştırma 60-500 (başlangıç 500), kamera geri çekilmiş (37°). Mesafeler tek birim sisteminde: `m / km / ls`. Boss Barı ve şablon 3-enkaz döngüsü yok; bölgesel ekoloji ve PoE tarzı savaş karşılaşmaları var.
 6. **Sade dil:** jargon ve metinli perk kartı yok. Nadirlik adı yok (renk ve çentik yeter). Parça
    adları gerçek alet adları. Pencerelerin dört köşesi yuvarlak.
-7. **Önce kitap, sonra film:** görselleri, arka planları ve animasyonları kullanıcı yapacak
-   (yüzlerce, binlerce). Kod, görsel konabilecek her yere bir yer tutucu bırakır (Bölüm 12).
+7. **Önce kitap, sonra film:** görselleri, arka planları ve animasyonları kullanıcı yapacak. Görsel konabilecek her yere bir yer tutucu bırakılabilir. (Bölüm 12).
    Karakterler kodla ya da vektörle çizilmez.
 8. **Hedef:** DarkOrbit + Elite Dangerous + Path of Exile + Breath of the Wild karması.
 
 ## 2. Oyun: tek cümle ve döngü
 
-**Kervan Yolu'nun dış ucundaki Sultanhanı'ndan yola çık. Yakıtını hesaplayarak sistem sistem
+**Sarmal Yol'un dış ucundaki Sultanhanı'ndan yola çık. Yakıtını hesaplayarak sistem sistem
 sıçra, radarda düşman ara, bulduğunu bir hana yanaşana kadar koru. Güçlendikçe yoldan uzaklaş,
 merkeze in.**
 
@@ -50,7 +48,7 @@ HAN (güvende) ─ sıçra / sistemin içinde git ─→ YER: av · yaratık ist
                                                   └─ ölürsen: son yanaştığın handa doğarsın
 ```
 
-- **Handan ayrılınca risk başlar.** Bir hana yanaşınca bulduğun her şey senin, depo dolar.
+- **Handan ayrılınca risk başlar.** Bir hana yanaşınca bulduğun her şey senin, Halka dolar.
 - **Ölürsen** 5 sn sonra son yanaştığın handa doğarsın. Yanaşmadan bulduğun parçalar gider,
   o arada kazandığın Kredi'nin yarısı kalır.
 - Galaksi tek ve ortak; aynı yerdeki herkes aynı dünyadadır (Bölüm 5, 6).
@@ -64,7 +62,7 @@ HAN (güvende) ─ sıçra / sistemin içinde git ─→ YER: av · yaratık ist
   (yoksa pasif bir grubu istemeden kızdırırsın).
 - **Q, W, E, R** diğer silahları ateşler. Her basış bir atış; basılı tutarsan hazır oldukça tekrarlar.
 - Kendiliğinden ateşleyen silah yok (tetikleyiciler hariç, Bölüm 3).
-- Teker yakınlaştırır (50-350). DarkOrbit görselleri ve efektleri kalır (yalnız yerelde; yoksa yedek çizim).
+- Teker yakınlaştırır (60-500, başlangıç 500). DarkOrbit görselleri ve efektleri kalır (yalnız yerelde; yoksa yedek çizim).
 
 **Ana zevkler**
 1. **Avlanmak (DarkOrbit):** radarda düşman ararsın; kime, ne zaman saldıracağını sen seçersin.
@@ -98,8 +96,31 @@ destek sığdırabiliyorsun, hem de Kalkan ve Motor yuvalarını boş bırakmada
 - Her geminin bir şekli, yuvaları ve **kilitli kareleri** var (kesik çizgi). **Gövde Plakası**
   (nadir düşer) kilitli bir kareyi o gemi için kalıcı açar; plaka harcanır.
 - Hangi karelerin açılabileceği gemiye göre sabit. Her gemi en çok kendi en büyük hâline büyür.
+- Şekiller `parca.ts` `GEMILER`'de. İki özel kare: **P** (Kündekâr: 8 komşusunu birbirine bağlar,
+  üstüne parça konmaz) ve **H** (Kervansaray: Hangar; Dron +%30, Kalkan/Motor −%20).
 
-**Gemi 1** (burun yukarıda): 34 açık, 8 kilitli kare; en büyük hâli 42.
+**5 Gemi** (her birinin bir pasifi ve **V** tuşunda bir yeteneği var)
+
+| Gemi | Rol | Pasif | V | Halka yuvası | Nasıl |
+|---|---|---|---|---|---|
+| Saka | dengeli avcı | farklı her silah türü: +%6 doldurma, +%4 hız | 3 sn +%20 hız, kalkan beklemesi sıfırlanır (18 sn) | 1 | başlangıç |
+| Gölge | gizli keşif, vur-kaç | Hızlı Uçuşta az iz, kütleçekimden az yavaşlar, 2 kat tarama | 280 br ileri atılır, kilitleri kırar (14 sn) | 1 | şema + 3.500 Kredi |
+| Kündekâr | topçu | P karesi | Aç/Kapa: +%45 atış hızı, +%25 kritik | 1 | şema + 5.500 Kredi |
+| Burç | ağır kale, co-op tank | +%25 can, geniş Kalkan yuvası ağı | Aç/Kapa: sabitlenir, 220 br'lik kubbe ekibin hasarının %60'ını emer, +%40 menzil | 1 | şema + 7.500 Kredi |
+| Kervansaray | dron anagemisi, lojistik | 8 H karesi, hep açık dronlar | dron duruşu: Saldırı · Onarım · Toplama | 2 (anlık geçiş) | şema + 10.000 Kredi |
+
+- Şemalar Kadim Kasa, Dev Kruvazör, Ödül Avı kaptanı ve han tersanelerinden düşer. Gemi Tersane'de
+  (Han Merkezi) inşa edilir ve değiştirilir; yalnız açık handa.
+
+**Halka: gemide fiziksel, sabit, mekanik parça**
+- Izgaranın dışında kendi yuvasına takılır. **Öz'ü taşır**; Öz kapasitesi ve tek sıçrama menzili Halka'dan gelir.
+- Görünüş: koyu titanyum-bronz, sabit mekanik bir halka. Büyüyüp küçülmez, sarı büyü enerjisi yoktur.
+  Yalnız Öz akarken (dolum, Ocak) ve sıçramada ince kanalları ısınıp parlar.
+- 4 tür (`halka.ts`): Kervan (100 Öz, 1.000 ışık yılı) · Derin Keşif (170, 1.350; ağır) · Sessiz Kaçakçı
+  (75, 850; kütleçekimden az yavaşlar, zor fark edilir) · Aşırı Yük (110, 1.150; en hızlı Hızlı Uçuş, tam gazda ısınır).
+- Tersane'de alınır ve takas edilir. Co-op: yedek Halka ekip arkadaşına aktarılabilir.
+
+**Saka** (Gemi 1, burun yukarıda): 34 açık, 8 kilitli kare; en büyük hâli 42.
 
 ```
 . x · · · · x .      K Kalkan yuvası · M Motor yuvası
@@ -191,9 +212,28 @@ köşedeki çentik sayısı (Gri 0 … Turuncu 4) yeter. Şekil renkle değişme
 eli boş dönmek olağan: Elit ~%10, yaratık istasyonu ~%6, boss ~%25, Gezgin ve Avcı ~%0,3.
 Gövde Plakası: Elit ~%1,5, yaratık istasyonu ~%2, boss ~%4.
 
+**Eşya derinliği** (yazı duvarı yok: hepsi sayı, renk ya da simgeyle görünür)
+
+| Katman | Ne | Ekranda |
+|---|---|---|
+| **Zar** | parçanın ana değeri düşerken %85-115 arası zarlanır | ipucunda tek sayı |
+| **Gömülü Taş** | silah içinde 0-2 destekle düşer; o destekler dokunmadan bağlı sayılır. Aşırı Yük ile 3 olabilir | silahın üstünde taş noktaları |
+| **Kalibrasyon** | 0-20; her puan ana değeri biraz artırır (~%1). Laboratuvar'da Kalibre Et ile artar | köşede küçük sayı |
+| **Eşsiz** | 8 tane, yalnız boss düşürür. Her biri ızgaranın ya da uzayın bir kuralını büker (ör. bağlantı çapraz da sayılır) | kendine özgü çerçeve |
+| **Aşırı Yüklü** | Laboratuvar'da Aşırı Yükle: geri alınmaz kuantum kumarı, 4 eşit şanslı sonuç; aralarında 3. Gömülü Taş ve şeklin bir kare küçülmesi var. Aşırı Yüklü parça bir daha Laboratuvar'a giremez | aşırı yük simgesi |
+
 **Nerede ne yapılır**
 - Her yerde (savaşta da; oyun durmaz): parça tak, çıkar, taşı, döndür; Gövde Plakası ile kare aç.
-- **Yalnız handa:** parça sat, **birleştir** (aynı ad ve renkten 3 parça + Kredi → bir renk üstü), tüccardan al.
+- **Yalnız açık istasyonda: İstasyon Merkezi.** Tek pencere, dört sekme; her sekmenin başında subayın portresi bulunur.
+
+| Sekme | Kim | Ne |
+|---|---|---|
+| İkmal | İkmal Subayı | parça al (istasyonda 3 parça), parça sat |
+| Laboratuvar | Baş Mühendis | **Ayrıştır** (parçayı ayrıştırır, Öz verir) · **Kalibre Et** (Öz harcar, Kalibrasyon +1) · **Rezonansla** (Öz harcar, Zar yeniden atılır) · **Birleştir** (aynı ad ve renkten 3 parça + Kredi → bir renk üstü) · **Aşırı Yükle** |
+| Sinyal Kaydı | Sinyal Subayı | 3 PoE Haritası tarzı şifreli Sinyal Kaydı: değiştiricili yüksek ödüllü karşılaşmalar; Sinyali Aç ile sistemde belirir |
+| Tersane | Tersane Şefi | gemiler: şemadan inşa, gemi değiştir, Halka al ve takas et |
+
+- **Ekip İncele:** handa bir ekip arkadaşının gemisini, ızgarasını ve parçalarını salt okunur açar.
 
 ## 4. Bir yerde ne olur: av
 
@@ -251,7 +291,7 @@ Yeni özel düşmanlar sonra gelir; her biri bir yapı sorusu sorar (Bölüm 13)
   çıkınca ~1 dk sonra sıfırlanır. Kalıcı olan: oyuncu kayıtları (ileride galaksi düzeyindeki küçük bilgiler).
 
 **Yerleşim**
-- **Kervan Yolu (galaksinin İpek Yolu):** bir ana kol boyunca, dış uçtan çubuğun ucuna sarmal çizen
+- **Sarmal Yol:** bir ana kol boyunca, dış uçtan çubuğun ucuna sarmal çizen
   tek yol. 24 han bu yolun üstünde, aşağı yukarı bir depoluk arayla. En içteki 6 han (Tuzhisar
   Han'dan içeri) Çöküş'e düşmüş: yanaşılmaz. Açık son han Hatun Han.
 - **Yabani kol:** öbür ana kol. Daha güçlü yaratıklar, daha zengin ganimet; çalışan han yok.
@@ -262,33 +302,42 @@ Yeni özel düşmanlar sonra gelir; her biri bir yapı sorusu sorar (Bölüm 13)
   hanlarda 0). Kredi × (1 + zenginlik); parçalar 5 × zenginlik seviye yukarıdan zarlanır (en uzakta
   ~bir renk iyi). Haritada ve Görev'de "ganimet ●●●".
 
-**Yerler:** her sistemin bir **varış yeri** var (hansa han, değilse "Kızıl Dev yakını" gibi yıldız
-yakını) ve her **gezegeni** bir yer (`YL-28-2/2`). Her yer kendi dünyası; tehlike sistemin tehlikesi.
-Sistemin içinde **Yıldız haritası (M):** yere tıkla, **Git (J)**: 5 sn hazırlık, 2 sn yolculuk.
+**Tek kesintisiz yıldız sistemi** (`supercruise.ts`, `evren.ts`)
+- Her sistem tek, kesintisiz bir dünyadır (yarıçap 260.000 br): yıldız, gezegenler, aylar, kuşaklar, han ve
+  hikâye yerleri gerçek yerlerinde. Ayrı sistem haritası ve sistem içi ışınlanma yok; herkes aynı koordinatta uçar.
+- **Hızlı Uçuş:** açık uzayda gemi ışık hızını aşar (azami ~60c; iki gezegen arası ~11 sn, sistem boyu ~26 sn).
+  Hızlı Uçuşta silah ateşlenmez. **Sistemin içinde Öz yanmaz (0 Öz/sn).**
+- **Kütle Kilidi:** gezegen, ay, han ve yıldız yakınında Hızlı Uçuş açılmaz; Hızlı Uçuşla giren gemi normal
+  hıza frenlenir. Av, istasyonlar ve boss bu kilitli alanlarda olur. Tehlike sistemin tehlikesidir.
+- Yerler yalnız yakınında pilot varken çalışır (boş uzay sunucuya yük değil).
+- **Yıldız haritası (M):** sistemi gösterir, hedef seçtirir; ışınlanma yok.
 
-**Sıçrama**
+**Sıçrama (Witchspace)**
 - **Galaksi haritası (H):** sisteme ya da hana tıkla, rota çizilir. Bir sıçrama en çok 1.000 ışık yılı;
   uzak hedefe birkaç sıçramalık rota. Galaksiden sıçrayınca hep varış yerine gelinir.
-- **Sıçra ya da J:** 5 sn hazırlık (ateş edilmez, ekip mavi halkayı görür), tekrar J keser. Her J rotada sıradakine sıçrar.
-- **Işık hızı:** hazırlığın sonunda yıldızlar çizgiye döner, 3,5 sn tünel, varışta parlama. Yolculukta gemi vurulamaz.
+- **Sıçra ya da J:** sistemin her yerinden; 5 sn hazırlık (ateş edilmez, ekip mavi halkayı görür), tekrar J keser. Her J rotada sıradakine sıçrar.
+- **Witchspace:** hazırlığın sonunda yıldızlar çizgiye döner, 5,8 sn tünel, varışta parlama. Yolculukta gemi vurulamaz.
 - **Hanlar barışçıl:** düşman yok, ateş edilmez. Açık bir hana varmak yanaşmaktır: kayıt yazılır,
-  depo dolar, tüccar açılır, burası doğuş yerin olur.
+  Halka dolar, Han Merkezi açılır, burası doğuş yerin olur.
 - **Bağlantı koparsa:** handaysan çıkarsın; dışarıdaysan gemin yerinde kalır, dönünce oradasın; yolculuktaysan varırsın.
 
-**Yakıt** (bugün; İlke 1'e göre sertleşecek, Bölüm 13 H2)
-- Depo 100. Sıçrama her 100 ışık yılı için 1 yakıt (1-10). Sistemin içinde yakıt harcanmaz.
-- Açık bir hana yanaşınca depo dolar. Han olmayan sistemin yıldız yakınında saniyede 1 dolar.
-- Yakıtı yetmeyen hazırlanamaz. Rota deponun yettiği yere kadar yeşil, ötesi turuncu.
-- Ölçüm: yolda ortalama sıçrama 853 ışık yılı (9 yakıt); iki han arası ~8 sıçrama, bir depo yeter.
-  Kollar arası sistemler en yakın handan ~21, yabani kol ~44 sıçrama.
-- **Sorun (oyuncu, 2026-12-09):** "yakıt sistemi yok gibi, istediğim yere sürekli ışınlanabiliyorum."
+**Öz (yakıt; sert sınır)**
+- Öz Halka'da taşınır (Kervan Halkası 100). **Yalnız iki yerde harcanır:** sıçramada (her 100 ışık yılı
+  1,5 Öz, en az 2) ve Ocak'ta (Bile, Döv). Hızlı Uçuş ve sistemin içi Öz harcamaz.
+- **Üç yerden dolar:**
+  - **Han:** yanaşınca Kredi'yle dolar, birimi 1,5 Kredi × hanın seviyesi. Kredi yetmezse yettiği kadar.
+  - **Yıldızdan yavaş çekim:** han olmayan sistemin yıldızı yanında saniyede 0,06 (son çare). Çekerken
+    yaratıklar sezer: her 20 sn'de radarın kıyısında bir grup doğar ve gelir. Sayaç yerde birikir, sıfırlanmaz.
+  - **Ocak'ta Sök:** parça sökülür, Öz verir.
+- Öz bitince kurtarma yok: sistemin içi bedava (av, Kredi), yıldızdan çekersin ya da ölüp handa doğarsın.
+- Öz'ü yetmeyen hazırlanamaz. Rota Halka'nın yettiği yere kadar yeşil, ötesi turuncu.
 
 **Pilotlar ve Takip et:** galaksi haritasında pilot işaretleri; Ekip penceresinde başka yerdekiler.
 **Takip et:** lider hazırlanınca aynı yerdeki takipçiler (zincir de) birlikte hazırlanır; yakıtı
 yetmeyen geride kalır ve herkes "ad: yakıt yetmiyor" görür.
 
 **Ölçek:** galaksi yarıçapı 50.000 ışık yılı, 500 ışık yıllık hücreler, 64.407 sistem (~0,3 sn'de
-hesaplanır). Kervan Yolu dıştan içe 183 sıçrama.
+hesaplanır). Sarmal Yol dıştan içe 183 sıçrama.
 
 **Galaksi haritası görünüşü** (Elite'in haritası örnek): uzaktan renkli ışıma ve toz şeritleri,
 yaklaştıkça yıldızlar kendi renginde; düzlemde sektör ızgarası, yıldızlardan düzleme inen çizgiler.
@@ -316,16 +365,19 @@ Seviye 1'de ~9 düşman var, ama derinde ve ileride sayı yüzlere çıkar; alty
 
 ## 8. Ekranlar ve sözlük
 
-**Ekranlar:** han (tüccar açık), yer (av), yolculuk (ışık hızı). Hepsi aynı pencerelerle kurulur (Bölüm 9).
+**Ekranlar:** han (Han Merkezi açık), sistem (uçuş ve av), yolculuk (sıçrama). Hepsi aynı pencerelerle kurulur (Bölüm 9).
 
 **Sözlük:** ekrana çıkabilecek oyun kelimeleri bunlar; listede olmayan kelime ekrana çıkmaz.
 
 Gemi · Silah · Cihaz · Destek · Tetikleyici · Bağlantı · Yuva · Kalkan · Motor · Zırh · Gövde Plakası ·
-Can · Hasar · Kritik · Hız · Radar · Kredi · Yakıt · Ambar · Tüccar · Han · Kervan Yolu · Sistem · Yer ·
-Sıçrama · Rota · Tehlike · Ganimet · Takip et · Yaratık istasyonu · Gezgin · Avcı · Elit · Boss · Çöküş
+Can · Hasar · Kritik · Hız · Radar · Kredi · Yakıt · Ambar · Tüccar · Han · Sarmal Yol · İpek Yolu · Kadim Kapı · Sistem · Yer ·
+Sıçrama · Rota · Tehlike · Ganimet · Takip et · Yaratık istasyonu · Gezgin · Avcı · Elit · Boss · Çöküş ·
+Hikâye · Perde · **Ocak · Sök · Bile · Döv · Mühür · Kontrat** (2026-12-13'te eklendi)
 
 - Parça adları (Lazer, Çoğaltıcı, Hızlandırıcı…) ne yaptıklarını söyler. Nadirlik adı çıkmaz.
 - "Sürü" ekrana çıkmaz; kodda tür adı olarak kalır.
+- **Jargon ekrana çıkmaz**, kodda kalır: `Supercruise`, `İmza` (Öz imzası), `Harmonik` (Saka'nın yetenek
+  adları), `Witchspace`/`Hyperspace` (ekranda: Sıçrama), `FTL`, `Overchannel`. Faz A'da ekrandan temizlenir.
 
 ## 9. Arayüz: yüzen pencereler
 
@@ -348,10 +400,10 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 | Mini harita | radar: düşmanlar, ekip, yaratık istasyonları, boss, han | açık · sağ üst |
 | Ganimet | düşenler ve Kredi; birkaç saniyede solar | açık · sağ |
 | Ekip | ekip arkadaşları, başka yerdekiler, Takip et | biri gelince açılır |
-| Gemi | ızgara, bağlantılar, ambar çekmecesi | kapalı |
-| Yıldız haritası | bulunduğun sistem: yıldız, han, gezegenler, kim nerede; Git (J) | kapalı |
+| Gemi | ızgara, bağlantılar, Halka yuvası, ambar çekmecesi | kapalı |
+| Yıldız haritası | bulunduğun sistem: yıldız, han, gezegenler, kim nerede; hedef seç | kapalı |
 | Galaksi haritası | galaksi, rota, pilotlar; Sıçra (J) | kapalı |
-| Tüccar | handa 3 parça | handa açılır |
+| Han Merkezi | Tüccar · Ocak · Kontrat · Tersane, Ekip İncele | handa açılır |
 | Ayarlar | arayüz büyüklüğü, pilot adı, tuşlar | kapalı |
 | GOD | geliştirici test paneli | sadece geliştirmede |
 
@@ -362,7 +414,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 - **Sağ: Bağlantılar paneli.** Her silah için: adı, tuşu, bağlı destekleri, sonucu tek satır ("585 hasar · her 1 sn · +1 ışın").
 - **İpucu:** parçanın üstüne gelince imlecin yanında küçük kutu. Pencere ve ambar hiç büyüyüp küçülmez.
 - **Altta büyük sayılar:** Can, Kalkan, Hız, Can yenileme.
-- **Ambar çekmecesi:** sağda, yana açılır; ızgara ya da liste; ×N gruplar. Handa parçaya tıklayınca Birleştir ve Sat.
+- **Ambar çekmecesi:** sağda, yana açılır; ızgara ya da liste; ×N gruplar. Satış ve Ocak işleri Han Merkezi'nde.
 - **Sürükle-bırak:** başka parçanın üstüne bırakırsan yer değiştirir; dışarı bırakınca ambara gider;
   sürüklerken R ya da sağ tık döndürür; Gövde Plakası'nı kilitli kareye bırakınca kare açılır.
 
@@ -379,7 +431,7 @@ küçültmeyi, sabitlemeyi ve kaydetmeyi yapar. Yerleşim localStorage'da. Göst
 
 ## 10. Sayılar
 
-Hepsi `shared/oyun/denge.ts`, `parca.ts` ve `galaksi.ts` (GK) içinde; oynayarak ayarlanır.
+Hepsi `shared/oyun/denge.ts`, `parca.ts`, `galaksi.ts` (GK), `supercruise.ts` (SC) ve `halka.ts` içinde; oynayarak ayarlanır.
 
 **Hız** (br/sn): başlangıç gemisi 168 (2 Motor yuvasında; geminin kendi hızı 0) · Gezgin 100 ·
 Avcı 115 · Elit 90 · Boss 75 · Lazer ışını 1.200 · Roket 500 · düşman ateşi 850.
@@ -415,25 +467,31 @@ Kural: düşman en çok oyuncunun ~2/3'ü hızındadır; kaçmak hep mümkün (b
 - **Kredi:** Gezgin 2,5, Avcı 4, Elit 15, yaratık istasyonu 32, boss 65. Bir yer ~250 Kredi getirir. Kredi değerlidir.
 - **Radar ve davranış:** radar 1.400 br, saldırgan fark etme 350 br, çevredekiler 500 br. Vazgeçme:
   hedef 1.000 br'den uzakta 4 sn ya da yerinden 1.800 br. Yeniden doğma 25-40 sn, gemilerden en az 1.500 br uzakta.
-- **Galaksi:** sıçrama 1.000 ışık yılı · depo 100 · yakıt her 100 ışık yılı için 1 · yıldız yakınında 1/sn ·
-  hazırlık 5 sn · yolculuk 3,5 sn (sistem içi 2 sn) · ölünce doğuş 5 sn · boş yer 60 sn'de kapanır.
+- **Galaksi ve Öz:** sıçrama ve Öz Halka'dan (Kervan: 1.000 ışık yılı, 100 Öz) · sıçrama her 100 ışık yılı
+  için 1,5 Öz (en az 2) · handa 1,5 Kredi × seviye · yıldızdan 0,06/sn, her 20 sn'de bir grup sezer ·
+  hazırlık 5 sn · Witchspace 5,8 sn · ölünce doğuş 5 sn · boş yer 60 sn'de kapanır.
+- **Hızlı Uçuş:** eşik 520 br/sn, açık uzayda azami 24.000 br/sn (~60c) · **0 Öz/sn** · sistem yarıçapı 260.000 br.
 
-## 11. Hikâye: yol (taslak)
+## 11. Hikâye: yol
 
-Kullanıcı galaksi haritasına yolu çizdi (2026-12-09). Taslak; düzeltmeler H1'de (Bölüm 13).
+Kullanıcı galaksi haritasına yolu çizdi (2026-12-09). **Ayrıntılı hâli `docs/KITAP.md`'de (H1; kullanıcı 2026-12-11'de güncelledi):**
+dünyanın dört gerçeği ve kadim uygarlık, on perde, kilit anlar, 1. perde, kişiler, gelecekteki gemiler, yer türleri,
+düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
 
 **Yol**
 1. **Dış uç:** yeni pilot Sultanhanı'nda başlar, Çöküş'ten habersiz. Giriş hafif.
-2. **İçe doğru:** hikâye Kervan Yolu boyunca sarmal çizerek merkeze iner. Düşmüş hanlar, kararan yol.
+2. **İçe doğru:** hikâye Sarmal Yol boyunca merkeze iner. Düşmüş hanlar, kararan yol.
 3. **Merkez — doruk:** asıl oyunun vurucu anı, **her şeyin koptuğu yer.** Oyuncu galaksinin
    **öbür ucuna fırlatılır.** (Kullanıcının beğendiği an.)
-4. **Öbür kol:** hikâye yeni bir yöne evrilir ve öbür ana kol (Yabani kol) boyunca dışa doğru ilerler.
+4. **Öbür kol:** İpek Yolu ekseninde Yabani kolun dış ucundaki 9. Kadim Kapı'ya fırlatılırsın; sönmüş
+   kapıları (9 → 6) yakarak yeniden içe gelirsin (tehlike içe doğru artar). 10. perdede kapılar birleşir.
 
-**Kervan Yolu = galaksinin İpek Yolu.** Yol bir zamanlar merkezden geçip bütün galaksiyi kat
-ediyordu (haritadaki yeşil kesik çizgi). (Kullanıcının beğendiği fikir.)
+**İki yol.** **Sarmal Yol:** 24 bölgesel han, kol boyunca sıçrama sıçrama (oyunda bugün olan).
+**İpek Yolu:** galaksiyi merkezden düz kesen 9 kadim sekizgen kapı (4 dış + Ulu Han 5. Kapı + Yabani kolda 4);
+Çöküş'ten beri hepsi sönük (haritadaki yeşil kesik çizgi). Oyun sonunda ışınlanma ağı olur.
 
-**Kurgu taslağı** (değişebilir): Çöküş merkezden yayılıyor; içteki hanlar düşmüş. Merkezde
-(Ulu Han) kervanların Çöküş'ü beslediği ortaya çıkar. Öbür kolda yolun ölü ikiz hanlarını yeniden yakarsın.
+**Kurgu:** Çöküş merkezden yayılıyor; içteki hanlar düşmüş. 5. perdenin gizli gerçeği: kalbi kurutan
+İpek Yolu'nun kendisi (kapıları ve milyonlarca sıçrama halkasını beslemek için çekilen öz).
 
 **Kurallar**
 - **Breath of the Wild özgürlüğü:** hikâyeden bağımsız her yere gidilebilir. Ama yol **doğal
@@ -459,34 +517,48 @@ ediyordu (haritadaki yeşil kesik çizgi). (Kullanıcının beğendiği fikir.)
 - **Bugün var olanlar:**
   - Gök cisimleri: `public/assets/models/celestial/` (`star_<tür>.glb`, `planet_<tür>.glb`; klasördeki README).
   - DarkOrbit varlıkları: yalnız yerelde (`public/assets/do/`, git dışı, `tools/do_varlik.py`); her birinin yedeği var.
-- **Hikâyeyle gelecek yerler** (H1'de liste çıkar): kişi portreleri, han görünümleri, perde kartları,
-  kilit an görüntüleri, arka planlar, arayüz süsleri, animasyonlar.
+- **Hikâye görselleri:** `public/assets/hikaye/<ad>.webp` (16:9, 1920×1080; kaynakları `docs/*.jpg`). 1. perdenin
+  hepsi ve iki kilit an (kopus, firlatilma) yerinde. Tam ekran hikâye anında gösterilir (`src/oyun/arayuz/hikayeAni.ts`):
+  yavaş yaklaşma, imleçle kayma, altın öz tozu, nefes alan ışık, gren, sinema şeritleri.
+- **Gelecek yerler:** Han Merkezi portreleri (Tüccar, Usta, Kahya, Tersane), han görünümleri, arka planlar,
+  arayüz süsleri, animasyonlar, sesler.
 
 ## 13. Yapım sırası
 
 Her adımın sonunda bir soru var. Cevap "hayır"sa sonrakine geçilmez.
 
+**Şimdi: Arkadaş Sürümü (Faz 0 → D)**
+
+Zaman payı hedefi (arkadaşların oynadığı sürenin): **Av ≥ %60** · **Kurma ≥ %20** (Gemi, Ocak, Tersane) ·
+**Yol ≤ %15** (Hızlı Uçuş, sıçrama, haritalar) · kalanı han ve hikâye. Handan çıkınca **ilk kavga ≤ 20 sn**.
+
+| Faz | Ne | Soru |
+|---|---|---|
+| 0 ✓ | Bu belge: konsey kararları tek doğru kaynakta | — |
+| A | **Uçuş ve Öz kuralı:** Hızlı Uçuş 0 Öz/sn (kodda bugün 0,30 taban yakım var), Öz yalnız sıçrama ve Ocak'ta; Halka sabit mekanik görünüş; ekrandan jargon temizliği; handan çıkınca ≤ 20 sn'de kavga | Handan çıkınca 20 sn içinde kavgada mısın? Yol ≤ %15 mi? |
+| B | **Eşya derinliği:** Zar, Gömülü Taş, Kalite (düşme, ipucu, ızgara) | Düşen her parçaya bakmak istiyor musun? |
+| C | **Han Merkezi:** Tüccar · Ocak (Sök, Bile, Döv, Birleştir, Mühür) · Kontrat · Tersane, portreler, Ekip İncele | Kurma ≥ %20 mi? |
+| D | **Eşsizler** (8 boss düşmesi) ve arkadaşlarla oyun testi, zaman payı ölçümü | Av ≥ %60 mı? Arkadaşlar yeniden oynamak istiyor mu? |
+
+**Geçmiş ve sonrası**
+
 | Adım | Ne | Soru |
 |---|---|---|
 | G1-G3 ✓ | Galaksi, sıçrama ve hanlar, pilotlar ve Takip et, sistemin içi, yakıt, yoldan uzakta zengin ganimet | Oyuncu: "oldukça keyifliydi" |
 | H0 ✓ | **Temizlik:** eski oyunlar, eski mod, uyuyan sefer akışı, kullanılmayan varlıklar silindi | Oyun bozulmadı mı? |
-| H1 | **Kitap (kod yok):** hikâye belgesi. Perdeler, kilit anlar, hikâye yerleri, kişiler; görsel yer tutucu listesi | Kilit anlar seni heyecanlandırıyor mu? |
-| H2 | **Sert sınırlar ve denge:** yakıt gerçek bir sınır olur; oyuncunun G2-G3 notları | Yakıtı hesaplamadan uzağa gidebiliyor musun? (cevap "hayır" olmalı) |
-| H3 | **Küçük hikâye motoru:** pilot başına hikâye adımı, tetikler (bir yere var, birini yen), hikâye penceresi (yer tutuculu), tayfaya özel hikâye yerleri | — |
-| H4 | **1. perde dikey dilimi:** Sultanhanı'ndan ilk hanlara; görseller yer tutucu | Sıradaki hikâye anına gitmek istiyor musun? |
-| H5 | **Açık dünya katmanı:** yer türleri (asteroit kuşağı, gaz devi, kara delik…), keşif ve ilk keşfeden, özel düşmanlar, gemiler 2-5, cihazlar, yeni destekler | Yoldan çıkıp gezmek ödüllendiriyor mu? |
+| H1 ✓ | **Kitap (kod yok):** hikâye belgesi. Perdeler, kilit anlar, hikâye yerleri, kişiler; görsel yer tutucu listesi | Kilit anlar seni heyecanlandırıyor mu? |
+| H2 ✓ | **Sert sınırlar ve denge:** yakıt gerçek bir sınır olur (handa Kredi'yle; yıldızda yavaş ve sezilir) | Yakıtı hesaplamadan uzağa gidebiliyor musun? (cevap "hayır" olmalı) |
+| H3 ✓ | **Küçük hikâye motoru:** pilot başına hikâye adımı, tetikler (hana yanaş, hikâye boss'unu yen), tam ekran hikâye anı (K), tayfaya özel hikâye yerleri (`shared/oyun/hikaye.ts`) | — |
+| H4 ✓ | **1. perde dikey dilimi "Son Kervan":** Sultanhanı → Ağzıkara → VN-83-2 (yoldan uzak) → Alay; görseller oyunda | Sıradaki hikâye anına gitmek istiyor musun? |
+| Derinleşme ✓ | Tek kesintisiz sistem, Hızlı Uçuş, Kütle Kilidi, Witchspace; 5 gemi; Halka (`docs/superpowers/`) | Arkadaş Sürümü'nde ölçülür |
+| H5 | **Açık dünya katmanı:** yer türleri (asteroit kuşağı, gaz devi, kara delik…), keşif ve ilk keşfeden, özel düşmanlar, cihazlar, yeni destekler | Yoldan çıkıp gezmek ödüllendiriyor mu? |
 | H6 | **2-5. perdeler ve merkezdeki doruk** | Doruk akılda kalıyor mu? |
 | H7 | **6-10. perdeler: öbür kol** | — |
 | Sonra | Ortak Çöküş cephesi, tehlike basamakları, ~100 destek, PvP, sezonlar, sohbet penceresi | |
 
-H1 (yazı) ile H2 (kod) aynı anda yürüyebilir.
-
-**H2 için seçenekler** (karar oyuncuyla; hepsi sıkılaştırır, hiçbiri gevşetmez):
-- Depo küçülür ya da sıçrama daha çok yakıt yer; uzun sıçrama orantısız pahalı olur.
-- Yıldız yakınında dolmak yavaş ve tehlikeli olur: dolarken yaratık gelir.
-- Sistemin içinde yolculuk da yakıt yer. Handa yakıt Kredi'yle alınır.
-- Yakıt biterse kalırsın: kurtarma yok, ölüp handa doğmak dışında.
-- Gemiye ve parçaya göre depo (ileride bir "Yakıt Tankı" gövde parçası).
+**H2'de seçilmeyenler** (gerekirse sonra): depo küçültmek ya da uzun sıçramayı orantısız pahalı yapmak
+(kök neden bedava dolumdu, o düzeldi); sistemin içinde yakıt (yalnız sıkıcılık katar; 2026-12-13 konseyi
+de böyle karar verdi). Yakıt Tankı'nın yerini Halka aldı.
 
 **Özel düşmanlar** (H5; her biri bir yapı sorusu): Kalkanlı → Güçlendirici · Topçu (uzaktan vurur)
 → Motor ve Roket · Bombacı (koşup patlar) → Mayın ve Yavaşlatıcı · Elit pilot (oyuncu gibi savaşır) → dengeli gemi.
@@ -503,10 +575,17 @@ Ucuzdan pahalıya. Hiçbiri zorluğu düşürmek değildir (İlke 1, 2).
 ## Açık konular
 
 - Bütün sayılar başlangıç tahmini, oynayarak ayarlanır.
-- Yakıt nasıl sertleşecek (H2 seçenekleri)?
-- Hikâye taslağındaki düzeltmeler (H1).
+- Öz sayıları (yıldızdan 0,06/sn, sezilme 20 sn, handa 1,5 Kredi × seviye, sıçrama 1,5/100 ışık yılı)
+  oynayarak ayarlanacak; iki han arası kaç Halka dolusu sürdüğü yeniden ölçülecek.
+- **Karar 2 ile çelişen kod (Faz A'da karar):** Kündekâr'ın V yeteneği 0,8 Öz/sn yakıyor; kesilen düşman
+  ve objektifler küçük Öz damlası bırakıyor (`D.OZ_*`). Karar Öz'ü yalnız sıçrama ve Ocak'ta harcatıyor,
+  yalnız han, yıldız ve Sök'le dolduruyor.
+- Ekranda görünecek ama sözlükte olmayan kelimeler: Öz, Halka, Hızlı Uçuş, Kütle Kilidi, Zar, Gömülü Taş,
+  Kalite, Eşsiz, Tersane. Sözlüğe mi girsin, yoksa simge ve sayıyla mı gösterilsin?
+- Mühür'ün diğer iki sonucu; 8 Eşsiz'in listesi; Bile ve Döv'ün Öz fiyatı; Sök'ün verdiği Öz.
+- 6-10. perdelerin kişileri (Bekçi dışında) ve 5. perdenin boss'u.
+- Oyuncunun G2-G3 notlarından yakıt dışındakiler (bu turda bilinmiyordu).
 - Kalabalık bir yerde Gezgin %1 ile çubuk çok yavaş dolar mı?
-- Gemi 2-5'in şekilleri, yuvaları ve kilitli kareleri.
 - Evrensel desteklerin gücü: bir gemide kaç tane olabilir?
 - Savaş ortasında cephane değiştirmek (DarkOrbit gibi) istenir mi? İstenirse silaha özel destekler çubuktan seçilir.
 - Yazı tipi, renkler ve simgeler stil panosuyla seçilecek. Sesler yok.

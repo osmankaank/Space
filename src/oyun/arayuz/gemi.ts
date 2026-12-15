@@ -8,12 +8,14 @@
 
 import type { BenPaketi } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
+import { HALKALAR, type HalkaTur } from '../../../shared/oyun/halka';
 import { acikKareler, kaldir, yerlestir } from '../../../shared/oyun/kayit';
 import type { Niyet } from '../../../shared/oyun/evren';
 import {
-    BIRLESTIRME_BEDELI, GOVDE, KRITIK_SANS, NADIRLIK, SILAH, TURLER, YUVA_ADIM, ZIRH_YENILEME, cakisanlar, destekMetni, dondur,
-    gemiHucreleri, gemiTanim, govdeRengi, kareYuvasi, kendiYuvasi, kilitliKareler, parcaAdi, satisFiyati, yapiHesapla, yerlesimHucreleri,
-    type DestekTur, type GovdeTur, type Hucre, type Parca, type SilahTur, type SilahYapi, type TurId, type Yapi, type Yuva,
+    BIRLESTIRME_BEDELI, ESSIZLER, GEMILER, GOVDE, KALITE_MAX, KRITIK_SANS, NADIRLIK, SILAH, TURLER, YUVA_ADIM, ZAR_MAX, ZAR_MIN, ZIRH_YENILEME,
+    cakisanlar, destekMetni, dondur, gemiHucreleri, gemiTanim, govdeRengi, kareYuvasi, kendiYuvasi, kilitliKareler, parcaAdi, parcaSekli,
+    satisFiyati, yapiHesapla, yerlesimHucreleri,
+    type DestekTur, type GovdeTur, type Hucre, type Parca, type SilahTur, type SilahYapi, type TurId, type Yapi, type Yerlesim, type Yuva,
 } from '../../../shared/oyun/parca';
 import { ikon } from './ikonlar';
 import type { Pencere } from './pencere';
@@ -24,9 +26,9 @@ const C = 40;
 const KAYMA = 4;
 /** Ambar çekmecesi: açık mı, liste mi ızgara mı (tarayıcıda saklanır). */
 const AMBAR = 'oyun.ambar';
-const YUVA_RENK: Record<Yuva, string> = { K: '73,166,255', M: '45,200,150' };
-const YUVA_AD: Record<Yuva, string> = { K: 'Kalkan', M: 'Motor' };
-const YUVA_IKON: Record<Yuva, string> = { K: 'kalkan', M: 'motor' };
+const YUVA_RENK: Record<Yuva, string> = { K: '73,166,255', M: '45,200,150', P: '245,196,81', H: '88,220,240' };
+const YUVA_AD: Record<Yuva, string> = { K: 'Kalkan', M: 'Motor', P: 'Prizma', H: 'Hangar' };
+const YUVA_IKON: Record<Yuva, string> = { K: 'kalkan', M: 'motor', P: 'yetenek', H: 'dron' };
 const COKLU_ADI: Record<SilahTur, string> = { lazer: 'ışın', roket: 'roket', mayin: 'mayın', yildirim: 'şimşek', sok: 'halka', dron: 'dron' };
 const BIRIM: Record<string, string> = { kalkan: 'Kalkan', hiz: 'Hız', can: 'Can' };
 
@@ -37,6 +39,29 @@ const yuzde = (v: number) => `%${Math.round(v * 100)}`;
 const renk = (n: number) => NADIRLIK[Math.max(0, Math.min(4, n))].css;
 
 export const centik = (n: number) => `<span class="centik">${'<i></i>'.repeat(n)}</span>`;
+
+/** Ambar, Laboratuvar ve Birleştirme listelerinin tek ortak sıralaması: Eşsiz > Nadirlik > Verim > Kalibrasyon > Ad. */
+export function parcaSirala(a: Parca, b: Parca): number {
+    return (b.essiz ? 1 : 0) - (a.essiz ? 1 : 0)
+        || b.n - a.n
+        || (b.zar ?? 100) - (a.zar ?? 100)
+        || (b.kalite ?? 0) - (a.kalite ?? 0)
+        || TURLER[a.tur].ad.localeCompare(TURLER[b.tur].ad, 'tr');
+}
+
+/** DOM yeniden kurulurken belirtilen kaydırılabilir kutuların scrollTop konumunu korur. */
+export function scrollKoru(kok: HTMLElement, seciciler: readonly string[], fn: () => void): void {
+    const kayit = new Map<string, number>();
+    for (const s of seciciler) {
+        const el = kok.querySelector<HTMLElement>(s);
+        if (el && el.scrollTop > 0) kayit.set(s, el.scrollTop);
+    }
+    fn();
+    for (const [s, top] of kayit) {
+        const el = kok.querySelector<HTMLElement>(s);
+        if (el) el.scrollTop = top;
+    }
+}
 
 /** SVG içine simge (ikonlar.ts ile aynı çizgiler). */
 const simge = (ad: string, cx: number, cy: number, boy: number, col: string) =>
@@ -71,26 +96,41 @@ export function silahOzeti(s: SilahYapi): string {
     return l.join(' · ');
 }
 
-/** Parça kartı: renkli ad ve çentik, ne yaptığı, sayılar, yuva ve bağlantılar. */
-export function parcaKarti(p: Pick<Parca, 'tur' | 'n'> & { id?: string }, yapi: Yapi | null, adlar?: Map<string, Parca>): string {
+/** Parça kartı: renkli ad ve çentik, Zar çubuğu, Kalite, Gömülü Taşlar, sayılar, yuva ve bağlantılar. */
+export function parcaKarti(p: Partial<Parca> & Pick<Parca, 'tur' | 'n'>, yapi: Yapi | null, adlar?: Map<string, Parca>): string {
     const t = TURLER[p.tur];
     const n = (p.id ? yapi?.renk[p.id] : undefined) ?? p.n;
     const yuva = (p.id ? yapi?.yuva[p.id] : undefined) ?? 1;
+    const zar = p.zar ?? 100;
+    const kal = p.kalite ?? 0;
+    const taslar = p.taslar ?? [];
     let deger = '';
     if (t.sinif === 'silah') {
         const s = p.id ? yapi?.silahlar.find(x => x.pid === p.id) : undefined;
         const tm = SILAH[p.tur as SilahTur];
-        deger = s ? silahOzeti(s) : `${sayi(tm.hasar * NADIRLIK[p.n].carpan)} hasar · her ${ondalik(tm.sarj)} sn`;
+        const ambHasar = Math.round(tm.hasar * NADIRLIK[p.n].carpan * (1 + kal / 100) * (zar / 100));
+        deger = s ? silahOzeti(s) : `${sayi(ambHasar)} hasar · her ${ondalik(tm.sarj)} sn`;
     } else if (t.sinif === 'destek') {
-        deger = destekMetni(p.tur as DestekTur, n);
+        deger = destekMetni(p.tur as DestekTur, n, kal / 100);
     } else if (t.sinif === 'govde') {
-        // Takılıysa sunucunun son çarpanı (renk × Ayarlayıcı × yuva); ambardaysa yalnızca renk.
+        // Takılıysa sunucunun son çarpanı (renk × Ayarlayıcı/Kalite × yuva × zar); ambardaysa kendi değerleri.
         const g = GOVDE[p.tur as GovdeTur];
-        const m = (p.id ? yapi?.govde[p.id] : undefined) ?? govdeRengi(p.tur, n);
+        const m = (p.id ? yapi?.govde[p.id] : undefined) ?? (govdeRengi(p.tur, n) * (1 + kal / 100) * (zar / 100));
         deger = `+${sayi(g.deger * m)} ${BIRIM[g.birim]}`;
         if (p.tur === 'zirh') deger += ` · +${sayi(ZIRH_YENILEME * m)} can/sn yenileme`;
     }
     let ek = '';
+    if (t.sinif === 'silah' || t.sinif === 'govde') {
+        const pct = Math.max(0, Math.min(100, ((zar - ZAR_MIN) / Math.max(1, ZAR_MAX - ZAR_MIN)) * 100));
+        const sinif = zar >= 100 ? ' verim-iyi' : ' verim-dusuk';
+        ek += `<div class="zar-satir"><span class="kucuk soluk">Verim</span><div class="zar-ray${sinif}"><i style="width:${pct.toFixed(0)}%"></i><span class="zar-orta" title="%100 taban"></span></div><b class="kucuk${zar >= 108 ? ' iyi' : zar < 95 ? ' kotu' : ''}">%${zar}</b></div>`;
+    }
+    if (kal > 0) ek += `<div class="kucuk vurgu">Kalibrasyon +${kal} / ${KALITE_MAX}</div>`;
+    if (taslar.length > 0) {
+        const tasN = Math.max(0, n - 1);
+        ek += `<div class="gomulu-liste">${taslar.map(dt => `<span class="gomulu-hap dahili-hap" title="Silaha yerleşik dahili modül (ızgara yuvası kaplamaz)"><span class="dahili-etiket">DAHİLİ</span>${ikon(dt, 11)}<b>${TURLER[dt].ad}</b> <span class="soluk">${destekMetni(dt, tasN)}</span></span>`).join('')}</div>`;
+    }
+    if (p.muhurlu) ek += `<div class="kucuk muhur-etiket">✦ Aşırı Yüklü · kilitli</div>`;
     if (yuva !== 1) ek += `<div>${yuvaYazisi(p.tur, yuva)}</div>`;
     else if (kendiYuvasi(p.tur)) ek += `<div class="soluk">${YUVA_AD[kendiYuvasi(p.tur)!]} yuvasının her karesinde %${Math.round(YUVA_ADIM * 100)} güçlenir</div>`;
     if (n !== p.n) ek += `<div class="vurgu">Yükseltici ile ${n - p.n === 1 ? 'bir' : 'iki'} renk yukarı</div>`;
@@ -100,8 +140,11 @@ export function parcaKarti(p: Pick<Parca, 'tur' | 'n'> & { id?: string }, yapi: 
         if (isimler.length) ek += `<div class="vurgu">Bağlı: ${isimler.join(', ')}</div>`;
         else if (t.sinif === 'destek') ek += `<div class="soluk">Işık sönük: bir silaha dokundur</div>`;
     }
-    return `<div class="baslik n${n}">${parcaAdi(p)} ${centik(p.n)}</div>
-        <div class="soluk">${t.aciklama}</div>${deger ? `<div class="ac">${deger}</div>` : ''}${ek}`;
+    const kalBadge = kal > 0 ? `<span class="kal-rozet">+${kal}</span>` : '';
+    const ez = p.essiz ? ESSIZLER[p.essiz] : undefined;
+    const ezHtml = ez ? `<div class="kucuk essiz-kural">✦ ${ez.kural}</div>` : '';
+    return `<div class="baslik n${n}${ez ? ' essiz' : ''}">${parcaAdi(p)} ${centik(p.n)}${kalBadge}</div>
+        <div class="soluk">${t.aciklama}</div>${ezHtml}${deger ? `<div class="ac">${deger}</div>` : ''}${ek}`;
 }
 
 /** Adın ve simgenin karesi: ad sağında kendi karesi olan en üstteki karede, simge ortaya en yakın diğer karede. */
@@ -118,15 +161,23 @@ function etiketYeri(hs: readonly Hucre[]): { etiket: Hucre | null; simge: Hucre 
 
 interface Cizim { defs: string; govde: string; yazi: string }
 
-/** Bir parçanın çizimi (ızgarada ve elde aynı): çok kareli parça tek çerçeve, destek yuvarlak taş, evrensel altıgen. */
-function parcaSvg(id: string, tur: TurId, n: number, hs: readonly Hucre[], yuva: number, sonuk: boolean): Cizim {
-    const t = TURLER[tur], col = renk(n);
+/** Bir parçanın çizimi (ızgarada ve elde aynı): çok kareli parça tek çerçeve, gömülü taş simgeleri, kalite kenarı, mühür çatlağı. */
+function parcaSvg(
+    id: string, tur: TurId, n: number, hs: readonly Hucre[], yuva: number, sonuk: boolean,
+    ek?: { taslar?: readonly DestekTur[]; kalite?: number; essiz?: string; muhurlu?: 1 },
+    clipPrefix = 'gpk',
+): Cizim {
+    const t = TURLER[tur], col = ek?.essiz ? '#ff6b57' : renk(n);
+    const kal = ek?.kalite ?? 0;
+    const muhur = !!ek?.muhurlu;
     if (t.sinif === 'destek') {
         const [x, y] = hs[0], cx = x * C + C / 2, cy = y * C + C / 2;
         let g = t.tetik ? `<circle cx="${cx}" cy="${cy}" r="17.5" fill="none" stroke="${col}" stroke-width="1.2" stroke-dasharray="3 2.5"/>` : '';
         g += t.evrensel
             ? `<polygon points="${altigen(cx, cy, 15.5)}" class="gp-tas-ic" stroke="${col}" stroke-width="2"/>`
             : `<circle cx="${cx}" cy="${cy}" r="14" class="gp-tas-ic" stroke="${col}" stroke-width="2"/>`;
+        if (kal > 0) g += `<circle cx="${cx}" cy="${cy}" r="16.5" fill="none" stroke="#ffd26a" stroke-width="1.4" stroke-dasharray="${(kal / KALITE_MAX * 103).toFixed(1)} 104" opacity="0.85"/>`;
+        if (muhur) g += `<path d="M${cx - 10} ${cy - 10} L${cx - 2} ${cy} L${cx + 9} ${cy + 10}" fill="none" stroke="#ff5268" stroke-width="1.4" opacity="0.85"/>`;
         return { defs: '', govde: `<g class="gp-destek${sonuk ? ' sonuk' : ''}" data-p="${id}">${g}</g>`, yazi: `<g class="gp-yazi${sonuk ? ' sonuk' : ''}" data-p="${id}">${simge(tur, cx, cy, 15, col)}</g>` };
     }
     const set = new Set(hs.map(h => anahtar(h[0], h[1])));
@@ -139,14 +190,137 @@ function parcaSvg(id: string, tur: TurId, n: number, hs: readonly Hucre[], yuva:
         if (!set.has(anahtar(x + 1, y))) d += `M${X + C} ${Y}V${Y + C}`;
     }
     const kutu = hs.map(([x, y]) => `<rect x="${x * C}" y="${y * C}" width="${C}" height="${C}"/>`).join('');
+    // Mühürlü parça: köşeden köşeye ince kızıl-altın Çöküş çatlağı
+    let catlak = '';
+    if (muhur) {
+        const [x0, y0] = hs[0], [x1, y1] = hs[hs.length - 1];
+        const sx = x0 * C + 5, sy = y0 * C + 5, ex = x1 * C + C - 5, ey = y1 * C + C - 5;
+        const mx = (sx + ex) / 2 + 4, my = (sy + ey) / 2 - 4;
+        catlak = `<path d="M${sx} ${sy} L${mx} ${my} L${ex} ${ey}" fill="none" stroke="#ff5268" stroke-width="1.8" opacity="0.82"/>`;
+    }
     // Çerçeve şeklin içine kırpılır: 5 px çizginin içteki yarısı görünür, köşeler birleşik kalır.
-    const govde = `<g class="gp-parca" data-p="${id}" clip-path="url(#gpk-${id})"><g class="gp-dolgu">${kutu}</g><path d="${d}" fill="none" stroke="${col}" stroke-width="5"/></g>`;
+    const govde = `<g class="gp-parca${ek?.essiz ? ' essiz' : ''}${muhur ? ' muhurlu' : ''}" data-p="${id}" clip-path="url(#${clipPrefix}-${id})"><g class="gp-dolgu">${kutu}</g>${catlak}<path d="${d}" fill="none" stroke="${col}" stroke-width="5"/></g>`;
     const yer = etiketYeri(hs);
     const isaret = yuva > 1 ? '<tspan class="iyi"> ▲</tspan>' : yuva < 1 ? '<tspan class="kotu"> ▼</tspan>' : '';
     let yazi = simge(tur, yer.simge[0] * C + C / 2, yer.simge[1] * C + C / 2, 18, col);
-    if (yer.etiket) yazi += `<text x="${yer.etiket[0] * C + 6}" y="${yer.etiket[1] * C + 14}" class="gp-ad" fill="${col}">${t.ad}${isaret}</text>`;
+    const etiketAd = ek?.essiz ? `✦ ${t.ad}` : t.ad;
+    if (yer.etiket) yazi += `<text x="${yer.etiket[0] * C + 6}" y="${yer.etiket[1] * C + 14}" class="gp-ad" fill="${col}">${etiketAd}${isaret}</text>`;
     else if (isaret) yazi += `<text x="${hs[0][0] * C + C - 4}" y="${hs[0][1] * C + 13}" class="gp-ad" text-anchor="end">${isaret}</text>`;
-    return { defs: `<clipPath id="gpk-${id}">${kutu}</clipPath>`, govde, yazi: `<g class="gp-yazi" data-p="${id}">${yazi}</g>` };
+    // Kalite dolum çubuğu (en alt soldaki hücrenin dibinde ince altın çizgi + +N)
+    if (kal > 0) {
+        const altH = [...hs].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+        const kx = altH[0] * C + 4, ky = altH[1] * C + C - 5;
+        const kw = Math.max(4, (kal / KALITE_MAX) * (C - 8));
+        yazi += `<rect x="${kx}" y="${ky}" width="${kw.toFixed(1)}" height="2.4" rx="1" fill="#ffd26a"/>`;
+        yazi += `<text x="${altH[0] * C + 5}" y="${altH[1] * C + C - 8}" class="gp-kal">+${kal}</text>`;
+    }
+    // Gömülü destek taşları (silahta 1..3 minik yuvarlak taş simgesi — yazı duvarı yok!)
+    const gom = ek?.taslar ?? [];
+    if (gom.length > 0) {
+        const altSag = [...hs].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+        const baseX = altSag[0] * C + C - 9, baseY = altSag[1] * C + C - 10;
+        gom.forEach((dt, idx) => {
+            const gx = baseX - idx * 13;
+            yazi += `<circle cx="${gx}" cy="${baseY}" r="5.6" fill="#0d1522" stroke="#ffd26a" stroke-width="1.1"/>`
+                + simge(dt, gx, baseY, 8, '#ffe28a');
+        });
+    }
+    return { defs: `<clipPath id="${clipPrefix}-${id}">${kutu}</clipPath>`, govde, yazi: `<g class="gp-yazi" data-p="${id}">${yazi}</g>` };
+}
+
+/** Tersane gemi kartı için kompakt ızgara silüeti SVG (K/M/P/H renkli, kilitli kareler kesik çizgili). */
+export function gemiSiluetSvg(gemiId: number): string {
+    const gm = gemiTanim(gemiId);
+    const s = 7;
+    const W = Math.max(...gm.maske.map(r => r.length));
+    const H = gm.maske.length;
+    let body = '';
+    gm.maske.forEach((satir, y) => [...satir].forEach((c, x) => {
+        if (c === '.') return;
+        const X = x * s + 0.5, Y = y * s + 0.5, B = s - 1;
+        const z = kareYuvasi(gemiId, x, y);
+        const kilitli = c >= '1' && c <= '9';
+        if (z === 'P') {
+            body += `<polygon points="${X + B / 2},${Y} ${X + B},${Y + B / 2} ${X + B / 2},${Y + B} ${X},${Y + B / 2}" fill="rgba(245,196,81,.75)" stroke="#ffd86b" stroke-width="0.6"/>`;
+        } else if (kilitli) {
+            const col = z ? `rgba(${YUVA_RENK[z]},.55)` : 'rgba(150,170,200,.35)';
+            body += `<rect x="${X + 0.6}" y="${Y + 0.6}" width="${B - 1.2}" height="${B - 1.2}" rx="1" fill="none" stroke="${col}" stroke-width="0.7" stroke-dasharray="1.5 1.2"/>`;
+        } else {
+            const fill = z ? `rgba(${YUVA_RENK[z]},.5)` : 'rgba(155,180,210,.26)';
+            const stroke = z ? `rgba(${YUVA_RENK[z]},.9)` : 'rgba(155,180,210,.45)';
+            body += `<rect x="${X}" y="${Y}" width="${B}" height="${B}" rx="1.2" fill="${fill}" stroke="${stroke}" stroke-width="0.6"/>`;
+        }
+    }));
+    return `<svg class="tersane-siluet" width="${W * s}" height="${H * s}" viewBox="0 0 ${W * s} ${H * s}">${body}</svg>`;
+}
+
+/** Co-op İncele penceresi için salt-okunur gemi ızgarası SVG önizlemesi. */
+export function izgaraOnizlemeSvg(
+    gemiId: number, parcalar: readonly Parca[], izgara: readonly Yerlesim[], acilan: readonly string[], yapi: Yapi,
+): string {
+    const gemi = gemiTanim(gemiId);
+    const W = Math.max(...gemi.maske.map(r => r.length));
+    const H = gemi.maske.length;
+    const kilitli = new Set(kilitliKareler(gemiId, acilan));
+    const adlar = new Map(parcalar.map(p => [p.id, p]));
+    const rnk = (id: string) => yapi.renk[id] ?? adlar.get(id)?.n ?? 0;
+    const dolu = new Set<string>();
+    const hucresi = new Map<string, Hucre[]>();
+    for (const yer of izgara) {
+        const p = adlar.get(yer.p);
+        if (!p) continue;
+        const hs = yerlesimHucreleri(p, yer);
+        hucresi.set(p.id, hs);
+        for (const [x, y] of hs) dolu.add(anahtar(x, y));
+    }
+    let zemin = '';
+    gemi.maske.forEach((satir, y) => [...satir].forEach((c, x) => {
+        if (c === '.') return;
+        const X = x * C, Y = y * C, z = kareYuvasi(gemiId, x, y), zr = z ? YUVA_RENK[z] : null;
+        if (z === 'P') {
+            zemin += `<polygon points="${X + C / 2},${Y + 2} ${X + C - 2},${Y + C / 2} ${X + C / 2},${Y + C - 2} ${X + 2},${Y + C / 2}" fill="rgba(245,196,81,.24)" stroke="rgba(255,214,102,.9)" stroke-width="1.6"/>`
+                + simge('yetenek', X + C / 2, Y + C / 2, 16, '#ffd86b');
+            return;
+        }
+        if (kilitli.has(anahtar(x, y))) {
+            zemin += `<rect x="${X + 4}" y="${Y + 4}" width="${C - 8}" height="${C - 8}" rx="6" fill="none" stroke="${zr ? `rgba(${zr},.8)` : 'rgba(150,170,200,.55)'}" stroke-dasharray="4 3"/>`;
+            return;
+        }
+        zemin += `<rect x="${X + 1.5}" y="${Y + 1.5}" width="${C - 3}" height="${C - 3}" rx="6" fill="${zr ? `rgba(${zr},.16)` : 'rgba(150,170,200,.07)'}" stroke="${zr ? `rgba(${zr},.45)` : 'rgba(150,170,200,.2)'}" stroke-width=".6"/>`;
+        if (z && !dolu.has(anahtar(x, y))) zemin += simge(YUVA_IKON[z], X + C / 2, Y + C / 2, 15, `rgba(${zr},.6)`);
+    }));
+    const isikli = new Set(yapi.baglar.map(([d]) => d));
+    let defs = '', buyuk = '', taslar = '', yazilar = '', isiklar = '';
+    for (const [id, hs] of hucresi) {
+        const p = adlar.get(id)!;
+        const destek = TURLER[p.tur].sinif === 'destek';
+        const c = parcaSvg(id, p.tur, rnk(id), hs, yapi.yuva[id] ?? 1, destek && !isikli.has(id), p, 'gpk-inc');
+        defs += c.defs;
+        if (destek) taslar += c.govde; else buyuk += c.govde;
+        yazilar += c.yazi;
+    }
+    for (const [d, h] of yapi.baglar) {
+        const a = hucresi.get(d), b = hucresi.get(h);
+        if (!a || !b) continue;
+        const col = renk(rnk(d));
+        let komsu = false;
+        for (const [ax, ay] of a) for (const [bx, by] of b) {
+            if (Math.abs(ax - bx) + Math.abs(ay - by) !== 1) continue;
+            komsu = true;
+            const mx = (ax + bx) / 2 * C + C / 2, my = (ay + by) / 2 * C + C / 2;
+            isiklar += ay === by
+                ? `<rect class="gp-hap" x="${mx - 3.5}" y="${my - 9}" width="7" height="18" rx="3.5" style="color:${col}"/>`
+                : `<rect class="gp-hap" x="${mx - 9}" y="${my - 3.5}" width="18" height="7" rx="3.5" style="color:${col}"/>`;
+        }
+        if (!komsu) {
+            const [x1, y1] = a[0], [x2, y2] = b.reduce((m, q) => (Math.hypot(q[0] - x1, q[1] - y1) < Math.hypot(m[0] - x1, m[1] - y1) ? q : m));
+            isiklar += `<line x1="${x1 * C + C / 2}" y1="${y1 * C + C / 2}" x2="${x2 * C + C / 2}" y2="${y2 * C + C / 2}" stroke="${col}" stroke-width="2" stroke-dasharray="3 3" opacity=".8"/>`;
+        }
+    }
+    const maxW = 260;
+    const gen = Math.min(maxW, W * C);
+    const boy = Math.round(gen * (H / W));
+    return `<svg class="incele-svg" width="${gen}" height="${boy}" viewBox="0 0 ${W * C} ${H * C}"><defs>${defs}</defs>${zemin}${buyuk}${isiklar}${taslar}${yazilar}</svg>`;
 }
 
 interface Tut {
@@ -173,6 +347,7 @@ export class GemiPenceresi {
     /** İmlecin yanındaki küçük parça kartı (#arayuz'da: aynı ölçek). */
     private ipucuEl: HTMLElement | null = null;
     private ambarAyar = { acik: true, liste: false };
+    private sekme: 'izgara' | 'tersane' = 'izgara';
 
     constructor(private p: Pencere, private niyet: (n: Niyet) => void, private olcek: () => number) {
         try { Object.assign(this.ambarAyar, JSON.parse(localStorage.getItem(AMBAR) ?? '{}')); } catch { /* bozuk ayar: varsayılan */ }
@@ -242,7 +417,7 @@ export class GemiPenceresi {
         for (const yer of kayit.izgara) {
             const p = adlar.get(yer.p);
             if (!p) continue;
-            const hs = yerlesimHucreleri(p.tur, yer);
+            const hs = yerlesimHucreleri(p, yer);
             hucresi.set(p.id, hs);
             for (const [x, y] of hs) this.dolu.set(anahtar(x, y), p.id);
         }
@@ -252,6 +427,11 @@ export class GemiPenceresi {
         gemi.maske.forEach((satir, y) => [...satir].forEach((c, x) => {
             if (c === '.') return;
             const X = x * C, Y = y * C, z = kareYuvasi(kayit.gemi, x, y), zr = z ? YUVA_RENK[z] : null;
+            if (z === 'P') {
+                zemin += `<polygon points="${X + C / 2},${Y + 2} ${X + C - 2},${Y + C / 2} ${X + C / 2},${Y + C - 2} ${X + 2},${Y + C / 2}" fill="rgba(245,196,81,.24)" stroke="rgba(255,214,102,.9)" stroke-width="1.6"/>`
+                    + simge('yetenek', X + C / 2, Y + C / 2, 16, '#ffd86b');
+                return;
+            }
             if (kilitli.has(anahtar(x, y))) {
                 zemin += `<rect x="${X + 4}" y="${Y + 4}" width="${C - 8}" height="${C - 8}" rx="6" fill="none" stroke="${zr ? `rgba(${zr},.8)` : 'rgba(150,170,200,.55)'}" stroke-dasharray="4 3"/>`
                     + simge('kilit', X + C / 2, Y + C / 2, 13, 'rgba(150,170,200,.6)');
@@ -267,7 +447,7 @@ export class GemiPenceresi {
         for (const [id, hs] of hucresi) {
             const p = adlar.get(id)!;
             const destek = TURLER[p.tur].sinif === 'destek';
-            const c = parcaSvg(id, p.tur, rnk(id), hs, yapi.yuva[id] ?? 1, destek && !isikli.has(id));
+            const c = parcaSvg(id, p.tur, rnk(id), hs, yapi.yuva[id] ?? 1, destek && !isikli.has(id), p);
             defs += c.defs;
             if (destek) taslar += c.govde; else buyuk += c.govde;
             yazilar += c.yazi;
@@ -301,53 +481,115 @@ export class GemiPenceresi {
         const panel = sira.map(s => {
             const i = yapi.cubuk.indexOf(s.pid);
             const y = yapi.yuva[s.pid];
-            const destekler = s.destekler.map(id => adlar.get(id)).filter((q): q is Parca => !!q).map(q => `<span class="n${rnk(q.id)}">${TURLER[q.tur].ad}</span>`).join(' · ');
+            const destekler = [
+                ...s.destekler.map(id => adlar.get(id)).filter((q): q is Parca => !!q).map(q => `<span class="n${rnk(q.id)}">${TURLER[q.tur].ad}</span>`),
+                ...(s.gomuluTaslar ?? []).map(dt => `<span class="vurgu">✦ ${TURLER[dt].ad}</span>`),
+            ].join(' · ');
             const tus = i === 0 ? '<kbd>Boşluk</kbd>' : i > 0 ? `<kbd>${'QWER'[i - 1]}</kbd>`
                 : s.tur === 'lazer' ? '<span class="soluk kucuk">çubukta tıkla: bu lazerle saldır</span>' : '<span class="soluk kucuk">tuş yok</span>';
             return `<div class="gp-silah" data-p="${s.pid}">
-                <div class="gp-s-bas"><span class="n${s.n}">${TURLER[s.tur].ad}</span>${tus}
+                <div class="gp-s-bas"><span class="n${s.n}">${parcaAdi(adlar.get(s.pid) ?? { tur: s.tur })}</span>${tus}
                     ${y && y < 1 ? `<span class="gp-rozet kotu">▼ yuvada %${Math.round((1 - y) * 100)} zayıf</span>` : ''}</div>
-                <div class="soluk">${destekler || 'Destek yok: yanına bir destek taşı koy'}</div>
+                <div class="soluk">${destekler || 'Destek yok'}</div>
                 <div>${silahOzeti(s)}</div></div>`;
-        }).join('') || '<div class="soluk">Silah yok: ambardan bir silahı ızgaraya sürükle.</div>';
+        }).join('') || '<div class="soluk">Silah yok</div>';
 
-        // Ambar: takılı olmayanlar, tür+renk gruplanmış taşlar.
+        // Ambar: birebir aynı sade parçalar gruplanır; zar/taş/kalite/eşsiz/mühür farkı olanlar yan yana karşılaştırılır!
         const takili = new Set(kayit.izgara.map(z => z.p));
         const gruplar = new Map<string, Parca[]>();
         for (const p of kayit.parcalar) {
             if (takili.has(p.id)) continue;
-            const g = `${p.tur}|${p.n}`;
+            const sKey = p.ozelSekil ? p.ozelSekil.map(h => `${h[0]}:${h[1]}`).join(';') : '';
+            const g = `${p.tur}|${p.n}|${p.zar ?? 100}|${p.kalite ?? 0}|${(p.taslar ?? []).join(',')}|${p.essiz ?? ''}|${p.muhurlu ?? 0}|${sKey}`;
             gruplar.set(g, [...(gruplar.get(g) ?? []), p]);
         }
-        const gSira = [...gruplar.values()].sort((a, b) => b[0].n - a[0].n || TURLER[a[0].tur].ad.localeCompare(TURLER[b[0].tur].ad, 'tr'));
+        const gSira = [...gruplar.values()].sort((a, b) => parcaSirala(a[0], b[0]));
         const secili = this.secili ? adlar.get(this.secili) : undefined;
         if (this.secili && (!secili || takili.has(secili.id))) this.secili = null;
         const { acik: ambarAcik, liste } = this.ambarAyar;
         const ambar = gSira.map(g => {
             const p = g[0];
-            const sec = secili && secili.tur === p.tur && secili.n === p.n ? ' secili' : '';
+            const sec = secili && secili.id === p.id ? ' secili' : '';
+            const kal = p.kalite ?? 0;
+            const tasHtml = (p.taslar ?? []).length
+                ? `<span class="gp-mini-taslar">${(p.taslar ?? []).map(dt => `<i title="${TURLER[dt].ad}">${ikon(dt, 9)}</i>`).join('')}</span>` : '';
+            const kalHtml = kal > 0 ? `<span class="gp-kal-cubuk" style="width:${Math.round(kal / KALITE_MAX * 100)}%"></span>` : '';
+            const ekSinif = `${p.essiz ? ' essiz' : ''}${p.muhurlu ? ' muhurlu' : ''}`;
             return liste
-                ? `<div class="gp-tas satir-t n${p.n}${sec}" data-p="${p.id}">${ikon(p.tur, 16)}<span class="ad">${TURLER[p.tur].ad}</span>${centik(p.n)}<span class="ara"></span>${g.length > 1 ? `<b>×${g.length}</b>` : ''}</div>`
-                : `<div class="gp-tas n${p.n}${sec}" data-p="${p.id}">${ikon(p.tur, 20)}${g.length > 1 ? `<b>${g.length}</b>` : ''}</div>`;
+                ? `<div class="gp-tas satir-t n${p.n}${sec}${ekSinif}" data-p="${p.id}">${ikon(p.tur, 16)}<span class="ad">${parcaAdi(p)}${kal > 0 ? ` +${kal}` : ''}</span>${centik(p.n)}${tasHtml}<span class="ara"></span>${p.zar && p.zar !== 100 ? `<span class="kucuk soluk">%${p.zar}</span>` : ''}${g.length > 1 ? `<b>×${g.length}</b>` : ''}</div>`
+                : `<div class="gp-tas n${p.n}${sec}${ekSinif}" data-p="${p.id}">${ikon(p.tur, 20)}${tasHtml}${kalHtml}${g.length > 1 ? `<b>${g.length}</b>` : ''}</div>`;
         }).join('');
         const adet = gSira.reduce((n, g) => n + g.length, 0);
 
-        // Seçili taşın düğmeleri çekmecenin altında, sabit yükseklikte (hiçbir şey kaymaz).
+        // Seçili modülün düğmesi çekmecenin altında (Birleştirme yalnızca İstasyon Merkezi → Birleştir sekmesinde).
         const sec = this.secili ? adlar.get(this.secili) : undefined;
         let alt: string;
         if (sec) {
-            const ayni = kayit.parcalar.filter(q => q.tur === sec.tur && q.n === sec.n).length;
-            const yer = this.izinler.sat ? '' : ' title="Satış ve birleştirme: yalnız handa"';
-            const birles = sec.n < 4 && ayni >= 3
-                ? `<button class="dugme kucuk-d" data-birlestir="${sec.id}"${yer} ${this.izinler.birlestir ? '' : 'disabled'}>3→1 · ${BIRLESTIRME_BEDELI[sec.n]} Kr</button>` : '';
+            const yer = this.izinler.sat ? '' : ' title="İstasyonda"';
             const sat = `<button class="dugme ikincil kucuk-d" data-sat="${sec.id}"${yer} ${this.izinler.sat ? '' : 'disabled'}>Sat +${satisFiyati(sec)}</button>`;
-            alt = `<div class="n${sec.n}">${parcaAdi(sec)} ${centik(sec.n)}</div><div class="satir">${birles}${sat}</div>`;
-        } else alt = `<div class="soluk">${adet ? 'Sürükle: tak · R: döndür · tıkla: seç' : 'Düşen parçalar buraya gelir.'}</div>`;
+            alt = `<div class="n${sec.n}">${parcaAdi(sec)} ${centik(sec.n)}</div><div class="satir">${sat}</div>`;
+        } else alt = `<div class="soluk">${adet ? 'Sürükle · R: döndür' : 'Ambar boş'}</div>`;
 
         const acik = gemiHucreleri(kayit.gemi, acilan).size;
-        this.p.ek(`${gemi.ad} · ${acik} / ${acik + kilitli.size} kare`);
-        this.p.govde.innerHTML = `<div class="gemi-pen">
-            <div class="gp-ana">
+        this.p.ek(`${gemi.ad} (${gemi.rol}) · ${acik} / ${acik + kilitli.size} kare`);
+
+        // Halka Yuvası şeridi (1 yuva Gemi 1-4 · 2 yuva Kervansaray)
+        const yuvaSayi = gemi.halkaYuvasi;
+        const halkaById = new Map((kayit.halkalar ?? []).map(h => [h.id, h]));
+        const takiliHalka = (idx: number) => {
+            const id = kayit.takiliHalkalar?.[idx];
+            return id ? halkaById.get(id) ?? null : null;
+        };
+        const halkaKart = [0, ...(yuvaSayi === 2 ? [1] : [])].map(idx => {
+            const hp = takiliHalka(idx);
+            const ht = hp ? HALKALAR[hp.tur] : null;
+            return `<div class="gp-halka-yuva">
+                <div class="satir kucuk"><span class="vurgu">${ikon('halka', 13)} ${idx === 0 ? 'Ana Halka' : '2. Halka (Anlık)'}</span><span class="ara"></span><b>${ht ? ht.ad : 'Boş'}</b></div>
+                ${hp && ht ? `<div class="kucuk soluk">Öz ${hp.dolu.toFixed(1)} / ${ht.kap} · ${ht.menzil * (hp.superSarj ? 2 : 1)} ly sıçrama</div>` : '<div class="kucuk soluk">Yedek halka takılabilir</div>'}
+            </div>`;
+        }).join('');
+        const yedekHalkalar = (kayit.halkalar ?? []).filter(h => !(kayit.takiliHalkalar ?? []).includes(h.id));
+        const yedekHtml = yedekHalkalar.map(h => {
+            const t = HALKALAR[h.tur];
+            return `<button class="dugme ikincil kucuk-d" data-halka-tak="${h.id}" title="${t.aciklama}">${t.ad} (${h.dolu.toFixed(0)}/${t.kap}) · Tak</button>`;
+        }).join('');
+        const takasHtml = this.izinler.sat
+            ? (['kervan', 'derin', 'sessiz', 'asiri'] as HalkaTur[]).map(tur => {
+                const t = HALKALAR[tur];
+                return `<button class="dugme ikincil kucuk-d" data-halka-takas="${tur}" ${kayit.kredi < t.fiyat ? 'disabled' : ''} title="${t.aciklama}">${t.ad.split(' ')[0]} · ${sayi(t.fiyat)} Kr</button>`;
+            }).join('')
+            : '<span class="kucuk soluk">Halka takası: açık istasyonda</span>';
+
+        const sekmeCubuk = `<div class="gp-sekmeler">
+            <button class="dugme kucuk-d${this.sekme === 'izgara' ? '' : ' ikincil'}" data-sekme="izgara">Izgara & Halka</button>
+            <button class="dugme kucuk-d${this.sekme === 'tersane' ? '' : ' ikincil'}" data-sekme="tersane">Tersane (5 Gemi)</button>
+            <span class="ara"></span>
+            <span class="kucuk soluk">V: <b>${gemi.aktifAd}</b></span>
+        </div>`;
+
+        const tersaneHtml = `<div class="gp-tersane">${GEMILER.map(gm => {
+            const acikMi = (kayit.acikGemiler ?? [1]).includes(gm.id);
+            const aktifMi = kayit.gemi === gm.id;
+            const semaSayi = gm.sema ? (kayit.semalar?.[gm.sema] ?? 0) : 1;
+            const bedelNot = acikMi ? '' : `<span class="kucuk soluk">${sayi(gm.fiyat)} Kr · Şema ${semaSayi}/1</span>`;
+            const btn = aktifMi
+                ? '<button class="dugme kucuk-d" disabled>Aktif</button>'
+                : acikMi
+                    ? `<button class="dugme kucuk-d" data-gemi-sec="${gm.id}" ${this.izinler.sat ? '' : 'disabled title="Gemi değişimi: açık istasyonda"'}>Geç</button>`
+                    : `<button class="dugme ikincil kucuk-d" data-gemi-insa="${gm.id}" ${this.izinler.sat && semaSayi > 0 && kayit.kredi >= gm.fiyat ? '' : 'disabled'}>İnşa Et</button>`;
+            return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}">
+                <div class="tersane-satir">${gemiSiluetSvg(gm.id)}<div style="flex:1;min-width:0">
+                    <div class="satir"><b>${gm.ad}</b><span class="kucuk soluk">${gm.rol} · ${gm.halkaYuvasi} Halka</span><span class="ara"></span>${bedelNot}${btn}</div>
+                    <div class="kucuk soluk"><b>Pasif (${gm.pasifAd}):</b> ${gm.pasifAciklama}</div>
+                    <div class="kucuk" style="color:#ffd878"><b>V (${gm.aktifAd}):</b> ${gm.aktifAciklama}</div>
+                </div></div>
+            </div>`;
+        }).join('')}</div>`;
+
+        const icerik = this.sekme === 'tersane'
+            ? `<div class="gp-ana">${sekmeCubuk}${tersaneHtml}</div>`
+            : `<div class="gp-ana">
+                ${sekmeCubuk}
                 <div class="gp-ust">
                     <div class="gp-sol">
                         <div class="gp-izgara" style="width:${W * C}px;height:${H * C}px">
@@ -355,7 +597,7 @@ export class GemiPenceresi {
                                 <defs>${defs}</defs>${zemin}<g class="gp-onizleme"></g>${buyuk}${isiklar}${taslar}${yazilar}<g class="gp-onizleme-ust"></g>
                             </svg>
                         </div>
-                        <div class="gp-lejant"><span><i class="sw k"></i>Kalkan yuvası</span><span><i class="sw m"></i>Motor yuvası</span><span><i class="sw kilit"></i>Kilitli kare</span></div>
+                        <div class="gp-lejant"><span><i class="sw k"></i>Kalkan</span><span><i class="sw m"></i>Motor</span><span><i class="sw p"></i>Prizma</span><span><i class="sw h"></i>Hangar</span><span><i class="sw kilit"></i>Kilitli</span></div>
                     </div>
                     <div class="gp-bag">${panel}</div>
                 </div>
@@ -365,18 +607,28 @@ export class GemiPenceresi {
                     <div><span>Hız</span><b>${sayi(yapi.hiz)}</b></div>
                     <div><span>Can yenileme</span><b>+${sayi(yapi.yenileme)}<small>/sn</small></b></div>
                 </div>
-            </div>
-            <div class="gp-ambar${ambarAcik ? ' acik' : ''}">
-                <button class="gp-a-sekme" data-ambar title="Ambar: aç / kapat">${ikon('ganimet', 14)}<span>Ambar</span><b>${adet}</b><i>${ambarAcik ? '›' : '‹'}</i></button>
-                ${ambarAcik ? `<div class="gp-a-ic"><div class="gp-a-kap">
-                    <div class="gp-a-bas"><span class="etiket-k">Ambar · ${adet}</span><span class="ara"></span>
-                        <button class="gp-a-gor${liste ? '' : ' secili'}" data-gorunum="izgara" title="Izgara görünüm">${ikon('izgara', 13)}</button>
-                        <button class="gp-a-gor${liste ? ' secili' : ''}" data-gorunum="liste" title="Liste görünüm">${ikon('liste', 13)}</button></div>
-                    <div class="gp-taslar${liste ? ' liste' : ''}">${ambar}</div>
-                    <div class="gp-a-alt">${alt}</div>
-                </div></div>` : ''}
-            </div>
-        </div>`;
+                <div class="gp-halka-kutu">
+                    <div class="gp-halka-satir">${halkaKart}</div>
+                    ${yedekHtml ? `<div class="obj-eylem">${yedekHtml}</div>` : ''}
+                    <div class="obj-eylem"><span class="kucuk soluk">Halka Takası:</span>${takasHtml}</div>
+                </div>
+            </div>`;
+
+        scrollKoru(this.p.govde, ['.gp-taslar', '.gp-tersane'], () => {
+            this.p.govde.innerHTML = `<div class="gemi-pen">
+                ${icerik}
+                <div class="gp-ambar${ambarAcik ? ' acik' : ''}">
+                    <button class="gp-a-sekme" data-ambar title="Ambar: aç / kapat">${ikon('ganimet', 14)}<span>Ambar</span><b>${adet}</b><i>${ambarAcik ? '›' : '‹'}</i></button>
+                    ${ambarAcik ? `<div class="gp-a-ic"><div class="gp-a-kap">
+                        <div class="gp-a-bas"><span class="etiket-k">Ambar · ${adet}</span><span class="ara"></span>
+                            <button class="gp-a-gor${liste ? '' : ' secili'}" data-gorunum="izgara" title="Izgara görünüm">${ikon('izgara', 13)}</button>
+                            <button class="gp-a-gor${liste ? ' secili' : ''}" data-gorunum="liste" title="Liste görünüm">${ikon('liste', 13)}</button></div>
+                        <div class="gp-taslar${liste ? ' liste' : ''}">${ambar}</div>
+                        <div class="gp-a-alt">${alt}</div>
+                    </div></div>` : ''}
+                </div>
+            </div>`;
+        });
         this.izgaraEl = this.p.govde.querySelector('.gp-izgara');
         this.ipucu(null);
         this.bagla();
@@ -417,26 +669,43 @@ export class GemiPenceresi {
 
     private bagla(): void {
         const g = this.p.govde;
-        const iz = this.izgaraEl!;
-        iz.addEventListener('pointerdown', (e) => {
-            if (this.tut || !this.ben) return;
-            const c = this.hucre(e);
-            const pid = c && this.dolu.get(anahtar(c[0], c[1]));
-            if (!pid) return;
-            e.preventDefault();
-            if (e.button === 2) { this.kaldirYerel(pid); return; }
-            if (e.button !== 0) return;
-            const yer = this.ben.kayit.izgara.find(z => z.p === pid)!;
-            const hs = dondur(TURLER[this.parca(pid)!.tur].sekil, yer.r);
-            const tutulan = hs.find(h => h[0] === c![0] - yer.x && h[1] === c![1] - yer.y) ?? hs[0];
-            this.basla(pid, yer.r, tutulan, true, false, e);
+        g.querySelectorAll<HTMLElement>('[data-sekme]').forEach(b => {
+            b.onclick = () => { this.sekme = b.dataset.sekme as 'izgara' | 'tersane'; this.ciz(); };
         });
-        iz.addEventListener('contextmenu', (e) => e.preventDefault());
-        iz.addEventListener('pointermove', (e) => {
-            const c = this.hucre(e);
-            this.ipucu(c ? this.dolu.get(anahtar(c[0], c[1])) ?? null : null, e);
+        g.querySelectorAll<HTMLElement>('[data-gemi-sec]').forEach(b => {
+            b.onclick = () => this.niyet({ t: 'gemiSec', id: Number(b.dataset.gemiSec) });
         });
-        iz.addEventListener('pointerleave', () => this.ipucu(null));
+        g.querySelectorAll<HTMLElement>('[data-gemi-insa]').forEach(b => {
+            b.onclick = () => this.niyet({ t: 'gemiInsa', id: Number(b.dataset.gemiInsa) });
+        });
+        g.querySelectorAll<HTMLElement>('[data-halka-tak]').forEach(b => {
+            b.onclick = () => this.niyet({ t: 'halkaTak', yuva: 0, id: b.dataset.halkaTak! });
+        });
+        g.querySelectorAll<HTMLElement>('[data-halka-takas]').forEach(b => {
+            b.onclick = () => this.niyet({ t: 'halkaTakas', tur: b.dataset.halkaTakas as HalkaTur });
+        });
+        const iz = this.izgaraEl;
+        if (iz) {
+            iz.addEventListener('pointerdown', (e) => {
+                if (this.tut || !this.ben) return;
+                const c = this.hucre(e);
+                const pid = c && this.dolu.get(anahtar(c[0], c[1]));
+                if (!pid) return;
+                e.preventDefault();
+                if (e.button === 2) { this.kaldirYerel(pid); return; }
+                if (e.button !== 0) return;
+                const yer = this.ben.kayit.izgara.find(z => z.p === pid)!;
+                const hs = dondur(parcaSekli(this.parca(pid)!), yer.r);
+                const tutulan = hs.find(h => h[0] === c![0] - yer.x && h[1] === c![1] - yer.y) ?? hs[0];
+                this.basla(pid, yer.r, tutulan, true, false, e);
+            });
+            iz.addEventListener('contextmenu', (e) => e.preventDefault());
+            iz.addEventListener('pointermove', (e) => {
+                const c = this.hucre(e);
+                this.ipucu(c ? this.dolu.get(anahtar(c[0], c[1])) ?? null : null, e);
+            });
+            iz.addEventListener('pointerleave', () => this.ipucu(null));
+        }
         g.querySelectorAll<HTMLElement>('.gp-tas').forEach(el => {
             const pid = el.dataset.p!;
             el.addEventListener('pointerdown', (e) => {
@@ -488,10 +757,10 @@ export class GemiPenceresi {
         const t = this.tut;
         const p = t && this.parca(t.pid);
         if (!t || !p) return;
-        const once = dondur(TURLER[p.tur].sekil, t.r);
+        const once = dondur(parcaSekli(p), t.r);
         const i = once.findIndex(h => h[0] === t.tutulan[0] && h[1] === t.tutulan[1]);
         t.r = (t.r + 1) % 4;
-        t.tutulan = dondur(TURLER[p.tur].sekil, t.r)[Math.max(0, i)];
+        t.tutulan = dondur(parcaSekli(p), t.r)[Math.max(0, i)];
         this.hayaletCiz();
         this.hareket(this.sonFare);
     }
@@ -501,9 +770,9 @@ export class GemiPenceresi {
         const p = t && this.parca(t.pid);
         if (!t || !p) return;
         const k = this.olcek();
-        const hs = dondur(TURLER[p.tur].sekil, t.r);
+        const hs = dondur(parcaSekli(p), t.r);
         const W = Math.max(...hs.map(h => h[0])) + 1, H = Math.max(...hs.map(h => h[1])) + 1;
-        const c = parcaSvg(`h${p.id}`, p.tur, p.n, hs, 1, false);
+        const c = parcaSvg(`h${p.id}`, p.tur, p.n, hs, 1, false, p);
         t.hayalet.innerHTML = `<svg width="${W * C * k}" height="${H * C * k}" viewBox="0 0 ${W * C} ${H * C}"><defs>${c.defs}</defs>${c.govde}${c.yazi}</svg>`;
     }
 
@@ -517,7 +786,7 @@ export class GemiPenceresi {
         if (b && !this.tut) {
             if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < KAYMA) return;
             const p = this.parca(b.pid);
-            if (p) this.basla(p.id, 0, dondur(TURLER[p.tur].sekil, 0)[0], false, false, e);
+            if (p) this.basla(p.id, 0, dondur(parcaSekli(p), 0)[0], false, false, e);
             return;
         }
         const t = this.tut;
@@ -546,12 +815,12 @@ export class GemiPenceresi {
                 const cak = cakisanlar(kayit.gemi, kayit.parcalar, kayit.izgara, yeni, acilan);
                 const s = !cak || cak.length > 1 ? 'kotu' : cak.length === 1 ? 'degis' : 'iyi';
                 const { W, H } = this.boyut();
-                a = yerlesimHucreleri(p.tur, yeni).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H).map(h => kare(h, s)).join('');
+                a = yerlesimHucreleri(p, yeni).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H).map(h => kare(h, s)).join('');
                 // Yer değiştirecek parça: ambara inecek, üstüne sarı çerçeve.
                 if (cak?.length === 1) {
                     const z = kayit.izgara.find(q => q.p === cak[0]);
                     const q = this.parca(cak[0]);
-                    if (z && q) u = yerlesimHucreleri(q.tur, z).map(h => kare(h, 'degis ust')).join('');
+                    if (z && q) u = yerlesimHucreleri(q, z).map(h => kare(h, 'degis ust')).join('');
                 }
             }
         }
@@ -612,7 +881,7 @@ export class GemiPenceresi {
         // Yer değiştirme: üstüne bırakılan parça ambara indi; ele al, sonraki tıkla yerleşsin.
         const q = eski && this.parca(eski.p);
         if (eski && q) {
-            const hs = dondur(TURLER[q.tur].sekil, eski.r);
+            const hs = dondur(parcaSekli(q), eski.r);
             this.ciz();
             this.basla(q.id, eski.r, hs[0], false, true, e);
             return;

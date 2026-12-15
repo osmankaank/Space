@@ -29,7 +29,8 @@ export type TetikTur = 'hasarTetik' | 'kritikTetik' | 'otomatik';
 export type DestekTur =
     | 'coklu' | 'zincir' | 'patlama' | 'hizli' | 'guclu' | 'genis' | 'delici' | 'canemici' | 'yavaslatan' | 'nisangah'
     | TetikTur
-    | 'yukseltici' | 'kalite' | 'kopru';
+    | 'yukseltici' | 'kalite' | 'kopru'
+    | 'kanliGuc' | 'asiriIvme' | 'cokusKirigi';
 export type GovdeTur = 'kalkan' | 'motor' | 'zirh';
 export type TurId = SilahTur | DestekTur | GovdeTur | 'plaka';
 
@@ -47,6 +48,8 @@ export interface TurTanim {
     evrensel?: boolean;
     /** Destekte: tetikleyici (çift çember), bağlı silahı senin yerine ateşler. */
     tetik?: boolean;
+    /** Kara Borsa / Yarık lanetli çift taraflı destek. */
+    lanetli?: boolean;
     /** En erken hangi sistem seviyesinde düşer. */
     seviye: number;
     /** Düşme ağırlığı (sınıf içinde). 0: normal zarla düşmez, ayrı zarı var. */
@@ -87,6 +90,10 @@ export const TURLER: Record<TurId, TurTanim> = {
     yukseltici: { id: 'yukseltici', ad: 'Yükseltici', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, agirlik: 2, aciklama: 'Dokunduğu her parça bir renk yukarı sayılır' },
     kalite: { id: 'kalite', ad: 'Ayarlayıcı', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, agirlik: 3, aciklama: 'Dokunduğu her parçanın değeri artar' },
     kopru: { id: 'kopru', ad: 'Bağlayıcı', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, agirlik: 2, aciklama: 'İki yanındaki parçalar birbirine dokunuyor sayılır' },
+    // Kararsız (Kara Borsa / Çöküş Yarığı): normal zarla düşmez, yüksek güç + gerçek bedel.
+    kanliGuc: { id: 'kanliGuc', ad: 'Kararsız Güç', sinif: 'destek', lanetli: true, sekil: TEK, seviye: 1, agirlik: 0, aciklama: '+%120 hasar, her atışta kalkanın %4\'ünü yer' },
+    asiriIvme: { id: 'asiriIvme', ad: 'Aşırı İvme', sinif: 'destek', lanetli: true, sekil: TEK, seviye: 1, agirlik: 0, aciklama: '+%80 atış hızı, -%30 menzil' },
+    cokusKirigi: { id: 'cokusKirigi', ad: 'Çöküş Kırığı', sinif: 'destek', lanetli: true, sekil: TEK, seviye: 1, agirlik: 0, aciklama: '+%40 kritik şansı, her atış +12 ısı ekler' },
 
     kalkan: { id: 'kalkan', ad: 'Kalkan', sinif: 'govde', sekil: I2, seviye: 1, agirlik: 10, aciklama: 'Kalkan verir · Kalkan yoksa kalkan 0' },
     motor: { id: 'motor', ad: 'Motor', sinif: 'govde', sekil: I2, seviye: 1, agirlik: 10, aciklama: 'Gemiyi yürütür · Motor yoksa gemi gidemez' },
@@ -180,6 +187,9 @@ export const DESTEK: Record<DestekTur, {
     yukseltici: { taban: 1, birim: 'renk', etkiler: () => true },
     kalite: { taban: 10, birim: 'yuzde', etkiler: () => true },
     kopru: { taban: 0, birim: 'adet', etkiler: () => false },
+    kanliGuc: { taban: 120, birim: 'yuzde', etkiler: () => true },
+    asiriIvme: { taban: 80, birim: 'yuzde', etkiler: () => true },
+    cokusKirigi: { taban: 40, birim: 'yuzde', etkiler: () => true },
 };
 
 /** Desteğin bu renkteki değeri. `kalite`: üstüne gelen Ayarlayıcı bonusu (0.1 = %10). */
@@ -204,6 +214,9 @@ export function destekMetni(t: DestekTur, n: number, kalite = 0): string {
         case 'yukseltici': return `+${v} renk`;
         case 'kopru': return 'bağlantı';
         case 'nisangah': return `+%${v} kritik`;
+        case 'kanliGuc': return `+%${v} hasar · -%4 kalkan`;
+        case 'asiriIvme': return `+%${v} hız · -%30 menzil`;
+        case 'cokusKirigi': return `+%${v} kritik · +12 ısı`;
         case 'hasarTetik': case 'kritikTetik': case 'otomatik': return `%${v} hasarla`;
         default: return `+%${v}`;
     }
@@ -215,7 +228,120 @@ export interface Parca {
     id: string;
     tur: TurId;
     n: Nadirlik;
+    /** Değer zarı 85..115 (silah hasarı, gövde değeri); yoksa 100. */
+    zar?: number;
+    /** Silahta gömülü destek taşları (0..2; Mühürle 3). */
+    taslar?: DestekTur[];
+    /** Ocak Bile ile 0..20; değer +%kalite. */
+    kalite?: number;
+    /** Faz C: eşsiz parça kimliği. */
+    essiz?: string;
+    /** Faz D: mühürlü (birleştirilemez, bilenemez, dövülemez). */
+    muhurlu?: 1;
+    /** Faz D: türün şekli yerine bu şekil. */
+    ozelSekil?: Hucre[];
 }
+
+/** Parçanın döndürülmemiş şekli: özel şekli varsa o, yoksa türünkü. */
+export interface EssizTanim {
+    id: string;
+    ad: string;
+    tur: TurId;
+    /** Tek kısa satır: bu eşsiz hangi ızgara/savaş kuralını büker. */
+    kural: string;
+    /** Hangi Adlı Boss'tan düşer. */
+    boss: string;
+}
+
+/** 8 Uzamsal Kural Büken Eşsiz Parça (Faz C): Adlı Boss'lardan düşer. */
+export const ESSIZLER: Record<string, EssizTanim> = {
+    prizma_lazer:  { id: 'prizma_lazer',  ad: 'Atmaca Lazeri',      tur: 'lazer',    boss: 'Obsidyen Muhafız', kural: 'Çapraz dokunan destekler de bağlanır' },
+    ikiz_roket:    { id: 'ikiz_roket',    ad: 'Çifte Kervan',       tur: 'roket',    boss: 'Kızıl Kanca',      kural: 'Motor yuvasında +%25 hasar ve +1 roket' },
+    kale_kalkani:  { id: 'kale_kalkani',  ad: 'Burç Aynası',        tur: 'kalkan',   boss: 'Obsidyen Muhafız', kural: 'Kalkan yuvasında Motor da sayılır (+60 hız)' },
+    yildirim_taci: { id: 'yildirim_taci', ad: 'Fırtına Çekirdeği',  tur: 'yildirim', boss: 'Fırtına Veziri',   kural: 'Her sekmede +%20 artan hasar (+2 sekme)' },
+    kan_mayini:    { id: 'kan_mayini',    ad: 'Kızıl Kanca Mayını', tur: 'mayin',    boss: 'Kızıl Kanca',      kural: 'Patlayınca canın %6\'sını yeniler' },
+    hayalet_motor: { id: 'hayalet_motor', ad: 'Gölge İticisi',      tur: 'motor',    boss: 'Sürgün Kaptan',    kural: 'Dokunduğu Kalkanlar +%25 güçlenir' },
+    altin_kopru:   { id: 'altin_kopru',   ad: 'Ulu Bağlayıcı',      tur: 'kopru',    boss: 'Fırtına Veziri',   kural: 'Çapraz komşuları da birbirine bağlar' },
+    cokus_dronu:   { id: 'cokus_dronu',   ad: 'Sürgün Filosu',      tur: 'dron',     boss: 'Sürgün Kaptan',    kural: 'Dron vuruşları düşmanı %30 yavaşlatır' },
+};
+
+export const essizVarMi = (id: unknown): id is string =>
+    typeof id === 'string' && Object.prototype.hasOwnProperty.call(ESSIZLER, id);
+
+/** Şekil normalizasyonu (sol-üst (0,0)). */
+function sekilNormalize(hs: readonly Hucre[]): Hucre[] {
+    const mx = Math.min(...hs.map(c => c[0]));
+    const my = Math.min(...hs.map(c => c[1]));
+    return hs.map(([x, y]) => [x - mx, y - my] as const);
+}
+
+/** 1..6 benzersiz ve 4-bağlı (kopuksuz) hücre mi? */
+export function sekilGecerliMi(hs: readonly Hucre[]): boolean {
+    if (!Array.isArray(hs) || hs.length < 1 || hs.length > 6) return false;
+    const set = new Set<string>();
+    for (const h of hs) {
+        if (!Array.isArray(h) || h.length !== 2 || !Number.isInteger(h[0]) || !Number.isInteger(h[1])) return false;
+        const k = `${h[0]},${h[1]}`;
+        if (set.has(k)) return false;
+        set.add(k);
+    }
+    const vis = new Set<string>([`${hs[0][0]},${hs[0][1]}`]);
+    const q: Hucre[] = [hs[0]];
+    const dirs: readonly Hucre[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (q.length) {
+        const [x, y] = q.shift()!;
+        for (const [dx, dy] of dirs) {
+            const k = `${x + dx},${y + dy}`;
+            if (set.has(k) && !vis.has(k)) { vis.add(k); q.push([x + dx, y + dy]); }
+        }
+    }
+    return vis.size === hs.length;
+}
+
+/** Mühür büyük ikramiyesi: bağlantıyı koparmadan 1 dış kareyi eksiltir (en az 1 kare kalır). */
+export function sekilKucult(sekil: readonly Hucre[], zar: () => number): Hucre[] | null {
+    if (sekil.length <= 1) return null;
+    const adaylar: Hucre[][] = [];
+    for (let i = 0; i < sekil.length; i++) {
+        const kalan = sekil.filter((_, idx) => idx !== i);
+        if (sekilGecerliMi(kalan)) adaylar.push(sekilNormalize(kalan));
+    }
+    if (adaylar.length === 0) return null;
+    return adaylar[Math.floor(zar() * adaylar.length) % adaylar.length];
+}
+
+/** Mühür riski: şekle 1 komşu kare ekler (en fazla 6 kare). */
+export function sekilBuyut(sekil: readonly Hucre[], zar: () => number): Hucre[] | null {
+    if (sekil.length >= 6 || sekil.length < 1) return null;
+    const var_ = new Set(sekil.map(([x, y]) => `${x},${y}`));
+    const komsu = new Map<string, Hucre>();
+    const dirs: readonly Hucre[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const [x, y] of sekil) {
+        for (const [dx, dy] of dirs) {
+            const nx = x + dx, ny = y + dy;
+            const k = `${nx},${ny}`;
+            if (!var_.has(k) && !komsu.has(k)) komsu.set(k, [nx, ny]);
+        }
+    }
+    const liste = [...komsu.values()];
+    if (liste.length === 0) return null;
+    const ek = liste[Math.floor(zar() * liste.length) % liste.length];
+    return sekilNormalize([...sekil, ek]);
+}
+
+export const parcaSekli = (p: Pick<Parca, 'tur' | 'ozelSekil'>): readonly Hucre[] =>
+    (p.ozelSekil && p.ozelSekil.length > 0 ? p.ozelSekil : TURLER[p.tur].sekil);
+
+// ---------------------------------------------------------------- Han Ocağı (Sök / Bile / Döv)
+
+/** Sökme Öz kazancı, renge göre (Gri..Turuncu). */
+export const SOK_OZ: readonly number[] = [4, 9, 18, 35, 70];
+/** Depo taşınca taşan her 1 Öz bu kadar Kredi. */
+export const SOK_TASMA_KREDI = 15;
+export const BILE_OZ = 4, BILE_KREDI = 40, BILE_ADIM = 2, KALITE_MAX = 20;
+/** Dövme Öz bedeli, renge göre (Gri..Turuncu). */
+export const DOV_OZ: readonly number[] = [6, 10, 16, 24, 36];
+export const ZAR_MIN = 85, ZAR_MAX = 115;
 
 export interface Yerlesim {
     /** Parça id. */
@@ -228,24 +354,100 @@ export interface Yerlesim {
 
 export interface GemiTanim {
     id: number;
+    kod: string;
     ad: string;
+    rol: string;
+    pasifAd: string;
+    pasifAciklama: string;
+    aktifAd: string;
+    aktifAciklama: string;
+    aktifCd: number;
+    halkaYuvasi: 1 | 2;
+    sema?: string;
+    fiyat: number;
     /**
-     * '.' gemi dışı · 'X' düz kare · 'K' Kalkan yuvası · 'M' Motor yuvası.
-     * Küçük harf (x, k, m): kilitli; Gövde Plakası ile açılır.
+     * '.' gemi dışı · 'X' düz kare · 'K' Kalkan yuvası · 'M' Motor yuvası ·
+     * 'P' Altın Prizma Çekirdeği (8 komşu geçişli bağlantı, üstüne parça konmaz) ·
+     * 'H' Hangar yuvası (Dron +%30, Kalkan/Motor -%20).
+     * Küçük harf (x, k, m, h): kilitli; Gövde Plakası ile açılır.
      */
     maske: readonly string[];
 }
 
-/** Gemi 1 (§3): burun yukarıda; 34 açık + 8 kilitli kare. */
+/** 5 Benzersiz Gemi (Faz 3): Saka, Gölge, Kündekâr, Burç, Kervansaray. */
 export const GEMILER: GemiTanim[] = [
     {
-        id: 1, ad: 'Gemi 1', maske: [
+        id: 1, kod: 'saka', ad: 'Saka', rol: 'Dengeli Avcı',
+        pasifAd: 'Denge', pasifAciklama: 'Farklı silah taktıkça biraz daha hızlı ateş eder ve uçar',
+        aktifAd: 'Hız Atağı', aktifAciklama: '3 sn daha hızlı uçar, kalkanı hemen dolmaya başlar',
+        aktifCd: 18, halkaYuvasi: 1, fiyat: 0,
+        maske: [
             '.xXXXXx.',
             '.XXXXXX.',
             'xXXXXXXx',
             'KKXXXXKK',
             'kKXXXXKk',
             '.xMMMMx.',
+        ],
+    },
+    {
+        id: 2, kod: 'golge', ad: 'Gölge', rol: 'Gizli Keşif & Vur-Kaç',
+        pasifAd: 'Sessiz Gövde', pasifAciklama: 'Hızlı uçuşta daha çevik, zor fark edilir, iki kat uzağı tarar',
+        aktifAd: 'Ani Atılma', aktifAciklama: 'İleri atılır, peşindekiler onu kaybeder',
+        aktifCd: 14, halkaYuvasi: 1, sema: 'sema_golge', fiyat: 3500,
+        maske: [
+            '..xXx..',
+            '..XXX..',
+            '.xXXXx.',
+            '.XXXXX.',
+            'kKXXXKk',
+            '.KXXXK.',
+            'mMMMMMm',
+            '.mMMMm.',
+        ],
+    },
+    {
+        id: 3, kod: 'kundekar', ad: 'Atmaca', rol: 'Prizma Topçusu',
+        pasifAd: 'Prizma', pasifAciklama: 'Ortadaki P karesi çevresindeki 8 kareyi birbirine bağlar',
+        aktifAd: 'Öz Yakımı', aktifAciklama: 'Açıkken Öz yakar, çok daha hızlı ve sert ateş eder',
+        aktifCd: 2, halkaYuvasi: 1, sema: 'sema_kundekar', fiyat: 5500,
+        maske: [
+            '..xXXXx..',
+            '.xXXXXXx.',
+            '.KXXXXXK.',
+            'kXXXPXXXk',
+            '.KXXXXXK.',
+            '.xXMMMXx.',
+            '..mM.Mm..',
+        ],
+    },
+    {
+        id: 4, kod: 'burc', ad: 'Burç', rol: 'Ağır Kale & Co-op Tank',
+        pasifAd: 'Kale Gövdesi', pasifAciklama: 'Kalkan yuvaları geniş, gövdesi sağlam',
+        aktifAd: 'Çapa', aktifAciklama: 'Açıkken yerinde durur, çevresine hasar emen bir kubbe açar',
+        aktifCd: 2, halkaYuvasi: 1, sema: 'sema_burc', fiyat: 7500,
+        maske: [
+            '..xXXXXx..',
+            '.kKXXXXKk.',
+            'KKXXXXXXKK',
+            'KKXXXXXXKK',
+            '.kKXXXXKk.',
+            '.xmM..Mmx.',
+        ],
+    },
+    {
+        id: 5, kod: 'kervansaray', ad: 'Turna', rol: 'Dron Anagemisi & Lojistik',
+        pasifAd: 'Çift Halka', pasifAciklama: 'İki halka taşır, dronları hep yanında uçar',
+        aktifAd: 'Filo Emri', aktifAciklama: 'Dronlara saldır, onar ya da topla de',
+        aktifCd: 1, halkaYuvasi: 2, sema: 'sema_kervansaray', fiyat: 10000,
+        maske: [
+            '..xXXXXx..',
+            '.xHXXXXHx.',
+            'kKHXXXXHKk',
+            'KKHXXXXHKK',
+            'kKHXXXXHKk',
+            '.xXXMMXXx.',
+            '...m..m...',
         ],
     },
 ];
@@ -255,15 +457,24 @@ export const gemiTanim = (id: number) => GEMILER.find(g => g.id === id) ?? GEMIL
 const kareHarfi = (id: number, x: number, y: number) => gemiTanim(id).maske[y]?.[x] ?? '.';
 const kilitliHarf = (c: string) => c !== '.' && c !== c.toUpperCase();
 
-/** Açık kareler ("x,y"): kilitsizler + Gövde Plakası ile açılmışlar. */
+/** Açık kareler ("x,y"): kilitsizler + Gövde Plakası ile açılmışlar (P Prizma üstüne parça konmaz). */
 export function gemiHucreleri(id: number, acilan: readonly string[] = []): Set<string> {
     const s = new Set<string>();
     gemiTanim(id).maske.forEach((satir, y) => [...satir].forEach((c, x) => {
-        if (c === '.') return;
+        if (c === '.' || c.toUpperCase() === 'P') return;
         const k = `${x},${y}`;
         if (!kilitliHarf(c) || acilan.includes(k)) s.add(k);
     }));
     return s;
+}
+
+/** Prizma Çekirdeği ('P') kareleri. */
+export function prizmaKareleri(id: number): Hucre[] {
+    const out: Hucre[] = [];
+    gemiTanim(id).maske.forEach((satir, y) => [...satir].forEach((c, x) => {
+        if (c.toUpperCase() === 'P') out.push([x, y]);
+    }));
+    return out;
 }
 
 /** Henüz açılmamış kilitli kareler. */
@@ -275,25 +486,31 @@ export function kilitliKareler(id: number, acilan: readonly string[] = []): stri
     return l;
 }
 
-export type Yuva = 'K' | 'M';
+export type Yuva = 'K' | 'M' | 'P' | 'H';
 
 /** Karenin yuvası (kilitli olsa da); düz kare ya da gemi dışı: null. */
 export function kareYuvasi(id: number, x: number, y: number): Yuva | null {
     const c = kareHarfi(id, x, y).toUpperCase();
-    return c === 'K' || c === 'M' ? c : null;
+    return c === 'K' || c === 'M' || c === 'P' || c === 'H' ? c : null;
 }
 
-/** Parçanın kendi yuvası: yalnızca Kalkan ve Motor'un var. */
-export const kendiYuvasi = (tur: TurId): Yuva | null => (tur === 'kalkan' ? 'K' : tur === 'motor' ? 'M' : null);
+/** Parçanın kendi yuvası: Kalkan (K), Motor (M), Dron (H). */
+export const kendiYuvasi = (tur: TurId): Yuva | null => (tur === 'kalkan' ? 'K' : tur === 'motor' ? 'M' : tur === 'dron' ? 'H' : null);
 
-/** Yuva çarpanı: altındaki her kendi yuva karesi +%20, her başka yuva karesi −%20. */
+/** Yuva çarpanı: K/M kendi yuvası +%20, başka yuva -%20; H Hangar Dron +%30, Kalkan/Motor -%20, diğerleri nötr. */
 export function yuvaCarpani(gemi: number, tur: TurId, hs: readonly Hucre[]): number {
     if (TURLER[tur].sinif === 'destek') return 1;
     const kendi = kendiYuvasi(tur);
     let c = 1;
     for (const [x, y] of hs) {
         const z = kareYuvasi(gemi, x, y);
-        if (z) c += z === kendi ? YUVA_ADIM : -YUVA_ADIM;
+        if (!z || z === 'P') continue;
+        if (z === 'H') {
+            if (tur === 'dron') c += 0.3;
+            else if (tur === 'kalkan' || tur === 'motor') c -= YUVA_ADIM;
+        } else {
+            c += z === kendi ? YUVA_ADIM : -YUVA_ADIM;
+        }
     }
     return Math.max(0, Math.round(c * 100) / 100);
 }
@@ -306,8 +523,8 @@ export function dondur(sekil: readonly Hucre[], r: number): Hucre[] {
     return h.map(([x, y]) => [x - mx, y - my]);
 }
 
-export const yerlesimHucreleri = (tur: TurId, y: Pick<Yerlesim, 'x' | 'y' | 'r'>): Hucre[] =>
-    dondur(TURLER[tur].sekil, y.r).map(([x, yy]) => [x + y.x, yy + y.y]);
+export const yerlesimHucreleri = (turOrParca: TurId | Pick<Parca, 'tur' | 'ozelSekil'>, y: Pick<Yerlesim, 'x' | 'y' | 'r'>): Hucre[] =>
+    dondur(typeof turOrParca === 'string' ? TURLER[turOrParca].sekil : parcaSekli(turOrParca), y.r).map(([x, yy]) => [x + y.x, yy + y.y]);
 
 /**
  * Yerleşimin üstüne geldiği diğer parçalar (kendi eski yeri hariç).
@@ -324,10 +541,10 @@ export function cakisanlar(
         if (y.p === yeni.p) continue;
         const q = parcalar.find(x => x.id === y.p);
         if (!q) continue;
-        for (const [x, yy] of yerlesimHucreleri(q.tur, y)) sahibi.set(`${x},${yy}`, y.p);
+        for (const [x, yy] of yerlesimHucreleri(q, y)) sahibi.set(`${x},${yy}`, y.p);
     }
     const ust = new Set<string>();
-    for (const [x, y] of yerlesimHucreleri(p.tur, yeni)) {
+    for (const [x, y] of yerlesimHucreleri(p, yeni)) {
         const k = `${x},${y}`;
         if (!maske.has(k)) return null;
         const o = sahibi.get(k);
@@ -366,16 +583,28 @@ export interface SilahYapi {
     tHasar: number;
     tKritik: number;
     tOto: number;
+    /** Lanetli destek bedelleri: atış başına kalkan oranı (0.04) ve silah ısısı (+12). */
+    kanliBedel: number;
+    isiEk: number;
     /** Bağlı (etkileyen) destek id'leri. */
     destekler: string[];
+    /** Etki eden gömülü destek taşları (ızgarasız). */
+    gomuluTaslar?: DestekTur[];
+    /** Fırtına Çekirdeği Eşsiz: her sekmede hasar artışı (0.20 = +%20). */
+    sekmeArtis?: number;
+    /** Kızıl Kanca Mayını Eşsiz: patlayınca max canın bu oranını yeniler (0.06 = %6). */
+    mayinCan?: number;
 }
 
 export interface Yapi {
+    gemiId: number;
     maxCan: number;
     maxKalkan: number;
     hiz: number;
     /** Can yenileme (can/sn), Zırhlardan. */
     yenileme: number;
+    /** Gemi 5 Kervansaray kalıcı otonom dron sayısı (0 diğer gemilerde). */
+    kaliciDron: number;
     silahlar: SilahYapi[];
     /** Işıklar: [destek id, etkilenen parça id]. */
     baglar: [string, string][];
@@ -394,6 +623,7 @@ export const CUBUK_BOYU = 5;
 export const CUBUK_TUSLARI = ['Boşluk', 'Q', 'W', 'E', 'R'] as const;
 
 const KOMSU: Hucre[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const KOMSU8: Hucre[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /**
  * Izgaradan geminin değerlerini çıkarır. Sıra önemli:
@@ -412,20 +642,51 @@ export function yapiHesapla(
     for (const y of izgara) {
         const p = byId.get(y.p);
         if (!p || TURLER[p.tur].sinif === 'plaka') continue;
-        const hs = yerlesimHucreleri(p.tur, y);
+        const hs = yerlesimHucreleri(p, y);
         if (!hs.every(([x, yy]) => maske.has(`${x},${yy}`) && !yer.has(`${x},${yy}`))) continue; // bozuk kayıt: atla
         for (const [x, yy] of hs) yer.set(`${x},${yy}`, p.id);
         hucreler.set(p.id, hs);
     }
     const takili = [...hucreler.keys()].map(id => byId.get(id)!);
 
+    // Prizma Çekirdeği ('P'): etrafındaki tüm 8 komşu (4 dikey/yatay + 4 çapraz) birbirine geçişli bağlı sayılır!
+    const prizmaGruplari: Set<string>[] = [];
+    for (const [px, py] of prizmaKareleri(gemi)) {
+        const grup = new Set<string>();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const o = yer.get(`${px + dx},${py + dy}`);
+                if (o) grup.add(o);
+            }
+        }
+        if (grup.size > 1) prizmaGruplari.push(grup);
+    }
+
     const dogrudan = (id: string): Set<string> => {
         const s = new Set<string>();
+        const kendi = byId.get(id);
+        const capraz = kendi?.essiz === 'prizma_lazer' || kendi?.essiz === 'altin_kopru';
+        const dirs = capraz ? KOMSU8 : KOMSU;
         for (const [x, y] of hucreler.get(id) ?? []) {
-            for (const [dx, dy] of KOMSU) {
+            for (const [dx, dy] of dirs) {
                 const o = yer.get(`${x + dx},${y + dy}`);
                 if (o && o !== id) s.add(o);
             }
+            if (!capraz) {
+                for (let dx = -1; dx <= 1; dx += 2) {
+                    for (let dy = -1; dy <= 1; dy += 2) {
+                        const o = yer.get(`${x + dx},${y + dy}`);
+                        if (!o || o === id) continue;
+                        const op = byId.get(o);
+                        if (op?.essiz === 'prizma_lazer' || op?.essiz === 'altin_kopru') s.add(o);
+                    }
+                }
+            }
+        }
+        for (const g of prizmaGruplari) {
+            if (!g.has(id)) continue;
+            for (const o of g) if (o !== id) s.add(o);
         }
         return s;
     };
@@ -461,6 +722,7 @@ export function yapiHesapla(
 
     // 2) Ayarlayıcı
     const kalite: Record<string, number> = {};
+    for (const p of takili) kalite[p.id] = (p.kalite ?? 0) / 100;   // Ocak Bile; Ayarlayıcı üstüne ekler
     for (const p of takili) {
         if (p.tur !== 'kalite') continue;
         const v = destekDegeri('kalite', p.n) / 100;
@@ -472,13 +734,36 @@ export function yapiHesapla(
         }
     }
 
+    // 2b) Gölge İticisi (hayalet_motor Eşsiz): dokunduğu Kalkan parçaları +%25 güçlenir.
+    for (const p of takili) {
+        if (p.essiz !== 'hayalet_motor') continue;
+        for (const k of komsular(p.id)) {
+            const q = byId.get(k);
+            if (q?.tur !== 'kalkan') continue;
+            kalite[k] = (kalite[k] ?? 0) + 0.25;
+            baglar.push([p.id, k]);
+        }
+    }
+
     // 3) Yuvalar
     const yuva: Record<string, number> = {};
     for (const p of takili) {
-        const c = yuvaCarpani(gemi, p.tur, hucreler.get(p.id)!);
+        const hs = hucreler.get(p.id)!;
+        if (p.essiz === 'ikiz_roket') {
+            let c = 1;
+            for (const [x, y] of hs) {
+                const z = kareYuvasi(gemi, x, y);
+                if (z && z !== 'P' && z !== 'M') c -= YUVA_ADIM;
+            }
+            c = Math.max(0, Math.round(c * 100) / 100);
+            if (c !== 1) yuva[p.id] = c;
+            continue;
+        }
+        const c = yuvaCarpani(gemi, p.tur, hs);
         if (c !== 1) yuva[p.id] = c;
     }
     const carpan = (id: string) => NADIRLIK[renk[id]].carpan * (1 + (kalite[id] ?? 0)) * (yuva[id] ?? 1);
+    const zarCarpan = (p: Parca) => (p.zar ?? 100) / 100;
 
     // 4) Silahlar
     const silahlar: SilahYapi[] = [];
@@ -486,20 +771,28 @@ export function yapiHesapla(
         if (TURLER[w.tur].sinif !== 'silah') continue;
         const tur = w.tur as SilahTur;
         const t = SILAH[tur];
-        const ds = [...komsular(w.id)].map(k => byId.get(k)!)
-            .filter(d => TURLER[d.tur].sinif === 'destek' && !TURLER[d.tur].evrensel);
-        const deger = (d: Parca) => destekDegeri(d.tur as DestekTur, renk[d.id], kalite[d.id] ?? 0);
+        // Izgaradaki destekler + gömülü taşlar (sanal destek: bir renk aşağı, kalitesiz, id'siz).
+        type Kaynak = { tur: DestekTur; n: Nadirlik; ham: number; kal: number; id?: string };
+        const ds: Kaynak[] = [...komsular(w.id)].map(k => byId.get(k)!)
+            .filter(d => TURLER[d.tur].sinif === 'destek' && !TURLER[d.tur].evrensel)
+            .map(d => ({ tur: d.tur as DestekTur, n: renk[d.id], ham: d.n, kal: kalite[d.id] ?? 0, id: d.id }));
+        const tasRenk = Math.max(0, w.n - 1) as Nadirlik;
+        for (const tt of w.taslar ?? []) {
+            if (turVarMi(tt) && TURLER[tt].sinif === 'destek' && !TURLER[tt].evrensel) ds.push({ tur: tt as DestekTur, n: tasRenk, ham: tasRenk, kal: 0 });
+        }
+        const deger = (d: Kaynak) => destekDegeri(d.tur, d.n, d.kal);
         const patlama = ds.filter(d => d.tur === 'patlama').reduce((n, d) => n + deger(d), 0);
         const s: SilahYapi = {
             pid: w.id, tur, n: renk[w.id],
             hasar: 0, sarj: t.sarj, menzil: t.menzil, alan: 0,
             coklu: 0, zincir: 0, delici: 0, canEmici: 0, yavaslatan: 0,
             kritik: KRITIK_SANS, tHasar: 0, tKritik: 0, tOto: 0,
-            destekler: [],
+            kanliBedel: 0, isiEk: 0,
+            destekler: [], gomuluTaslar: [],
         };
-        let guclu = 0, hizli = 0, genis = 0;
+        let guclu = 0, hizli = 0, genis = 0, menzilCarpan = 1;
         for (const d of ds) {
-            const dt = d.tur as DestekTur;
+            const dt = d.tur;
             if (!DESTEK[dt].etkiler(tur, patlama > 0)) continue;
             const v = deger(d);
             switch (dt) {
@@ -515,31 +808,67 @@ export function yapiHesapla(
                 case 'hasarTetik': s.tHasar = Math.max(s.tHasar, v / 100); break;
                 case 'kritikTetik': s.tKritik = Math.max(s.tKritik, v / 100); break;
                 case 'otomatik': s.tOto = Math.max(s.tOto, v / 100); break;
+                case 'kanliGuc': guclu += Math.round(120 * (1 + d.ham * 0.15)); s.kanliBedel += 0.04; break;
+                case 'asiriIvme': hizli += Math.round(80 * (1 + d.ham * 0.12)); menzilCarpan *= 0.7; break;
+                case 'cokusKirigi': s.kritik += Math.min(0.6, 0.4 * (1 + d.ham * 0.1)); s.isiEk += 12; break;
                 case 'patlama': break;   // aşağıda alanla birlikte
             }
-            s.destekler.push(d.id);
-            baglar.push([d.id, w.id]);
+            if (d.id) {
+                s.destekler.push(d.id);
+                baglar.push([d.id, w.id]);
+            } else s.gomuluTaslar!.push(dt);
         }
-        s.hasar = Math.round(t.hasar * carpan(w.id) * (1 + guclu / 100));
+        // Eşsiz silah kuralları (Faz C)
+        if (w.essiz === 'ikiz_roket') {
+            const motorda = (hucreler.get(w.id) ?? []).some(([x, y]) => kareYuvasi(gemi, x, y) === 'M');
+            if (motorda) { guclu += 25; s.coklu += 1; }
+        } else if (w.essiz === 'yildirim_taci') {
+            s.zincir += 2;
+            s.sekmeArtis = 0.20;
+        } else if (w.essiz === 'kan_mayini') {
+            s.mayinCan = 0.06;
+        } else if (w.essiz === 'cokus_dronu') {
+            s.yavaslatan = Math.max(s.yavaslatan, 0.30);
+        }
+        s.hasar = Math.round(t.hasar * carpan(w.id) * zarCarpan(w) * (1 + guclu / 100));
         s.sarj = t.sarj / (1 + hizli / 100);
+        s.menzil = Math.round(t.menzil * menzilCarpan);
         // Alanı olan silahta Patlatıcı alanı büyütür; olmayanda vuruşa patlama ekler.
         s.alan = Math.round((t.alan + patlama) * (1 + genis / 100));
         s.yavaslatan = Math.min(0.8, s.yavaslatan);
-        s.kritik = Math.min(0.75, s.kritik);
+        s.kritik = Math.min(0.85, s.kritik);
         silahlar.push(s);
     }
 
     // 5) Gövde: hız ve kalkan yalnızca parçalardan (Motor yoksa 0), can yenileme Zırh'tan.
-    let can = GEMI_TEMEL.can, kalkan = 0, hiz = 0, yenileme = 0;
+    let can = gemi === 4 ? Math.round(GEMI_TEMEL.can * 1.25) : GEMI_TEMEL.can;
+    let kalkan = 0, hiz = 0, yenileme = 0;
     const govde: Record<string, number> = {};
     for (const p of takili) {
         if (TURLER[p.tur].sinif !== 'govde') continue;
         const g = GOVDE[p.tur as GovdeTur];
-        const m = govde[p.id] = govdeRengi(p.tur, renk[p.id]) * (1 + (kalite[p.id] ?? 0)) * (yuva[p.id] ?? 1);
+        const m = govde[p.id] = govdeRengi(p.tur, renk[p.id]) * (1 + (kalite[p.id] ?? 0)) * (yuva[p.id] ?? 1) * zarCarpan(p);
         if (g.birim === 'can') { can += g.deger * m; yenileme += ZIRH_YENILEME * m; }
-        else if (g.birim === 'kalkan') kalkan += g.deger * m;
+        else if (g.birim === 'kalkan') {
+            kalkan += g.deger * m;
+            if (p.essiz === 'kale_kalkani') {
+                const kYuvada = (hucreler.get(p.id) ?? []).some(([x, y]) => kareYuvasi(gemi, x, y) === 'K');
+                if (kYuvada) hiz += GOVDE.motor.deger * govdeRengi('motor', renk[p.id]) * zarCarpan(p);
+            }
+        }
         else hiz += g.deger * m;
     }
+
+    // Gemi 1 Saka pasifi (Harmonik Denge): her farklı silah türü için +%6 doldurma hızı ve +%4 hareket hızı.
+    if (gemi === 1 && silahlar.length > 0) {
+        const farkli = new Set(silahlar.map(s => s.tur)).size;
+        for (const s of silahlar) s.sarj = s.sarj / (1 + 0.06 * farkli);
+        hiz *= 1 + 0.04 * farkli;
+    }
+    // Gemi 5 Kervansaray kalıcı otonom dron sayısı: 2 taban + her dron silahı için (2 + coklu).
+    const kaliciDron = gemi === 5
+        ? 2 + silahlar.filter(s => s.tur === 'dron').reduce((n, s) => n + 2 + s.coklu, 0)
+        : 0;
 
     // Çubuk: [0] takılı bir lazer, [1-4] takılı lazer olmayan silahlar (kayit.cubukDuzelt da böyle dizer).
     const silahTuru = new Map(silahlar.map(s => [s.pid, s.tur]));
@@ -551,13 +880,16 @@ export function yapiHesapla(
     }
 
     return {
+        gemiId: gemi,
         maxCan: Math.round(can), maxKalkan: Math.round(kalkan), hiz: Math.round(hiz), yenileme: Math.round(yenileme),
+        kaliciDron,
         silahlar, baglar, renk, yuva, govde, cubuk: c,
     };
 }
 
-/** Ekranda görünen ad: sadece adı ("Lazer", "Çoğaltıcı"). Rengi yanında gösterilir. */
-export const parcaAdi = (p: Pick<Parca, 'tur'>) => TURLER[p.tur].ad;
+/** Ekranda görünen ad: Eşsizse özel adı, değilse parça adı ("Lazer", "Çoğaltıcı"). */
+export const parcaAdi = (p: Pick<Parca, 'tur'> & { essiz?: string }) =>
+    (p.essiz && ESSIZLER[p.essiz] ? ESSIZLER[p.essiz].ad : TURLER[p.tur].ad);
 
 /** Gri fiyat; renk çarpanının karesiyle büyür (Turuncu ~16×). */
 export function parcaFiyati(p: Pick<Parca, 'tur' | 'n'>): number {

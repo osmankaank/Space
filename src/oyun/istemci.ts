@@ -21,7 +21,7 @@ export interface SuruG {
 }
 
 export interface YerdeKredi { x: number; z: number; deger: number }
-export interface YerdeParca { x: number; z: number; tur: TurId; n: Nadirlik }
+export interface YerdeParca { x: number; z: number; tur: TurId; n: Nadirlik; bayrak?: number }
 export interface YerdeMayin { x: number; z: number; sahip: string; t: number }
 
 /** Sürü konumu bu hızla hedefe yaklaşır (1/sn). */
@@ -56,7 +56,7 @@ export class Istemci {
             this.mayinlar.clear();
             for (const [k, v] of yeni) this.mayinlar.set(k, v);
             this.dusenler.clear();
-            for (const [id, x, z, tur, n] of d.L.p) this.dusenler.set(id, { x, z, tur: tur as TurId, n: n as Nadirlik });
+            for (const [id, x, z, tur, n, bayrak] of d.L.p) this.dusenler.set(id, { x, z, tur: tur as TurId, n: n as Nadirlik, bayrak: bayrak ?? 0 });
         }
         for (const o of d.ol) this.olay(o);
     }
@@ -65,7 +65,7 @@ export class Istemci {
         switch (o[0]) {
             case 'k': this.krediler.set(o[1], { x: o[2], z: o[3], deger: o[4] }); break;
             case 'K': this.krediler.delete(o[1]); break;
-            case 'p': this.dusenler.set(o[1], { x: o[2], z: o[3], tur: o[4] as TurId, n: o[5] as Nadirlik }); break;
+            case 'p': this.dusenler.set(o[1], { x: o[2], z: o[3], tur: o[4] as TurId, n: o[5] as Nadirlik, bayrak: (o as unknown as number[])[7] ?? 0 }); break;
             case 'P': this.dusenler.delete(o[1]); break;
             case 'm': this.mayinlar.set(o[1], { x: o[2], z: o[3], sahip: o[4], t: performance.now() }); break;
             case 'M': this.mayinlar.delete(o[1]); break;

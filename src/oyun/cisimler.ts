@@ -11,7 +11,9 @@
 // modelleri de aynı ışığı alır (dokulu sürüm).
 
 import * as THREE from 'three';
-import type { Planet, Star } from '../../shared/oyun/sistem';
+import type { Belt, Moon, Planet, Star } from '../../shared/oyun/sistem';
+import { modelLibrary } from '../rendering/ModelLibrary';
+import { DO_GEMI, doModel } from './do';
 
 const rnd = (seed: number) => {
     let a = seed >>> 0;
@@ -56,7 +58,7 @@ float noise(vec3 x) {
 }
 float fbm(vec3 p) {
     float a = 0.5, s = 0.0;
-    for (int i = 0; i < 6; i++) { s += a * noise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
+    for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
     return s;
 }
 // Krater: en yakın rastgele merkeze uzaklık. Çanak koyu, kenar açık.
@@ -90,10 +92,10 @@ vec3 aydinlat(vec3 base, vec3 N, float deniz, vec3 isima) {
     float ndl = dot(N, sunDir);
     // Yumuşak alacakaranlık: sert terminatör yerine atmosferik geçiş.
     float gun = smoothstep(-0.18, 0.45, ndl);
-    float kenar = pow(1.0 - clamp(dot(N, -viewDir), 0.0, 1.0), 2.2);
+    float kenar = pow(max(0.0001, 1.0 - clamp(dot(N, -viewDir), 0.0, 1.0)), 2.2);
     vec3 renk = base * (ambient + gun * sunColor);
-    vec3 H = normalize(sunDir - viewDir);
-    renk += sunColor * pow(max(dot(N, H), 0.0), 60.0) * deniz * 0.45 * gun;
+    vec3 H = normalize(sunDir - viewDir + vec3(1e-5));
+    renk += sunColor * pow(max(0.0001, dot(N, H)), 60.0) * deniz * 0.45 * gun;
     renk += rimColor * kenar * (0.12 + 0.88 * smoothstep(-0.35, 0.4, ndl));
     // Lav gece yarısında da yanar.
     renk += isima * (1.3 - gun * 0.5);
@@ -142,14 +144,14 @@ void main() {
         deniz *= 1.0 - bulut;
     } else if (tur == 3) {              // buzul: pürüzsüz buz, derin çatlaklar
         base = mix(renk2, renk1, smoothstep(0.3, 0.7, fbm(p * 2.0)));
-        float catlak = pow(1.0 - abs(noise(p * 7.0) * 2.0 - 1.0), 14.0);
-        catlak += pow(1.0 - abs(noise(p * 17.0) * 2.0 - 1.0), 20.0) * 0.5;
+        float catlak = pow(max(0.0001, 1.0 - abs(noise(p * 7.0) * 2.0 - 1.0)), 14.0);
+        catlak += pow(max(0.0001, 1.0 - abs(noise(p * 17.0) * 2.0 - 1.0)), 20.0) * 0.5;
         base = mix(base, renk2 * 0.55, clamp(catlak, 0.0, 1.0) * 0.6);
         deniz = 0.35;
     } else if (tur == 2) {              // volkanik: bazalt, yanan lav damarları
         base = mix(renk2, renk1, smoothstep(0.35, 0.7, fbm(p * 2.5)));
-        float lav = pow(1.0 - abs(noise(p * 4.0) * 2.0 - 1.0), 16.0);
-        lav += pow(1.0 - abs(noise(p * 11.0) * 2.0 - 1.0), 24.0) * 0.6;
+        float lav = pow(max(0.0001, 1.0 - abs(noise(p * 4.0) * 2.0 - 1.0)), 16.0);
+        lav += pow(max(0.0001, 1.0 - abs(noise(p * 11.0) * 2.0 - 1.0)), 24.0) * 0.6;
         lav *= smoothstep(0.38, 0.58, fbm(p * 1.5 + 3.0));
         base = mix(base, vec3(0.9, 0.3, 0.05), clamp(lav, 0.0, 1.0) * 0.6);
         isima = vec3(1.0, 0.35, 0.05) * clamp(lav, 0.0, 1.0) * 1.4;
@@ -159,7 +161,7 @@ void main() {
             float kumul = sin(p.x * 38.0 + fbm(p * 6.0) * 10.0) * 0.5 + 0.5;
             base = mix(base, renk1 * 1.12, kumul * 0.22);
         }
-        float k = krater(p * 5.0) + krater(p * 13.0) * 0.55 + krater(p * 31.0) * 0.3;
+        float k = krater(p * 5.0) + krater(p * 13.0) * 0.55;
         base *= 1.0 + k * 0.55;
     }
     // İnce taneli detay: en yakın zoomda da yüzey düz boya gibi kalmasın.
@@ -203,8 +205,8 @@ void main() {
     vec3 c = mix(renk2, renk1, smoothstep(0.3, 0.75, g));
     c *= 0.8 + 0.45 * g2;
     // Kenar kararması: düz bir daire değil, parlayan bir küre.
-    float f = clamp(dot(normalize(vN), -viewDir), 0.0, 1.0);
-    c *= (0.45 + 0.9 * pow(f, 0.5)) * 1.5;
+    float f = clamp(dot(normalize(vN + vec3(1e-5)), -viewDir), 0.0, 1.0);
+    c *= (0.45 + 0.9 * pow(max(0.0001, f), 0.5)) * 1.45;
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
 }`;
@@ -345,7 +347,7 @@ export function buildPlanet(p: Planet, gunes: number): THREE.Group {
     const g = new THREE.Group();
     g.name = `planet_${p.id}`;
 
-    const kure = new THREE.Mesh(new THREE.SphereGeometry(p.radius, 128, 96), gezegenYuzeyi(p, gunes));
+    const kure = new THREE.Mesh(new THREE.SphereGeometry(p.radius, 48, 36), gezegenYuzeyi(p, gunes));
     kure.rotation.z = 0.15 + (p.tohum % 100) / 400;   // eksen eğikliği
     kure.name = 'kure';
     g.add(kure);
@@ -371,7 +373,7 @@ export function buildStar(s: Star): THREE.Group {
     if (s.kind === 'karadelik') {
         // Olay ufku: ışık geçirmeyen siyah küre + eğik yığılma diski.
         const ufuk = new THREE.Mesh(
-            new THREE.SphereGeometry(s.radius, 64, 40),
+            new THREE.SphereGeometry(s.radius, 36, 24),
             new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }),
         );
         ufuk.name = 'kure';
@@ -393,7 +395,7 @@ export function buildStar(s: Star): THREE.Group {
     }
 
     const kure = new THREE.Mesh(
-        new THREE.SphereGeometry(s.radius, 96, 64),
+        new THREE.SphereGeometry(s.radius, 48, 32),
         new THREE.ShaderMaterial({
             uniforms: {
                 renk1: { value: new THREE.Color(s.kor) },
@@ -417,6 +419,87 @@ export function buildStar(s: Star): THREE.Group {
     return g;
 }
 
+/** Ay: gezegenle aynı prosedürel yüzey gölgelendiricisi (iyon ayı parlak camgöbeği kenarlı). */
+export function buildMoon(m: Moon, gunes: number): THREE.Group {
+    const g = new THREE.Group();
+    g.name = `moon_${m.id}`;
+    const kindMap: Record<Moon['kind'], Planet['kind']> = {
+        kayalik: 'kayalik', buzul: 'buzul', volkanik: 'volkanik', iyon: 'okyanus',
+    };
+    const sahte: Planet = {
+        id: m.id, ad: m.ad, kind: kindMap[m.kind], radius: m.radius,
+        exR: m.exR, kutleR: m.kutleR, localR: m.localR, dropR: m.dropR,
+        renk: m.renk, renk2: m.renk2, halka: 0, tohum: m.tohum, orbit: m.orbit, pos: m.pos, moons: [],
+    };
+    const mat = gezegenYuzeyi(sahte, gunes);
+    if (m.kind === 'iyon') (mat.uniforms.rimColor.value as THREE.Color).setHex(0x4ff0ff);
+    const kure = new THREE.Mesh(new THREE.SphereGeometry(m.radius, 28, 20), mat);
+    kure.name = 'kure';
+    g.add(kure);
+    return g;
+}
+
+/** Asteroit kuşağı: gerçek dokulu DarkOrbit asteroitleri (InstancedMesh — siyah prosedürel toplar yok). */
+export function buildBelt(b: Belt): THREE.Object3D {
+    const yol = doModel(DO_GEMI.asteroit) ?? doModel(DO_GEMI.asteroitKucuk);
+    if (!yol) return new THREE.Group();
+
+    const raw = modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group());
+    raw.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(raw);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const longest = Math.max(size.x, size.y, size.z);
+    const sc = longest > 1e-3 ? 2 / longest : 1;
+    const norm = new THREE.Matrix4()
+        .makeScale(sc, sc, sc)
+        .multiply(new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z));
+
+    let geo: THREE.BufferGeometry | null = null;
+    let mat: THREE.Material | null = null;
+    raw.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (geo || !mesh.isMesh) return;
+        geo = mesh.geometry.clone();
+        geo.applyMatrix4(mesh.matrixWorld);
+        geo.applyMatrix4(norm);
+        const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        const std = (src as THREE.MeshStandardMaterial).isMeshStandardMaterial
+            ? (src as THREE.MeshStandardMaterial) : null;
+        // Gök sahnesinde ışık yok: dokuyu MeshBasicMaterial ile aydınlık ve net çiz
+        mat = new THREE.MeshBasicMaterial({
+            map: std?.map ?? null,
+            color: 0xc8c0b4,
+        });
+    });
+    if (!geo || !mat) return new THREE.Group();
+
+    const N = 120;
+    const im = new THREE.InstancedMesh(geo, mat, N);
+    const r = rnd(b.tohum ^ 0x2a7b11);
+    const m4 = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), e = new THREE.Euler();
+    const c = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+        const a = r() * Math.PI * 2;
+        const rad = b.icR + r() * (b.disR - b.icR);
+        v.set(Math.cos(a) * rad, (r() - 0.5) * 120, Math.sin(a) * rad);
+        e.set(r() * 6.28, r() * 6.28, r() * 6.28);
+        q.setFromEuler(e);
+        const boy = 42 + r() * 95;
+        s.set(boy * (0.75 + r() * 0.5), boy * (0.7 + r() * 0.5), boy * (0.75 + r() * 0.5));
+        m4.compose(v, q, s);
+        im.setMatrixAt(i, m4);
+        c.setHSL(0.08 + r() * 0.04, 0.10, 0.62 + r() * 0.3);
+        im.setColorAt(i, c);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.frustumCulled = false;
+    return im;
+}
+
 /** Yörünge çizgisi: gövdenin izlediği daire. Sistemi okunur kılar. */
 /**
  * Aç/kapa çizgi katmanı (L tuşu): yörüngeler, menzil ve yağma halkaları.
@@ -426,8 +509,9 @@ export const CIZGI = 1;
 export const cizgi = <T extends THREE.Object3D>(o: T): T => { o.layers.set(CIZGI); return o; };
 
 export function orbitRing(radius: number, renk: number, opacity: number): THREE.Mesh {
+    const w = Math.max(18, radius * 0.0012);
     const m = new THREE.Mesh(
-        new THREE.RingGeometry(radius - 3, radius + 3, 160),
+        new THREE.RingGeometry(radius - w, radius + w, 200),
         new THREE.MeshBasicMaterial({
             color: renk, transparent: true, opacity, side: THREE.DoubleSide,
             depthWrite: false, toneMapped: false,

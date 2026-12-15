@@ -1,8 +1,8 @@
-// Sunucuya bağlantı (:3003). JSON durum 20 Hz, ikili Sürü karesi 10 Hz.
+// Sunucuya bağlantı (:3003). Tek birleşik 20 Hz DurumPaketi + 10 Hz göreli ikili Sürü karesi.
 
 import {
     OYUN_PORT, suruCoz,
-    type BenPaketi, type DurumPaketi, type IstemciMesaji, type Niyet, type PilotSatiri, type SunucuMesaji, type SuruKaresi,
+    type BenPaketi, type DurumPaketi, type IncelePaketi, type IstemciMesaji, type Niyet, type PilotSatiri, type SunucuMesaji, type SuruKaresi,
 } from '../../shared/oyun/ag';
 
 export type BagDurum = 'baglaniyor' | 'acik' | 'kapali' | 'reddedildi';
@@ -14,15 +14,15 @@ export class Baglanti {
     god = false;
     d: DurumPaketi | null = null;
     ben: BenPaketi | null = null;
-    /** Çevrimiçi pilotlar ve yerleri (G2, saniyede bir; ben dahil). */
+    /** Çevrimiçi pilotlar ve yerleri (saniyede bir; ben dahil). */
     pilotlar: PilotSatiri[] = [];
     ping = 0;
     red = '';
-    /** Son bir saniyede gelen bayt (GOD penceresi). */
     kbps = 0;
 
     onDurum: (d: DurumPaketi) => void = () => {};
     onBen: (b: BenPaketi) => void = () => {};
+    onIncele: (p: IncelePaketi) => void = () => {};
     onSuru: (k: SuruKaresi) => void = () => {};
     onBag: () => void = () => {};
 
@@ -33,7 +33,6 @@ export class Baglanti {
     baglan(ad: string): void {
         this.ad = ad;
         this.durum = 'baglaniyor';
-        // ?oyunport=4003: ayrı bir test sunucusuna bağlan (açık oyunu bozmadan denemek için).
         const port = Number(new URLSearchParams(location.search).get('oyunport')) || OYUN_PORT;
         const ws = this.ws = new WebSocket(`ws://${location.hostname}:${port}`);
         ws.binaryType = 'arraybuffer';
@@ -65,6 +64,18 @@ export class Baglanti {
         this.gonder({ t: 'ping', c: performance.now() });
     }
 
+    get gx() {
+        return this.d?.gx ?? null;
+    }
+
+    get yerKodu(): string | null {
+        return this.d?.w.yer ?? null;
+    }
+
+    get sisKodu(): string | null {
+        return this.d?.w.sis ?? null;
+    }
+
     private mesaj(veri: string | ArrayBuffer): void {
         this.bayt += typeof veri === 'string' ? veri.length : veri.byteLength;
         const simdi = performance.now();
@@ -84,6 +95,7 @@ export class Baglanti {
             case 'hos': this.id = m.id; this.ad = m.ad; this.god = m.god; this.onBag(); break;
             case 'd': this.d = m; this.onDurum(m); break;
             case 'ben': this.ben = m; this.onBen(m); break;
+            case 'incele': this.onIncele(m); break;
             case 'pl': this.pilotlar = m.p; break;
             case 'pong': this.ping = Math.round(performance.now() - m.c); break;
             case 'red':

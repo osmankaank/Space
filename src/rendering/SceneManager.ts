@@ -1,10 +1,13 @@
 // ================================================
-// Scene Manager: three.js scene, 45° follow camera, wheel zoom
+// Scene Manager: three.js scene, 45° follow camera, wheel zoom,
+// smooth Supercruise scale, Hyperspace FOV/shake & RoomEnvironment IBL
 // ================================================
 
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const CAMERA_ANGLE = 45;
+const CAMERA_ANGLE = 37;
+const BASE_FOV = 50;
 
 export class SceneManager {
     public scene: THREE.Scene = null!;
@@ -12,11 +15,17 @@ export class SceneManager {
     public renderer: THREE.WebGLRenderer = null!;
 
     private isInitialized = false;
-    private currentZoom = 200;
-    private targetZoom = 200;
-    private minZoom = 50;
-    private maxZoom = 350;
+    private currentZoom = 450;
+    private targetZoom = 450;
+    private minZoom = 60;
+    private maxZoom = 450;
+    private scScale = 1;
+    private targetScScale = 1;
+    private fovEk = 0;
+    private shake = 0;
+    private shakeT = 0;
     private pixelRatioCap = 2;
+    private resizeListeners: ((w: number, h: number, dpr: number) => void)[] = [];
 
     init(canvas: HTMLCanvasElement): void {
         if (this.isInitialized) return;
@@ -24,14 +33,13 @@ export class SceneManager {
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0x020204);
 
-        // Far clip is large for the distant sky layer.
-        this.camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 200000);
+        // Far clip is large for the 60k-unit orbital star system & distant sky layer.
+        this.camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 1, 260000);
         this.placeCamera(0, 0);
 
-        // No post-processing chain: the driver's MSAA does the antialiasing.
         this.renderer = new THREE.WebGLRenderer({
             canvas,
-            antialias: true,
+            antialias: false, // VfxPipeline kendi MSAA render target'ından blit eder — arka tampon MSAA gereksiz
             powerPreference: 'high-performance',
             stencil: false,
             depth: true,
@@ -41,14 +49,22 @@ export class SceneManager {
         this.renderer.shadowMap.enabled = false;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.4;
+        this.renderer.toneMappingExposure = 1.25;
+
+        // Neutral PBR studio IBL fallback until HDRI loads (metals/obsidian read richly immediately).
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        pmrem.dispose();
 
         window.addEventListener('resize', this.onResize);
         canvas.addEventListener('wheel', this.onWheel, { passive: false });
         this.isInitialized = true;
     }
 
-    /** Caps the device pixel ratio; 2× on a HiDPI screen is the biggest cost on a weak GPU. Call before init(). */
+    onResizeChange(cb: (w: number, h: number, dpr: number) => void): void {
+        this.resizeListeners.push(cb);
+    }
+
     setPixelRatioCap(cap: number): void {
         this.pixelRatioCap = cap;
     }
@@ -60,9 +76,31 @@ export class SceneManager {
         this.setZoom(initial ?? this.targetZoom);
     }
 
-    /** Locked to the target at a fixed offset; only the zoom eases. */
-    followTarget(target: THREE.Vector3): void {
-        this.currentZoom += (this.targetZoom - this.currentZoom) * 0.1;
+    /** Supercruise dynamic camera scale (1.0 in normal space, 1.4..2.4 in SC). Never alters user's 50-350 zoom. */
+    setSupercruiseScale(mult: number): void {
+        this.targetScScale = Math.max(1, Math.min(3.2, mult));
+    }
+
+    /** Hyperspace anticipation FOV breathe & arrival camera shake. */
+    setEffects(fovOffset: number, shakeAmp: number): void {
+        this.fovEk = fovOffset;
+        this.shake = shakeAmp;
+    }
+
+    getEffectiveZoom(): number {
+        return this.currentZoom * this.scScale;
+    }
+
+    followTarget(target: THREE.Vector3, dt = 1 / 60): void {
+        const k = Math.min(1, dt * 8);
+        this.currentZoom += (this.targetZoom - this.currentZoom) * k;
+        this.scScale += (this.targetScScale - this.scScale) * Math.min(1, dt * 4);
+        const wantFov = BASE_FOV + this.fovEk;
+        if (Math.abs(this.camera.fov - wantFov) > 0.02) {
+            this.camera.fov += (wantFov - this.camera.fov) * Math.min(1, dt * 10);
+            this.camera.updateProjectionMatrix();
+        }
+        this.shakeT += dt * 42;
         this.placeCamera(target.x, target.z);
     }
 
@@ -72,7 +110,10 @@ export class SceneManager {
 
     private placeCamera(x: number, z: number): void {
         const angleRad = (CAMERA_ANGLE * Math.PI) / 180;
-        this.camera.position.set(x, this.currentZoom, z + this.currentZoom * Math.tan(angleRad) * 0.8);
+        const h = this.currentZoom * this.scScale;
+        const sx = this.shake > 0.01 ? Math.sin(this.shakeT * 1.3) * this.shake * h * 0.015 : 0;
+        const sz = this.shake > 0.01 ? Math.cos(this.shakeT * 1.7) * this.shake * h * 0.015 : 0;
+        this.camera.position.set(x + sx, h, z + h * Math.tan(angleRad) * 1.25 + sz);
         this.camera.lookAt(x, 0, z);
     }
 
@@ -82,16 +123,18 @@ export class SceneManager {
 
     private onWheel = (event: WheelEvent): void => {
         event.preventDefault();
-        // Speed scales with the range, so the default limits keep their original 50/tick.
-        const zoomSpeed = (this.maxZoom - this.minZoom) / 6;
+        const zoomSpeed = (this.maxZoom - this.minZoom) / 8;
         this.setZoom(this.targetZoom + (event.deltaY > 0 ? zoomSpeed : -zoomSpeed));
     };
 
     private onResize = (): void => {
-        this.camera.aspect = window.innerWidth / window.innerHeight;
+        const w = window.innerWidth, h = window.innerHeight;
+        const dpr = Math.min(window.devicePixelRatio, this.pixelRatioCap);
+        this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.pixelRatioCap));
+        this.renderer.setSize(w, h);
+        this.renderer.setPixelRatio(dpr);
+        for (const cb of this.resizeListeners) cb(w, h, dpr);
     };
 }
 
