@@ -8,6 +8,8 @@ import { SokDalgalari } from '../vfx/BozulmaEffect';
 import { flareKaynaklari, type EkranGovde } from './flareKaynak';
 import { aydinlikPay, gunesYonu } from './gezegenCizim';
 import { parlaklikOzeti } from '../vfx/kareOlcer';
+import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
+import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { anahtarYon } from './isik';
 import { uzayPaleti } from './uzayArka';
@@ -86,6 +88,31 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(h1.tur === ALAN.halka && h1.r === 70 && h1.r2 === 170 && h1.x === 5 && h1.z === 6, 'halkanın iç ve dış yarıçapı');
     const s1 = alanIstegi([2, 2, 0, 0, 85, 0, 300, 400, 0, 0]);
     ok(s1.tur === ALAN.serit && s1.boy === 500 && Math.abs(s1.aci! - Math.atan2(300, 400)) < 1e-9 && s1.k === 1, 'şerit yönü ve boyu; süre 0 iken NaN yok');
+}
+
+// ---------------------------------------------------------------- parçacık havuzu ve gemi tepkileri
+{
+    const h = new KivilcimHavuzu(null, 64);
+    h.guncelle(283_000, 1_000, 0);
+    h.sac(1, () => ({ x: 283_010.5, y: 14, z: 1_020.25, vx: 0, vy: 0, vz: 0, omur: 9, boy: 1, uzama: 0, surtunme: 0, renk: 0xffffff, guc: 1, tur: 0 }));
+    h.guncelle(290_000, 1_000, 0.1);   // köken 4.096 br'den fazla kaydı: havuz yeniden köklenir
+    const [px, pz] = h.dunyaKonumu(0);
+    ok(Math.abs(px - 283_010.5) < 0.01 && Math.abs(pz - 1_020.25) < 0.01, 'parçacık uzak koordinatta ve köken değişince yerinde kalır');
+
+    const gt = new GemiTepki();
+    gt.adim(1 / 60, 0, 0, 0);
+    const s = gt.adim(1 / 60, 90, 0, 0);
+    ok(s.yatis !== 0 && s.rcs[1] > 0 && s.rcs[0] === 0, '+x yönüne itilen gemi yatar, −x yüzündeki itici yanar');
+    for (let i = 0; i < 60; i++) gt.adim(1 / 60, 90, 0, 0);
+    ok(Math.abs(gt.adim(1 / 60, 90, 0, 0).yatis) < 0.02, 'sabit hızda gemi düzelir');
+    ok(Number.isFinite(gt.adim(5, 0, 0, 0).yatis), 'büyük dt NaN yapmaz');
+
+    const kok = new THREE.Group(), md = new THREE.Object3D();
+    kok.add(new THREE.Mesh(new THREE.BoxGeometry(40, 10, 60)));
+    ok(soketBul(kok).motor[0].z === -30 && soketBul(kok).namlu[0].z === 30, 'düğümsüz model: alev arkadan, namlu önden');
+    md.name = 'motor_sol'; md.position.set(8, 0, -28); kok.add(md);
+    ok(soketBul(kok).motor.length === 1 && soketBul(kok).motor[0].x === 8, 'motor_ düğümü varsa o kullanılır');
+    ok(soketBul(new THREE.Group()).motor[0].length() === 0, 'yüklenmemiş boş gövdede soket merkezde, Infinity yok');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

@@ -23,7 +23,9 @@ import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../s
 import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul } from '../../shared/oyun/galaksi';
 import { SC } from '../../shared/oyun/supercruise';
+import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
 import type { VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
+import { GemiTepki } from './gemiTepki';
 import { SupercruiseVfx } from './supercruiseVfx';
 import { PatlamaVfx } from './patlamaVfx';
 import { ses } from './ses';
@@ -284,8 +286,9 @@ class Izler {
 interface GemiCizim {
     g: THREE.Group;
     model: THREE.Object3D;
-    alevler: THREE.Object3D[];
     dronlar: THREE.Object3D[];
+    tepki: GemiTepki;
+    vx: number; vz: number;
     rec: Gemi3DKaydi;
     /** Son görülen kalkan: sıfıra düştüğü an kırılma oynar. */
     kal: number;
@@ -311,7 +314,7 @@ function doKlon(yol: string, boy: number): THREE.Group {
 
 function gemiKur(benim: boolean, gemiId = 1, halkaTur: HalkaTur = 'kervan', halka2Tur: HalkaTur | null = null): GemiCizim {
     const rec = buildGemi3D(gemiId, halkaTur, halka2Tur, benim);
-    return { g: rec.g, model: rec.model, alevler: rec.alevler, dronlar: [], rec, kal: 0, yon: 0, x: 0, z: 0 };
+    return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, rec, kal: 0, yon: 0, x: 0, z: 0 };
 }
 
 const fark = (a: number, b: number) => {
@@ -336,6 +339,9 @@ export class Sahne {
     private kalkan = new KalkanVfx();
     private enkazlar = new Map<string, { g: THREE.Group; wx: number; wz: number }>();
     private alan!: AlanVfx;
+    private havuz!: KivilcimHavuzu;
+    /** Parçacıkların saati: sunucu saati düzeltilirken geri sıçrayabilir. */
+    private saat = 0;
     private parcalar = new Map<number, THREE.Object3D>();
     private mayinlar = new Map<number, { m: THREE.Group; matlar: THREE.MeshStandardMaterial[]; wx: number; wz: number }>();
     private kredi!: THREE.InstancedMesh;
@@ -378,6 +384,7 @@ export class Sahne {
         this.patlama = new PatlamaVfx(this.sahne);
         this.izler = new Izler(this.sahne);
         this.alan = new AlanVfx(this.sahne);
+        this.havuz = new KivilcimHavuzu(this.sahne);
         this.sahne.add(this.gok.uzay.toz);
         this.scVfx = new SupercruiseVfx(this.sahne, atlas);
         this.isaretler = new IsaretVfx(this.sahne, this.gok.sahne);
@@ -590,6 +597,7 @@ export class Sahne {
             this.isikGuncelle(this.sys);
         }
 
+        this.havuz.guncelle(this.ox, this.oz, this.saat += dt);
         this.alan.basla();
         for (const a of d.al) this.alan.ekle(alanIstegi(a));   // tehlike önce: yer biterse süs düşer
         const k = 1 - Math.exp(-12 * dt);
@@ -657,7 +665,6 @@ export class Sahne {
                 c = gemiKur(benim, s.gid ?? 1, s.ht ?? 'kervan', h2);
                 c.x = s.x; c.z = s.z; c.yon = s.yon;
                 c.g.rotation.y = s.yon;
-                c.model.rotation.z = 0;
                 this.sahne.add(c.g);
                 this.gemiler.set(s.id, c);
                 yeniKuruldu = true;
@@ -665,31 +672,26 @@ export class Sahne {
             c.g.visible = !s.olu;
             if (s.olu) continue;
             let yon = s.yon;
-            if (benim && ben) { c.x = ben.x; c.z = ben.z; yon = ben.yon; }
+            if (benim && ben) { c.x = ben.x; c.z = ben.z; c.vx = ben.vx; c.vz = ben.vz; yon = ben.yon; }
             else {
+                const ox = c.x, oz = c.z;
                 const hata = Math.hypot(s.x - c.x, s.z - c.z);
                 if (hata > 3000) { c.x = s.x; c.z = s.z; }
                 else { c.x += (s.x - c.x) * k; c.z += (s.z - c.z) * k; }
                 yon = yeniKuruldu ? s.yon : c.yon + fark(c.yon, s.yon) * k;
+                const a = 1 - Math.exp(-10 * dt);
+                if (dt > 0 && hata < 3000) { c.vx += ((c.x - ox) / dt - c.vx) * a; c.vz += ((c.z - oz) / dt - c.vz) * a; }
             }
-            const donus = yeniKuruldu ? 0 : fark(c.yon, yon);
             c.yon = yon;
             c.g.position.set(c.x - this.ox, Y, c.z - this.oz);
             c.g.rotation.y = yon;
-            if (yeniKuruldu) c.model.rotation.z = 0;
-            else {
-                const yatis = THREE.MathUtils.clamp(-donus / Math.max(dt, 1e-3) * 0.5, -0.6, 0.6);
-                c.model.rotation.z += (yatis - c.model.rotation.z) * Math.min(1, dt * 5);
-            }
-            const hareket = benim && ben ? ben.hareket : (s.h !== null || s.v > 20);
-            const gaz = benim && ben ? ben.gaz : s.gaz;
-            const ftlO = Math.max(0, Math.min(1, ((benim && ben ? ben.hiz : s.v) - SC.FTL_ESIK * 0.8) / (SC.V_MAX - SC.FTL_ESIK)));
+            const hiz = benim && ben ? ben.hiz : s.v;
+            const ftlO = Math.max(0, Math.min(1, (hiz - SC.FTL_ESIK * 0.8) / (SC.V_MAX - SC.FTL_ESIK)));
             gemi3DGuncelle(c.rec, dt, t, s.oz ?? 1, ftlO, s.sj > 0, s.va === 1);
-            const alevHedef = gaz > 0.05 ? 0.9 + gaz * 1.4 : (hareket ? 1 : 0.22);
-            for (const a of c.alevler) {
-                a.scale.z += (alevHedef - a.scale.z) * Math.min(1, dt * 8);
-                a.scale.x = a.scale.y = 0.75 + Math.min(1.2, a.scale.z * 0.28);
-            }
+            const tepki = c.tepki.adim(dt, c.vx, c.vz, yon);
+            c.model.rotation.set(tepki.yunus, 0, tepki.yatis);
+            c.rec.alev.guncelle(dt, t, Math.min(1, hiz / Math.max(60, s.hz)) + (benim && ben ? ben.gaz : s.gaz) * 0.6);
+            if (ftlO < 0.02) this.egzoz(c, tepki.rcs, dt, hiz / Math.max(60, s.hz));
             if (s.gid === 4) this.kalkan.kubbe(c.g, 220, s.va === 1);
             if (c.kal > 0 && s.kal <= 0) this.kalkan.kirilma(c.g, 44);
             c.kal = s.kal;
@@ -702,6 +704,28 @@ export class Sahne {
             for (const m of c.dronlar) this.sahne.remove(m);
             this.gemiler.delete(id);
         }
+    }
+
+    /** Motorlardan kısa iz, iticilerden gaz püskürtmesi. */
+    private egzoz(c: GemiCizim, rcs: readonly number[], dt: number, gaz: number): void {
+        const sn = Math.sin(c.yon), cs = Math.cos(c.yon), r = () => Math.random() - 0.5;
+        const dunya = (v: THREE.Vector3) => ({ x: c.x + v.x * cs + v.z * sn, y: Y + v.y, z: c.z - v.x * sn + v.z * cs });
+        for (const m of c.rec.soket.motor) {
+            if (gaz < 0.15 || Math.random() > dt * 34 * gaz) continue;
+            this.havuz.sac(1, () => ({
+                ...dunya(m), vx: -sn * 55 + c.vx * 0.35 + r() * 14, vy: r() * 10, vz: -cs * 55 + c.vz * 0.35 + r() * 14,
+                omur: 0.3 + Math.random() * 0.25, boy: 1.5, uzama: 0.02, surtunme: 2, renk: 0x6ab8ff, guc: 0.7, tur: 2,
+            }));
+        }
+        rcs.forEach((g, i) => {
+            const m = c.rec.soket.rcs[i];
+            if (!m || g < 0.15 || Math.random() > dt * 110) return;
+            const yx = [1, -1, 0, 0][i], yz = [0, 0, 1, -1][i];   // gövdenin yerel yüzü
+            this.havuz.sac(1, () => ({
+                ...dunya(m), vx: (yx * cs + yz * sn) * 95 + c.vx + r() * 22, vy: r() * 16, vz: (-yx * sn + yz * cs) * 95 + c.vz + r() * 22,
+                omur: 0.09 + Math.random() * 0.07, boy: 1.2, uzama: 0.035, surtunme: 5, renk: 0xbfdcff, guc: 0.42 * g, tur: 1,
+            }));
+        });
     }
 
     private dronlar(c: GemiCizim, s: OyuncuSatiri, t: number): void {

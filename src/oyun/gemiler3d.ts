@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import type { HalkaTur } from '../../shared/oyun/halka';
 import { modelLibrary } from '../rendering/ModelLibrary';
-import { engineFlame } from './cizim';
 import { DO_GEMI, doModel } from './do';
+import { MotorAlevi, soketBul, type Soket } from './gemiTepki';
 
 export interface HalkaUniforms {
     uAktif: { value: number };
@@ -27,7 +27,8 @@ export interface Gemi3DKaydi {
     halkaMatlar: THREE.MeshStandardMaterial[];
     halkaUniforms: HalkaUniforms;
     halkaAktif: number;
-    alevler: THREE.Object3D[];
+    alev: MotorAlevi;
+    soket: Soket;
     gemiId: number;
     halkaTur: HalkaTur;
     halka2Tur: HalkaTur | null;
@@ -50,12 +51,8 @@ const HALKA_PALET: Record<HalkaTur, { ana: number; vurgu: number }> = {
     asiri:  { ana: 0xffb838, vurgu: 0xff5e18 },
 };
 
-/** Preload edilmiş DarkOrbit GLB'yi merkeze alır, targetSize'a ölçekler ve engine_* noktalarını çıkarır. */
-function centerAndFit(path: string, targetSize: number): {
-    root: THREE.Group;
-    size: THREE.Vector3;
-    engines: THREE.Vector3[];
-} {
+/** Preload edilmiş GLB'yi merkeze alır ve targetSize'a ölçekler. */
+function centerAndFit(path: string, targetSize: number): { root: THREE.Group; size: THREE.Vector3 } {
     const raw = modelLibrary.createModelContainer({ path }, () => new THREE.Group());
     raw.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(raw);
@@ -76,23 +73,8 @@ function centerAndFit(path: string, targetSize: number): {
     root.add(inner);
     root.updateMatrixWorld(true);
 
-    const engines: THREE.Vector3[] = [];
-    raw.traverse((o) => {
-        if (o.name && o.name.toLowerCase().startsWith('engine')) {
-            const p = new THREE.Vector3();
-            o.getWorldPosition(p);
-            engines.push(p);
-        }
-    });
-
     size.multiplyScalar(scale);
-    if (engines.length === 0) {
-        const rx = Math.max(5, size.x * 0.16);
-        const rz = -Math.max(18, size.z * 0.46);
-        engines.push(new THREE.Vector3(-rx, 0, rz), new THREE.Vector3(rx, 0, rz));
-    }
-
-    return { root, size, engines };
+    return { root, size };
 }
 
 /**
@@ -242,7 +224,8 @@ export function buildGemi3D(
     const gemiBoy = GEMI_BOY[gemiId] ?? 66;
     const gemiYol = doModel(DO_GEMI.gemiler[gemiId] ?? DO_GEMI.gemiler[1]) ?? DO_GEMI.avci;
 
-    const { root: govde, size, engines } = centerAndFit(gemiYol, gemiBoy);
+    const { root: govde, size } = centerAndFit(gemiYol, gemiBoy);
+    const soket = soketBul(govde);
     model.add(govde);
 
     const halkaUniforms: HalkaUniforms = {
@@ -271,21 +254,14 @@ export function buildGemi3D(
         model.add(halka2, buildPayanda(hullHalfW, h2Diam, h2Z));
     }
 
-    // Motor itici alevleri (gerçek DarkOrbit engine_* düğümlerinden)
-    const alevRenk = benim ? 0x62f5c0 : 0x52b8ff;
-    const alevler = engines.map((pos) => {
-        const f = engineFlame(16, 4.0, alevRenk, 0xfff2cc);
-        f.position.copy(pos);
-        model.add(f);
-        return f;
-    });
-
+    const alev = new MotorAlevi(soket.motor, 3.4, 0x4a9cff);
+    model.add(alev.mesh);
     g.add(model);
 
     return {
         g, model, govde, halka1, halka2, halkaMatlar, halkaUniforms,
         halkaAktif: 0,
-        alevler,
+        alev, soket,
         gemiId, halkaTur, halka2Tur, benim,
     };
 }

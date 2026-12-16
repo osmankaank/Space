@@ -1,56 +1,6 @@
-// Küçük çizim yardımcıları: motor alevi, renk basma, kutu, ölçekleme, lazer dokusu.
+// Küçük çizim yardımcıları: renk basma, kutu, ölçekleme, lazer dokusu.
 
 import * as THREE from 'three';
-
-/**
- * Motor alevi. Eskisi EffectsManager'ın dünya uzayındaki 25 noktalı çizgisiydi;
- * gemiden kopuk uzun bir ip gibi görünüyordu. Bu, gemiye çocuk olarak bağlı,
- * egzozun tam ucunda duran, hıza göre uzayıp kısalan katmanlı bir alev.
- */
-export function engineFlame(len: number, radius: number, color: number, core: number, agir = false): THREE.Group {
-    const g = new THREE.Group();
-    // Ağır varyant (Kovan): dört katman + ağızda parlama. Avcının ince
-    // iğnesinden farklı, kısa ve kütleli bir kapital gemi koru gibi durur.
-    const kat = agir
-        ? [
-            { r: radius * 1.18, l: len, c: color, o: 0.14 },
-            { r: radius * 0.82, l: len * 0.70, c: color, o: 0.26 },
-            { r: radius * 0.52, l: len * 0.44, c: color, o: 0.44 },
-            { r: radius * 0.27, l: len * 0.24, c: core, o: 0.95 },
-        ]
-        : [
-            { r: radius, l: len, c: color, o: 0.28 },
-            { r: radius * 0.62, l: len * 0.72, c: color, o: 0.4 },
-            { r: radius * 0.34, l: len * 0.45, c: core, o: 0.9 },
-        ];
-    for (const k of kat) {
-        const cone = new THREE.Mesh(
-            new THREE.ConeGeometry(k.r, k.l, 14, 1, true),
-            new THREE.MeshBasicMaterial({
-                color: k.c, transparent: true, opacity: k.o, toneMapped: false,
-                blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-            })
-        );
-        // Koni ucu geriye baksın (yerel -Z).
-        cone.rotation.x = -Math.PI / 2;
-        cone.position.z = -k.l / 2;
-        g.add(cone);
-    }
-
-    if (agir) {
-        // Nozul ağzındaki kor — her açıdan okunsun diye küre.
-        const agiz = new THREE.Mesh(
-            new THREE.SphereGeometry(radius * 0.72, 12, 10),
-            new THREE.MeshBasicMaterial({
-                color: core, transparent: true, opacity: 0.55, toneMapped: false,
-                blending: THREE.AdditiveBlending, depthWrite: false,
-            })
-        );
-        agiz.position.z = -radius * 0.15;
-        g.add(agiz);
-    }
-    return g;
-}
 
 /**
  * GLB'nin kendi malzemesi koyu ve ince; 45°'den bakınca avcı boşlukta kayboluyor.

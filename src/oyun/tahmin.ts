@@ -22,6 +22,8 @@ export interface TahminDurum {
     z: number;
     yon: number;
     hiz: number;
+    vx: number;
+    vz: number;
     gaz: number;
     cekim: number;
     hareket: boolean;
@@ -147,7 +149,7 @@ export class Tahmin {
         const g = this.g;
         if (!g) return null;
         return {
-            x: g.x, z: g.z, yon: g.yon, hiz: g.hiz, gaz: g.scGaz, cekim: g.cekim,
+            x: g.x, z: g.z, yon: g.yon, hiz: g.hiz, vx: g.vx, vz: g.vz, gaz: g.scGaz, cekim: g.cekim,
             hareket: g.hedef !== null || g.scGaz > 0.001 || g.hiz > 20,
             kutleKilit: this.kutleKilit,
             yakinGovde: this.yakinGovde,
