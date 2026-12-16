@@ -363,6 +363,9 @@ export interface GemiTanim {
     aktifAciklama: string;
     aktifCd: number;
     halkaYuvasi: 1 | 2;
+    /** Hıza çıkma çevikliği (1/sn) ve burun dönüşü (rad/sn): ağır gemi geç kalkar, geç döner. */
+    ivme: number;
+    donus: number;
     sema?: string;
     fiyat: number;
     /**
@@ -380,7 +383,7 @@ export const GEMILER: GemiTanim[] = [
         id: 1, kod: 'saka', ad: 'Saka', rol: 'Dengeli Avcı',
         pasifAd: 'Denge', pasifAciklama: 'Farklı silah taktıkça biraz daha hızlı ateş eder ve uçar',
         aktifAd: 'Hız Atağı', aktifAciklama: '3 sn daha hızlı uçar, kalkanı hemen dolmaya başlar',
-        aktifCd: 18, halkaYuvasi: 1, fiyat: 0,
+        aktifCd: 18, halkaYuvasi: 1, ivme: 6, donus: 8, fiyat: 0,
         maske: [
             '.xXXXXx.',
             '.XXXXXX.',
@@ -394,7 +397,7 @@ export const GEMILER: GemiTanim[] = [
         id: 2, kod: 'golge', ad: 'Gölge', rol: 'Gizli Keşif & Vur-Kaç',
         pasifAd: 'Sessiz Gövde', pasifAciklama: 'Hızlı uçuşta daha çevik, zor fark edilir, iki kat uzağı tarar',
         aktifAd: 'Ani Atılma', aktifAciklama: 'İleri atılır, peşindekiler onu kaybeder',
-        aktifCd: 14, halkaYuvasi: 1, sema: 'sema_golge', fiyat: 3500,
+        aktifCd: 14, halkaYuvasi: 1, ivme: 8, donus: 11, sema: 'sema_golge', fiyat: 3500,
         maske: [
             '..xXx..',
             '..XXX..',
@@ -410,7 +413,7 @@ export const GEMILER: GemiTanim[] = [
         id: 3, kod: 'kundekar', ad: 'Atmaca', rol: 'Prizma Topçusu',
         pasifAd: 'Prizma', pasifAciklama: 'Ortadaki P karesi çevresindeki 8 kareyi birbirine bağlar',
         aktifAd: 'Öz Yakımı', aktifAciklama: 'Açıkken Öz yakar, çok daha hızlı ve sert ateş eder',
-        aktifCd: 2, halkaYuvasi: 1, sema: 'sema_kundekar', fiyat: 5500,
+        aktifCd: 2, halkaYuvasi: 1, ivme: 5.5, donus: 7, sema: 'sema_kundekar', fiyat: 5500,
         maske: [
             '..xXXXx..',
             '.xXXXXXx.',
@@ -425,7 +428,7 @@ export const GEMILER: GemiTanim[] = [
         id: 4, kod: 'burc', ad: 'Burç', rol: 'Ağır Kale & Co-op Tank',
         pasifAd: 'Kale Gövdesi', pasifAciklama: 'Kalkan yuvaları geniş, gövdesi sağlam',
         aktifAd: 'Çapa', aktifAciklama: 'Açıkken yerinde durur, çevresine hasar emen bir kubbe açar',
-        aktifCd: 2, halkaYuvasi: 1, sema: 'sema_burc', fiyat: 7500,
+        aktifCd: 2, halkaYuvasi: 1, ivme: 3.5, donus: 4, sema: 'sema_burc', fiyat: 7500,
         maske: [
             '..xXXXXx..',
             '.kKXXXXKk.',
@@ -439,7 +442,7 @@ export const GEMILER: GemiTanim[] = [
         id: 5, kod: 'kervansaray', ad: 'Turna', rol: 'Dron Anagemisi & Lojistik',
         pasifAd: 'Çift Halka', pasifAciklama: 'İki halka taşır, dronları hep yanında uçar',
         aktifAd: 'Filo Emri', aktifAciklama: 'Dronlara saldır, onar ya da topla de',
-        aktifCd: 1, halkaYuvasi: 2, sema: 'sema_kervansaray', fiyat: 10000,
+        aktifCd: 1, halkaYuvasi: 2, ivme: 4.2, donus: 5, sema: 'sema_kervansaray', fiyat: 10000,
         maske: [
             '..xXXXXx..',
             '.xHXXXXHx.',
@@ -601,6 +604,8 @@ export interface Yapi {
     maxCan: number;
     maxKalkan: number;
     hiz: number;
+    ivme: number;
+    donus: number;
     /** Can yenileme (can/sn), Zırhlardan. */
     yenileme: number;
     /** Gemi 5 Kervansaray kalıcı otonom dron sayısı (0 diğer gemilerde). */
@@ -882,6 +887,7 @@ export function yapiHesapla(
     return {
         gemiId: gemi,
         maxCan: Math.round(can), maxKalkan: Math.round(kalkan), hiz: Math.round(hiz), yenileme: Math.round(yenileme),
+        ivme: gemiTanim(gemi).ivme, donus: gemiTanim(gemi).donus,
         kaliciDron,
         silahlar, baglar, renk, yuva, govde, cubuk: c,
     };

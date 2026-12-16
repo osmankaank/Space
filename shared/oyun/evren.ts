@@ -841,7 +841,8 @@ export function evrenAdim(e: Evren, dt: number): void {
             const tutulmaHiz = (g.tutulmaYuk ?? 0) > 0 ? Math.max(0.55, 1 - 0.12 * (g.tutulmaYuk ?? 0)) : 1;
             const oncekiHizC = g.hizCarpani;
             if (sabit) { g.hedef = null; g.scGaz = 0; g.hiz = 0; }
-            else g.hizCarpani = oncekiHizC * sakaHiz * cekiHiz * tutulmaHiz;
+            else g.hizCarpani = oncekiHizC * sakaHiz * cekiHiz * tutulmaHiz * ((g.bagliT ?? 0) > 0 ? 0.55 : 1);
+            g.anlikHiz = g.yapi.hiz * g.hizCarpani;
 
             const cekimDirenc = Math.min(0.65, ho.cekimDirenc + (g.gemiId === 2 ? 0.35 : 0));
             // Birleşik Seçenek A uçuş adımı (Halka SC hız & kütleçekimi direnci ile)

@@ -788,12 +788,46 @@ function don(w: Dunya, sn: number, her?: () => void): void {
 
     // Sunucu/istemci ucusAdimi birebir eşlik testi (Seçenek A kesintisiz uçuş).
     const simUcus = (adimSn: number) => {
-        const g = { x: 140_000, z: 140_000, yon: 0, hedef: null, hiz: 180, scGaz: 0.75, scYon: 0.4, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 180 } };
+        const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0, hedef: null, hiz: 180, scGaz: 0.75, scYon: 0.4, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 180 } };
         for (let i = 0; i < Math.round(2 / adimSn); i++) ucusAdimi(sysA, g, adimSn);
         return g;
     };
     const uSv = simUcus(dt), uCl = simUcus(1 / 60);
     ok(uSv.hiz > 8_000 && Math.hypot(uSv.x - uCl.x, uSv.z - uCl.z) < 250, 'ucusAdimi sunucu/istemci tutarlı ve açık uzayda FTL\'ye çıkar');
+
+    // Uçuş ağırlığı: gemi hıza yavaşça çıkar, varışta aşmaz, iki adım boyunda aynı yerde durur.
+    const ucur = (adimSn: number) => {
+        const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0, hedef: { x: 140_600, z: 140_000 } as { x: number; z: number } | null, hiz: 0, scGaz: 0, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181, ivme: 6, donus: 8 } };
+        let enX = 0, t85 = -1, t = 0;
+        for (; t < 12 && g.hedef; t += adimSn) { ucusAdimi(sysA, g, adimSn); enX = Math.max(enX, g.x); if (t85 < 0 && g.hiz >= 181 * 0.85) t85 = t; }
+        return { x: g.x, enX, t85 };
+    };
+    const u20 = ucur(1 / 20), u144 = ucur(1 / 144);
+    ok(u20.t85 > 0.15 && u20.t85 < 0.45, `gemi hıza birden değil ~0,3 sn'de çıkar (${u20.t85.toFixed(2)})`);
+    ok(u20.enX <= 140_600.5 && u144.enX <= 140_600.5, 'varışta hedefi aşmaz');
+    ok(u20.x === 140_600 && u144.x === 140_600, 'sunucu (20 Hz) ve istemci (144 Hz) aynı noktada durur');
+    const cp = { x: 140_000, z: 140_000, vx: 181, vz: 0, yon: 0, hedef: null, hiz: 0, scGaz: 0, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181 } };
+    ucusAdimi(sysA, cp, 1);
+    ok(cp.x === 140_000, 'hızı dışarıdan sıfırlanan gemi (çapa, sıçrama, ölüm) kaymaz');
+    {
+        // Hızlı uçuştan çıkış: hız vektörü burun yönünde devralınır, gemi bir anda çakılıp kalmaz
+        const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0.4, hedef: null, hiz: SC.FTL_ESIK * 2, scGaz: 0, scYon: 0.4, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181, ivme: 6, donus: 8 } };
+        let once = g.hiz, enBuyuk = 0;
+        for (let i = 0; i < 200; i++) { ucusAdimi(sysA, g, dt); if (once > 20) enBuyuk = Math.max(enBuyuk, (once - g.hiz) / once); once = g.hiz; }
+        ok(g.hiz === 0 && enBuyuk < 0.6, `hızlı uçuştan çıkış yumuşak, sonunda tam durur (en sert adım %${Math.round(enBuyuk * 100)})`);
+    }
+    {
+        // Bağlayıcı'nın yavaşlatması gerçek uçuş yolunda da işler; anlık tavan hız istemciye gider
+        const e = evrenKur(5), p = giris(e, 'bg', 'BG', () => yeniKayit('BG')), g = e.sistemler[p.sistem].gemiler.bg;
+        const yol = (bagli: number) => {
+            g.x = g.z = 120_000; g.hiz = 0; g.hedef = { x: 123_000, z: 120_000 };
+            for (let i = 0; i < 40; i++) { g.bagliT = bagli; evrenAdim(e, dt); }
+            return g.x - 120_000;
+        };
+        const serbest = yol(0), bagli = yol(0.35);
+        ok(Math.abs(bagli / serbest - 0.55) < 0.04, `Bağlayıcı gemiyi ×0,55 yavaşlatır (${(bagli / serbest).toFixed(2)})`);
+        ok(Math.abs(g.anlikHiz - g.yapi.hiz * 0.55) < 1 && sistemGemileri(e.sistemler[p.sistem])[0].hz === Math.round(g.anlikHiz), 'istemci tahmini geçici çarpanları da bilir');
+    }
 
     // Göreli ikili sürü paketi: 210.000 koordinatında Int16 taşması yok, < 2 br hassasiyet!
     {

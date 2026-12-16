@@ -209,7 +209,7 @@ export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
             x: Math.round(x.x), z: Math.round(x.z), yon: r2(x.yon),
             h: x.hedef ? [Math.round(x.hedef.x), Math.round(x.hedef.z)] : null,
             can: Math.round(x.can), kal: Math.round(x.kalkan), mc: x.yapi.maxCan, mk: x.yapi.maxKalkan,
-            hz: Math.round(x.yapi.hiz * x.hizCarpani),
+            hz: Math.round(x.anlikHiz),
             v: Math.round(x.hiz),
             gaz: r2(x.scGaz),
             ck: r2(x.cekim),

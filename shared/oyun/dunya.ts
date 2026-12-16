@@ -52,6 +52,11 @@ export interface Gemi {
     olu: boolean;
     olumsuz: boolean;
     hizCarpani: number;
+    /** Geçici çarpanlarla (V, çekici, bağ) bu adımdaki tavan hız; istemci tahmini bunu kullanır. */
+    anlikHiz: number;
+    /** Hız vektörü (br/sn). */
+    vx: number;
+    vz: number;
     /** Sıçrama hazırlığına kalan sn (G2); hazırlanırken ateş edilmez. */
     sarj: number;
     /** Yıldız korona ısısı (0..100). */
@@ -327,10 +332,7 @@ export function dunyaKaydir(w: Dunya, dx: number, dz: number): void {
     biyomKaydir(w.biyom, dx, dz);
 }
 
-/**
- * Saf hareket — sunucu ve istemci tahmini aynı fonksiyonu çağırır. Saldırı
- * açıkken burun hedefe kilitlidir (DarkOrbit), yalnızca gövde kayar.
- */
+/** Yalın hareket: sistemsiz `adim` denetimlerinde. Oyundaki uçuş `supercruise.ucusAdimi`'dır. */
 export function gemiHareket(g: Gemi, dt: number, bak: { x: number; z: number } | null = null): void {
     if (g.olu) return;
     if (g.hedef) {
@@ -490,7 +492,7 @@ export function gemiOlustur(id: string, ad: string, yapi: Yapi, x: number, z: nu
         id, ad, x, z, yon, hedef: null,
         can: yapi.maxCan, kalkan: yapi.maxKalkan, kalkanBekle: 0,
         yapi, kilit: null, saldiri: false, cd: {}, dron: {}, alinan: 0,
-        olu: false, olumsuz: false, hizCarpani: 1, sarj: 0, isi: 0,
+        olu: false, olumsuz: false, hizCarpani: 1, anlikHiz: yapi.hiz, vx: 0, vz: 0, sarj: 0, isi: 0,
         hiz: 0, scGaz: 0, scYon: yon, cekim: 0, imza: 20, taramaT: 0, hedefPoi: null, icBolge: null,
         gizli: false, jetSure: 0, superSarj: 0,
         gemiId: yapi.gemiId ?? 1, halkaTur: 'kervan', halka2Tur: null, ozOran: 1,

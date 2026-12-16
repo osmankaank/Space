@@ -4,6 +4,7 @@
 
 import type { DurumPaketi, OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul } from '../../shared/oyun/galaksi';
+import { gemiTanim } from '../../shared/oyun/parca';
 import { generateSystem, sistemKonumlari, type StarSystem } from '../../shared/oyun/sistem';
 import { SC, kutleLimiti, ucusAdimi, type UcusGemi } from '../../shared/oyun/supercruise';
 
@@ -39,6 +40,8 @@ export class Tahmin {
     private kutleKilit = false;
     private yakinGovde: string | null = null;
     private kilitMesafe = 0;
+    /** Önceki paket: kopmada gerçek hız vektörü iki konumun farkından kurulur. */
+    private once = { x: 0, z: 0, t: 0 };
 
     sifirla(): void {
         this.g = null;
@@ -58,10 +61,12 @@ export class Tahmin {
             this.g = null;
         }
         const sh = s.h ? { x: s.h[0], z: s.h[1] } : null;
+        const once = this.once, gecen = d.w.t - once.t;
+        this.once = { x: s.x, z: s.z, t: d.w.t };
         if (!this.g || this.id !== s.id) {
             this.g = {
                 x: s.x, z: s.z, yon: s.yon, hedef: sh,
-                hiz: s.v, scGaz: s.gaz, scYon: s.yon, cekim: s.ck,
+                hiz: s.v, vx: Math.sin(s.yon) * s.v, vz: Math.cos(s.yon) * s.v, scGaz: s.gaz, scYon: s.yon, cekim: s.ck,
                 olu: false, hizCarpani: 1, yapi: { hiz: s.hz },
             };
             this.id = s.id;
@@ -70,7 +75,8 @@ export class Tahmin {
             return;
         }
         const g = this.g;
-        g.yapi.hiz = s.hz;
+        const gm = gemiTanim(s.gid ?? 1);
+        g.yapi = { hiz: s.hz, ivme: gm.ivme, donus: gm.donus };
         g.cekim = s.ck;
         const simdi = performance.now();
         const hata = Math.hypot(s.x - g.x, s.z - g.z);
@@ -78,6 +84,9 @@ export class Tahmin {
 
         if (hata > kopma) {
             g.x = s.x; g.z = s.z; g.yon = s.yon; g.scYon = s.yon; g.hiz = s.v; g.hedef = sh;
+            // Saldırırken burun gidiş yönü değildir: hız konum farkından; ışınlanmada (fark çok büyük) sıfır.
+            const vx = (s.x - once.x) / gecen, vz = (s.z - once.z) / gecen, dogru = gecen > 0 && gecen < 0.5 && Math.hypot(vx, vz) < s.v * 1.5 + 50;
+            g.vx = dogru ? vx : 0; g.vz = dogru ? vz : 0;
             if (simdi - this.sonGazEmir > TAZE) g.scGaz = s.gaz;
             return;
         }

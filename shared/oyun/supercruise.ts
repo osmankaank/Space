@@ -72,7 +72,11 @@ export interface UcusGemi {
     cekim: number;
     olu: boolean;
     hizCarpani: number;
-    yapi: { hiz: number };
+    /** Hız vektörü (br/sn). Hızlı uçuşta burun yönündedir. */
+    vx: number;
+    vz: number;
+    /** `ivme` (1/sn) ve `donus` (rad/sn) gemiye göre; yoksa 6 ve 8. */
+    yapi: { hiz: number; ivme?: number; donus?: number };
 }
 
 export interface KutleSonuc {
@@ -195,7 +199,10 @@ export function ucusAdimi(
 ): KutleSonuc {
     const kl = kutleLimiti(sys, g.x, g.z, scHizMult, cekimDirenc);
     g.cekim = kl.cekimOran;
-    if (g.olu) { g.hiz = 0; g.scGaz = 0; return kl; }
+    if (g.olu) { g.hiz = g.vx = g.vz = 0; g.scGaz = 0; return kl; }
+    // Dışarıdan `hiz = 0` yazılan gemi (çapa, sıçrama, ışınlanma) eski hızıyla kaymasın.
+    if (g.hiz === 0) g.vx = g.vz = 0;
+    const donus = g.yapi.donus ?? 8;
 
     // Gök cismi / istasyon Kütle Kilidi: yeni Supercruise gazı açılamaz; FTL ile giren gemi frenler
     if (kl.kutleKilit) g.scGaz = 0;
@@ -216,8 +223,7 @@ export function ucusAdimi(
                 g.scYon = Math.atan2(dx, dz);
             }
         }
-        const donus = g.hiz > SC.FTL_ESIK ? SC.DONUS : D.GEMI_DONUS * 0.55;
-        g.yon = dondurAci(g.yon, g.scYon, donus * dt);
+        g.yon = dondurAci(g.yon, g.scYon, (g.hiz > SC.FTL_ESIK ? SC.DONUS : donus) * dt);
 
         const istenen = g.scGaz > 0.001
             ? Math.min(kl.lim, normalHiz + Math.pow(g.scGaz, 1.45) * (vMax - normalHiz))
@@ -234,8 +240,8 @@ export function ucusAdimi(
         }
 
         if (g.scGaz <= 0.001 && g.hiz <= Math.max(normalHiz + 15, SC.FTL_ESIK * 0.92)) {
-            // Alt-ışık normal uçuşa kesintisiz geri otur
-            g.hiz = g.hedef ? normalHiz : 0;
+            // Alt-ışık uçuşa kesintisiz geri otur: hızı kalır, frenlemeyi alt dal yapar
+            g.hiz = Math.min(g.hiz, normalHiz);
         }
 
         const vOrt = (vOnce + g.hiz) * 0.5;
@@ -243,25 +249,33 @@ export function ucusAdimi(
             g.x += Math.sin(g.yon) * vOrt * dt;
             g.z += Math.cos(g.yon) * vOrt * dt;
         }
+        g.vx = Math.sin(g.yon) * g.hiz;
+        g.vz = Math.cos(g.yon) * g.hiz;
     } else {
-        // Klasik alt-ışık DarkOrbit tıkla-uç
+        // Alt-ışık tıkla-uç: hız vektörü hedefe üstel yaklaşır; son ~120 br'de kritik sönümle yavaşlar, aşmaz.
+        const k = g.yapi.ivme ?? 6;
+        let ix = 0, iz = 0;
         if (g.hedef && normalHiz > 0) {
-            const dx = g.hedef.x - g.x, dz = g.hedef.z - g.z;
-            const d = Math.hypot(dx, dz);
-            if (d <= D.VARIS) {
-                g.x = g.hedef.x; g.z = g.hedef.z; g.hedef = null; g.hiz = 0;
-            } else {
-                if (!bak) g.yon = dondurAci(g.yon, Math.atan2(dx, dz), D.GEMI_DONUS * dt);
-                const adim = Math.min(d, normalHiz * dt);
-                g.x += (dx / d) * adim;
-                g.z += (dz / d) * adim;
-                g.hiz = normalHiz;
-                g.scYon = g.yon;
+            const dx = g.hedef.x - g.x, dz = g.hedef.z - g.z, d = Math.hypot(dx, dz);
+            if (d > 1e-6) {
+                const v = Math.min(normalHiz, d * k * 0.25);
+                ix = dx / d * v; iz = dz / d * v;
+                if (!bak) g.yon = dondurAci(g.yon, Math.atan2(dx, dz), donus * dt);
             }
-        } else {
-            g.hiz = 0;
         }
-        if (bak) g.yon = dondurAci(g.yon, Math.atan2(bak.x - g.x, bak.z - g.z), D.GEMI_DONUS * dt);
+        const a = 1 - Math.exp(-k * dt), ox = g.vx, oz = g.vz;
+        g.vx += (ix - g.vx) * a;
+        g.vz += (iz - g.vz) * a;
+        g.x += (ox + g.vx) * 0.5 * dt;
+        g.z += (oz + g.vz) * 0.5 * dt;
+        g.hiz = Math.hypot(g.vx, g.vz);
+        if (g.hedef && g.hiz < 12 && Math.hypot(g.hedef.x - g.x, g.hedef.z - g.z) <= D.VARIS) {
+            // Varınca tam hedefe otur: 20 Hz sunucu ile 144 Hz istemci aynı noktada dursun.
+            g.x = g.hedef.x; g.z = g.hedef.z; g.hedef = null;
+            g.vx = g.vz = g.hiz = 0;
+        } else if (!g.hedef && g.hiz < 1) g.vx = g.vz = g.hiz = 0;
+        if (bak) g.yon = dondurAci(g.yon, Math.atan2(bak.x - g.x, bak.z - g.z), donus * dt);
+        g.scYon = g.yon;
     }
 
     // Yıldız çekirdeğinden yumuşak dışlama itmesi (ışınlanma yok)
