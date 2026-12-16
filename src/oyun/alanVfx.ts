@@ -126,8 +126,9 @@ void main() {
     } else if (vTur < 6.5) {                                            // bulut: kenarı yenmiş pus, ara ara içten aydınlanır
         vec2 p = vL / 230.0;
         float b1 = fbm(p + uT * 0.03), b2 = fbm(p * 2.4 - uT * 0.04 + b1 * 1.6);
-        float yog = smoothstep(0.0, 0.5, 1.0 - length(vL) / r - (b1 - 0.42) * 1.3) * (0.25 + 1.1 * b2);
-        float sn = floor(uT * 0.7), cak = step(0.45, h21(vec2(sn, r))) * exp(-fract(uT * 0.7) * 7.0) * (0.6 + 0.4 * sin(uT * 60.0));
+        float ro = length(vL) / r, yog = smoothstep(0.0, 0.5, 1.0 - ro - (b1 - 0.42) * 1.3) * (0.25 + 1.1 * b2) * smoothstep(1.15, 0.92, ro);
+        // r ara değerle gelir: yuvarlanmazsa rastgele sayı pikselden piksele değişip çizgi çizgi olur
+        float sn = floor(uT * 0.7), cak = step(0.45, h21(vec2(sn, floor(r + 0.5)))) * exp(-fract(uT * 0.7) * 7.0) * (0.6 + 0.4 * sin(uT * 60.0));
         vec2 yer = (vec2(h21(vec2(sn, 1.0)), h21(vec2(sn, 2.0))) - 0.5) * r * 1.1;
         hale = yog * (0.05 + 0.22 * b2 * b2 + cak * 0.7 * exp(-dot(vL - yer, vL - yer) / (r * r * 0.05)));
         pus = clamp(yog * 0.5, 0.0, 0.55);

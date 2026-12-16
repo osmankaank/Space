@@ -9,7 +9,7 @@ import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, hikayeYeri } from './hikaye';
 import { GK, HANLAR, HUCRE_SAYISI, acikHan, galaksi, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, tehlikeSeviyesi, type Evren } from './evren';
-import { adim, beceri, bossuCagir, dronSayisi, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
+import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kayitDuzelt, lazerSec, muhurle, parcaEkle, plakaAc, semaEkle, sok, yakitAyarla, yeniKayit, yerlestir, type Kayit } from './kayit';
 import { ADLI_BOSSLAR, hanKontratlari, sistemBossAdi } from './kontrat';
 import { gomuluTasZarla, zarAt } from './ganimet';
@@ -1773,6 +1773,47 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(g.x === 1000 && g.z === -2000, 'GOD ışınla: koordinata');
     evrenNiyet(e, 'g', { t: 'god', k: 'isinla', a: ['yok'] });
     ok(g.x === 1000 && g.z === -2000, 'GOD ışınla: bilinmeyen yer yok sayılır');
+}
+
+// ---------------------------------------------------------------- kaçılabilir düşman ateşi
+
+/** İlk atış gemiyi vurdu mu: 'dur', 'yan' (sabit yana uçuş), 'don' (atıştan sonra ters yöne). */
+const yaylim = (tur: 'suru' | 'elit', kip: 'dur' | 'yan' | 'don'): boolean => {
+    const w = sistemKur({ tohum: 71, seviye: 1, tur: 'savas', bos: true });
+    const g = gemiEkle(w, 'p', 'P', yapiOf(yeniKayit('P')));
+    const d = objDusmanDogur(w, tur, g.x, g.z + 190, 'p');
+    d.cd = 0;
+    let yon = 1, atildi = false;
+    const can = g.can + g.kalkan;
+    for (let i = 0; i < 30; i++) {
+        g.vx = kip === 'dur' ? 0 : 181 * yon; g.x += g.vx * dt;
+        w.olaylar.length = 0; adim(w, dt, true);
+        if (!atildi && w.olaylar.some(o => o[0] === 'z')) { atildi = true; d.cd = 99; if (kip === 'don') yon = -1; }
+    }
+    ok(atildi, `${tur} ateş etti`);
+    return g.can + g.kalkan < can;
+};
+ok(yaylim('suru', 'dur') && !yaylim('suru', 'yan'), 'Gezgin: duran vurulur, hareket eden ıskalatır');
+ok(yaylim('elit', 'yan') && !yaylim('elit', 'don'), 'Elit öndeler: düz giden vurulur, yön değiştiren kaçar');
+{
+    const wm = sistemKur({ tohum: 71, seviye: 1, tur: 'savas', bos: true });
+    wm.mermiler.push({ id: 1, sahip: -1, x: 0, z: 0, vx: 430, vz: 0, omur: 2, hasar: 10, r: 7 });
+    dunyaKaydir(wm, 100, 0);
+    ok(wm.mermiler[0].x === 100, 'mermi gezegenle birlikte kayar');
+    wm.biyom.kayalar.push({ id: 1, x: 200, z: 0, r: 60, plazma: false, can: 1, maxCan: 1, olu: false });
+    let sondu = false;
+    don(wm, 0.5, () => { sondu ||= wm.olaylar.some(o => o[0] === 'Z' && o[1] === 1 && o[2] === 0); });
+    ok(wm.mermiler.length === 0 && sondu, 'kaya mermiyi keser');
+    wm.biyom.kayalar.length = 0;
+    const gi = gemiEkle(wm, 'i', 'İ', yapiOf(yeniKayit('I'))), ga = gemiEkle(wm, 'a', 'A', yapiOf(yeniKayit('A')));
+    gi.x = 300; ga.x = 340; gi.z = ga.z = 0;
+    wm.mermiler.push({ id: 2, sahip: -1, x: 200, z: 0, vx: 430, vz: 0, omur: 2, hasar: 10, r: 7 });
+    don(wm, 0.6);
+    ok(gi.can + gi.kalkan < gi.yapi.maxCan + gi.yapi.maxKalkan && ga.can === ga.yapi.maxCan && ga.kalkan === ga.yapi.maxKalkan && !wm.mermiler.length, 'mermi yolundaki ilk gemide durur');
+    const wb = sistemKur({ tohum: 71, seviye: 1, tur: 'savas', bos: true }), gb = gemiEkle(wb, 'b', 'B', yapiOf(yeniKayit('B')));
+    const bk = objDusmanDogur(wb, 'bekci', gb.x, gb.z + 200, 'b'); bk.cd = 0;
+    adim(wb, dt);
+    ok(wb.mermiler.length === 3 && Math.abs(wb.mermiler.reduce((n, m) => n + m.hasar, 0) - bk.hasar * 1.5 * 1.4) < 0.01, 'Bekçi üçlü yelpaze atar; bütün mermiler toplam ×2,1 hasar');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

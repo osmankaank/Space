@@ -357,6 +357,21 @@ export class Sahne {
                 }
                 break;
             }
+            case 'z': {
+                const [, id, x, z, vx, vz, omur, tur] = o, v = Math.hypot(vx, vz) || 1;
+                this.mermiler.duz(id, x, z, vx, vz, omur, tur);
+                this.namlu(x + vx / v * [12, 34, 70][tur], z + vz / v * [12, 34, 70][tur], vx / v, vz / v, tur === 2 ? 0x7affcf : 0xc890ff, [8, 12, 20][tur]);
+                break;
+            }
+            case 'Z': {
+                const m = this.mermiler.bitir(o[1]);
+                if (!m) break;
+                let en: string | null = null, enD = 90;
+                for (const [id, g] of this.gemiler) { const u = Math.hypot(g.x - m.x, g.z - m.z); if (o[2] === 1 && u < enD) { enD = u; en = id; } }
+                const g = en ? this.gemiler.get(en)! : m;
+                this.isabet({ x: g.x - m.vx, z: g.z - m.vz, hedef: en ?? '', tx: g.x, tz: g.z, kod: m.tur === 2 ? SILAH_KODU.boss : SILAH_KODU.dusman, n: 0 });
+                break;
+            }
             case 'b': {
                 const [, x, z, r, kod] = o;
                 const sicrama = kod === ALAN_KODU.sicrama;
@@ -406,11 +421,16 @@ export class Sahne {
             g.tepme = 2;
         } else if (b) { x += sn * b.yari; z += cs * b.yari; }
         this.mermiler.gudumlu({ x, z, hedef, tx: h.x, tz: h.z, kod, n });
+        this.namlu(x, z, sn, cs, kod === SILAH_KODU.dusman ? 0xc890ff : 0xffe2b0, 9);
+    }
+
+    /** Namlu ağzı: iki karelik parlama ve dört kıvılcım. */
+    private namlu(x: number, z: number, sn: number, cs: number, renk: number, boy: number): void {
         if (this.kivilcim < 1) return;
         this.kivilcim--;
-        const renk = kod === SILAH_KODU.dusman ? 0xc890ff : kod === SILAH_KODU.boss ? 0x7affcf : 0xffe2b0, r = () => Math.random() - 0.5;
+        const r = () => Math.random() - 0.5;
         this.havuz.sac(5, i => i === 0
-            ? { x, y: Y + 4, z, vx: 0, vy: 0, vz: 0, omur: 0.05, boy: kod === SILAH_KODU.boss ? 20 : 9, uzama: 0, surtunme: 0, renk, guc: 3, tur: 2 }
+            ? { x, y: Y + 4, z, vx: 0, vy: 0, vz: 0, omur: 0.05, boy, uzama: 0, surtunme: 0, renk, guc: 3, tur: 2 }
             : { x, y: Y + 4, z, vx: sn * 170 + r() * 130, vy: r() * 60, vz: cs * 170 + r() * 130, omur: 0.1 + Math.random() * 0.08, boy: 0.7, uzama: 0.03, surtunme: 4, renk, guc: 1.2, tur: 0 });
     }
 

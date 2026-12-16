@@ -31,7 +31,26 @@ export const D = {
     LAZER_HIZI: 1200,
     ROKET_HIZI: 500,
     DRON_HIZI: 1200,
+    /** Güdümlü kalan düşman ateşi: Yansıtıcı'nın geri yolladığı ışın ve harabe taretleri. */
     DUSMAN_LAZER_HIZI: 850,
+    /**
+     * Kaçılabilir düşman ateşi. hiz: br/sn · onde: öndeleme (0 bulunduğu yere, 1 tam önüne) · yelpaze: mermi sayısı ·
+     * aci: mermiler arası (rad). Duran ve düz giden vurulur; yön değiştiren kaçar.
+     */
+    ATIS: {
+        suru: { hiz: 430, onde: 0, yelpaze: 1, aci: 0 },
+        avci: { hiz: 470, onde: 0.8, yelpaze: 1, aci: 0 },
+        elit: { hiz: 520, onde: 1, yelpaze: 1, aci: 0 },
+        bekci: { hiz: 480, onde: 1, yelpaze: 3, aci: Math.PI / 20 },
+        boss: { hiz: 500, onde: 0.8, yelpaze: 5, aci: Math.PI / 15 },
+        diger: { hiz: 450, onde: 0.5, yelpaze: 1, aci: 0 },
+    },
+    /** Kaçılabildiği için vurunca daha çok acıtır; yelpazenin tamamı tek mermiden ×1,4 fazla eder. */
+    ATIS_HASAR: 1.5,
+    ATIS_YELPAZE: 1.4,
+    ATIS_YARICAP: 7,
+    /** Ömür: menzilin bu katı kadar yol alır. */
+    ATIS_MENZIL: 1.6,
     /** Çoğaltıcı: Roket/Yıldırım'ın ek atışları seçili hedefin bu yakınındakilere gider (Lazer hep tek hedef). */
     COKLU_YARICAP: 300,
     ZINCIR_YARICAP: 240,

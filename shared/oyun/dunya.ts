@@ -188,14 +188,21 @@ export interface KirmiziAlan {
     hasar: number;
 }
 
-/** Yolda olan vuruş: varınca işler (lazer ve roket güdümlü, ıskalamaz). */
+/** Düz giden düşman mermisi: yolundaki ilk gemiyi vurur, kayada söner. */
+export interface DusmanMermisi {
+    id: number; sahip: number;
+    x: number; z: number; vx: number; vz: number;
+    omur: number; hasar: number; r: number;
+}
+
+/** Yolda olan vuruş: varınca işler (oyuncunun lazeri ve roketi güdümlü, ıskalamaz). */
 interface Ucan {
     kaynak: string | number;
     hedef: number | string;
     kalan: number;
     hasar: number;
     silah: SilahYapi | null;
-    tur: 'lazer' | 'roket' | 'dron' | 'dusman';
+    tur: 'lazer' | 'roket' | 'dron';
     zincir: number;
     vurulan: number[];
     ox: number; oz: number;
@@ -219,6 +226,10 @@ export type Olay =
     | ['v', string | number, number, number, number, string | number, 0 | 1]
     | ['o', number, number, number, number]
     | ['b', number, number, number, number]
+    /** Düşman mermisi doğdu: id, x, z, vx, vz, ömür, tür (0 hafif, 1 ağır, 2 boss). */
+    | ['z', number, number, number, number, number, number, 0 | 1 | 2]
+    /** Mermi bitti: id, 1 gemiye çarptı / 0 kayada söndü. Ömrü dolan bildirilmez. */
+    | ['Z', number, 0 | 1]
     | ['y', number[]]
     | ['k', number, number, number, number]
     | ['K', number, string]
@@ -261,6 +272,7 @@ export interface Dunya {
     mayinlar: Mayin[];
     alanlar: KirmiziAlan[];
     ucanlar: Ucan[];
+    mermiler: DusmanMermisi[];
     soklar: { sahip: string; silah: SilahYapi; kalan: number }[];
     istasyon: { x: number; z: number } | null;
     olaylar: Olay[];
@@ -329,6 +341,7 @@ export function dunyaKaydir(w: Dunya, dx: number, dz: number): void {
         if (a.sekil === 2) { a.x2 += dx; a.z2 += dz; }
     }
     for (const u of w.ucanlar) { u.ox += dx; u.oz += dz; }
+    for (const m of w.mermiler) { m.x += dx; m.z += dz; }
     biyomKaydir(w.biyom, dx, dz);
 }
 
@@ -465,7 +478,7 @@ export function sistemKur(a: SistemAyari): Dunya {
         faz: a.tur === 'istasyon' ? 'istasyon' : 'savas',
         fazT: 0, bar: 0, gereken: D.BAR_TAM, bossUyari: -1, bossAd: a.boss ?? null,
         gemiler: {}, dusmanlar: [], enkazlar: [], krediler: [], dusenler: [], mayinlar: [],
-        alanlar: [], ucanlar: [], soklar: [],
+        alanlar: [], ucanlar: [], mermiler: [], soklar: [],
         istasyon: a.tur === 'istasyon' ? { x: cx, z: cx === 0 && cz === 0 ? D.GIRIS.z - 520 : cz } : null,
         olaylar: [], kazanc: { kredi: 0, parcalar: [], kesilen: {}, oz: {}, muhur: {}, bossYenildi: null },
         yildiz: !!a.yildiz, acil: !!a.acil,
@@ -1285,16 +1298,52 @@ function silahlar(w: Dunya, g: Gemi, dt: number): void {
 }
 
 /** Yoldaki vuruşları ilerlet; varanı işle (Sektirici, Patlatıcı, Delici burada). */
+/** Düşmanın ateşi (§4): nişan alır, yelpaze açar; mermi artık kimseyi izlemez. */
+function atesEt(w: Dunya, d: Dusman, h: Hedef, hasar: number): void {
+    const a = D.ATIS[d.tur === 'suru' || d.tur === 'avci' || d.tur === 'elit' || d.tur === 'bekci' || d.tur === 'boss' ? d.tur : 'diger'];
+    // Sahte iz hareket etmez: yalnız gerçek gemi önlenir
+    const g = w.gemiler[h.id], gercek = g && g.x === h.x && g.z === h.z;
+    const vx = gercek ? g.vx : 0, vz = gercek ? g.vz : 0, dx = h.x - d.x, dz = h.z - d.z;
+    let t = hipot(dx, dz) / a.hiz;
+    for (let i = 0; i < 4; i++) t = hipot(dx + vx * t * a.onde, dz + vz * t * a.onde) / a.hiz;
+    const yon = Math.atan2(dx + vx * t * a.onde, dz + vz * t * a.onde);
+    const agir = d.tur === 'boss' || d.tur === 'bekci', omur = DEGER[d.tur].menzil * D.ATIS_MENZIL / a.hiz;
+    for (let i = 0; i < a.yelpaze; i++) {
+        const y = yon + (i - (a.yelpaze - 1) / 2) * a.aci, m: DusmanMermisi = {
+            id: w.sonrakiId++, sahip: d.id, x: d.x, z: d.z, vx: Math.sin(y) * a.hiz, vz: Math.cos(y) * a.hiz, omur,
+            hasar: hasar * D.ATIS_HASAR * (a.yelpaze > 1 ? D.ATIS_YELPAZE / a.yelpaze : 1), r: d.tur === 'boss' ? 10 : D.ATIS_YARICAP,
+        };
+        w.mermiler.push(m);
+        w.olaylar.push(['z', m.id, Math.round(m.x), Math.round(m.z), Math.round(m.vx), Math.round(m.vz), Math.round(omur * 100) / 100, agir ? 2 : d.tur === 'elit' ? 1 : 0]);
+    }
+}
+
+function mermiler(w: Dunya, dt: number): void {
+    w.mermiler = w.mermiler.filter(m => {
+        const sure = Math.min(dt, m.omur), dx = m.vx * sure, dz = m.vz * sure, l2 = dx * dx + dz * dz || 1;
+        let en: Gemi | null = null, enT = Infinity;
+        for (const g of canliGemiler(w)) {
+            const t = Math.max(0, Math.min(1, ((g.x - m.x) * dx + (g.z - m.z) * dz) / l2));
+            if (t < enT && hipot(m.x + dx * t - g.x, m.z + dz * t - g.z) <= m.r + D.GEMI_YARICAP) { en = g; enT = t; }
+        }
+        const sonT = en ? enT : 1;
+        if (isikKesildiMi(w.biyom, m.x, m.z, m.x + dx * sonT, m.z + dz * sonT)) { w.olaylar.push(['Z', m.id, 0]); return false; }
+        if (en) {
+            w.olaylar.push(['Z', m.id, 1]);
+            gemiyeHasar(w, en.id, m.hasar, m.sahip);
+            return false;
+        }
+        m.x += dx; m.z += dz;
+        return (m.omur -= dt) > 0;
+    });
+}
+
 function ucanlar(w: Dunya, dt: number): void {
     const yeni: Ucan[] = [];
     for (const u of w.ucanlar) {
         u.kalan -= dt;
         if (u.kalan > 0) { yeni.push(u); continue; }
 
-        if (u.tur === 'dusman') {
-            gemiyeHasar(w, String(u.hedef), u.hasar, Number(u.kaynak));
-            continue;
-        }
         const g = w.gemiler[String(u.kaynak)] ?? null;
         const s = u.silah!;
         const d = w.dusmanlar.find(x => x.id === u.hedef);
@@ -1466,13 +1515,7 @@ function dusmanlar(w: Dunya, dt: number): void {
                                 });
                             } else {
                                 d.cd = 2.6;
-                                if (!isikKesildiMi(w.biyom, d.x, d.z, h.x, h.z)) {
-                                    w.ucanlar.push({
-                                        kaynak: d.id, hedef: h.id, kalan: dd / D.DUSMAN_LAZER_HIZI, hasar: d.hasar * 0.4,
-                                        silah: null, tur: 'dusman', zincir: 0, vurulan: [], ox: d.x, oz: d.z, kritik: false,
-                                    });
-                                    w.olaylar.push(['a', d.id, h.id, SILAH_KODU.dusman, 0, 0]);
-                                }
+                                if (!isikKesildiMi(w.biyom, d.x, d.z, h.x, h.z)) atesEt(w, d, h, d.hasar * 0.4);
                             }
                         }
                     } else {
@@ -1481,16 +1524,10 @@ function dusmanlar(w: Dunya, dt: number): void {
                         else { vx = -dz / dd * hiz * 0.5 * yan; vz = dx / dd * hiz * 0.5 * yan; }
                     }
 
-                    // Normal lazer atışı (Topçu ve Taşıyıcı doğrudan lazer atmaz)
+                    // Olağan ateş (Topçu ve Taşıyıcı bunu kullanmaz)
                     if (d.tur !== 'topcu' && d.tur !== 'tasiyici' && dd <= s.menzil + h.r && d.cd <= 0) {
                         d.cd = s.bekleme;
-                        if (!isikKesildiMi(w.biyom, d.x, d.z, h.x, h.z)) {
-                            w.ucanlar.push({
-                                kaynak: d.id, hedef: h.id, kalan: dd / D.DUSMAN_LAZER_HIZI, hasar: d.hasar,
-                                silah: null, tur: 'dusman', zincir: 0, vurulan: [], ox: d.x, oz: d.z, kritik: false,
-                            });
-                            w.olaylar.push(['a', d.id, h.id, (d.tur === 'boss' || d.tur === 'bekci') ? SILAH_KODU.boss : SILAH_KODU.dusman, 0, 0]);
-                        }
+                        if (!isikKesildiMi(w.biyom, d.x, d.z, h.x, h.z)) atesEt(w, d, h, d.hasar);
                     }
 
                     // Yuva taşıyıcısı: her 8 sn'de 2 Sürü doğurur (yakında en fazla 6 Sürü)
@@ -1940,6 +1977,7 @@ export function adim(w: Dunya, dt: number, hariciHareket = false): void {
     }
 
     ucanlar(w, dt);
+    mermiler(w, dt);
     mayinlar(w, dt);
     dusmanlar(w, dt);
     alanlar(w, dt);

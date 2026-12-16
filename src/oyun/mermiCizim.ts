@@ -12,7 +12,11 @@ export const N_RENK = [0xc4ccd8, 0x5fd068, 0x4aa8ff, 0xb86bff, 0xff9a2e];
 const DUSMAN_RENK = 0xb060ff, BOSS_RENK = 0x38e8a8;
 
 export interface Gudumlu { x: number; z: number; hedef: string | number; tx: number; tz: number; kod: number; n: number }
-interface Duz { x: number; z: number; vx: number; vz: number; omur: number; tur: 0 | 1 | 2 }
+interface Duz { x: number; z: number; vx: number; vz: number; omur: number; tur: 0 | 1 | 2; siyirdi: boolean }
+/** Sunucu mermiyi doğurduğu adımda bir adım ilerletir: çizim aynı yerden başlasın. */
+const ILK_ADIM = 1 / D.TICK_HZ;
+/** Bu kadar yakından geçen düşman mermisi sıyırmış sayılır (br). */
+const SIYIRMA = 40;
 
 /** Vurulan gövde 80 ms beyaz-sıcak parlar. */
 export class VurusParlamasi {
@@ -116,7 +120,7 @@ void main() {
         float sap = (gn(vec2(vP.y * 0.55, k)) - 0.5) * 1.25 + (gn(vec2(vP.y * 1.9, k + 7.0)) - 0.5) * 0.45;
         float dal = (gn(vec2(vP.y * 0.8 + 40.0, k)) - 0.5) * 1.9;
         float d1 = vP.x - sap * uc, d2 = vP.x - dal * uc;
-        c = (vec3(0.92, 0.97, 1.0) * exp(-d1 * d1 * 520.0) * 3.0 + vR * exp(-d1 * d1 * 34.0) * 1.1 + vR * exp(-d2 * d2 * 420.0) * 0.9) * son * step(0.12, h21(vec2(k, 3.0)));
+        c = (vec3(0.92, 0.97, 1.0) * exp(-d1 * d1 * 520.0) * 3.0 + vR * exp(-d1 * d1 * 34.0) * 1.1 + vR * exp(-d2 * d2 * 420.0) * 0.9) * son * step(0.12, h21(vec2(floor(uT * 34.0), 3.0)));
     }
     gl_FragColor = vec4(c * vG.w, 1.0);
 }`;
@@ -124,6 +128,8 @@ void main() {
 export class MermiCizim {
     /** Güdümlü mermi hedefine vardığında. */
     onIsabet: (m: Gudumlu) => void = () => { /* sahne bağlar */ };
+    /** Düşman mermisi gemimin dibinden geçti. */
+    onSiyirma: (x: number, z: number) => void = () => { /* sahne bağlar */ };
     private gudumluler: Gudumlu[] = [];
     private duzler = new Map<number, Duz>();
     private simsekler: { x0: number; z0: number; x1: number; z1: number; t: number }[] = [];
@@ -156,11 +162,14 @@ export class MermiCizim {
 
     /** Düz giden mermi; konumu doğduğu yerden hesaplanır. Tür: 0 düşman, 1 ağır düşman, 2 boss. */
     duz(id: number, x: number, z: number, vx: number, vz: number, omur: number, tur: 0 | 1 | 2): void {
-        this.duzler.set(id, { x, z, vx, vz, omur, tur });
+        this.duzler.set(id, { x: x + vx * ILK_ADIM, z: z + vz * ILK_ADIM, vx, vz, omur: omur - ILK_ADIM, tur, siyirdi: false });
     }
 
-    bitir(id: number): void {
+    /** Mermi bitti: son görüldüğü yer ve hızı. */
+    bitir(id: number): Duz | undefined {
+        const m = this.duzler.get(id);
         this.duzler.delete(id);
+        return m;
     }
 
     simsek(noktalar: readonly number[]): void {
@@ -216,6 +225,8 @@ export class MermiCizim {
             m.omur -= dt;
             if (m.omur <= 0) { this.duzler.delete(id); continue; }
             m.x += m.vx * dt; m.z += m.vz * dt;
+            // Köken benim gemimdir: en yakın noktayı geçince bir kez sıyırma
+            if (!m.siyirdi && Math.hypot(m.x - ox, m.z - oz) < SIYIRMA && (m.x - ox) * m.vx + (m.z - oz) * m.vz > 0) { m.siyirdi = true; this.onSiyirma(m.x, m.z); }
             const v = Math.hypot(m.vx, m.vz) || 1, boy = [24, 34, 42][m.tur], x = m.x - ox, z = m.z - oz;
             this.ekle(x - m.vx / v * boy, z - m.vz / v * boy, x, z, [6, 7.5, 10][m.tur], TUR.kiymik, 0, Math.min(1, m.omur * 6), m.tur === 2 ? BOSS_RENK : DUSMAN_RENK);
         }
