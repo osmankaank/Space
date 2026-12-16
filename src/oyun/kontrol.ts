@@ -9,6 +9,7 @@ import { flareKaynaklari, type EkranGovde } from './flareKaynak';
 import { aydinlikPay, gunesYonu } from './gezegenCizim';
 import { parlaklikOzeti } from '../vfx/kareOlcer';
 import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
+import { Donma, Sarsinti, sarsintiPayi } from '../vfx/sarsinti';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { anahtarYon } from './isik';
@@ -122,6 +123,25 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(vp.deger(7, 0) === 0, 'vurulmamış hedef parlamaz');
     vp.vur(7, 1000); vp.vur(7, 1000);
     ok(vp.deger(7, 1000) === 1 && Math.abs(vp.deger(7, 1040) - 0.5) < 0.1 && vp.deger(7, 1080) === 0, 'parlama 80 ms; üst üste vuruşta 1 ile sınırlı');
+}
+
+// ---------------------------------------------------------------- sarsıntı ve vuruş donması
+{
+    const sr = new Sarsinti();
+    sr.ekle(0.7); sr.ekle(0.7);
+    ok(sr.travma === 1, 'travma 1 ile sınırlı');
+    const k0 = sr.adim(1 / 60), t0 = sr.travma, k1 = sr.adim(5);
+    ok(t0 < 1 && (k0.x !== 0 || k0.z !== 0), 'sarsıntı başlar ve söner');
+    ok(sr.travma === 0 && k1.x === 0 && k1.z === 0, 'gizli sekmeden dönüşte kamera tam yerine oturur');
+    sr.carpan = 0; sr.ekle(1);
+    const k2 = sr.adim(1 / 60);
+    ok(k2.x === 0 && k2.z === 0, 'ayar 0 iken kamera oynamaz');
+    const dn = new Donma();
+    dn.dondur(5, 50, 1000);
+    ok(dn.donuk(5, 1049) && !dn.donuk(5, 1051) && !dn.donuk(6, 1010), 'donma yalnız o hedefte');
+    for (let i = 0; i < 5; i++) dn.dondur(5, 120, 2000 + i * 30);
+    ok(dn.donuk(5, 2149) && !dn.donuk(5, 2151), 'üst üste vuruş donmayı 150 ms ötesine uzatmaz');
+    ok(sarsintiPayi(0) === 1 && Math.abs(sarsintiPayi(600) - 0.5) < 1e-9 && sarsintiPayi(1600) === 0 && sarsintiPayi(9000) === 0, 'sarsıntı uzaklıkla azalır');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

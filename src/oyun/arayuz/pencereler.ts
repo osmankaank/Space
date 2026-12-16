@@ -18,6 +18,8 @@ import {
 import type { Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
 import { ses } from '../ses';
+import { sceneManager } from '../../rendering/SceneManager';
+import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../../vfx/sarsinti';
 import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { GalaksiPenceresi, ganimetNokta } from './galaksi';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti } from './gemi';
@@ -1447,6 +1449,11 @@ export class Pencereler {
             <div class="satir"><span class="etiket-k" style="width:110px">Efekt yoğunluğu</span>
                 <input type="range" min="20" max="100" step="5" value="${efY}" style="flex:1" data-efekt>
                 <span data-efekt-y>${efY}%</span></div>
+            <div class="satir"><span class="etiket-k" style="width:110px">Ekran sarsıntısı</span>
+                <input type="range" min="0" max="100" step="5" value="${sarsintiAyari()}" style="flex:1" data-sarsinti>
+                <span data-sarsinti-y>${sarsintiAyari()}%</span></div>
+            <div class="satir"><span class="etiket-k" style="width:110px">Parlamaları azalt</span>
+                <button class="dugme ikincil kucuk-d" data-parlama>${parlamaAz() ? 'Açık' : 'Kapalı'}</button></div>
             <div class="satir"><button class="dugme ikincil" data-sifirla>Yerleşimi sıfırla</button></div>
             <div class="satir"><span class="etiket-k" style="width:110px">Pilot adı</span><span data-ad>${this.b.bag.ad}</span><span class="ara"></span>
                 <button class="dugme ikincil kucuk-d" data-adi>Değiştir</button></div>
@@ -1476,6 +1483,15 @@ export class Pencereler {
             efektYogunlukAyarla(Number(er.value) / 100);
             yaz(g.querySelector('[data-efekt-y]'), `${er.value}%`);
         };
+        const sars = g.querySelector<HTMLInputElement>('[data-sarsinti]')!;
+        sars.oninput = () => {
+            const v = sarsintiAyari(Number(sars.value));
+            sceneManager.sarsinti.carpan = v / 100;
+            yaz(g.querySelector('[data-sarsinti-y]'), `${v}%`);
+        };
+        sars.onchange = () => sceneManager.sarsinti.ekle(0.6);   // bırakınca bir kez dene
+        const pr = g.querySelector<HTMLElement>('[data-parlama]')!;
+        pr.onclick = () => { parlamaAzAyarla(!parlamaAz()); pr.textContent = parlamaAz() ? 'Açık' : 'Kapalı'; };
         g.querySelector<HTMLElement>('[data-sifirla]')!.onclick = () => this.b.yon.sifirla();
         g.querySelector<HTMLElement>('[data-adi]')!.onclick = () => {
             const yeni = prompt('Pilot adı (kayıt bu ada bağlı):', this.b.bag.ad)?.trim();

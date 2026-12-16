@@ -4,6 +4,7 @@
 // ================================================
 
 import * as THREE from 'three';
+import { Sarsinti, sarsintiAyari } from '../vfx/sarsinti';
 
 const CAMERA_ANGLE = 37;
 const BASE_FOV = 50;
@@ -21,6 +22,8 @@ export class SceneManager {
     private scScale = 1;
     private targetScScale = 1;
     private fovEk = 0;
+    /** Vuruş ve patlama sarsıntısı; ayarı oyuncunun. */
+    readonly sarsinti = new Sarsinti();
     private shake = 0;
     private shakeT = 0;
     private pixelRatioCap = 2;
@@ -35,6 +38,7 @@ export class SceneManager {
         // Far clip is large for the 60k-unit orbital star system & distant sky layer.
         this.camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 1, 260000);
         this.placeCamera(0, 0);
+        this.sarsinti.carpan = sarsintiAyari() / 100;
 
         this.renderer = new THREE.WebGLRenderer({
             canvas,
@@ -94,18 +98,19 @@ export class SceneManager {
             this.camera.updateProjectionMatrix();
         }
         this.shakeT += dt * 42;
-        this.placeCamera(target.x, target.z);
+        this.placeCamera(target.x, target.z, this.sarsinti.adim(dt));
     }
 
     render(): void {
         this.renderer.render(this.scene, this.camera);
     }
 
-    private placeCamera(x: number, z: number): void {
+    private placeCamera(x: number, z: number, s = { x: 0, z: 0 }): void {
         const angleRad = (CAMERA_ANGLE * Math.PI) / 180;
         const h = this.currentZoom * this.scScale;
-        const sx = this.shake > 0.01 ? Math.sin(this.shakeT * 1.3) * this.shake * h * 0.015 : 0;
-        const sz = this.shake > 0.01 ? Math.cos(this.shakeT * 1.7) * this.shake * h * 0.015 : 0;
+        const surekli = this.shake > 0.01 ? this.shake * this.sarsinti.carpan * 0.015 : 0;   // sıçrama ve hızlı uçuş titremesi
+        const sx = (Math.sin(this.shakeT * 1.3) * surekli + s.x * 0.022) * h;
+        const sz = (Math.cos(this.shakeT * 1.7) * surekli + s.z * 0.022) * h;
         this.camera.position.set(x + sx, h, z + h * Math.tan(angleRad) * 1.25 + sz);
         this.camera.lookAt(x, 0, z);
     }

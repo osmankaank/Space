@@ -27,7 +27,8 @@ import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
 import type { VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
 import { GemiTepki } from './gemiTepki';
 import { SupercruiseVfx } from './supercruiseVfx';
-import { PatlamaVfx } from './patlamaVfx';
+import { OLUM_BEKLE, PatlamaVfx } from './patlamaVfx';
+import { Donma } from '../vfx/sarsinti';
 import { ses } from './ses';
 import { ObjektifCizim } from './objektifCizim';
 import { buildGemi3D, gemi3DGuncelle, type Gemi3DKaydi } from './gemiler3d';
@@ -186,7 +187,12 @@ export class Sahne {
     private kredi!: THREE.InstancedMesh;
     private ucanKredi: { x: number; z: number; kim: string; t: number }[] = [];
     private mermiler!: MermiCizim;
+    /** Kamerayı sarsan olaylar: dünya konumu, travma, ekranı büken dalga. main.ts bağlar. */
+    onEtki: PatlamaVfx['onEtki'] = () => { /* bağlanana kadar yok */ };
     private vurus = new VurusParlamasi();
+    private donma = new Donma();
+    /** Ölen büyükler patlayana kadar sahnede kalır: donar ya da içine çekilir. */
+    private olenler = new Map<number, { bas: number; sure: number }>();
     /** Son kritik vuruş anı (ms): isabet kıvılcımı büyür. */
     private kritik = new Map<string | number, number>();
     private istasyon: THREE.Group | null = null;
@@ -221,9 +227,10 @@ export class Sahne {
     init(atlas: VfxTextureAtlas): void {
         this.sahne.background = null;
         this.suru = new SuruCizim(this.sahne);
-        this.patlama = new PatlamaVfx(this.sahne);
         this.alan = new AlanVfx(this.sahne);
         this.havuz = new KivilcimHavuzu(this.sahne);
+        this.patlama = new PatlamaVfx(this.sahne, this.havuz);
+        this.patlama.onEtki = (...a) => this.onEtki(...a);
         this.mermiler = new MermiCizim(this.sahne, this.havuz);
         this.mermiler.onIsabet = m => this.isabet(m);
         this.sahne.add(this.gok.uzay.toz);
@@ -358,6 +365,8 @@ export class Sahne {
                     this.patlama.dalga(x, z, Math.max(46, r), kod === ALAN_KODU.roket ? 0x6fe8ff : 0xffb84d);
                     ses.patlama('kucuk');
                 } else {
+                    // Bana isabet eden büyük alan ekranı sarsar
+                    if (kod === ALAN_KODU.boss && Math.hypot(x - this.ox, z - this.oz) < r + 20) this.onEtki(this.ox, this.oz, 0.6, 0.3);
                     this.patlama.dalga(x, z, r, kod === ALAN_KODU.sok ? 0x6fe8ff : kod === ALAN_KODU.enkaz ? 0xffd24a : sicrama ? 0x8fd8ff : ALAN_RENK.tehlike,
                         kod === ALAN_KODU.sok ? 0.45 : sicrama ? 0.6 : 0.35);
                 }
@@ -366,11 +375,12 @@ export class Sahne {
             case 'y': this.mermiler.simsek(o[1]); ses.yildirim(); break;
             case 'v': if (o[6] === 1) this.kritik.set(o[1], performance.now()); break;
             case 'o': {
-                const [, , x, z, kod] = o;
+                const [, id, x, z, kod] = o;
                 const kucuk = kod === OLUM_KODU.suru || kod === OLUM_KODU.avci;
                 if (kucuk && this.suruPatlama-- <= 0) break;
-                const boy = kucuk ? (kod === OLUM_KODU.avci ? 50 : 40) : kod === OLUM_KODU.elit ? 150 : kod === OLUM_KODU.boss ? 340 : 120;
-                this.patlama.dusmanOlum(x, z, boy, kod === OLUM_KODU.boss);
+                const boss = kod === OLUM_KODU.boss;
+                if (this.buyukler.has(id)) this.olenler.set(id, { bas: performance.now(), sure: (boss ? OLUM_BEKLE.boss : OLUM_BEKLE.agir) * 1000 });
+                this.patlama.olum(x, z, kucuk ? 'kucuk' : boss ? 'boss' : 'agir', kucuk ? (kod === OLUM_KODU.avci ? 46 : 36) : kod === OLUM_KODU.elit ? 130 : boss ? 300 : 100);
                 ses.patlama(kod === OLUM_KODU.boss ? 'boss' : kod === OLUM_KODU.elit ? 'elit' : 'kucuk');
                 break;
             }
@@ -412,6 +422,7 @@ export class Sahne {
         this.kivilcim--;
         // Vuruş yönünden geri saçılan kıvılcımlar; kritikte iki katı ve küçük dalga
         const buyuk = simdi - (this.kritik.get(m.hedef) ?? -1e9) < 400, yari = b?.yari ?? (g ? 18 : 8);
+        if (buyuk && typeof m.hedef === 'number') this.donma.dondur(m.hedef, 50, simdi);
         if (buyuk) { this.kritik.delete(m.hedef); this.patlama.dalga(m.tx, m.tz, 40, 0xffd9a0, 0.25); }
         const x = m.tx - Math.sin(yon) * yari, z = m.tz - Math.cos(yon) * yari;
         this.havuz.sac(buyuk ? 21 : 11, i => {
@@ -645,15 +656,25 @@ export class Sahne {
                 this.sahne.add(g);
                 this.buyukler.set(id, b);
             }
-            b.x += (x - b.x) * k;
-            b.z += (z - b.z) * k;
-            b.yon += fark(b.yon, yon) * k;
+            if (!this.donma.donuk(id, simdi)) {
+                b.x += (x - b.x) * k;
+                b.z += (z - b.z) * k;
+                b.yon += fark(b.yon, yon) * k;
+            }
             b.g.position.set(b.x - this.ox, Y, b.z - this.oz);
             b.g.rotation.y = b.yon;
             b.vurus.value = this.vurus.deger(id, simdi);
         }
         for (const [id, b] of this.buyukler) {
             if (gorulen.has(id)) continue;
+            const o = this.olenler.get(id), p = o ? (simdi - o.bas) / o.sure : 1;
+            if (p < 1) {
+                b.vurus.value = 0.35 + 0.9 * p;
+                if (b.boss) b.g.scale.setScalar(1 - 0.45 * p * p);
+                b.g.position.set(b.x - this.ox, Y, b.z - this.oz);
+                continue;
+            }
+            this.olenler.delete(id);
             this.sahne.remove(b.g);
             this.buyukler.delete(id);
         }

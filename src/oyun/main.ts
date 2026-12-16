@@ -12,6 +12,7 @@ import { sceneManager } from '../rendering/SceneManager';
 import type { Vector3D } from '../types';
 import { KareOlcer, tuvalOzeti, type ParlaklikOzeti } from '../vfx/kareOlcer';
 import { createVfxTextureAtlas, type VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
+import { parlamaAz, sarsintiPayi } from '../vfx/sarsinti';
 import { VfxPipeline } from '../vfx/VfxPipeline';
 import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
@@ -92,6 +93,13 @@ class Oyun {
 
         this.sicrama = new Sicrama(this.atlas);
         this.sahne = new Sahne(sceneManager.scene, sceneManager.renderer, this.ist);
+        this.sahne.onEtki = (x, z, travma, sok) => {
+            const pay = sarsintiPayi(Math.hypot(x - this.sahne.ox, z - this.sahne.oz));
+            sceneManager.sarsinti.ekle(travma * pay);
+            if (sok * pay < 0.05 || parlamaAz()) return;
+            YON_A.set(x - this.sahne.ox, 0, z - this.sahne.oz).project(sceneManager.camera);
+            this.vfx.triggerShockwave((YON_A.x + 1) / 2, (YON_A.y + 1) / 2, sok * pay, 0.35 + 0.25 * sok);
+        };
         this.yazilar = new Yazilar();
 
         const yon = new PencereYoneticisi();
@@ -444,7 +452,7 @@ class Oyun {
 
     private uygulaVfx(dt: number): void {
         const etki = this.sicrama.etki;
-        this.vfx.setBreachWarp(etki.chroma, etki.flash, etki.bloomEk);
+        this.vfx.setBreachWarp(etki.chroma, etki.flash * (parlamaAz() ? 0.25 : 1), etki.bloomEk);
         this.vfx.setDarkVignette(etki.karanlikVinyet);
         if (etki.sokTetik) {
             this.vfx.triggerShockwave(0.5, 0.5, 1.0, 0.52);
