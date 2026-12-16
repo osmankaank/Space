@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import type { EffectsManager } from '../rendering/EffectsManager';
+import type { FlareKaynak } from './flareKaynak';
 import { GokKatmani, type GokDunya } from './gok';
 import { DOKU, DO_GEMI, DoEfektler, doModel, npcModeli } from './do';
 import { fitTo, isinDokusu, ring } from './cizim';
@@ -674,6 +675,10 @@ export class Sahne {
             tSunucu,
         );
         this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu);
+    }
+
+    flare(): FlareKaynak[] {
+        return this.gokDunya ? this.gok.flare(this.gokDunya) : [];
     }
 
     get gokKamera(): THREE.OrthographicCamera {

@@ -1,9 +1,11 @@
-// Görüntü zinciri (pmndrs postprocessing): katmanlı çizim → ışıma + ton eşleme + vinyet → gerekirse bozulma.
+// Görüntü zinciri (pmndrs postprocessing): katmanlı çizim → ışıma + lens flare + ton eşleme + vinyet → gerekirse bozulma.
 // Oyunun üç geçişli çizimi (gök → derinlik sil → oyun) HDR ve MSAA'lı tek tampona iner.
 
 import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, Pass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
+import type { FlareKaynak } from '../oyun/flareKaynak';
 import { BozulmaEffect } from './BozulmaEffect';
+import { FlareEffect } from './FlareEffect';
 
 const ISIMA = 0.9;
 
@@ -25,6 +27,7 @@ export class VfxPipeline {
     private besteci: EffectComposer;
     private katman = new KatmanPass();
     private isima = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.9, luminanceSmoothing: 0.25, intensity: ISIMA, radius: 0.72, levels: 7 });
+    private flare = new FlareEffect();
     private bozulma = new BozulmaEffect();
     private ana: EffectPass;
     private son: EffectPass;
@@ -34,7 +37,7 @@ export class VfxPipeline {
     constructor(renderer: THREE.WebGLRenderer) {
         this.besteci = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 4, depthBuffer: true, stencilBuffer: false });
         const kamera = new THREE.Camera();
-        this.ana = new EffectPass(kamera, this.isima, new ToneMappingEffect({ mode: ToneMappingMode.AGX }), new VignetteEffect({ offset: 0.28, darkness: 0.48 }));
+        this.ana = new EffectPass(kamera, this.isima, this.flare, new ToneMappingEffect({ mode: ToneMappingMode.AGX }), new VignetteEffect({ offset: 0.28, darkness: 0.48 }));
         this.son = new EffectPass(kamera, this.bozulma);
         for (const p of [this.ana, this.son]) p.fullscreenMaterial.dithering = true;   // koyu geçişlerde bantlaşma olmasın
         for (const p of [this.katman, this.ana, this.son]) this.besteci.addPass(p);
@@ -63,6 +66,10 @@ export class VfxPipeline {
     /** Sıçrama tünelinde kenar karartması. */
     setDarkVignette(v: number): void {
         this.bozulma.ayarla('uKaranlik', v);
+    }
+
+    setFlare(k: readonly FlareKaynak[]): void {
+        this.flare.ayarla(k);
     }
 
     /** Ekranda genişleyen şok dalgası. */

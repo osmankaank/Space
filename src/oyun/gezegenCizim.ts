@@ -197,7 +197,8 @@ const tekPiksel = (r: number, g: number, b: number): THREE.DataTexture => {
 const GRI = tekPiksel(60, 60, 60), DUZ = tekPiksel(128, 128, 220), BOS = tekPiksel(0, 0, 0);
 
 const DORTGEN = new THREE.PlaneGeometry(2, 2);
-const BAKIS = new THREE.Matrix3();
+/** Gök kamerasının eksenleri (sütunlar: sağ, yukarı, kameraya). */
+export const BAKIS = new THREE.Matrix3();
 {
     const z = KAMERAYA, x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
     BAKIS.set(x.x, y.x, z.x, x.y, y.y, z.y, x.z, y.z, z.z);

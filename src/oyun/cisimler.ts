@@ -19,18 +19,6 @@ const rnd = (seed: number) => {
 
 // ---------------------------------------------------------------- GLSL
 
-const GOVDE_VS = /* glsl */ `
-varying vec3 vN;
-varying vec3 vP;
-varying vec2 vUv;
-void main() {
-    vUv = uv;
-    vP = position;
-    // Ölçek tekdüze, normalize yeterli.
-    vN = normalize(mat3(modelMatrix) * normal);
-    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
-}`;
-
 /** Doku gerektirmeyen 3B değer gürültüsü + fBm. */
 const GURULTU = /* glsl */ `
 float hash(vec3 p) {
@@ -55,38 +43,53 @@ float fbm(vec3 p) {
 }
 `;
 
-/** Yıldız yüzeyi: kaynayan granülasyon + kenar kararması; ışıktan bağımsız. */
+/** Yıldızın görsel boyu ve tacının kapladığı yarıçap (yıldız yarıçapı cinsinden). */
+const YILDIZ_BUYUTME = 1.25, TAC = 3.4;
+
+const YILDIZ_VS = /* glsl */ `
+uniform float uR;
+varying vec2 vP;
+void main() {
+    vP = position.xy * ${TAC.toFixed(1)};
+    vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    mv.xy += vP * uR;
+    gl_Position = projectionMatrix * mv;
+}`;
+
+/** Tek dörtgende küre: kaynayan tanecikler, lekeler, kenar kararması, ışın ışın taç. HDR tepe 3,2. */
 const YILDIZ_FS = /* glsl */ `
-uniform vec3 renk1;
-uniform vec3 renk2;
-uniform vec3 ofs;
-uniform vec3 viewDir;
-uniform float zaman;
-varying vec3 vN;
-varying vec3 vP;
+uniform vec3 renk1, renk2;
+uniform float zaman, uTohum;
+varying vec2 vP;
 ${GURULTU}
 void main() {
-    vec3 p = normalize(vP) * 5.0 + ofs;
-    float g = fbm(p + vec3(0.0, zaman * 0.03, 0.0));
-    float g2 = fbm(p * 3.0 - vec3(zaman * 0.05));
-    vec3 c = mix(renk2, renk1, smoothstep(0.3, 0.75, g));
-    c *= 0.8 + 0.45 * g2;
-    // Kenar kararması: düz bir daire değil, parlayan bir küre.
-    float f = clamp(dot(normalize(vN + vec3(1e-5)), -viewDir), 0.0, 1.0);
-    c *= (0.45 + 0.9 * pow(max(0.0001, f), 0.5)) * 1.45;
-    gl_FragColor = vec4(c, 1.0);
-    #include <colorspace_fragment>
+    float r = length(vP);
+    float disk = 1.0 - smoothstep(1.0 - fwidth(r) * 1.5, 1.0, r);
+    vec3 c = vec3(0.0);
+    if (r < 1.0) {
+        float mu = sqrt(max(0.0, 1.0 - r * r)), a = zaman * 0.012;
+        vec3 n = vec3(vP.x * cos(a) - mu * sin(a), vP.y, vP.x * sin(a) + mu * cos(a));
+        vec3 p = n * 5.0 + uTohum;
+        vec3 w = vec3(fbm(p + zaman * 0.03), fbm(p.yzx + 5.2), fbm(p.zxy + 9.1));
+        float iri = fbm(p * 1.6 + w * 2.4);
+        float tane = noise(p * 8.0 + w * 4.0 + zaman * 0.15);
+        float leke = smoothstep(0.56, 0.68, fbm(n * 2.2 + uTohum + 31.0));
+        float isi = clamp(0.48 + (iri - 0.47) * 2.6 + (tane - 0.5) * 0.4, 0.0, 1.0) * (1.0 - 0.75 * leke);
+        // Ton eşleme parlak rengi soldurur: soğuk yerler yıldızın renginden daha doygun başlar.
+        vec3 koyu = pow(renk2, vec3(3.4)) * 0.55, orta = pow(renk2, vec3(2.0)) * 1.9;
+        c = isi < 0.5 ? mix(koyu, orta, isi * 2.0) : mix(orta, renk1 * vec3(3.2, 2.9, 2.4), isi * 2.0 - 1.0);
+        c *= 0.28 + 0.72 * pow(max(mu, 1e-4), 0.6);
+    }
+    float dis = max(0.0, r - 1.0);
+    float isin = fbm(vec3(vP / max(r, 1e-3) * 2.6, dis * 0.7 - zaman * 0.02) + uTohum);
+    float tac = (exp(-dis * 2.6) * 0.34 + exp(-dis * 15.0) * 0.9) * (0.35 + 1.3 * isin) * smoothstep(${TAC.toFixed(1)}, 1.4, r);
+    gl_FragColor = vec4(c * disk + pow(renk2, vec3(1.6)) * tac * (1.0 - disk), disk);
 }`;
 
 // ---------------------------------------------------------------- malzemeler
 
 /** Gök kamerasının bakış yönü (ana kamerayla aynı eğim). gok.ts de kullanır. */
 export const GOK_ILERI = new THREE.Vector3(0, -1, -0.8).normalize();
-
-const ofset = (tohum: number) => {
-    const r = rnd(tohum);
-    return new THREE.Vector3(r() * 40, r() * 40, r() * 40);
-};
 
 let hale: THREE.Texture | null = null;
 /** Işık halesi: merkezde dolu, kenarda sönen radyal gradyan (renk malzemeden). */
@@ -153,26 +156,24 @@ export function buildStar(s: Star): THREE.Group {
     }
 
     const kure = new THREE.Mesh(
-        new THREE.SphereGeometry(s.radius, 48, 32),
+        new THREE.PlaneGeometry(2, 2),
         new THREE.ShaderMaterial({
             uniforms: {
+                uR: { value: s.radius * YILDIZ_BUYUTME },
+                uTohum: { value: (s.radius * 7.919) % 40 },
                 renk1: { value: new THREE.Color(s.kor) },
                 renk2: { value: new THREE.Color(s.renk) },
-                ofs: { value: ofset(s.radius * 7919) },
-                viewDir: { value: GOK_ILERI.clone() },
                 zaman: { value: 0 },
             },
-            vertexShader: GOVDE_VS,
+            vertexShader: YILDIZ_VS,
             fragmentShader: YILDIZ_FS,
-            toneMapped: false,
+            transparent: true, depthTest: false, depthWrite: false,
+            blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
         }),
     );
     kure.name = 'kure';
+    kure.frustumCulled = false;
     g.add(kure);
-    // Hale: çekirdeğin hemen dışı yoğun, uzağı sönük bir pus.
-    // Dış pus sönük tutuldu: tüm ekranı kahverengiye boyuyordu.
-    g.add(haleSprite(s.radius * 3.2, s.renk, 0.95));
-    g.add(haleSprite(s.radius * 5.5, s.renk, 0.13));
     if (s.kind === 'notron') g.add(haleSprite(s.radius * 16, s.renk, 0.22));
     return g;
 }

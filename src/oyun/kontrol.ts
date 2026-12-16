@@ -4,6 +4,7 @@
 import { BOLGE_ADI, type Bolge } from '../../shared/oyun/galaksi';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
+import { flareKaynaklari, type EkranGovde } from './flareKaynak';
 import { aydinlikPay, gunesYonu } from './gezegenCizim';
 import { parlaklikOzeti } from '../vfx/kareOlcer';
 import { uzayPaleti } from './uzayArka';
@@ -53,6 +54,18 @@ function ok(kosul: unknown, mesaj: string): void {
         const p = uzayPaleti(y.kind, b);
         ok(parlak(p.taban) > 0.001 && [p.ana, p.ikinci, p.toz].every(c => parlak(c) * p.yogunluk <= 0.06), `${y.kind}/${b}: uzay karanlık ama zifiri duvar değil`);
     }
+}
+
+// ---------------------------------------------------------------- lens flare kaynakları
+{
+    const yl: EkranGovde = { u: 0.5, v: 0.5, r: 0.05, kenarU: 0.5, kenarV: 0.5, arkadan: 0, renk: [1, 0.9, 0.8] };
+    const gz = (u: number, arkadan = 0): EkranGovde => ({ u, v: 0.5, r: 0.3, kenarU: u - 0.17, kenarV: 0.5, arkadan, renk: [1, 0.5, 0.2] });
+    const guc = (tur: 0 | 1, y: EkranGovde, g: EkranGovde[]) => flareKaynaklari(y, g, 16 / 9).find(k => k.tur === tur)?.guc ?? 0;
+    ok(guc(0, yl, []) === 1 && guc(0, yl, [gz(0.5)]) === 0, 'açık yıldız tam güç, gezegenin arkasındaki sıfır');
+    ok(guc(0, yl, [gz(0.669)]) > 0 && guc(0, yl, [gz(0.669)]) < 1, 'gezegen kenarından geçerken kısılır');
+    ok(guc(0, { ...yl, u: 1.4 }, []) > 0 && guc(0, { ...yl, u: 1.4 }, []) < 0.25, 'ekran dışındaki yıldız hafifçe sızar');
+    ok(guc(1, yl, [gz(0.5, 1)]) > 0 && guc(1, yl, [gz(0.5, 1)]) <= 0.075 && guc(1, yl, [gz(0.5)]) === 0, 'yalnız arkadan aydınlanan kenar parlar');
+    ok(flareKaynaklari(yl, [0.1, 0.2, 0.3, 0.8, 0.9].map(u => gz(u, 1)), 16 / 9).length === 4, 'en çok dört kaynak');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

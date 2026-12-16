@@ -6,7 +6,8 @@
 
 import * as THREE from 'three';
 import { GOK_ILERI, buildBelt, buildStar, orbitRing } from './cisimler';
-import { GovdeCizim, gunesYonu } from './gezegenCizim';
+import { flareKaynaklari, type EkranGovde, type FlareKaynak } from './flareKaynak';
+import { BAKIS, GovdeCizim, gunesYonu } from './gezegenCizim';
 import { UzayArka, uzayPaleti } from './uzayArka';
 import type { Bolge } from '../../shared/oyun/galaksi';
 import type { Belt, Moon, Planet, Star } from '../../shared/oyun/sistem';
@@ -60,6 +61,7 @@ export class GokKatmani {
     private pMap = new Map<string, Planet>();
     private gunes = new THREE.Vector3();
     private konum = new THREE.Vector3();
+    private bakisT = BAKIS.clone().transpose();
     private sifir = new THREE.Vector3(0, 0, 0);
 
     private ekle<T extends THREE.Object3D>(o: T): T {
@@ -126,7 +128,6 @@ export class GokKatmani {
             this.yildiz.position.set(sx, 0, sz).addScaledVector(GOK_ILERI, DERIN.YILDIZ);
             const kure = this.yildizKure as THREE.Mesh | null;
             if (kure) {
-                kure.rotation.y += dt * 0.01;
                 const u = (kure.material as THREE.ShaderMaterial | undefined)?.uniforms;
                 if (u?.zaman) u.zaman.value = w.t;
             }
@@ -175,6 +176,26 @@ export class GokKatmani {
         k.lookAt(this.sifir);
         k.updateMatrixWorld();
         k.layers.mask = ana.layers.mask;
+    }
+
+    /** Lens flare kaynakları: yıldız ve gezegenlerin güneşi arkadan alan kenarı. Gök kamerası güncel olmalı. */
+    flare(w: GokDunya): FlareKaynak[] {
+        if (!this.yildiz) return [];
+        const boy = this.kamera.top * 2, en = this.kamera.right / this.kamera.top, v = this.konum;
+        const govde = (konum: THREE.Vector3, r: number, renk: EkranGovde['renk'], gunes?: THREE.Vector3): EkranGovde => {
+            v.copy(konum).project(this.kamera);
+            const u = (v.x + 1) / 2, dik = (v.y + 1) / 2, rr = r / boy;
+            if (!gunes) return { u, v: dik, r: rr, kenarU: u, kenarV: dik, arkadan: 0, renk };
+            v.copy(gunes).applyMatrix3(this.bakisT);   // güneş yönü kamera ekseninde
+            const n = Math.hypot(v.x, v.y) || 1;
+            return { u, v: dik, r: rr, kenarU: u + v.x / n * rr / en, kenarV: dik + v.y / n * rr, arkadan: THREE.MathUtils.clamp(-v.z * 1.3, 0, 1), renk };
+        };
+        const isik = new THREE.Color(w.star.isik).multiplyScalar(w.star.kind === 'karadelik' ? 0.35 : 1);
+        return flareKaynaklari(
+            govde(this.yildiz.position, w.star.radius, isik.toArray() as EkranGovde['renk']),
+            [...this.gezegenler.values()].map(({ c }) => govde(c.mesh.position, c.r, [c.atmos.r * 0.7 + 0.3, c.atmos.g * 0.7 + 0.3, c.atmos.b * 0.7 + 0.3], c.mesh.material.uniforms.uGunes.value)),
+            en,
+        );
     }
 
     ciz(r: THREE.WebGLRenderer, ana: THREE.PerspectiveCamera): void {

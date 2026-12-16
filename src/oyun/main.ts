@@ -385,6 +385,7 @@ class Oyun {
             sceneManager.followTarget(SIFIR, dt);
             sceneManager.camera.updateMatrixWorld();
             this.sahne.gokKameraHazirla(sceneManager.camera);
+            this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
             this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);
             this.fx.update(dt);
 
