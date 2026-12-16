@@ -195,8 +195,8 @@ export class Sahne {
     private donma = new Donma();
     /** Ölen büyükler patlayana kadar sahnede kalır: donar ya da içine çekilir. */
     private olenler = new Map<number, { bas: number; sure: number }>();
-    /** Son kritik vuruş anı (ms): isabet kıvılcımı büyür. */
-    private kritik = new Map<string | number, number>();
+    /** Son kritik ya da arkadan vuruş (ms): isabet kıvılcımı büyür, arkadan ise kehribar saçar. */
+    private kritik = new Map<string | number, { t: number; arkadan: boolean }>();
     private istasyon: THREE.Group | null = null;
     private istasyonKurulu = false;
     private isaretler!: IsaretVfx;
@@ -382,6 +382,12 @@ export class Sahne {
                 } else if (kod === ALAN_KODU.roket || kod === ALAN_KODU.mayin) {
                     this.patlama.dalga(x, z, Math.max(46, r), kod === ALAN_KODU.roket ? 0x6fe8ff : 0xffb84d);
                     ses.patlama('kucuk');
+                } else if (kod === ALAN_KODU.iptal) this.patlama.dalga(x, z, r, 0x9fd8ff, 0.32, true);   // bozulan alan içine çöker
+                else if (kod === ALAN_KODU.savusturma) {
+                    this.patlama.dalga(x, z, r, 0xffffff, 0.4);
+                    const gm = [...this.gemiler.values()].find(c => Math.hypot(c.x - x, c.z - z) < 60);
+                    if (gm) this.kalkan.darbe(gm.g, gm.yon, 48);
+                    if (Math.hypot(x - this.ox, z - this.oz) < 60) this.onEtki(x, z, 0.25, 0.35);
                 } else {
                     // Bana isabet eden büyük alan ekranı sarsar
                     if (kod === ALAN_KODU.boss && Math.hypot(x - this.ox, z - this.oz) < r + 20) this.onEtki(this.ox, this.oz, 0.6, 0.3);
@@ -391,7 +397,7 @@ export class Sahne {
                 break;
             }
             case 'y': this.mermiler.simsek(o[1]); ses.yildirim(); break;
-            case 'v': if (o[6] === 1) this.kritik.set(o[1], performance.now()); break;
+            case 'v': if (o[6]) this.kritik.set(o[1], { t: performance.now(), arkadan: o[6] === 2 }); break;
             case 'o': {
                 const [, id, x, z, kod] = o;
                 const kucuk = kod === OLUM_KODU.suru || kod === OLUM_KODU.avci;
@@ -444,14 +450,17 @@ export class Sahne {
         if (this.kivilcim < 1) return;
         this.kivilcim--;
         // Vuruş yönünden geri saçılan kıvılcımlar; kritikte iki katı ve küçük dalga
-        const buyuk = simdi - (this.kritik.get(m.hedef) ?? -1e9) < 400, yari = b?.yari ?? (g ? 18 : 8);
-        if (buyuk && typeof m.hedef === 'number') this.donma.dondur(m.hedef, 50, simdi);
-        if (buyuk) { this.kritik.delete(m.hedef); this.patlama.dalga(m.tx, m.tz, 40, 0xffd9a0, 0.25); }
+        const ozel = this.kritik.get(m.hedef), buyuk = !!ozel && simdi - ozel.t < 400, kehribar = buyuk && ozel.arkadan, yari = b?.yari ?? (g ? 18 : 8);
+        if (buyuk) {
+            this.kritik.delete(m.hedef);
+            if (typeof m.hedef === 'number') this.donma.dondur(m.hedef, 50, simdi);
+            this.patlama.dalga(m.tx, m.tz, 40, kehribar ? 0xffb020 : 0xffd9a0, 0.25);
+        }
         const x = m.tx - Math.sin(yon) * yari, z = m.tz - Math.cos(yon) * yari;
         this.havuz.sac(buyuk ? 21 : 11, i => {
             if (i === 0) return { x, y: Y + 3, z, vx: 0, vy: 0, vz: 0, omur: 0.07, boy: buyuk ? 16 : 9, uzama: 0, surtunme: 0, renk: 0xffe0b0, guc: 2.6, tur: 2 };
             const a = yon + Math.PI + (Math.random() - 0.5) * 2.2, v = 70 + Math.random() * 190;
-            return { x, y: Y + 3, z, vx: Math.sin(a) * v, vy: (Math.random() - 0.3) * 90, vz: Math.cos(a) * v, omur: 0.14 + Math.random() * 0.24, boy: 1.0, uzama: 0.045, surtunme: 4.5, renk: i % 3 ? 0xffa050 : 0xfff0d0, guc: 2, tur: 0 };
+            return { x, y: Y + 3, z, vx: Math.sin(a) * v, vy: (Math.random() - 0.3) * 90, vz: Math.cos(a) * v, omur: 0.14 + Math.random() * 0.24, boy: 1.0, uzama: 0.045, surtunme: 4.5, renk: kehribar ? 0xffb020 : i % 3 ? 0xffa050 : 0xfff0d0, guc: 2, tur: 0 };
         });
     }
 

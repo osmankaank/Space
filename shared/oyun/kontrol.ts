@@ -1816,4 +1816,44 @@ ok(yaylim('elit', 'yan') && !yaylim('elit', 'don'), 'Elit öndeler: düz giden v
     ok(wb.mermiler.length === 3 && Math.abs(wb.mermiler.reduce((n, m) => n + m.hasar, 0) - bk.hasar * 1.5 * 1.4) < 0.01, 'Bekçi üçlü yelpaze atar; bütün mermiler toplam ×2,1 hasar');
 }
 
+// ---------------------------------------------------------------- konum, bozma, savuşturma
+const duello = () => {
+    const w = sistemKur({ tohum: 64, seviye: 1, tur: 'savas', bos: true }), g = gemiEkle(w, 'p', 'P', yapiOf(yeniKayit('P')));
+    for (const s of g.yapi.silahlar) s.kritik = 0;
+    return { w, g };
+};
+{
+    const { w, g } = duello(), el = objDusmanDogur(w, 'elit', g.x, g.z + 200, null);
+    g.olumsuz = true;
+    const roket = (yon: number) => { el.can = el.maxCan = 1e6; el.x = g.x; el.z = g.z + 200; el.yon = yon; g.cd = {}; kilitle(w, g, el.id); beceri(w, g, 1); don(w, 1); return el.maxCan - el.can; };
+    const on = roket(Math.PI), arka = roket(0);
+    ok(Math.abs(arka / on - 1.35) < 0.01, `Elit'e arkadan vuruş ×1,35 (${on} → ${arka})`);
+    // Burun hedefe sınırlı hızla döner: arkaya geçmek işe yarar
+    el.yon = 0; el.ofke = 'p'; adim(w, dt);
+    ok(Math.abs(el.yon) > 0 && Math.abs(el.yon) <= 1.2 * dt + 1e-9, 'Elit arkasına anında dönemez');
+}
+for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1], ['boss', 'roket', 1]] as const) {
+    const { w, g } = duello(), dm = objDusmanDogur(w, tur, g.x + 420, g.z, 'p');
+    g.olumsuz = true; dm.cd = 0; dm.sira = 0; dm.saldiriT = 0; adim(w, dt); kilitle(w, g, dm.id);
+    if (silah === 'roket') beceri(w, g, 1); else saldir(w, g, true);
+    don(w, 1);
+    ok(w.alanlar.length === kalan, `${silah}, ${tur} alanını ${kalan ? 'bozmaz' : 'bozar'}`);
+}
+{
+    const { w, g } = duello(), can = g.can;
+    g.kalkan = 0; g.vCd = 18; g.vPencere = 0.35;
+    gemiyeHasar(w, 'p', 5, -1);
+    ok(g.vPencere === 0.35 && g.can < can, 'ısı gibi sızan küçük hasar savuşturma penceresini harcamaz');
+    g.can = can;
+    gemiyeHasar(w, 'p', 500, -1);
+    ok(g.can === can && Math.abs(g.kalkan - g.yapi.maxKalkan * 0.15) < 1 && g.vCd === 9 && g.vPencere === 0, 'savuşturma hasarı yutar, kalkan verir, beklemeyi yarılar');
+    gemiyeHasar(w, 'p', 500, -1);
+    ok(g.can < can, 'pencere tek vuruşluk');
+    const e = evrenKur(5), p = giris(e, 'sv', 'SV', () => yeniKayit('SV')), gs = e.sistemler[p.sistem].gemiler.sv;
+    evrenNiyet(e, 'sv', { t: 'gemiV' });
+    ok(gs.vPencere === 0.35, "Saka'nın V'si savuşturma penceresi açar");
+    for (let i = 0; i < 8; i++) evrenAdim(e, dt);
+    ok(gs.vPencere === 0 && gs.vCd > 9, 'tutturulamayan savuşturma yalnız hız atağıdır');
+}
+
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

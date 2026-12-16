@@ -51,6 +51,15 @@ export const D = {
     ATIS_YARICAP: 7,
     /** Ömür: menzilin bu katı kadar yol alır. */
     ATIS_MENZIL: 1.6,
+    // --- konum, bozma, savuşturma ---
+    /** Ağır düşmanların burnunu çevirme hızı (rad/sn). Arkadan (burundan 130°+) vuruş ×ARKADAN. */
+    DONUS: { elit: 1.2, topcu: 1.1, bekci: 0.9, boss: 0.7, yuva: 0.6 } as Partial<Record<string, number>>,
+    ARKADAN: 1.35,
+    ARKADAN_ACI: 130 * Math.PI / 180,
+    /** Saka'nın V'si: basıştan sonraki bu sürede (sn) gelen ilk gerçek vuruş yutulur. Isı gibi sızan küçük hasar sayılmaz. */
+    SAVUSTURMA_SN: 0.35,
+    SAVUSTURMA_ESIK: 25,
+    SAVUSTURMA_KALKAN: 0.15,
     /** Çoğaltıcı: Roket/Yıldırım'ın ek atışları seçili hedefin bu yakınındakilere gider (Lazer hep tek hedef). */
     COKLU_YARICAP: 300,
     ZINCIR_YARICAP: 240,

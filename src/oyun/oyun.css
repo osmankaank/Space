@@ -715,6 +715,7 @@ tspan.kotu { fill: var(--tehlike); }
 .hasar-sayi.bana { color: var(--tehlike); }
 .hasar-sayi.buyuk { font-size: 18px; }
 .hasar-sayi.kritik { font-size: 23px; color: #ffd36b; text-shadow: 0 0 6px rgba(255, 160, 40, 0.8), 0 0 2px #000; }
+.hasar-sayi.arkadan { color: #ffb020; font-size: 19px; }
 .gemi-etiket {
   position: absolute;
   left: 0;

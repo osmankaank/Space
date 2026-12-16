@@ -46,7 +46,7 @@ export class Yazilar {
     }
 
     olaylar(d: DurumPaketi, benId: string | null): void {
-        const toplam = new Map<string | number, { x: number; z: number; n: number; kritik: boolean }>();
+        const toplam = new Map<string | number, { x: number; z: number; n: number; kritik: boolean; arkadan: boolean }>();
         for (const o of d.ol) {
             if (o[0] === 's') {
                 this.mesaj(o[1]);
@@ -67,20 +67,20 @@ export class Yazilar {
             if (kaynak !== benId) continue;
             if (kritik === 1) ses.kritik();
             const t = toplam.get(hedef);
-            if (t) { t.n += miktar; t.kritik ||= kritik === 1; }
-            else toplam.set(hedef, { x, z, n: miktar, kritik: kritik === 1 });
+            if (t) { t.n += miktar; t.kritik ||= kritik === 1; t.arkadan ||= kritik === 2; }
+            else toplam.set(hedef, { x, z, n: miktar, kritik: kritik === 1, arkadan: kritik === 2 });
         }
-        for (const t of toplam.values()) this.hasar(t.x, t.z, t.n, false, t.kritik);
+        for (const t of toplam.values()) this.hasar(t.x, t.z, t.n, false, t.kritik, t.arkadan);
     }
 
-    private hasar(x: number, z: number, n: number, bana: boolean, kritik = false): void {
+    private hasar(x: number, z: number, n: number, bana: boolean, kritik = false, arkadan = false): void {
         const s = this.sayilar.find(v => !v.aktif) ?? this.sayilar[this.sira++ % SAYI_HAVUZ];
         s.aktif = true;
         s.t = 0;
         s.x = x + (Math.random() - 0.5) * 24;
         s.z = z;
         s.el.textContent = Math.round(n).toLocaleString('tr-TR');
-        s.el.className = `hasar-sayi${bana ? ' bana' : kritik ? ' kritik' : n >= 2000 ? ' buyuk' : ''}`;
+        s.el.className = `hasar-sayi${bana ? ' bana' : kritik ? ' kritik' : arkadan ? ' arkadan' : n >= 2000 ? ' buyuk' : ''}`;
         s.el.style.display = '';
     }
 

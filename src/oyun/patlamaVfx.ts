@@ -74,7 +74,7 @@ void main() {
 }`;
 
 interface Ates { x: number; z: number; y: number; r: number; t: number; omur: number; tohum: number }
-interface Dalga { x: number; z: number; r: number; renk: number; guc: number; t: number; omur: number }
+interface Dalga { x: number; z: number; r: number; renk: number; guc: number; t: number; omur: number; ice: boolean }
 interface Kiymik { x: number; y: number; z: number; vx: number; vy: number; vz: number; rx: number; ry: number; wx: number; wy: number; boy: number; t: number; omur: number }
 
 /** Eğri büğrü gövde parçası: düz yüzlü, uzun. */
@@ -211,10 +211,10 @@ export class PatlamaVfx {
 
     // ---------------------------------------------------------------- dalgalar
 
-    /** Genişleyip sönen tek cephe; kalabalıkta hepsi birlikte incelir. */
-    dalga(x: number, z: number, r: number, renk: number, omur = 0.36): void {
+    /** Genişleyip sönen tek cephe (`ice`: dışarıdan merkeze çöker); kalabalıkta hepsi birlikte incelir. */
+    dalga(x: number, z: number, r: number, renk: number, omur = 0.36, ice = false): void {
         if (this.dalgalar.length >= DALGA_KAP) this.dalgalar.shift();
-        this.dalgalar.push({ x, z, r, renk, guc: 0.9 * _efektYogunluk, t: 0, omur });
+        this.dalgalar.push({ x, z, r, renk, guc: 0.9 * _efektYogunluk, t: 0, omur, ice });
     }
 
     /** Patlatıcı destekleyicisi: büyüdükçe rengi ve süresi değişir (90 ve 155 br eşikleri). */
@@ -231,7 +231,7 @@ export class PatlamaVfx {
 
         this.dalgalar = this.dalgalar.filter(h => (h.t += dt) < h.omur);
         const incelme = Math.min(1, 14 / Math.max(1, this.dalgalar.length));
-        for (const h of this.dalgalar) alan.ekle({ tur: ALAN.dalga, x: h.x, z: h.z, r: h.r, k: h.t / h.omur, renk: h.renk, guc: h.guc * incelme });
+        for (const h of this.dalgalar) alan.ekle({ tur: ALAN.dalga, x: h.x, z: h.z, r: h.r, k: h.ice ? 1 - h.t / h.omur : h.t / h.omur, renk: h.renk, guc: h.guc * incelme });
 
         this.atesler = this.atesler.filter(a => (a.t += dt) < a.omur);
         const parlak = parlamaAz() ? 0.25 : 1;

@@ -85,6 +85,8 @@ export interface Gemi {
     vCd: number;
     vAktif: boolean;
     vSure: number;
+    /** Saka: açık savuşturma penceresi (sn). */
+    vPencere: number;
     /** Gemi 5 Kervansaray dron duruşu: 0 Saldırı, 1 Onarım, 2 Toplama. */
     vDurus: 0 | 1 | 2;
     /** Gemi 4 Burç kubbesinin biriktirdiği hasar (her 2.000'de itici şok dalgası). */
@@ -186,6 +188,8 @@ export interface KirmiziAlan {
     kalan: number;
     toplam: number;
     hasar: number;
+    /** Hazırlayan düşman: Roket ya da Şok ona isabet ederse alan söner. Boss'unki bozulmaz, yazılmaz. */
+    sahip?: number;
 }
 
 /** Düz giden düşman mermisi: yolundaki ilk gemiyi vurur, kayada söner. */
@@ -212,7 +216,7 @@ interface Ucan {
 /** Silah kodları ('a' olayı): istemci mermiyi buna göre çizer. */
 export const SILAH_KODU = { lazer: 0, roket: 1, dron: 2, dusman: 3, boss: 4 } as const;
 /** Alan kodları ('b' olayı). */
-export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5, sicrama: 6 } as const;
+export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5, sicrama: 6, iptal: 7, savusturma: 8 } as const;
 /** Ölüm kodları ('o' olayı). */
 export const OLUM_KODU: Record<DusmanTur | 'gemi', number> = {
     suru: 0, elit: 1, boss: 2, gemi: 3, avci: 5,
@@ -222,8 +226,8 @@ export const OLUM_KODU: Record<DusmanTur | 'gemi', number> = {
 
 export type Olay =
     | ['a', string | number, string | number, number, number, number]
-    /** Vuruş: hedef, miktar, x, z, kaynak, kritik. */
-    | ['v', string | number, number, number, number, string | number, 0 | 1]
+    /** Vuruş: hedef, miktar, x, z, kaynak, 1 kritik / 2 arkadan. */
+    | ['v', string | number, number, number, number, string | number, 0 | 1 | 2]
     | ['o', number, number, number, number]
     | ['b', number, number, number, number]
     /** Düşman mermisi doğdu: id, x, z, vx, vz, ömür, tür (0 hafif, 1 ağır, 2 boss). */
@@ -312,6 +316,12 @@ function dondurAci(from: number, to: number, adim: number): number {
     if (Math.abs(d) <= adim) return to;
     return from + Math.sign(d) * adim;
 }
+
+/** İki yön arası işaretli açı (−π..π). */
+const aciFark = (a: number, b: number): number => {
+    const d = (b - a) % PI2;
+    return d > Math.PI ? d - PI2 : d < -Math.PI ? d + PI2 : d;
+};
 
 /** Noktayı (cx, cz) merkezli rad yarıçaplı alanın içine çeker. */
 export function alanaKis(x: number, z: number, pay = 0, cx = 0, cz = 0, rad = D.ALAN): { x: number; z: number } {
@@ -509,7 +519,7 @@ export function gemiOlustur(id: string, ad: string, yapi: Yapi, x: number, z: nu
         hiz: 0, scGaz: 0, scYon: yon, cekim: 0, imza: 20, taramaT: 0, hedefPoi: null, icBolge: null,
         gizli: false, jetSure: 0, superSarj: 0,
         gemiId: yapi.gemiId ?? 1, halkaTur: 'kervan', halka2Tur: null, ozOran: 1,
-        vCd: 0, vAktif: false, vSure: 0, vDurus: 0, kalkanEmilen: 0, sahteIz: null, halkaMontajT: 0, kaliciDronT: 0,
+        vCd: 0, vAktif: false, vSure: 0, vPencere: 0, vDurus: 0, kalkanEmilen: 0, sahteIz: null, halkaMontajT: 0, kaliciDronT: 0,
     };
 }
 
@@ -837,8 +847,19 @@ function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: Si
             gercekMiktar *= 1.25;
         }
     }
+    // Ağır düşmana arkadan vuruş
+    const arkadan = !!g && D.DONUS[d.tur] !== undefined && Math.abs(aciFark(d.yon, Math.atan2(g.x - d.x, g.z - d.z))) >= D.ARKADAN_ACI;
+    if (arkadan) gercekMiktar *= D.ARKADAN;
+    // Roket ve Şok, hazırlanan alanı bozar
+    if (s && (s.tur === 'roket' || s.tur === 'sok')) {
+        w.alanlar = w.alanlar.filter(a => {
+            if (a.sahip !== d.id) return true;
+            w.olaylar.push(['b', Math.round(a.x), Math.round(a.z), a.sekil === 1 ? a.r2 : a.r, ALAN_KODU.iptal]);
+            return false;
+        });
+    }
     d.can -= gercekMiktar;
-    w.olaylar.push(['v', d.id, Math.round(gercekMiktar), Math.round(d.x), Math.round(d.z), g?.id ?? '', kritik ? 1 : 0]);
+    w.olaylar.push(['v', d.id, Math.round(gercekMiktar), Math.round(d.x), Math.round(d.z), g?.id ?? '', kritik ? 1 : arkadan ? 2 : 0]);
     if (g) kizdir(w, d, g.id);
     if (s && s.yavaslatan > 0) {
         if (d.yavas <= 0) d.yavasOran = 0;
@@ -942,6 +963,13 @@ function enkazAc(w: Dunya, e: Enkaz): void {
 export function gemiyeHasar(w: Dunya, hedef: string, miktar: number, kaynak: number): void {
     const g = w.gemiler[hedef];
     if (!g || g.olu || g.olumsuz) return;
+    if (g.vPencere > 0 && miktar > D.SAVUSTURMA_ESIK) {
+        g.vPencere = 0;
+        g.vCd /= 2;
+        g.kalkan = Math.min(g.yapi.maxKalkan, g.kalkan + g.yapi.maxKalkan * D.SAVUSTURMA_KALKAN);
+        w.olaylar.push(['b', Math.round(g.x), Math.round(g.z), 90, ALAN_KODU.savusturma]);
+        return;
+    }
 
     // Gemi 4 Burç Siper Çapası (Bastion): 220 br içindeki kendin ve dost gemilerin hasarının %60'ını kubbe emer!
     let kalanMiktar = miktar;
@@ -1498,7 +1526,7 @@ function dusmanlar(w: Dunya, dt: number): void {
                             w.alanlar.push({
                                 id: w.sonrakiId++, sekil: 0,
                                 x: d.x - Math.sin(d.yon) * 32, z: d.z - Math.cos(d.yon) * 32,
-                                r: 72, r2: 0, x2: 0, z2: 0, kalan: 2.2, toplam: 2.2, hasar: d.hasar * 1.35,
+                                r: 72, r2: 0, x2: 0, z2: 0, kalan: 2.2, toplam: 2.2, hasar: d.hasar * 1.35, sahip: d.id,
                             });
                         }
                     } else if (d.tur === 'topcu') {
@@ -1511,7 +1539,7 @@ function dusmanlar(w: Dunya, dt: number): void {
                                 d.cd = s.bekleme;
                                 w.alanlar.push({
                                     id: w.sonrakiId++, sekil: 0, x: h.x, z: h.z,
-                                    r: 95, r2: 0, x2: 0, z2: 0, kalan: 1.4, toplam: 1.4, hasar: d.hasar * 1.45,
+                                    r: 95, r2: 0, x2: 0, z2: 0, kalan: 1.4, toplam: 1.4, hasar: d.hasar * 1.45, sahip: d.id,
                                 });
                             } else {
                                 d.cd = 2.6;
@@ -1572,9 +1600,9 @@ function dusmanlar(w: Dunya, dt: number): void {
                             d.saldiriT = 4.2;
                             const hasar = d.hasar * 2.2;
                             if ((d.sira++ % 2) === 0) {
-                                w.alanlar.push({ id: w.sonrakiId++, sekil: 1, x: d.x, z: d.z, r: 140, r2: 360, x2: 0, z2: 0, kalan: 1.5, toplam: 1.5, hasar });
+                                w.alanlar.push({ id: w.sonrakiId++, sekil: 1, x: d.x, z: d.z, r: 140, r2: 360, x2: 0, z2: 0, kalan: 1.5, toplam: 1.5, hasar, sahip: d.id });
                             } else {
-                                w.alanlar.push({ id: w.sonrakiId++, sekil: 0, x: h.x, z: h.z, r: 110, r2: 0, x2: 0, z2: 0, kalan: 1.4, toplam: 1.4, hasar });
+                                w.alanlar.push({ id: w.sonrakiId++, sekil: 0, x: h.x, z: h.z, r: 110, r2: 0, x2: 0, z2: 0, kalan: 1.4, toplam: 1.4, hasar, sahip: d.id });
                             }
                         }
                     }
@@ -1593,7 +1621,7 @@ function dusmanlar(w: Dunya, dt: number): void {
                                 const mz = d.z + Math.cos(a) * 105;
                                 w.alanlar.push({
                                     id: w.sonrakiId++, sekil: 0, x: mx, z: mz,
-                                    r: 62, r2: 0, x2: 0, z2: 0, kalan: 2.6, toplam: 2.6, hasar: d.hasar * 1.4,
+                                    r: 62, r2: 0, x2: 0, z2: 0, kalan: 2.6, toplam: 2.6, hasar: d.hasar * 1.4, sahip: d.id,
                                 });
                                 pts.push(Math.round(mx), Math.round(mz));
                             }
@@ -1641,6 +1669,8 @@ function dusmanlar(w: Dunya, dt: number): void {
                         d.yon = dondurAci(d.yon, Math.atan2(dx, dz), 1.35 * dt);
                     } else if (d.tur === 'yansitici') {
                         d.yon = dondurAci(d.yon, Math.atan2(dx, dz), 1.0 * dt);
+                    } else if (D.DONUS[d.tur] !== undefined) {
+                        d.yon = dondurAci(d.yon, Math.atan2(dx, dz), D.DONUS[d.tur]! * dt);
                     }
                 }
             } else if (!d.donus) {
@@ -1670,7 +1700,8 @@ function dusmanlar(w: Dunya, dt: number): void {
         d.z += vz * dt + pz * 0.5;
         if ((d.kalkanBagli ?? 0) > 0) d.kalkanBagli = Math.max(0, (d.kalkanBagli ?? 0) - dt);
         if ((d.bagKesikT ?? 0) > 0) d.bagKesikT = Math.max(0, (d.bagKesikT ?? 0) - dt);
-        if ((vx || vz) && !((d.tur === 'kalkanli' || d.tur === 'yansitici') && d.ofke && !d.donus)) d.yon = Math.atan2(vx, vz);
+        const hedefeDoner = d.tur === 'kalkanli' || d.tur === 'yansitici' || D.DONUS[d.tur] !== undefined;
+        if ((vx || vz) && !(hedefeDoner && d.ofke && !d.donus)) d.yon = Math.atan2(vx, vz);
         const p = alanaKis(d.x, d.z, 0, w.merkezX, w.merkezZ, w.yariCap);
         d.x = p.x; d.z = p.z;
     }

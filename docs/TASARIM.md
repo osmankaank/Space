@@ -2,7 +2,7 @@
 
 > **Act 1 dönüşümü sürüyor (2026-12-16):** görünüş, savaş hissi, ses ve açılış `docs/CLAUDE_ACT1_PLAN.md`
 > brifine göre yenileniyor; brif bu belgeyle çelişirse brif geçerli. Biten: gök, ışık, görüntü zinciri; zemin
-> halkaları yerine plazma alanlar ve ışık işaretleri (Bölüm 12).
+> halkaları yerine plazma alanlar ve ışık işaretleri (Bölüm 12); uçuş ağırlığı ve savaş hissi (Bölüm 4).
 >
 > **Durum (2026-12-13):** Hedef **Arkadaş Sürümü**: arkadaşlarla oynanacak ilk sürüm, sıra
 > Faz 0 → A → B → C → D (Bölüm 13). Konsey kararları onaylandı: tek kesintisiz yıldız sistemi,
@@ -251,7 +251,16 @@ Gövde Plakası: Elit ~%1,5, yaratık istasyonu ~%2, boss ~%4.
 - **Vazgeçmek:** düşmanlar senden yavaştır (~2/3). Uzaklaşırsan bir süre kovalar, sonra yerine
   döner ve canı dolar. Boss hariç her kavgadan kaçılabilir.
 - **Yeniden doğma:** bir grup tamamen ölünce 25-40 sn sonra, hiçbir geminin radarında olmayan bir yerde yeni grup.
-- Düşmanlar DarkOrbit gibi **ateş eder:** dolanır, menzilden vurur.
+- Düşmanlar dolanır, menzilden ateş eder. **Ateşleri kaçılabilir:** mermi kimseyi izlemez; duran ve düz giden vurulur,
+  yön değiştiren kaçar, kaya mermiyi keser. Karşılığında vurunca ×1,5 acıtır. Gezgin bulunduğun yere, Avcı ve Elit
+  gideceğin yere nişan alır; Bekçi üçlü, boss beşli yelpaze açar. Yalnız Yansıtıcı'nın geri yolladığı ışın ve harabe
+  taretleri izler.
+- **Konum ödüllüdür:** Elit, Topçu, Yuva, Bekçi ve boss burnunu yavaş çevirir; arkadan vuruş ×1,35 (sayı kehribar çıkar).
+- **Roket ve Şok alanı bozar:** Topçu, Mayıncı, Bekçi ya da Kapan alan hazırlarken biri isabet ederse alan söner.
+  Boss'unki bozulmaz.
+- **Saka'nın V'si savuşturur:** basıştan sonraki 0,35 sn'de gelen ilk gerçek vuruşu yutar, kalkanın %15'ini doldurur,
+  beklemesi yarıya iner. Tutmazsa yalnız hız atağıdır.
+- **Gemi ağırlıklıdır:** hıza ~0,3 sn'de çıkar, varışta yumuşak durur. Çeviklik gemiye göre değişir (Gölge en çevik, Burç en ağır).
 
 | Düşman | Huy | Ne zaman | Not |
 |---|---|---|---|
@@ -438,7 +447,8 @@ küçültmeyi, sabitlemeyi ve kaydetmeyi yapar. Yerleşim localStorage'da. Göst
 Hepsi `shared/oyun/denge.ts`, `parca.ts`, `galaksi.ts` (GK), `supercruise.ts` (SC) ve `halka.ts` içinde; oynayarak ayarlanır.
 
 **Hız** (br/sn): başlangıç gemisi 168 (2 Motor yuvasında; geminin kendi hızı 0) · Gezgin 100 ·
-Avcı 115 · Elit 90 · Boss 75 · Lazer ışını 1.200 · Roket 500 · düşman ateşi 850.
+Avcı 115 · Elit 90 · Boss 75 · Lazer ışını 1.200 · Roket 500 · düşman ateşi 430-520
+(kaçılabilir; `D.ATIS`) · güdümlü düşman ışını 850.
 Kural: düşman en çok oyuncunun ~2/3'ü hızındadır; kaçmak hep mümkün (boss hariç).
 
 **Oyuncu** (Gri parçalar)
@@ -458,6 +468,8 @@ Kural: düşman en çok oyuncunun ~2/3'ü hızındadır; kaçmak hep mümkün (b
 | Kritik | %5 şans, 2 kat hasar |
 
 **Düşmanlar** (seviye 1, tek oyuncu)
+
+Hasar sütunu ham değerdir; kaçılabilir mermi vurunca ×1,5, yelpazenin tamamı ×2,1 eder.
 
 | Düşman | Can | Hasar / bekleme | Menzil / dolanma | Kredi | Boss puanı |
 |---|---|---|---|---|---|

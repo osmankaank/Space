@@ -382,7 +382,7 @@ export const GEMILER: GemiTanim[] = [
     {
         id: 1, kod: 'saka', ad: 'Saka', rol: 'Dengeli Avcı',
         pasifAd: 'Denge', pasifAciklama: 'Farklı silah taktıkça biraz daha hızlı ateş eder ve uçar',
-        aktifAd: 'Hız Atağı', aktifAciklama: '3 sn daha hızlı uçar, kalkanı hemen dolmaya başlar',
+        aktifAd: 'Hız Atağı', aktifAciklama: 'Vuruştan hemen önce bas: hasarı yutar, kalkan verir. Üç saniye hızlı uçar',
         aktifCd: 18, halkaYuvasi: 1, ivme: 6, donus: 8, fiyat: 0,
         maske: [
             '.xXXXXx.',

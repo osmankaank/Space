@@ -814,6 +814,7 @@ export function evrenAdim(e: Evren, dt: number): void {
             const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
             gemiHalkaSenkron(p, g);
             if (g.vCd > 0) g.vCd = Math.max(0, g.vCd - dt);
+            if (g.vPencere > 0) g.vPencere = g.vPencere > dt + 1e-9 ? g.vPencere - dt : 0;
             if (g.vSure > 0) {
                 g.vSure = Math.max(0, g.vSure - dt);
                 if (g.vSure <= 0 && g.gemiId === 1) g.vAktif = false;
@@ -1618,7 +1619,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (g.gemiId === 1) {
                 // Saka — Harmonik Darbe (18 sn CD: 3 sn +%20 hız + kalkan bekleme sıfırla)
                 if (g.vCd > 0) return;
-                g.vCd = 18; g.vSure = 3; g.vAktif = true; g.kalkanBekle = 0;
+                g.vCd = 18; g.vSure = 3; g.vAktif = true; g.kalkanBekle = 0; g.vPencere = D.SAVUSTURMA_SN;
                 mesajSistem(su, `${p.ad}: Hız Atağı`);
             } else if (g.gemiId === 2) {
                 // Gölge — Faz Kayması (14 sn CD: 280 br ileri atıl, kilitleri kır, 3 sn sahte Öz izi)
