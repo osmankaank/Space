@@ -2,7 +2,8 @@
 
 > **Act 1 dönüşümü sürüyor (2026-12-16):** görünüş, savaş hissi, ses ve açılış `docs/CLAUDE_ACT1_PLAN.md`
 > brifine göre yenileniyor; brif bu belgeyle çelişirse brif geçerli. Biten: gök, ışık, görüntü zinciri; zemin
-> halkaları yerine plazma alanlar ve ışık işaretleri (Bölüm 12); uçuş ağırlığı ve savaş hissi (Bölüm 4); sesler (Bölüm 12).
+> halkaları yerine plazma alanlar ve ışık işaretleri (Bölüm 12); uçuş ağırlığı ve savaş hissi (Bölüm 4); sesler (Bölüm 12);
+> oynanan açılış, telsiz ve aşamalı ekran (Bölüm 9 ve 11).
 >
 > **Durum (2026-12-13):** Hedef **Arkadaş Sürümü**: arkadaşlarla oynanacak ilk sürüm, sıra
 > Faz 0 → A → B → C → D (Bölüm 13). Konsey kararları onaylandı: tek kesintisiz yıldız sistemi,
@@ -321,7 +322,9 @@ Yeni özel düşmanlar sonra gelir; her biri bir yapı sorusu sorar (Bölüm 13)
 - **Hızlı Uçuş:** açık uzayda gemi ışık hızını aşar (azami ~60c; iki gezegen arası ~11 sn, sistem boyu ~26 sn).
   Hızlı Uçuşta silah ateşlenmez. **Sistemin içinde Öz yanmaz (0 Öz/sn).**
 - **Kütle Kilidi:** gezegen, ay, han ve yıldız yakınında Hızlı Uçuş açılmaz; Hızlı Uçuşla giren gemi normal
-  hıza frenlenir. Av, istasyonlar ve boss bu kilitli alanlarda olur. Tehlike sistemin tehlikesidir.
+  hıza frenlenir. Av, istasyonlar ve boss bu kilitli alanlarda olur; hikâye yerinin enkazı da kilitler. Tehlike sistemin
+  tehlikesidir. Hızlı uçuşla hana varan gemi istasyona kendiliğinden süzülür.
+- **Sultanhanı** en dış gezegenin yıldıza bakan yanındadır; öteki hanlar ilk gezegenin yanında.
 - Yerler yalnız yakınında pilot varken çalışır (boş uzay sunucuya yük değil).
 - **Yıldız haritası (M):** sistemi gösterir, hedef seçtirir; ışınlanma yok.
 
@@ -401,22 +404,26 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 - Başlığından sürüklenir; ekran kenarlarına ve diğer pencerelere yapışır.
 - Başlığın solundaki **yuvarlak simge**: tek tık rıhtıma küçültür, basılı tutup sürükleyince taşır.
 - **Raptiye** pencereyi yerine kilitler. Yerleşim kaydedilir; Ayarlar'da "Yerleşimi sıfırla".
-- Arayüz büyüklüğü %80-%150. Kısayollar: G Gemi, M Yıldız haritası, H Galaksi haritası, P Ekip, O Ayarlar, F2 GOD.
+- Arayüz büyüklüğü %80-%150. Kısayollar: G Gemi, F İstasyon, M Yıldız haritası, H Galaksi haritası, P Ekip, O Ayarlar, F2 GOD.
 - **Rıhtım:** üst kenarda ince şerit; açık pencerenin simgesi parlak. Yeni bir şey olunca simgede nokta yanar.
+- **Aşamalı ekran** (`arayuz/kademe.ts`): yeni pilot boş ekranla başlar; Durum ve Gemi ilk parçayla, Eylem ve Hedef ilk
+  düşmanla, haritalar yola çıkınca, gerisi Sultanhanı'na yanaşınca gelir. Ses ve sarsıntı ayarı (O) hep açıktır.
+- **Uzaydaki yazılar:** hedefin ve en yakın iki yerin adı (hızlı uçuşta üç), savaşta yalnız hedef. Sağlam sürü adsızdır.
+- **Tuş ipucu** (`arayuz/ipucu.ts`): yalnız açılışta, yalnız 2,5 sn takılana, işin yanında tek tuş ve tek fiil.
 
 | Pencere | İçinde | Başlangıçta |
 |---|---|---|
 | Durum | Can, Kalkan, Yakıt, Kredi | açık · sol alt |
 | Eylem çubuğu | lazerler, Q-R silahları, bekleme halkaları | açık · alt orta |
-| Görev | yer · tehlike · ganimet; tek görev satırı ("Boss geliyor %60", hazırlık, ölüm); rota | açık · üst orta |
-| Hedef | seçili düşmanın adı ve canı | açık |
+| Navigasyon | yer · tehlike · ganimet; tek görev satırı ("Boss geliyor %60", hazırlık, ölüm); rota | açık · üst orta |
+| Hedef | seçili düşmanın adı ve canı | hedef varken |
 | Mini harita | radar: düşmanlar, ekip, yaratık istasyonları, boss, han | açık · sağ üst |
-| Ganimet | düşenler ve Kredi; birkaç saniyede solar | açık · sağ |
+| Ganimet | düşenler ve Kredi; birkaç saniyede solar | bir şey düşünce |
 | Ekip | ekip arkadaşları, başka yerdekiler, Takip et | biri gelince açılır |
 | Gemi | ızgara, bağlantılar, Halka yuvası, ambar çekmecesi | kapalı |
 | Yıldız haritası | bulunduğun sistem: yıldız, han, gezegenler, kim nerede; hedef seç | kapalı |
 | Galaksi haritası | galaksi, rota, pilotlar; Sıçra (J) | kapalı |
-| Han Merkezi | Tüccar · Ocak · Kontrat · Tersane, Ekip İncele | handa açılır |
+| İstasyon Merkezi | İkmal · Laboratuvar · Birleştir · Sinyal · Tersane, Ekip İncele | handa F ile |
 | Ayarlar | arayüz büyüklüğü, pilot adı, tuşlar | kapalı |
 | GOD | geliştirici test paneli | sadece geliştirmede |
 
@@ -495,7 +502,7 @@ dünyanın dört gerçeği ve kadim uygarlık, on perde, kilit anlar, 1. perde, 
 düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
 
 **Yol**
-1. **Dış uç:** yeni pilot Sultanhanı'nda başlar, Çöküş'ten habersiz. Giriş hafif.
+1. **Dış uç:** yeni pilot Sultanhanı sisteminin en dış ucunda, güçsüz bir gemide uyanır; Çöküş'ten habersiz. Giriş hafif.
 2. **İçe doğru:** hikâye Sarmal Yol boyunca merkeze iner. Düşmüş hanlar, kararan yol.
 3. **Merkez — doruk:** asıl oyunun vurucu anı, **her şeyin koptuğu yer.** Oyuncu galaksinin
    **öbür ucuna fırlatılır.** (Kullanıcının beğendiği an.)
@@ -518,6 +525,12 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
   6-10. perdeleri gibi tanıdık şeylerin dönüşmüş hâlini görme hissi, ama **geri dönüyormuşuz gibi değil:**
   yeni kol, yeni yerler.
 - **Hikâye arka planda** (İlke 3): kısa, sık kesmeyen; kilit anlar çarpıcı.
+- **Anlatım oynarken akar:** üç büyük an (Sultanhanı, Mühürlü Yük, Ulu Han'ın Sırrı) tam ekrandır, gerisi üst ortadaki
+  telsiz şeridinden gelir (`arayuz/telsiz.ts`, metinler `hikaye.ts` TELSIZ). Tam ekran an telsiz susunca, kavga bitince açılır.
+- **Oynanan sahneler** (`shared/oyun/sahneler.ts`): açılış (pilota özel), yağma, Sessiz Kervan. Ölü gemiye yaklaşınca ışığı
+  yanar, kaydı çalar; üçüncü ışık boss'u uyandırır. Adım, yerdeki ganimet toplanınca geçer (giden ya da oyalanan takılmaz).
+- Açılışta ölen hiçbir şey kaybetmez, aynı yerde uyanır. Doğrudan hana uçan açılışı atlar. GOD: `adim uyanis` baştan oynatır.
+- Sultanhanı'nda karşılaşmalar (Bölüm 4) ilk görev bitince başlar.
 - Hikâye adımı pilot başınadır; hikâye yerleri tayfaya özel dünyalardır. Haritadaki Çöküş katmanı
   hikâye ilerledikçe açılır. Ortak Çöküş cephesi (herkesin birlikte geri aldığı hanlar) oyun sonuna kalır.
 - Sonra: yan görevler, kişiler, gelişim sistemleri.

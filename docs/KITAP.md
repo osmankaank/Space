@@ -1,6 +1,6 @@
 # ÇÖKÜŞ — Kitap
 
-> **Durum (2026-12-11):** H2/Sanat Yönetimi revizyonu; 1. perde görselleri oyunda, hikâye anları tam ekran. Kadim astral medeniyet estetiği, Sarmal Yol (24 bölgesel han) ile İpek Yolu (9 kadim sekizgen kapı) ayrımı, hikâyenin bütün yolu, 1. perdenin ayrıntısı ve gelecek sistemler. 1. perde kodda (`shared/oyun/hikaye.ts`). Tasarım ve sayılar: `TASARIM.md`.
+> **Durum (2026-12-16):** 1. perdenin başına oynanan açılış eklendi (Bölüm 4); anlatımın çoğu telsize geçti. Önceki durum (2026-12-11): H2/Sanat Yönetimi revizyonu; 1. perde görselleri oyunda, hikâye anları tam ekran. Kadim astral medeniyet estetiği, Sarmal Yol (24 bölgesel han) ile İpek Yolu (9 kadim sekizgen kapı) ayrımı, hikâyenin bütün yolu, 1. perdenin ayrıntısı ve gelecek sistemler. 1. perde kodda (`shared/oyun/hikaye.ts`). Tasarım ve sayılar: `TASARIM.md`.
 
 "Önce kitabı yazmalıyız, sonra filmi çekeriz." Bu belge kitap. Görsel konunca oyunda görünür; olmayanın yerinde tek satır durur (Bölüm 8).
 
@@ -79,19 +79,31 @@ Hikâyenin akılda kalması gereken iki kırılma anı. Bunlar için sinematik `
 
 ## 4. 1. Perde: Son Kervan (kodda)
 
-Yeni pilot, İpek Yolu'nun sönük **1. Kadim Kapısı**'nın gölgesinde kurulu **Sultanhanı**'nda başlar. Çöküş'ten haberi yok. Perde her mekaniği bir kez ister.
+Yeni pilot sistemin en dış ucunda, güçsüz gemisi **Saka**'da uyanır; ilk ışık, İpek Yolu'nun sönük **1. Kadim Kapısı**'nın gölgesinde kurulu **Sultanhanı**'dır. Çöküş'ten haberi yok. Perde her mekaniği bir kez ister.
+
+**Açılış (oynanır, ~4 dakika).** Sözler telsizden gelir; "Saka" geminin kendi sesidir.
+
+| Adım (`kod`) | Ne olur | Biter |
+|---|---|---|
+| `uyanis` | Karanlıktan açılır. Gemi sönük motorla sürüklenir; ilk komutla motor yanar. Ekranda pencere yok. | 400 br yol |
+| `enkaz` | Işığı titreyen ölü bir kervan gemisi. | Yaklaşınca; bir Çoğaltıcı verir |
+| `bagla` | Geminin son kaydı: "Işığa geliyorlar. Hepsini kap—". Parça Lazer ile Roket'in arasına konur, iki ışık birden yanar. | İlk bağ |
+| `temas` | Enkazın gölgesinden tek bir Gezgin; sonra bir Topçu ve bir Gezgin. İlk tehlike alanı, ilk kaçış. | Hepsi ölünce |
+| `isik` | Pervin'in sesi: "Dışarıda tek bir ışık görüyorum. Sensen Halkayı yak, gel." Hızlı uçuş, dev hilal gezegenin yanından geçiş. | İlk yanaşma |
+
+**Perde.** Tam ekran anlar 1, 5 ve sonda; ötekiler telsizden.
 
 | Adım | Ne olur (kim konuşur) | Görev satırı | Tetik | Ödül |
 |---|---|---|---|---|
-| 1 | **Pervin** (Sultanhanı hancısı): kervanlar gelmiyor, yolun içi kararıyor. Sultanhanı'nın kendi göğünde bir kervan pusuya düşürüldü. | Yağmalanmış kervana git (Yıldız haritası) | Yağmacı yenilir | Yağmacı mutlaka bir parça düşürür |
+| 1 | **Pervin** (Sultanhanı hancısı): kervanlar gelmiyor, yolun içi kararıyor. Sultanhanı'nın kendi göğünde bir kervan pusuya düşürüldü. Üç ölü gemi: yaklaşınca ışığı yanar, kaydı çalar ("Bizi soymadılar. Işığımızı içtiler."); üçüncüsünde Yağmacı uyanır. | Yağmalanmış kervana git (Yıldız haritası) | Yağmacı yenilir, ganimet toplanır | Yağmacı mutlaka bir parça düşürür |
 | 2 | Kervan gemilerinin altın devreleri sönmüş, ambarı boş. Sandıklarda Ağzıkara'nın mührü var. Bulduğun hâlâ riskte. | Sultanhanı'na yanaş | yanaşma | — |
 | 3 | **Pervin:** mühür Ağzıkara'nın; oranın hancısı bilir. Yol 6 sıçrama, yakıtını hesapla. | Ağzıkara Han'a yanaş | yanaşma | — |
-| 4 | **Doğan** (Ağzıkara hancısı): son kervan Kervanbaşı Ilgaz'ındı. Yoldan sapıp kısa yoldan Alay'a gidecekti. Sinyali VN-83-2'de kesildi. Yoldan uzak: depon yetmeyebilir. | Sessiz Kervan'ı bul (VN-83-2) | Özyiyen yenilir | Özyiyen mutlaka bir parça düşürür |
+| 4 | **Doğan** (Ağzıkara hancısı): son kervan Kervanbaşı Ilgaz'ındı. Yoldan sapıp kısa yoldan Alay'a gidecekti. Sinyali VN-83-2'de kesildi. Yoldan uzak: depon yetmeyebilir. Orada sırası bozulmamış üç karanlık gemi ve Ilgaz'ın iki kaydı; üçüncü ışık yanınca Özyiyen gelir. | Sessiz Kervan'ı bul (VN-83-2) | Özyiyen yenilir, ganimet toplanır | Özyiyen mutlaka bir parça düşürür |
 | 5 | Üç gemi de hasarsız ama tamamen karanlık, yakıtları çekilmiş. Ilgaz'ın astral kayıt levhası: "Yük: saf Öz. Ulu Han'dan. Mühürlü." Levha Alay Han'a götürülmeli. | Alay Han'a yanaş | yanaşma | Gövde Plakası |
 | son | **Selime** (Alay hancısı): hanların özü Ulu Han'dan gelirmiş, kimse bilmezdi. Ilgaz içeri, Çöküş'e doğru gitti. | — (2. perde yazılıyor) | — | — |
 
 **Hikâye yerleri** (tayfaya özel dünyalar):
-- **Yağmalanmış kervan** (`Sultanhanı/yagma`): Sultanhanı sisteminde, seviye 1. Boss: **Yağmacı**.
+- **Yağmalanmış kervan** (`Sultanhanı/yagma`): Sultanhanı'ndan ~22.000 br, seviye 1. Boss: **Yağmacı** (açılışta verilen Çoğaltıcı'ya göre iki kat can).
 - **Sessiz Kervan** (`VN-83-2/kervan`): Ağzıkara ile Alay arasında, yoldan ~2.000 ışık yılı uzakta. Turuncu cüce, tehlike 1,7 (seviye 5), ganimet ●●. Boss: **Özyiyen**.
 
 **Yakıt hesabı (ölçüldü):** Sultanhanı → Ağzıkara 6 sıçrama, 53 yakıt (bir depo yeter). Ağzıkara → VN-83-2 6 sıçrama, 48 yakıt; VN-83-2 → Alay 8 sıçrama, 73 yakıt. Toplam 121: depo yetmez, yolda en az bir kez yıldızdan dolmak gerekir.
@@ -117,11 +129,12 @@ Az kişi, kısa söz. Her hanın bir hancısı var; çoğunun adı yok, bir sat�
 
 - **Adım pilot başınadır.** Kayıtta tek sayı: hangi adımdasın. Adımlar sırayla geçilir; merkeze erken varmak hikâyeyi atlatmaz.
 - **Her yere gidilir (Breath of the Wild).** Hikâye hiçbir yeri kapatmaz. Yolu zor yapan doğal sınırlar: yakıt, tehlike, mesafe.
-- **Tetikler:** bir hana yanaş · bir hikâye yerinin boss'unu yen.
+- **Tetikler:** bir hana yanaş · bir hikâye yerinin boss'unu yen · açılışta: yol al, yaklaş, bağla, temizle.
 - **Hikâye yerleri tayfaya özeldir.** Bir hikâye yerine giren pilot ve onu Takip edenler aynı dünyaya düşer; başka tayfa kendi kopyasına girer.
 - **Ölünce hikâye adımı geri gitmez.** Yenilen boss yenilmiş sayılır. Ama bulunanlar yanaşana kadar risktedir.
 - **Ödüller:** hikâye boss'u mutlaka bir parça düşürür (normal boss %25). Perde sonu (bir hana yanaşma adımı) bir Gövde Plakası verir.
-- **Hikâye anı (tam ekran, K):** Frostpunk'ın olay ekranları gibi. Görsel bütün ekranı kaplar, yavaşça yaklaşır, imleçle hafifçe kayar; önünde altın öz tozu süzülür, ışık nefes alır, gren ve sinema şeritleri. Yazı görselin boş yanında (sol ya da sağ) sırayla belirir: perde, başlık, sekizgen süs, konuşan, **tek cümle**, görev satırı, "Devam" ve "Haritada göster". Bir an birden çok kare olabilir (ör. önce kervan, sonra levha). Yeni adımda kendiliğinden açılır; K ya da Görev penceresindeki hikâye satırı yeniden gösterir. Oyun durmaz (çok oyunculu): anlar yalnız güvenli anlarda gelir (yanaşınca, boss yenilince). Kodda metinler bu kitabın kısaltılmışıdır (`shared/oyun/hikaye.ts`).
+- **Telsiz:** anlatımın çoğu oynarken üst ortadaki ince şeritten akar: konuşanın küçük resmi ve tek satır söz. Tıklamayı ve tuşu yutmaz. K son satırları yineler.
+- **Hikâye anı (tam ekran, K):** yalnız üç büyük anda (Sultanhanı, Mühürlü Yük, Ulu Han'ın Sırrı). Frostpunk'ın olay ekranları gibi. Görsel bütün ekranı kaplar, yavaşça yaklaşır, imleçle hafifçe kayar; önünde altın öz tozu süzülür, ışık nefes alır, gren ve sinema şeritleri. Yazı görselin boş yanında (sol ya da sağ) sırayla belirir: perde, başlık, sekizgen süs, konuşan, **tek cümle**, görev satırı, "Devam" ve "Haritada göster". Bir an birden çok kare olabilir (ör. önce kervan, sonra levha). Yeni adımda kendiliğinden açılır; K ya da Görev penceresindeki hikâye satırı yeniden gösterir. Oyun durmaz (çok oyunculu): anlar yalnız güvenli anlarda gelir (yanaşınca, boss yenilince). Kodda metinler bu kitabın kısaltılmışıdır (`shared/oyun/hikaye.ts`).
 - **Sonra:** sesler, seçenekler (düğmeler basamaklı dizildi; Frostpunk'taki gibi 2–3 seçenek sığar).
 
 ---
