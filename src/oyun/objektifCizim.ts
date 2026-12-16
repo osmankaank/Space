@@ -10,65 +10,13 @@ import * as THREE from 'three';
 import type { DurumPaketi } from '../../shared/oyun/ag';
 import type { ObjPaket } from '../../shared/oyun/objektif';
 import { modelLibrary } from '../rendering/ModelLibrary';
-import type { VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
+import { ALAN, ALAN_RENK, type AlanVfx } from './alanVfx';
 import { fitTo } from './cizim';
 import { DO_GEMI, doModel } from './do';
 
 const MAX_ROCKS = 24;
-const MAX_CLOUDS = 8;
 const MAX_TRAILS = 32;
 const MAX_NODES = 32;
-
-const IYON_VS = /* glsl */ `
-varying vec2 vUv;
-void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-
-const IYON_FS = /* glsl */ `
-uniform sampler2D uNoise;
-uniform float uZaman;
-uniform float uGaz;
-varying vec2 vUv;
-void main() {
-    vec2 p = vUv * 2.0 - 1.0;
-    float r = length(p);
-    if (r > 1.0) discard;
-    float n1 = texture2D(uNoise, vUv * 1.4 + vec2(uZaman * 0.03, -uZaman * 0.02)).r;
-    float n2 = texture2D(uNoise, vUv * 2.3 - vec2(uZaman * 0.04, uZaman * 0.03)).g;
-    float edge = smoothstep(1.0, 0.25, r);
-    float rim = exp(-pow(max(0.0001, abs(r - 0.86) * 9.0), 2.0)) * 0.45;
-    float a = edge * (0.16 + 0.22 * n1 * n2) + rim * 0.35;
-    vec3 iyonCol = mix(vec3(0.08, 0.28, 0.46), vec3(0.24, 0.72, 0.92), n2);
-    vec3 gazCol = mix(vec3(0.36, 0.22, 0.08), vec3(0.76, 0.50, 0.18), n2);
-    vec3 col = mix(iyonCol, gazCol, uGaz);
-    gl_FragColor = vec4(col, clamp(a, 0.0, 0.48));
-}`;
-
-const YARIK_FS = /* glsl */ `
-uniform sampler2D uNoise;
-uniform float uZaman;
-varying vec2 vUv;
-void main() {
-    vec2 p = vUv * 2.0 - 1.0;
-    float r = length(p);
-    if (r > 1.0) discard;
-    // Sıfır atan() / sıfır pow() — HLSL/ANGLE'da NaN ve bloom siyah karesi imkânsız!
-    float n1 = texture2D(uNoise, p * 0.65 + vec2(uZaman * 0.08, -uZaman * 0.06)).r;
-    float n2 = texture2D(uNoise, p * 1.15 - vec2(uZaman * 0.11, uZaman * 0.09)).g;
-    float n = 0.55 * n1 + 0.45 * n2;
-    float dr = (r - 0.90) * 14.0;
-    float ring = exp(-dr * dr);
-    float inner = (1.0 - smoothstep(0.0, 0.92, r)) * 0.16 * (0.45 + 0.55 * n);
-    vec3 darkVoid = vec3(0.24, 0.06, 0.42);
-    vec3 hotRim = vec3(0.92, 0.42, 1.38);
-    vec3 col = mix(darkVoid, hotRim, clamp(ring * (0.65 + 0.55 * n), 0.0, 1.0));
-    col = max(vec3(0.0), clamp(col, vec3(0.0), vec3(1.45)));
-    float a = clamp(inner + ring * (0.50 + 0.42 * n), 0.0, 0.85);
-    if (!(a >= 0.0)) a = 0.0;
-    gl_FragColor = vec4(col, a);
-}`;
 
 /** Preload edilmiş DarkOrbit GLB'den normalize edilmiş (yarıçap = unitScale) InstancedMesh grubu çıkarır. */
 function instancedFromGlb(
@@ -195,24 +143,9 @@ export class ObjektifCizim {
     private plasmaMeshes: THREE.InstancedMesh[];
     private relayMeshes: THREE.InstancedMesh[];
     private coreMeshes: THREE.InstancedMesh[];
-    private cloudMeshes: THREE.Mesh[] = [];
-    private cloudMat: THREE.ShaderMaterial;
-    private turretRings: THREE.Mesh[] = [];
-    private flareWave: THREE.Mesh;
     private neutronJet1: THREE.Mesh;
     private neutronJet2: THREE.Mesh;
-    private neutronVortex: THREE.Mesh;
     private trailMesh: THREE.InstancedMesh;
-    private yarikDisc: THREE.Mesh;
-    private yarikMat: THREE.ShaderMaterial;
-    private arenaRing: THREE.Mesh;
-    private kuleHpRing: THREE.Mesh;
-    private meltdownRing: THREE.Mesh;
-    private burnRing: THREE.Mesh;
-    private anchorRing: THREE.Mesh;
-    private sensorCones: THREE.Mesh[] = [];
-    private eclipseDisc: THREE.Mesh;
-    private eclipseRim: THREE.Mesh;
     private tetherLine: THREE.LineSegments;
     private tetherPos = new Float32Array(12 * 3);
     private objGruplar = new Map<string, { tur: ObjPaket['tur']; g: THREE.Group; spin: THREE.Object3D | null; wx: number; wz: number; yon: number }>();
@@ -225,7 +158,7 @@ export class ObjektifCizim {
     private _e = new THREE.Euler();
     private _col = new THREE.Color();
 
-    constructor(sahne: THREE.Scene, atlas: VfxTextureAtlas) {
+    constructor(sahne: THREE.Scene) {
         this.grup.renderOrder = 4;
         sahne.add(this.grup);
 
@@ -235,48 +168,6 @@ export class ObjektifCizim {
 
         this.plasmaMeshes = instancedFromGlb(DO_GEMI.plazma, MAX_ROCKS, 1.0, 0x32f5a8, 1.25);
         for (const im of this.plasmaMeshes) this.grup.add(im);
-
-        // 2. İyon & Gaz Fırtınası Bulutları
-        this.cloudMat = new THREE.ShaderMaterial({
-            vertexShader: IYON_VS,
-            fragmentShader: IYON_FS,
-            uniforms: { uNoise: { value: atlas.noise }, uZaman: { value: 0 }, uGaz: { value: 0 } },
-            transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        });
-        const cGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-        for (let i = 0; i < MAX_CLOUDS; i++) {
-            const m = new THREE.Mesh(cGeo, this.cloudMat);
-            m.visible = false;
-            m.position.y = 8;
-            this.cloudMeshes.push(m);
-            this.grup.add(m);
-        }
-
-        // 2b. Kadim Harabe Savunma Tareti Uyarı Halkaları (420 m menzil)
-        const trGeo = new THREE.RingGeometry(0.97, 1.0, 48).rotateX(-Math.PI / 2);
-        const trMat = new THREE.MeshBasicMaterial({
-            color: 0xff6b4a, transparent: true, opacity: 0.26,
-            side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-        });
-        for (let i = 0; i < 4; i++) {
-            const rm = new THREE.Mesh(trGeo, trMat);
-            rm.visible = false;
-            rm.position.y = 7;
-            this.turretRings.push(rm);
-            this.grup.add(rm);
-        }
-
-        // 3. Korona Güneş Patlaması Dalgası
-        this.flareWave = new THREE.Mesh(
-            new THREE.PlaneGeometry(5200, 1400).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0xffa838, transparent: true, opacity: 0.16,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.flareWave.visible = false;
-        this.flareWave.position.y = 9;
-        this.grup.add(this.flareWave);
 
         // 4. Nötron Yıldızı / Kara Delik Girdap & Çift Kutuplu Jet Konileri
         const jetGeo = new THREE.ConeGeometry(420, 3800, 16, 1, true);
@@ -289,15 +180,7 @@ export class ObjektifCizim {
         this.neutronJet1 = new THREE.Mesh(jetGeo, jetMat);
         this.neutronJet2 = new THREE.Mesh(jetGeo, jetMat);
         this.neutronJet1.visible = this.neutronJet2.visible = false;
-        this.neutronVortex = new THREE.Mesh(
-            new THREE.RingGeometry(180, 1200, 48).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0x70c8ff, transparent: true, opacity: 0.12,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.neutronVortex.visible = false;
-        this.grup.add(this.neutronJet1, this.neutronJet2, this.neutronVortex);
+        this.grup.add(this.neutronJet1, this.neutronJet2);
 
         // 5. Objektif Alt Düğümleri: Rezonatör/Jeneratör (low-relay) & Çekirdek/Kargo (ore-palladium)
         this.relayMeshes = instancedFromGlb(DO_GEMI.role, MAX_NODES, 26);
@@ -320,109 +203,6 @@ export class ObjektifCizim {
         this.trailMesh.count = 0;
         this.grup.add(this.trailMesh);
 
-        // 7. Çöküş Yarığı Genişleyen İhlal Halkası (CircleGeometry + AdditiveBlending → asla siyah kare yok)
-        this.yarikMat = new THREE.ShaderMaterial({
-            vertexShader: IYON_VS,
-            fragmentShader: YARIK_FS,
-            uniforms: { uNoise: { value: atlas.noise }, uZaman: { value: 0 } },
-            transparent: true, depthWrite: false, side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending, toneMapped: false,
-        });
-        this.yarikDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), this.yarikMat);
-        this.yarikDisc.visible = false;
-        this.yarikDisc.position.y = 7;
-        this.grup.add(this.yarikDisc);
-
-        // 7b. Halka Arenası Sınır Halkası (650 m) & Sinyal Kulesi 3B Can Halkası
-        this.arenaRing = new THREE.Mesh(
-            new THREE.RingGeometry(0.97, 1.0, 64).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0xffc857, transparent: true, opacity: 0.52,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.arenaRing.visible = false;
-        this.arenaRing.position.y = 8;
-        this.grup.add(this.arenaRing);
-
-        this.kuleHpRing = new THREE.Mesh(
-            new THREE.RingGeometry(92, 110, 48).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0x58e6a9, transparent: true, opacity: 0.72,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.kuleHpRing.visible = false;
-        this.kuleHpRing.position.y = 9;
-        this.grup.add(this.kuleHpRing);
-
-        // 8. Dev Kruvazör 20 sn Erime Tehlike Halkası (950 br)
-        this.meltdownRing = new THREE.Mesh(
-            new THREE.RingGeometry(0.95, 1.0, 64).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0xff4d3a, transparent: true, opacity: 0.55,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.meltdownRing.visible = false;
-        this.meltdownRing.position.y = 8;
-        this.grup.add(this.meltdownRing);
-
-        // 8b. Kopan Kargo (yanma çukuru + güvenli çapa halkası), Sessiz Geçiş (3×60° sensör konisi), Tutulma (gölge diski)
-        this.burnRing = new THREE.Mesh(
-            new THREE.RingGeometry(0.84, 1.0, 48).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0xff5a2a, transparent: true, opacity: 0.6,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.burnRing.visible = false;
-        this.burnRing.position.y = 7;
-        this.anchorRing = new THREE.Mesh(
-            new THREE.RingGeometry(0.94, 1.0, 48).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0x58e6ff, transparent: true, opacity: 0.52,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.anchorRing.visible = false;
-        this.anchorRing.position.y = 7;
-        this.grup.add(this.burnRing, this.anchorRing);
-
-        const coneGeo = new THREE.CircleGeometry(440, 20, -Math.PI / 6, Math.PI / 3);
-        coneGeo.rotateX(-Math.PI / 2);
-        coneGeo.rotateY(Math.PI / 2);
-        const coneMat = new THREE.MeshBasicMaterial({
-            color: 0xff627a, transparent: true, opacity: 0.22,
-            side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-        });
-        for (let i = 0; i < 3; i++) {
-            const cm = new THREE.Mesh(coneGeo, coneMat);
-            cm.visible = false;
-            cm.position.y = 8;
-            this.sensorCones.push(cm);
-            this.grup.add(cm);
-        }
-
-        this.eclipseDisc = new THREE.Mesh(
-            new THREE.CircleGeometry(520, 48).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0x0c0a1c, transparent: true, opacity: 0.52,
-                side: THREE.DoubleSide, depthWrite: false,
-            }),
-        );
-        this.eclipseRim = new THREE.Mesh(
-            new THREE.RingGeometry(506, 524, 48).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0xa79bff, transparent: true, opacity: 0.45,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.eclipseDisc.visible = this.eclipseRim.visible = false;
-        this.eclipseDisc.position.y = 6;
-        this.eclipseRim.position.y = 7;
-        this.grup.add(this.eclipseDisc, this.eclipseRim);
-
         // 9. Kadim Kasa Harmonik Işınları (LineSegments)
         const tGeo = new THREE.BufferGeometry();
         tGeo.setAttribute('position', new THREE.BufferAttribute(this.tetherPos, 3));
@@ -435,9 +215,8 @@ export class ObjektifCizim {
         this.grup.add(this.tetherLine);
     }
 
-    guncelle(d: DurumPaketi, ox: number, oz: number, dt: number, t: number): void {
-        this.cloudMat.uniforms.uZaman.value = t;
-        this.yarikMat.uniforms.uZaman.value = t;
+    /** `gurultu`: ben ateş ediyor ya da hızlı uçuyorum; sensör konileri bana karşı büyür. */
+    guncelle(d: DurumPaketi, ox: number, oz: number, dt: number, t: number, alan: AlanVfx, gurultu: boolean): void {
 
         // ---- Biyomlar ----
         const biy = d.biy;
@@ -467,82 +246,43 @@ export class ObjektifCizim {
         for (const im of this.rockMeshes) { im.count = ri; im.instanceMatrix.needsUpdate = true; }
         for (const im of this.plasmaMeshes) { im.count = pi; im.instanceMatrix.needsUpdate = true; }
 
-        this.cloudMat.uniforms.uGaz.value = biy?.tur === 'gaz' ? 1.0 : 0.0;
-        for (let i = 0; i < MAX_CLOUDS; i++) {
-            const m = this.cloudMeshes[i];
-            const c = biy?.b?.[i];
-            if (!c) { m.visible = false; continue; }
-            const rx = c[0] - ox, rz = c[1] - oz;
-            m.visible = Math.hypot(rx, rz) < 9500;
-            if (m.visible) {
-                m.position.set(rx, 8, rz);
-                m.scale.setScalar(c[2]);
-            }
-        }
+        for (const [x, z, r] of biy?.b ?? []) alan.ekle({ tur: ALAN.bulut, x, z, r: r * 1.15, renk: biy!.tur === 'gaz' ? 0xc98a3c : 0x3fb6e8 });
 
-        // Kadim Harabe tarafsız savunma taretleri (low-relay + 420m menzil halkası)
+        // Kadim Harabe'nin tarafsız savunma taretleri: menzilleri sınır ışığıyla okunur
         let harabeRelI = 0;
-        for (let i = 0; i < this.turretRings.length; i++) {
-            const rm = this.turretRings[i];
-            const tr = biy?.tr?.[i];
-            if (!tr) { rm.visible = false; continue; }
+        for (const [i, tr] of (biy?.tr ?? []).entries()) {
             const rx = tr[0] - ox, rz = tr[1] - oz;
-            const vis = Math.hypot(rx, rz) < 9500;
-            rm.visible = vis;
-            if (vis) {
-                rm.position.set(rx, 7, rz);
-                rm.scale.setScalar(tr[2]);
-                if (harabeRelI < MAX_NODES) {
-                    this._v3.set(rx, 14, rz);
-                    this._e.set(0, t * 0.9 + i, 0);
-                    this._q.setFromEuler(this._e);
-                    this._s3.setScalar(1.35);
-                    this._m4.compose(this._v3, this._q, this._s3);
-                    for (const im of this.relayMeshes) im.setMatrixAt(harabeRelI, this._m4);
-                    harabeRelI++;
-                }
-            }
+            if (Math.hypot(rx, rz) > 9500 || harabeRelI >= MAX_NODES) continue;
+            alan.ekle({ tur: ALAN.sinir, x: tr[0], z: tr[1], r: tr[2], renk: ALAN_RENK.tehlike });
+            this._v3.set(rx, 14, rz);
+            this._e.set(0, t * 0.9 + i, 0);
+            this._q.setFromEuler(this._e);
+            this._s3.setScalar(1.35);
+            this._m4.compose(this._v3, this._q, this._s3);
+            for (const im of this.relayMeshes) im.setMatrixAt(harabeRelI, this._m4);
+            harabeRelI++;
         }
+        if (biy?.p && biy.p[0] > 0) this.gunesPatlamasi(biy.p, biy.k ?? [], ox, oz, alan);
 
-        if (biy?.p && biy.p[0] > 0) {
-            const [faz, aci] = biy.p;
-            this.flareWave.visible = true;
-            this.flareWave.position.set(0, 9, 0);
-            this.flareWave.rotation.y = -aci;
-            const mat = this.flareWave.material as THREE.MeshBasicMaterial;
-            mat.color.setHex(faz === 2 ? 0xff9a2e : 0xffd26a);
-            mat.opacity = faz === 2 ? 0.24 + Math.sin(t * 14) * 0.06 : 0.08 + Math.sin(t * 6) * 0.04;
-        } else {
-            this.flareWave.visible = false;
-        }
 
         if (biy?.j) {
             const [jetAci, jx, jz] = biy.j;
             const rx = jx - ox, rz = jz - oz;
             const vis = Math.hypot(rx, rz) < 12000;
-            this.neutronJet1.visible = this.neutronJet2.visible = this.neutronVortex.visible = vis;
+            this.neutronJet1.visible = this.neutronJet2.visible = vis;
             if (vis) {
                 this.neutronJet1.position.set(rx, 10, rz);
                 this.neutronJet2.position.set(rx, 10, rz);
-                this.neutronVortex.position.set(rx, 6, rz);
                 this.neutronJet1.rotation.y = -jetAci;
                 this.neutronJet2.rotation.y = -jetAci + Math.PI;
-                this.neutronVortex.rotation.z = t * 0.45;
             }
         } else {
-            this.neutronJet1.visible = this.neutronJet2.visible = this.neutronVortex.visible = false;
+            this.neutronJet1.visible = this.neutronJet2.visible = false;
         }
 
         // ---- Objektifler ----
         this._gorulen.clear();
         let relI = harabeRelI, corI = 0, ti = 0, tetherIdx = 0;
-        let yarikAktif = false;
-        let arenaAktif = false;
-        let kuleAktif = false;
-        let meltdownAktif = false;
-        let kopanAktif = false;
-        let tutulmaAktif = false;
-        let coneI = 0;
 
         for (const o of d.obj ?? []) {
             const rx = o.x - ox, rz = o.z - oz;
@@ -601,20 +341,8 @@ export class ObjektifCizim {
 
             // Alt düğümler (rezonatör/jeneratör/sensor_kule → low-relay, çekirdek/kargo/suruklenen_kargo/enkaz_ganimet → ore-palladium)
             let kargoIdx = 0;
-            for (const [, dTur, dx, dz, canYuzde, aktif, etiket] of o.dg) {
-                if (dTur === 'kule_govde') {
-                    if (o.tur === 'kule' && (o.d === 'a' || o.d === 'b')) {
-                        kuleAktif = true;
-                        this.kuleHpRing.visible = true;
-                        this.kuleHpRing.position.set(rx, 9, rz);
-                        const oran = Math.max(0.05, Math.min(1, canYuzde / 100));
-                        this.kuleHpRing.scale.setScalar(0.6 + oran * 0.55);
-                        const kMat = this.kuleHpRing.material as THREE.MeshBasicMaterial;
-                        kMat.color.setHex(oran > 0.55 ? 0x58e6a9 : oran > 0.25 ? 0xffc857 : 0xff4d4d);
-                        kMat.opacity = 0.45 + oran * 0.4;
-                    }
-                    continue;
-                }
+            for (const [, dTur, dx, dz, , aktif, etiket] of o.dg) {
+                if (dTur === 'kule_govde') continue;
                 if (!aktif && (dTur === 'suruklenen_kargo' || dTur === 'enkaz_ganimet')) continue;
                 let dRx = dx - ox, dRz = dz - oz;
                 // Kervan kargo kapsüllerini geminin enterpole konum ve açısından türet → sıfır 20 Hz titreme!
@@ -626,11 +354,9 @@ export class ObjektifCizim {
                     kargoIdx++;
                     if (!aktif) continue;
                 }
-                if (dTur === 'sensor_kule' && coneI < this.sensorCones.length) {
-                    const cm = this.sensorCones[coneI++];
-                    cm.visible = true;
-                    cm.position.set(dRx, 8, dRz);
-                    cm.rotation.y = Number(etiket) || 0;
+                if (dTur === 'sensor_kule') {
+                    const g = gurultu ? 1.4 : 1;   // sunucudaki koniyle aynı büyüme (evren.ts, Sessiz Geçiş)
+                    alan.ekle({ tur: ALAN.koni, x: dx, z: dz, r: 440 * g, r2: Math.PI / 6 * g, aci: Number(etiket) || 0, renk: o.kr ? ALAN_RENK.tehlike : ALAN_RENK.sensor });
                 }
                 this._v3.set(dRx, 16, dRz);
                 const isRelay = dTur === 'rezonator' || dTur === 'jenerator' || dTur === 'sensor_kule';
@@ -680,55 +406,24 @@ export class ObjektifCizim {
                 }
             }
 
-            if (o.tur === 'kopan_kargo' && (o.d === 'a' || o.d === 'b')) {
-                kopanAktif = true;
-                this.anchorRing.visible = true;
-                this.anchorRing.position.set(rx, 7, rz);
-                this.anchorRing.scale.setScalar(240);
-                if (o.hx !== undefined && o.hz !== undefined) {
-                    this.burnRing.visible = true;
-                    this.burnRing.position.set(o.hx - ox, 7, o.hz - oz);
-                    this.burnRing.scale.setScalar(180 + Math.sin(t * 6) * 14);
-                }
+            const suruyor = o.d === 'a' || o.d === 'b';
+            const sinir = (r: number, renk: number, guc = 1) => alan.ekle({ tur: ALAN.sinir, x: o.x, z: o.z, r, renk, guc });
+            const karanlik = (x: number, z: number, r: number) => alan.ekle({ tur: ALAN.daire, x, z, r, renk: 0x2a1840, guc: 0.5 });
+            if (o.tur === 'kopan_kargo' && suruyor) {
+                sinir(240, ALAN_RENK.sensor);
+                if (o.hx !== undefined && o.hz !== undefined) alan.ekle({ tur: ALAN.daire, x: o.hx, z: o.hz, r: 180, k: 0.85, renk: ALAN_RENK.tehlike });
             }
-            if (o.tur === 'tutulma' && (o.d === 'a' || o.d === 'b') && o.hx !== undefined && o.hz !== undefined) {
-                tutulmaAktif = true;
-                this.eclipseDisc.visible = this.eclipseRim.visible = true;
-                this.eclipseDisc.position.set(o.hx - ox, 6, o.hz - oz);
-                this.eclipseRim.position.set(o.hx - ox, 7, o.hz - oz);
+            if (o.tur === 'tutulma' && suruyor && o.hx !== undefined && o.hz !== undefined) {
+                karanlik(o.hx, o.hz, 520);
+                alan.ekle({ tur: ALAN.sinir, x: o.hx, z: o.hz, r: 520, renk: 0xa79bff });
             }
-
-            if (o.tur === 'yarik' && (o.d === 'a' || o.d === 'b')) {
-                yarikAktif = true;
-                this.yarikDisc.visible = true;
-                this.yarikDisc.position.set(rx, 7, rz);
-                this.yarikDisc.scale.setScalar(Math.max(120, o.yr));
+            if (o.tur === 'yarik' && suruyor) {
+                karanlik(o.x, o.z, Math.max(120, o.yr));
+                sinir(Math.max(120, o.yr), 0xb060ff);
             }
-            if (o.tur === 'arena' && (o.d === 'a' || o.d === 'p' || o.d === 'b')) {
-                arenaAktif = true;
-                this.arenaRing.visible = true;
-                this.arenaRing.position.set(rx, 8, rz);
-                this.arenaRing.scale.setScalar(Math.max(320, o.yr || 650));
-                const aMat = this.arenaRing.material as THREE.MeshBasicMaterial;
-                aMat.color.setHex(o.d === 'p' ? 0x64f0a8 : 0xffc857);
-                aMat.opacity = o.d === 'a' ? 0.48 + Math.sin(t * 7) * 0.15 : 0.36;
-            }
-            if (o.tur === 'kruvazor' && o.d === 'a' && o.sr > 0) {
-                meltdownAktif = true;
-                this.meltdownRing.visible = true;
-                this.meltdownRing.position.set(rx, 8, rz);
-                this.meltdownRing.scale.setScalar(950);
-                (this.meltdownRing.material as THREE.MeshBasicMaterial).opacity = 0.35 + Math.sin(t * 12) * 0.25;
-            }
+            if (o.tur === 'arena' && (suruyor || o.d === 'p')) sinir(Math.max(320, o.yr || 650), o.d === 'p' ? 0x64f0a8 : ALAN_RENK.sinir);
+            if (o.tur === 'kruvazor' && o.d === 'a' && o.sr > 0) sinir(950, ALAN_RENK.tehlike, 0.8 + Math.sin(t * 12) * 0.5);
         }
-
-        if (!yarikAktif) this.yarikDisc.visible = false;
-        if (!arenaAktif) this.arenaRing.visible = false;
-        if (!kuleAktif) this.kuleHpRing.visible = false;
-        if (!meltdownAktif) this.meltdownRing.visible = false;
-        if (!kopanAktif) this.burnRing.visible = this.anchorRing.visible = false;
-        if (!tutulmaAktif) this.eclipseDisc.visible = this.eclipseRim.visible = false;
-        for (let i = coneI; i < this.sensorCones.length; i++) this.sensorCones[i].visible = false;
 
         for (const im of this.relayMeshes) {
             im.count = relI;
@@ -755,5 +450,18 @@ export class ObjektifCizim {
             this.grup.remove(rec.g);
             this.objGruplar.delete(id);
         }
+    }
+
+    /**
+     * Güneş patlaması yıldızdan (cos a, sin a) yönünde gelir ve siper gölgesi dışındaki her yeri yakar:
+     * uyarıda cephe gemiye yaklaşır, çarptığında ortalık kızarır; kayaların arkasındaki serin şerit güvenlidir.
+     */
+    private gunesPatlamasi([faz, a, kalan]: [number, number, number], kayalar: readonly (readonly number[])[], ox: number, oz: number, alan: AlanVfx): void {
+        const dx = Math.cos(a), dz = Math.sin(a), aci = Math.atan2(dx, dz), BOY = 3200;
+        for (const [, x, z, r, plazma] of kayalar) {
+            if (!plazma && Math.hypot(x - ox, z - oz) < 3500) alan.ekle({ tur: ALAN.serit, x, z, r, boy: 950, aci, renk: ALAN_RENK.sensor, guc: 0.8 });
+        }
+        const k = faz === 2 ? Math.min(1, 0.5 + (3 - kalan) * 1.2) : 0.5 - 0.32 * Math.min(1, kalan / 3.5);
+        alan.ekle({ tur: ALAN.akis, x: ox - dx * BOY / 2, z: oz - dz * BOY / 2, r: 2400, boy: BOY, aci, k, renk: 0xff8a30 });
     }
 }

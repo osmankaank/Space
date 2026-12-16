@@ -9,6 +9,7 @@ import { modelLibrary } from '../rendering/ModelLibrary';
 import type { EffectsManager } from '../rendering/EffectsManager';
 import type { FlareKaynak } from './flareKaynak';
 import { GokKatmani, type GokDunya } from './gok';
+import { ALAN_RENK, AlanVfx, alanIstegi } from './alanVfx';
 import { YildizIsigi } from './isik';
 import { uzayPaleti } from './uzayArka';
 import { DOKU, DO_GEMI, DoEfektler, doModel, npcModeli } from './do';
@@ -16,7 +17,7 @@ import { fitTo, isinDokusu, ring } from './cizim';
 import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '../../shared/oyun/sistem';
 import { D } from '../../shared/oyun/denge';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
-import { DUSMAN_BAYRAK, type AlanSatiri, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
+import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
 import { SICRAMA_HAZIRLIK } from '../../shared/oyun/evren';
 import { sistemBul } from '../../shared/oyun/galaksi';
 import { SC } from '../../shared/oyun/supercruise';
@@ -215,38 +216,28 @@ function mermiGorseli(kod: number, n: number): [THREE.Texture, number, number, b
 
 // ---------------------------------------------------------------- kısa ömürlü düz efektler
 
-interface Iz { m: THREE.Mesh; wx: number; wz: number; y: number; t: number; omur: number; aktif: boolean; tur: 'halka' | 'serit'; r: number; op: number }
+interface Iz { m: THREE.Mesh; wx: number; wz: number; t: number; aktif: boolean }
+const SIMSEK_OMUR = 0.28;
 
 class Izler {
     private liste: Iz[] = [];
-    private halkaGeo = new THREE.RingGeometry(0.8, 1, 64).rotateX(-Math.PI / 2);
     private seritGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
 
     constructor(private sahne: THREE.Scene) {}
 
-    private al(tur: Iz['tur']): Iz {
-        let iz = this.liste.find(v => !v.aktif && v.tur === tur);
+    private al(): Iz {
+        let iz = this.liste.find(v => !v.aktif);
         if (!iz) {
-            const m = new THREE.Mesh(tur === 'halka' ? this.halkaGeo : this.seritGeo,
-                new THREE.MeshBasicMaterial(toplamali(tur === 'serit' ? serit() : null)));
+            const m = new THREE.Mesh(this.seritGeo, new THREE.MeshBasicMaterial(toplamali(serit())));
             m.renderOrder = 7;
             this.sahne.add(m);
-            iz = { m, wx: 0, wz: 0, y: 4, t: 0, omur: 1, aktif: false, tur, r: 1, op: 1 };
+            iz = { m, wx: 0, wz: 0, t: 0, aktif: false };
             this.liste.push(iz);
         }
         iz.aktif = true;
         iz.t = 0;
         iz.m.visible = true;
         return iz;
-    }
-
-    halka(x: number, z: number, r: number, renk: number, omur = 0.35, ox = 0, oz = 0): void {
-        if (this.liste.length > 160 && !this.liste.some(v => !v.aktif && v.tur === 'halka')) return;
-        const iz = this.al('halka');
-        iz.wx = x; iz.wz = z; iz.y = 4;
-        iz.r = r; iz.omur = omur; iz.op = 0.85;
-        iz.m.position.set(x - ox, 4, z - oz);
-        (iz.m.material as THREE.MeshBasicMaterial).color.setHex(renk);
     }
 
     simsek(noktalar: number[], ox = 0, oz = 0): void {
@@ -265,10 +256,9 @@ class Izler {
     }
 
     private parca(x0: number, z0: number, x1: number, z1: number, ox: number, oz: number): void {
-        if (this.liste.length > 160 && !this.liste.some(v => !v.aktif && v.tur === 'serit')) return;
-        const iz = this.al('serit');
-        iz.wx = x0; iz.wz = z0; iz.y = 22;
-        iz.omur = 0.28; iz.op = 1;
+        if (this.liste.length > 160 && !this.liste.some(v => !v.aktif)) return;
+        const iz = this.al();
+        iz.wx = x0; iz.wz = z0;
         const dx = x1 - x0, dz = z1 - z0;
         iz.m.position.set(x0 - ox, 22, z0 - oz);
         iz.m.rotation.y = Math.atan2(dx, dz);
@@ -280,53 +270,12 @@ class Izler {
         for (const iz of this.liste) {
             if (!iz.aktif) continue;
             iz.t += dt;
-            iz.m.position.set(iz.wx - ox, iz.y, iz.wz - oz);
-            const k = Math.min(1, iz.t / iz.omur);
-            const mat = iz.m.material as THREE.MeshBasicMaterial;
-            mat.opacity = iz.op * (1 - k);
-            if (iz.tur === 'halka') iz.m.scale.setScalar(iz.r * (0.35 + 0.65 * Math.sqrt(k)));
+            iz.m.position.set(iz.wx - ox, 22, iz.wz - oz);
+            const k = Math.min(1, iz.t / SIMSEK_OMUR);
+            (iz.m.material as THREE.MeshBasicMaterial).opacity = 1 - k;
             if (k >= 1) { iz.aktif = false; iz.m.visible = false; }
         }
     }
-}
-
-// ---------------------------------------------------------------- kırmızı alanlar
-
-interface AlanCizim { g: THREE.Group; dolum: THREE.Mesh; taban: THREE.Mesh; wx: number; wz: number; sekil: number; boy: number }
-
-const alanMat = (op: number) => new THREE.MeshBasicMaterial({
-    color: TEHLIKE, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-});
-const daireGeo = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2);
-const seritAlanGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
-
-function alanKur(a: AlanSatiri, ox: number, oz: number): AlanCizim {
-    const [, sekil, x, z, r, r2, x2, z2] = a;
-    const g = new THREE.Group();
-    g.position.set(x - ox, 3, z - oz);
-    let taban: THREE.Mesh, dolum: THREE.Mesh, boy = r;
-    if (sekil === 0) {
-        taban = new THREE.Mesh(daireGeo, alanMat(0.16));
-        taban.scale.setScalar(r);
-        dolum = new THREE.Mesh(daireGeo, alanMat(0.32));
-        g.add(ring(r, 5, TEHLIKE, 0.85));
-    } else if (sekil === 1) {
-        const geo = new THREE.RingGeometry(r, r2, 80).rotateX(-Math.PI / 2);
-        taban = new THREE.Mesh(geo, alanMat(0.14));
-        dolum = new THREE.Mesh(geo, alanMat(0));
-        g.add(ring(r + 5, 5, TEHLIKE, 0.85), ring(r2, 5, TEHLIKE, 0.85));
-    } else {
-        const dx = x2 - x, dz = z2 - z;
-        boy = Math.hypot(dx, dz);
-        g.rotation.y = Math.atan2(dx, dz);
-        taban = new THREE.Mesh(seritAlanGeo, alanMat(0.16));
-        taban.scale.set(r * 2, 1, boy);
-        dolum = new THREE.Mesh(seritAlanGeo, alanMat(0.32));
-        dolum.scale.set(r * 2, 1, 0.001);
-    }
-    taban.renderOrder = dolum.renderOrder = 2;
-    g.add(taban, dolum);
-    return { g, dolum, taban, wx: x, wz: z, sekil, boy };
 }
 
 // ---------------------------------------------------------------- oyuncu gemisi
@@ -383,7 +332,7 @@ export class Sahne {
     private gemiler = new Map<string, GemiCizim>();
     private buyukler = new Map<number, { g: THREE.Group; x: number; z: number; yon: number; boss: boolean }>();
     private enkazlar = new Map<string, { g: THREE.Group; halka: THREE.Mesh; wx: number; wz: number; durum: number }>();
-    private alanlar = new Map<number, AlanCizim>();
+    private alan!: AlanVfx;
     private parcalar = new Map<number, { g: THREE.Group; kutu: THREE.Object3D; halka: THREE.Mesh; wx: number; wz: number }>();
     private mayinlar = new Map<number, { m: THREE.Group; matlar: THREE.MeshStandardMaterial[]; wx: number; wz: number }>();
     private kredi!: THREE.InstancedMesh;
@@ -425,9 +374,10 @@ export class Sahne {
         this.suru = new SuruCizim(this.sahne);
         this.patlama = new PatlamaVfx(this.sahne);
         this.izler = new Izler(this.sahne);
+        this.alan = new AlanVfx(this.sahne);
         this.sahne.add(this.gok.uzay.toz);
         this.scVfx = new SupercruiseVfx(this.sahne, this.gok.sahne, atlas);
-        this.objCiz = new ObjektifCizim(this.sahne, atlas);
+        this.objCiz = new ObjektifCizim(this.sahne);
 
         // Kredi parçacıkları: gerçek DarkOrbit ore-prometium kristali (InstancedMesh — 1 çizim çağrısı)
         let kg: THREE.BufferGeometry | null = null;
@@ -503,8 +453,6 @@ export class Sahne {
         this.buyukler.clear();
         for (const e of this.enkazlar.values()) this.sahne.remove(e.g);
         this.enkazlar.clear();
-        for (const a of this.alanlar.values()) this.sahne.remove(a.g);
-        this.alanlar.clear();
         for (const m of this.mermiler) { m.aktif = false; m.m.visible = false; }
         if (this.istasyon) { this.sahne.remove(this.istasyon); this.istasyon = null; this.istasyonKurulu = false; }
         this.ucanKredi.length = 0;
@@ -553,17 +501,16 @@ export class Sahne {
             case 'b': {
                 const [, x, z, r, kod] = o;
                 const sicrama = kod === ALAN_KODU.sicrama;
-                const renk = kod === ALAN_KODU.sok ? 0x6fe8ff : kod === ALAN_KODU.enkaz ? 0xffd24a
-                    : kod === ALAN_KODU.boss ? TEHLIKE : sicrama ? 0x8fd8ff : 0xffa040;
-                this.izler.halka(x, z, r, renk, kod === ALAN_KODU.sok ? 0.45 : sicrama ? 0.6 : 0.35, this.ox, this.oz);
-                if (sicrama) this.izler.halka(x, z, r * 0.45, 0xffffff, 0.3, this.ox, this.oz);
                 if (kod === ALAN_KODU.sok) ses.sok();
                 if (kod === ALAN_KODU.patlama) {
                     this.patlama.patlatici(x, z, r);
                     ses.patlama('kucuk');
                 } else if (kod === ALAN_KODU.roket || kod === ALAN_KODU.mayin) {
-                    this.patlama.silahPatlama(x, z, Math.max(46, r), kod === ALAN_KODU.roket ? 0x6fe8ff : 0xffb84d);
+                    this.patlama.dalga(x, z, Math.max(46, r), kod === ALAN_KODU.roket ? 0x6fe8ff : 0xffb84d);
                     ses.patlama('kucuk');
+                } else {
+                    this.patlama.dalga(x, z, r, kod === ALAN_KODU.sok ? 0x6fe8ff : kod === ALAN_KODU.enkaz ? 0xffd24a : sicrama ? 0x8fd8ff : ALAN_RENK.tehlike,
+                        kod === ALAN_KODU.sok ? 0.45 : sicrama ? 0.6 : 0.35);
                 }
                 break;
             }
@@ -647,12 +594,13 @@ export class Sahne {
         this.suru.guncelle(this.ist, this.ox, this.oz);
         this.buyuklerCiz(d, k);
         this.enkazlarCiz(d);
-        this.alanlarCiz(d);
+        this.alan.basla();
+        for (const a of d.al) this.alan.ekle(alanIstegi(a));   // tehlike önce: yer biterse süs düşer
         this.yerdekiler(dt, tSunucu);
         this.istasyonCiz(d);
         this.mermilerCiz(dt, d, benId);
         this.kilitCiz(d, benId, tSunucu);
-        this.patlama.guncelle(dt, this.ox, this.oz);
+        this.patlama.guncelle(dt, this.ox, this.oz, this.alan);
         this.izler.guncelle(dt, this.ox, this.oz);
         this.doFx.update(dt);
         this.scVfx.guncelle(
@@ -664,7 +612,8 @@ export class Sahne {
             dt,
             tSunucu,
         );
-        this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu);
+        this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, !!meSat?.s || (ben?.hiz ?? 0) > 240);
+        this.alan.bitir(this.ox, this.oz, tSunucu);
     }
 
     private isikGuncelle(s: StarSystem): void {
@@ -900,35 +849,6 @@ export class Sahne {
         }
     }
 
-    private alanlarCiz(d: DurumPaketi): void {
-        const gorulen = this._seenNum;
-        gorulen.clear();
-        for (const a of d.al) {
-            const id = a[0];
-            gorulen.add(id);
-            let c = this.alanlar.get(id);
-            if (!c) {
-                c = alanKur(a, this.ox, this.oz);
-                this.sahne.add(c.g);
-                this.alanlar.set(id, c);
-            }
-            c.wx = a[2]; c.wz = a[3];
-            c.g.position.set(c.wx - this.ox, 3, c.wz - this.oz);
-            const k = 1 - Math.max(0, a[8]) / Math.max(0.01, a[9]);
-            const mat = c.dolum.material as THREE.MeshBasicMaterial;
-            if (c.sekil === 0) { c.dolum.scale.setScalar(Math.max(0.001, a[4] * k)); mat.opacity = 0.3; }
-            else if (c.sekil === 1) mat.opacity = 0.1 + 0.35 * k;
-            else c.dolum.scale.set(a[4] * 2, 1, Math.max(0.001, c.boy * k));
-            (c.taban.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.12 * k;
-        }
-        for (const [id, c] of this.alanlar) {
-            if (gorulen.has(id)) continue;
-            this.sahne.remove(c.g);
-            c.g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; m?.dispose(); });
-            this.alanlar.delete(id);
-        }
-    }
-
     private yerdekiler(dt: number, t: number): void {
         let i = 0;
         const sallan = (x: number, z: number, faz: number, olcek = 1) => {
@@ -1076,7 +996,7 @@ export class Sahne {
 
     private isabet(m: Mermi, d: DurumPaketi): void {
         const yon = Math.atan2(m.tx - m.x, m.tz - m.z);
-        if (m.kod === SILAH_KODU.roket) { this.patlama.silahPatlama(m.tx, m.tz, 48, 0x6fe8ff); return; }
+        if (m.kod === SILAH_KODU.roket) { this.patlama.dalga(m.tx, m.tz, 48, 0x6fe8ff); return; }
         if (this.kivilcim < 1) return;
         this.kivilcim--;
         if (typeof m.hedef === 'string') {

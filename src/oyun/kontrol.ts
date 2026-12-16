@@ -8,6 +8,7 @@ import { SokDalgalari } from '../vfx/BozulmaEffect';
 import { flareKaynaklari, type EkranGovde } from './flareKaynak';
 import { aydinlikPay, gunesYonu } from './gezegenCizim';
 import { parlaklikOzeti } from '../vfx/kareOlcer';
+import { ALAN, alanIstegi } from './alanVfx';
 import { anahtarYon } from './isik';
 import { uzayPaleti } from './uzayArka';
 
@@ -75,6 +76,16 @@ function ok(kosul: unknown, mesaj: string): void {
     const yon = anahtarYon(3, 4, new THREE.Vector3());
     ok(Math.abs(yon.length() - 1) < 1e-6 && Math.abs(yon.x / yon.z - 0.75) < 1e-6 && yon.y > 0.4, 'anahtar ışık yıldızın gerçek yönünden');
     ok(anahtarYon(0, 0, new THREE.Vector3(0, 1, 0)).y === 1, 'yıldızın tam üstünde önceki yön kalır, NaN yok');
+}
+
+// ---------------------------------------------------------------- zemin alanları
+{
+    const d1 = alanIstegi([1, 0, 10, 20, 150, 0, 0, 0, 0.3, 1.5]);
+    ok(d1.tur === ALAN.daire && d1.r === 150 && Math.abs(d1.k! - 0.8) < 1e-9, 'daire dolumu kalan süreden');
+    const h1 = alanIstegi([3, 1, 5, 6, 70, 170, 0, 0, 1, 2]);
+    ok(h1.tur === ALAN.halka && h1.r === 70 && h1.r2 === 170 && h1.x === 5 && h1.z === 6, 'halkanın iç ve dış yarıçapı');
+    const s1 = alanIstegi([2, 2, 0, 0, 85, 0, 300, 400, 0, 0]);
+    ok(s1.tur === ALAN.serit && s1.boy === 500 && Math.abs(s1.aci! - Math.atan2(300, 400)) < 1e-9 && s1.k === 1, 'şerit yönü ve boyu; süre 0 iken NaN yok');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);
