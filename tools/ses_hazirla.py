@@ -1,7 +1,7 @@
 """Ham sesleri oyuna hazırlar: python tools/ses_hazirla.py <ham klasör>  (yalnız denetim: python tools/ses_hazirla.py denetle)
 
 Ham dosya adı: <ad>_<n>.mp3|wav|ogg. Çıktı: public/assets/ses/<ad>_<n>.ogg — tek kanal, baştaki sessizlik kesilmiş
-(vuruş 5 ms içinde başlar), tepe −3 dBFS, sonda 10 ms sönme, aynı adın çeşitleri eşit gürlükte.
+(vuruş 5 ms içinde başlar), oda yankısı kurutulmuş, tepe −3 dBFS, sonda 10 ms sönme, aynı adın çeşitleri eşit gürlükte.
 Gerekli adlar src/ses/tablo.ts'ten okunur.
 """
 import os
@@ -24,6 +24,8 @@ HIZALA = {'patlama_boss': 0.35, 'sicrama_kirilma': 0.25, 'sicrama_varis': 0.2}
 TEK = {'tik', 'kilit', 'parca_al', 'parca_tak', 'parca_don', 'parca_uymaz'}
 # Kesintisiz dönenler: sonu başına karışır
 DONGU = {'motor', 'yol'}
+# Yankısız ses: kayda gömülü oda sesi bu sürede (sn) biter
+KUYRUK = 0.45
 
 
 def gerekli():
@@ -60,6 +62,25 @@ def tekle(ses, hiz):
     return ses
 
 
+def seviye(ses, hiz):
+    """20 ms'lik gürlük, tepeye göre dB."""
+    p = int(hiz * 0.02)
+    z = np.sqrt(np.maximum(np.convolve(ses ** 2, np.ones(p) / p, 'same'), 0))
+    return 20 * np.log10(z / z.max() + 1e-6)
+
+
+def kuyruk(ses, hiz):
+    """Vuruş bittikten (−12 dB) sonra sesin −35 dB'e inmesi kaç saniye sürüyor: odanın yankısı burada duyulur."""
+    db = seviye(ses, hiz)
+    return (np.flatnonzero(db > -35)[-1] - np.flatnonzero(db > -12)[-1]) / hiz
+
+
+def kurut(ses, hiz):
+    """Kayda gömülü oda sesini keser: son vuruştan sonrası saniyede 60 dB daha hızlı söner."""
+    son = np.flatnonzero(seviye(ses, hiz) > -12)[-1]
+    return ses * 10 ** (-3 * np.maximum(np.arange(len(ses)) - son, 0) / hiz)
+
+
 def dongu(ses, hiz):
     """Kesintisiz dönen ses: hoparlörü boşuna yoran en alt kaldırılır, gövde küçük hoparlörde de duyulsun diye öne
     çıkar, gürlük yavaş dalgalanmaz, son yarım saniye başa karışır."""
@@ -86,6 +107,7 @@ def hazirla(yol):
         ses = tekle(ses, hiz)
     tepe = np.abs(ses).max()
     assert tepe > 1e-3, f'{yol}: sessiz'
+    ses = kurut(ses, hiz)
     acik = np.flatnonzero(np.abs(ses) > tepe * 10 ** (-50 / 20))
     # Vuruş: 5 ms'lik pencerede tepenin −26 dB'ine ilk çıkış; öncesindeki hışırtı gecikme olarak duyulur
     pen = int(hiz * 0.005)
@@ -137,6 +159,7 @@ def denetle():
         i = np.where(f > 900, F, 0).argmax()
         pay = F[np.abs(f - f[i]) < f[i] * 0.015].sum() / F.sum()
         assert pay < 0.6 or ad.startswith('ganimet') or ad[:-2] in DONGU, f'{ad}: bip gibi, gücünün %{pay * 100:.0f} kadarı {f[i]:.0f} Hz'
+        assert ad[:-2] in DONGU or kuyruk(ses, hiz) < KUYRUK, f'{ad}: {kuyruk(ses, hiz):.2f} sn yankılı kuyruk'
         if ad.rsplit('_', 1)[0] in TEK:
             v = vuruslar(ses, hiz)
             assert len(v) == 1, f'{ad}: tek basışta {len(v)} vuruş duyulur ({[round(x / hiz * 1000) for x in v]} ms)'

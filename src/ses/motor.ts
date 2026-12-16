@@ -1,8 +1,8 @@
 // Ses motoru (Web Audio): sesler hatlarına, hatlar ana sese, o da yalnız emniyet için duran sınırlayıcıya gider.
-// Uzaktaki ses kısılır, yana kayar ve boğulur; yankı ses başına gönderilir. Dönen yalnız motorun iki sesi (DONGULER); sekme gizlenince hepsi susar.
+// Uzaktaki ses kısılır, yana kayar ve boğulur; savaş ve uzay sesleri kokpitin içinden duyulur (KOKPIT), yankı yok. Dönen yalnız motorun iki sesi (DONGULER); sekme gizlenince hepsi susar.
 // Dosyalar ilk tıklamadan sonra yüklenir; eksik dosya o katmanı susturur, oyunu bozmaz.
 
-import { DONGULER, SESLER, type DonguAd, type Hat, type Katman, type SesAd, type SesTanim } from './tablo';
+import { DONGULER, KOKPIT, SESLER, type DonguAd, type Hat, type Katman, type SesAd, type SesTanim } from './tablo';
 
 const ANAHTAR = 'oyun.ses', KOK = '/assets/ses/';
 const HATLAR: Hat[] = ['savas', 'arayuz', 'ortam', 'telsiz'];
@@ -49,7 +49,7 @@ export class SesSinir {
     }
 }
 
-interface Cizge { ctx: AudioContext; ana: GainNode; hat: Record<Hat, GainNode>; kisma: GainNode; yanki: GainNode; gurultu: AudioBuffer }
+interface Cizge { ctx: AudioContext; ana: GainNode; hat: Record<Hat, GainNode>; kisma: GainNode; gurultu: AudioBuffer }
 
 export class SesMotoru {
     ayar: SesAyar = ayarOku((() => { try { return localStorage.getItem(ANAHTAR); } catch { return null; } })());
@@ -92,7 +92,7 @@ export class SesMotoru {
 
     cal(ad: SesAd, yer?: { x: number; z: number }, guc = 1): void {
         const c = this.c, t: SesTanim = SESLER[ad];
-        if (!c || c.ctx.state !== 'running' || this.ayar.sessiz) return;
+        if (!c || c.ctx.state !== 'running' || this.ayar.sessiz || !this.ayar[t.hat]) return;
         const dx = yer ? yer.x - this.kulak.x : 0, d = yer ? Math.hypot(dx, yer.z - this.kulak.z) : 0, k = guc * konumKazanci(d);
         if (k < 0.02 || !this.sinir.izin(ad, t, performance.now())) return;
 
@@ -103,7 +103,6 @@ export class SesMotoru {
             son = son.connect(new StereoPannerNode(c.ctx, { pan: konumPan(dx) }));
         }
         son.connect(c.hat[t.hat]);
-        if (t.yanki > 0) son.connect(new GainNode(c.ctx, { gain: t.yanki })).connect(c.yanki);
 
         let bekleyen = 0;
         const bitti = () => { if (--bekleyen === 0) { this.sinir.birak(ad); cikis.disconnect(); } };
@@ -179,8 +178,8 @@ export class SesMotoru {
     private kur(ctx: AudioContext): Cizge {
         const ana = new GainNode(ctx, { gain: this.ayar.sessiz ? 0 : kaydirici(this.ayar.ana) });
         ana.connect(new DynamicsCompressorNode(ctx, { threshold: -3, ratio: 20, attack: 0.003, release: 0.25, knee: 0 })).connect(ctx.destination);
-        const kisma = new GainNode(ctx);
-        kisma.connect(ana);
+        const kisma = new GainNode(ctx), govde = new GainNode(ctx, { gain: KOKPIT.kazanc });
+        KOKPIT.suzgec.reduce<AudioNode>((n, s) => n.connect(new BiquadFilterNode(ctx, s)), kisma).connect(govde).connect(ana);
         const hat = {} as Record<Hat, GainNode>;
         for (const h of HATLAR) {
             hat[h] = new GainNode(ctx, { gain: kaydirici(this.ayar[h]) });
@@ -188,20 +187,7 @@ export class SesMotoru {
         }
         const beyaz = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), b = beyaz.getChannelData(0);
         for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1;
-        // Koyu uzay yankısı: 2,8 sn'de sönen, gittikçe boğulan gürültü
-        const boy = Math.floor(ctx.sampleRate * 2.8), tepki = ctx.createBuffer(2, boy, ctx.sampleRate);
-        for (let kanal = 0; kanal < 2; kanal++) {
-            const v = tepki.getChannelData(kanal);
-            let alc = 0;
-            for (let i = 0; i < boy; i++) {
-                const k = i / boy, a = 0.30 * Math.exp(-k * 4) + 0.02;
-                alc += ((Math.random() * 2 - 1) - alc) * a;
-                v[i] = alc * Math.exp(-k * 5.5) * Math.min(1, i / (ctx.sampleRate * 0.012));
-            }
-        }
-        const yanki = new GainNode(ctx, { gain: 1.6 });
-        yanki.connect(new ConvolverNode(ctx, { buffer: tepki })).connect(kisma);
-        return { ctx, ana, hat, kisma, yanki, gurultu: beyaz };
+        return { ctx, ana, hat, kisma, gurultu: beyaz };
     }
 
     private async yukle(): Promise<void> {
