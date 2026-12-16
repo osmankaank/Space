@@ -20,6 +20,7 @@ import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { titrek } from './dekorCizim';
+import { BUYUK, catlakGucu } from './dusmanCizim';
 import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
 import { MODEL, modelKur, type ModelAd } from './modeller';
@@ -222,6 +223,9 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
 {
     const k = modelKur('demirkor');
     ok(k.g.children.length === 0 && k.soket.motor.length > 0 && k.soket.namlu.length > 0 && k.isik === null, 'model dosyası gelmeyince istisna yok, oyun sürer');
+    ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].every(t => BUYUK[t] && BUYUK[t].model in MODEL), 'her büyük düşman türünün gövdesi var');
+    const g0 = (ofkeli: boolean, can: number) => { let en = 9, cok = 0; for (let t = 0; t < 20; t += 0.05) { const v = catlakGucu(ofkeli, can, t, 3, false); en = Math.min(en, v); cok = Math.max(cok, v); } return [en, cok]; };
+    ok(g0(false, 1)[1] < g0(true, 1)[0] && g0(true, 1)[0] === g0(true, 1)[1] && g0(true, 0.1)[0] < 0.6 && g0(true, 0.1)[1] > 1, 'öfkeli parlar; canı azalan titrer, sağlam olan titremez');
     ok((Object.keys(MODEL) as ModelAd[]).length === new Set(Object.values(MODEL).map(m => m.yol)).size, 'her model ayrı dosya');
 }
 

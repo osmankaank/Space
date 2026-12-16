@@ -13,8 +13,17 @@ export const MODEL = {
     demirkor: M('demirkor', 78, 25_500, 5),
     /** Ayaz: tek parça beyaz gövde, yarım halka. */
     ayaz: M('ayaz', 78, 25_500, 3),
-    /** Çöküş: kırık, dikenli kabuk; mor ve zümrüt çatlak ışığı. */
-    cokus: M('cokus', 120, 8_500, 5),
+    /** Çöküş ailesi: kırık, dikenli kabuk; mor ve zümrüt çatlak ışığı. Rol başına ayrı siluet (dusmanCizim.ts). */
+    cokus: M('cokus', 122, 8_500, 5),
+    gezgin: M('gezgin', 44, 1_900, 5),
+    dev: M('dev', 300, 14_500, 5),
+    topcu: M('topcu', 100, 8_500, 5),
+    kalkanli: M('kalkanli', 82, 8_500, 5),
+    yuva: M('yuva', 104, 8_500, 2.6),
+    kapan: M('kapan', 70, 8_500, 5),
+    baglayici: M('baglayici', 92, 8_500, 5),
+    /** Kadim Bekçi: ölü yıldız uygarlığından, sekiz köşeli yıldız. */
+    bekci: M('bekci', 150, 8_500, 4),
     /** Az üçgenli hâller: sürü ve dronlar. */
     demirkor_uzak: M('demirkor_uzak', 20, 1_900, 5),
     ayaz_uzak: M('ayaz_uzak', 20, 1_900, 3),

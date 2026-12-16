@@ -18,6 +18,10 @@ CIKTI = os.path.join(KOK, 'public', 'assets', 'model')
 
 # Konumlar: (yan, yukarı, ileri), boy 1. Işık: (renk tonu aralığı 0-1, en az doygunluk, en az parlaklık, yayılan renk).
 # halka: ileri aralığı, merkezin yüksekliği, açı aralığı (derece, 0 = sağ, 90 = üst), kapalı mı, ışık panelinin eni.
+COKUS = dict(
+    ucgen=8000, doku=1024, metal=0.55, puruz=0.46, parlak=0.62,
+    isik=[((0.66, 0.82), 0.34, 0.36, (0.42, 0.10, 1.0)), ((0.34, 0.50), 0.42, 0.32, (0.03, 0.85, 0.38))],
+)
 GEMI = {
     'demirkor': dict(
         ucgen=24000, doku=2048, metal=0.68, puruz=0.56, parlak=0.85, uzak=(1500, 512),
@@ -33,13 +37,23 @@ GEMI = {
         namlu=[(0.032, -0.035, 0.44), (-0.032, -0.035, 0.44)],
         halka=dict(ileri=(-0.170, -0.112), merkez=-0.045, aci=(4, 176), kapali=False, en=0.007),
     ),
-    'cokus': dict(
-        ucgen=8000, doku=1024, metal=0.55, puruz=0.46, parlak=0.62, uzak=(1500, 512),
-        isik=[((0.66, 0.82), 0.34, 0.36, (0.42, 0.10, 1.0)), ((0.34, 0.50), 0.42, 0.32, (0.03, 0.85, 0.38))],
-        motor=[(0.155, -0.030, -0.47), (-0.155, -0.030, -0.47)],
-        namlu=[(0.255, -0.065, -0.03), (-0.255, -0.065, -0.03)],
-        halka=None,
-    ),
+    # Çöküş ailesi: aynı kırık kabuk, mor çatlak, zümrüt çekirdek; her rol ayrı siluet
+    'cokus': dict(**COKUS, uzak=(1500, 512),
+        motor=[(0.155, -0.030, -0.47), (-0.155, -0.030, -0.47)], namlu=[(0.255, -0.065, -0.03), (-0.255, -0.065, -0.03)]),
+    'gezgin': dict(**{**COKUS, 'ucgen': 1500, 'doku': 512},
+        motor=[(0.070, 0.008, -0.42), (-0.070, 0.008, -0.42)], namlu=[(0.10, 0.0, 0.42), (-0.10, 0.0, 0.42)]),
+    'dev': dict(**{**COKUS, 'ucgen': 14000, 'doku': 2048},
+        motor=[(0.105, 0.0, -0.34), (-0.105, 0.0, -0.34)], namlu=[(0.0, 0.0, 0.42), (0.30, 0.0, 0.22), (-0.30, 0.0, 0.22)]),
+    'topcu': dict(**COKUS, motor=[(0.0, 0.0, -0.42)], namlu=[(0.0, -0.045, 0.5)]),
+    'kalkanli': dict(**COKUS, motor=[(0.150, 0.0, -0.49), (-0.150, 0.0, -0.49)], namlu=[(0.12, 0.0, 0.45), (-0.12, 0.0, 0.45)]),
+    'yuva': dict(**{**COKUS, 'isik': COKUS['isik'][:1] + [((0.21, 0.40), 0.45, 0.30, (0.16, 0.62, 0.05))]},
+        motor=[(0.165, -0.01, -0.47), (-0.165, -0.01, -0.47)], namlu=[(0.0, -0.10, 0.46)]),
+    'kapan': dict(**COKUS, motor=[(0.0, 0.0, -0.46)], namlu=[(0.12, 0.0, 0.42), (-0.12, 0.0, 0.42)]),
+    'baglayici': dict(**COKUS, motor=[(0.22, 0.0, -0.42), (-0.22, 0.0, -0.42)], namlu=[(0.0, 0.0, 0.45)]),
+    # Kadim Bekçi: Çöküş'ten değil, ölü yıldız uygarlığından; sekiz köşeli yıldız, altın astral çizgiler
+    'bekci': dict(ucgen=8000, doku=1024, metal=0.5, puruz=0.58, parlak=0.7,
+        isik=[((0.08, 0.17), 0.30, 0.50, (1.0, 0.62, 0.16))],
+        motor=[(0.0, -0.12, -0.30)], namlu=[(0.27, 0.10, 0.24), (-0.27, 0.10, 0.24), (0.27, 0.10, -0.25), (-0.27, 0.10, -0.25)]),
 }
 
 # (yan, yukarı, ileri) -> Blender: burun -Y, üst +Z (glTF'ye +Z / +Y çıkar). glTF'nin +X'i Blender'ın +X'idir.
@@ -287,7 +301,7 @@ def hazirla(ham_kok, ad):
     for ek, ucgen, boy in [('', a['ucgen'], a['doku'])] + ([('_uzak', *a['uzak'])] if 'uzak' in a else []):
         o = incelt(ham, ucgen)
         dokula(ham, o, a, boy)
-        nesneler = [o] + ([serit(ham, a['halka'])] if a['halka'] and not ek else [])
+        nesneler = [o] + ([serit(ham, a['halka'])] if a.get('halka') and not ek else [])
         yaz(ad + ek, nesneler, a)
         for n in [n for n in bpy.data.objects if n is not ham]:
             bpy.data.objects.remove(n)

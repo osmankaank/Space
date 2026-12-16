@@ -11,10 +11,11 @@ import { GokKatmani, type GokDunya } from './gok';
 import { ALAN, ALAN_RENK, AlanVfx, alanIstegi } from './alanVfx';
 import { YildizIsigi } from './isik';
 import { uzayPaleti } from './uzayArka';
-import { DO_GEMI, doModel, npcModeli } from './do';
+import { DO_GEMI, doModel } from './do';
+import { SuruCizim, Y_SURU, buyukIsik, buyukKur, type BuyukGovde } from './dusmanCizim';
 import { fitTo } from './cizim';
 import { gemiTanim } from '../../shared/oyun/parca';
-import { MermiCizim, N_RENK, VurusParlamasi, vurusEkle, type Gudumlu } from './mermiCizim';
+import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
 import { modelKur } from './modeller';
 import { GOK_ILERI } from './cisimler';
 import { IsaretVfx } from './isaretVfx';
@@ -40,89 +41,11 @@ import type { Istemci, SuruG } from './istemci';
 import type { TahminDurum } from './tahmin';
 
 export const Y = 14;                // gemilerin düzlemden yüksekliği (tıklama da bu düzleme düşer)
-/** Sürü gemilerin altında uçar: kalabalık gemini örtmesin. */
-const Y_SURU = 3;
-const SURU_BOY = 30;
-const ELIT_BOY = 120;
-const BOSS_BOY = 270;
-const SURU_KAP = D.DUSMAN_TAVAN + 40;
 const KREDI_KAP = 900;
 // ---------------------------------------------------------------- sürü
 
 /** Küçük düşman yarıçapı: Avcı biraz iri. */
 const kucukYaricap = (s: SuruG) => (s.bayrak & DUSMAN_BAYRAK.avci ? D.AVCI.yaricap : D.GEZGIN.yaricap);
-
-/** Küçük düşmanlar (Gezgin, Avcı): Lordakia'nın her alt parçası bir InstancedMesh. Model yoksa sivri koni. Avcı kızıl ve iri. */
-class SuruCizim {
-    private parcalar: THREE.InstancedMesh[] = [];
-    private m = new THREE.Matrix4();
-    private q = new THREE.Quaternion();
-    private p = new THREE.Vector3();
-    private bir = new THREE.Vector3(1, 1, 1);
-    private iri = new THREE.Vector3(1.25, 1.25, 1.25);
-    private eksen = new THREE.Vector3(0, 1, 0);
-    private beyaz = new THREE.Color(1, 1, 1);
-    private mavi = new THREE.Color(0.55, 0.85, 1.6);
-    private kizil = new THREE.Color(1.7, 0.55, 0.5);
-    private sicak = new THREE.Color(9, 7, 4.6);
-    private renk = new THREE.Color();
-
-    constructor(sahne: THREE.Scene) {
-        const yol = doModel(npcModeli(2));
-        const kaynak: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
-        if (yol) {
-            const g = fitTo(modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group()), SURU_BOY);
-            g.updateMatrixWorld(true);
-            g.traverse(o => {
-                const mesh = o as THREE.Mesh;
-                if (!mesh.isMesh) return;
-                const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-                kaynak.push({ geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mat });
-            });
-        }
-        if (!kaynak.length) {
-            const geo = new THREE.ConeGeometry(13, 40, 5);
-            geo.rotateX(Math.PI / 2);
-            kaynak.push({ geo, mat: new THREE.MeshStandardMaterial({ color: 0xc23a48, emissive: 0x5a0d16, metalness: 0.4, roughness: 0.5 }) });
-        }
-        for (const { geo, mat } of kaynak) {
-            const im = new THREE.InstancedMesh(geo, mat, SURU_KAP);
-            im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-            im.setColorAt(0, this.beyaz);
-            im.castShadow = im.receiveShadow = true;
-            im.count = 0;
-            im.frustumCulled = false;
-            sahne.add(im);
-            this.parcalar.push(im);
-        }
-    }
-
-    guncelle(ist: Istemci, ox: number, oz: number, vurus: VurusParlamasi): void {
-        let i = 0;
-        const simdi = performance.now();
-        for (const s of ist.suru.values()) {
-            if (i >= SURU_KAP) break;
-            this.p.set(s.x - ox, Y_SURU, s.z - oz);
-            this.q.setFromAxisAngle(this.eksen, s.yon);
-            const avci = (s.bayrak & DUSMAN_BAYRAK.avci) !== 0;
-            this.m.compose(this.p, this.q, avci ? this.iri : this.bir);
-            for (const im of this.parcalar) {
-                im.setMatrixAt(i, this.m);
-                im.setColorAt(i, this.renk.copy(s.yavas ? this.mavi : avci ? this.kizil : this.beyaz).lerp(this.sicak, vurus.deger(s.id, simdi)));
-            }
-            i++;
-        }
-        for (const im of this.parcalar) {
-            im.count = i;
-            im.instanceMatrix.needsUpdate = true;
-            if (im.instanceColor) im.instanceColor.needsUpdate = true;
-        }
-    }
-
-    temizle(): void {
-        for (const im of this.parcalar) im.count = 0;
-    }
-}
 
 // ---------------------------------------------------------------- oyuncu gemisi
 
@@ -179,7 +102,7 @@ export class Sahne {
     private suru!: SuruCizim;
     private patlama!: PatlamaVfx;
     private gemiler = new Map<string, GemiCizim>();
-    private buyukler = new Map<number, { g: THREE.Group; x: number; z: number; yon: number; boss: boolean; onAci: number; vurus: { value: number }; yari: number }>();
+    private buyukler = new Map<number, { g: THREE.Group; govde: BuyukGovde; x: number; z: number; yon: number; boss: boolean; onAci: number; vurus: { value: number }; yari: number }>();
     private kalkan = new KalkanVfx();
     private enkazlar = new Map<string, { g: THREE.Group; wx: number; wz: number }>();
     private alan!: AlanVfx;
@@ -671,46 +594,15 @@ export class Sahne {
     private buyuklerCiz(d: DurumPaketi, k: number): void {
         const gorulen = this._seenNum, simdi = performance.now();
         gorulen.clear();
-        for (const [id, tur, x, z, yon] of d.e) {
+        for (const [id, tur, x, z, yon, can, maxCan, bayrak] of d.e) {
             gorulen.add(id);
             let b = this.buyukler.get(id);
             if (!b) {
-                const boss = tur === 2;
-                const yolHarita: Record<number, string> = {
-                    1: DO_GEMI.elit,
-                    2: DO_GEMI.boss,
-                    3: DO_GEMI.kalkanli,
-                    4: DO_GEMI.topcu,
-                    5: DO_GEMI.yuva,
-                    6: DO_GEMI.mayinci,
-                    7: DO_GEMI.baglayici,
-                    8: DO_GEMI.bekci,
-                    9: DO_GEMI.kapan,
-                    10: DO_GEMI.tasiyici,
-                    11: DO_GEMI.yansitici,
-                };
-                const boyHarita: Record<number, number> = {
-                    1: ELIT_BOY,
-                    2: BOSS_BOY,
-                    3: 68,
-                    4: 74,
-                    5: 92,
-                    6: 58,
-                    7: 64,
-                    8: 118,
-                    9: 60,
-                    10: 84,
-                    11: 72,
-                };
-                const yol = doModel(yolHarita[tur] ?? DO_GEMI.elit) ?? doModel(npcModeli(boss ? 5 : 3)) ?? DO_GEMI.elit;
-                const g = new THREE.Group();
-                const boy = boyHarita[tur] ?? ELIT_BOY, model = doKlon(yol, boy);
-                const vurus = vurusEkle(model);
-                g.add(model);
-                // Önden vuruşu kesen kalkan: Kalkanlı ±65°, Yansıtıcı ±85°
-                if (tur === 3) this.kalkan.yay(g, Math.PI * 0.36, 52, 0x4de8ff);
-                if (tur === 11) this.kalkan.yay(g, Math.PI * 0.47, 52, 0xfff0c4);
-                b = { g, x, z, yon, boss, vurus, yari: boy * 0.32, onAci: tur === 3 ? Math.PI * 0.36 : tur === 11 ? Math.PI * 0.47 : 0 };
+                const govde = buyukKur(tur), g = new THREE.Group(), { boy, onAci = 0 } = govde.tanim;
+                g.add(govde.g);
+                // Önden vuruşu kesen kalkan görünür
+                if (onAci) this.kalkan.yay(g, onAci, boy * 0.62, tur === 11 ? 0xfff0c4 : 0x4de8ff);
+                b = { g, govde, x, z, yon, boss: tur === 2, vurus: govde.vurus, yari: boy * 0.34, onAci };
                 this.sahne.add(g);
                 this.buyukler.set(id, b);
             }
@@ -722,6 +614,7 @@ export class Sahne {
             b.g.position.set(b.x - this.ox, Y, b.z - this.oz);
             b.g.rotation.y = b.yon;
             b.vurus.value = this.vurus.deger(id, simdi);
+            buyukIsik(b.govde, bayrak, can / Math.max(1, maxCan), simdi / 1000, id);
         }
         for (const [id, b] of this.buyukler) {
             if (gorulen.has(id)) continue;

@@ -1,0 +1,126 @@
+// Düşmanların gövdeleri: Çöküş ailesi, rol başına ayrı siluet (modeller.ts). Kadim Bekçi başka bir uygarlıktan.
+// Çatlaklardaki ışık ruh hâlini söyler: uyuyan sönük, öfkeli parlak, canı azalan düzensiz titrer.
+
+import * as THREE from 'three';
+import { DUSMAN_BAYRAK } from '../../shared/oyun/ag';
+import { D } from '../../shared/oyun/denge';
+import { parlamaAz } from '../vfx/sarsinti';
+import { titrek } from './dekorCizim';
+import type { Istemci } from './istemci';
+import { VurusParlamasi, vurusEkle } from './mermiCizim';
+import { MODEL, modelKur, type ModelAd } from './modeller';
+
+interface BuyukTanim {
+    model: ModelAd;
+    /** Uzunluk (br). */
+    boy: number;
+    /** Önden vuruşu kesen yay (rad). */
+    onAci?: number;
+    /** Aynı gövdeyi kullanan iki rolü ayırır: çatlak ışığının ve gövdenin çarpanı. */
+    ton?: [number, number, number];
+    ayna?: boolean;
+}
+
+/** ag.ts BUYUK_TUR_KOD → gövde. */
+export const BUYUK: Record<number, BuyukTanim> = {
+    1: { model: 'cokus', boy: 122 },                                    // Elit
+    2: { model: 'dev', boy: 300 },                                      // Boss
+    3: { model: 'kalkanli', boy: 82, onAci: Math.PI * 0.36 },
+    4: { model: 'topcu', boy: 100 },
+    5: { model: 'yuva', boy: 104 },
+    6: { model: 'kapan', boy: 70 },                                     // Mayıncı
+    7: { model: 'baglayici', boy: 92 },
+    8: { model: 'bekci', boy: 150 },
+    9: { model: 'kapan', boy: 64, ton: [3.2, 1.2, 0.18] },              // Kapan: kızıl
+    10: { model: 'yuva', boy: 92, ton: [1.2, 0.6, 9] },                 // Taşıyıcı: mavi keseler
+    11: { model: 'kalkanli', boy: 84, onAci: Math.PI * 0.47, ayna: true },   // Yansıtıcı: ayna gibi
+};
+
+export interface BuyukGovde { g: THREE.Group; malzeme: THREE.MeshStandardMaterial[]; isik: number; vurus: { value: number }; tanim: BuyukTanim }
+
+export function buyukKur(tur: number): BuyukGovde {
+    const tanim = BUYUK[tur] ?? BUYUK[1], { g } = modelKur(tanim.model, tanim.boy), vurus = vurusEkle(g), malzeme: THREE.MeshStandardMaterial[] = [];
+    g.traverse(o => {
+        const k = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (!k) return;
+        if (tanim.ton) k.emissive.setRGB(...tanim.ton);
+        if (tanim.ayna) { k.metalness = 1; k.roughness = 0.3; k.color.setRGB(3.2, 2.9, 2.4); k.emissive.setRGB(1.6, 1.3, 0.8); }
+        malzeme.push(k);
+    });
+    return { g, malzeme, isik: MODEL[tanim.model].isik, vurus, tanim };
+}
+
+/** Çatlak ışığı: sakin 0,45 · öfkeli 1,25; canın yarısından sonra giderek daha çok söner yanar. */
+export function catlakGucu(ofkeli: boolean, can: number, t: number, id: number, sakin: boolean): number {
+    const guc = ofkeli ? 1.25 : 0.45, yara = Math.max(0, 1 - can * 2);
+    return guc * (1 - yara * 0.8 * (1 - titrek(t * 1.6, id * 2.1, sakin)));
+}
+
+export function buyukIsik(b: BuyukGovde, bayrak: number, can: number, t: number, id: number): void {
+    const guc = b.isik * catlakGucu((bayrak & DUSMAN_BAYRAK.ofkeli) !== 0, can, t, id, parlamaAz());
+    for (const m of b.malzeme) m.emissiveIntensity = guc;
+}
+
+// ---------------------------------------------------------------- sürü
+
+/** Sürü gemilerin altında uçar: kalabalık gemini örtmesin. */
+export const Y_SURU = 8;
+const SURU_KAP = D.DUSMAN_TAVAN + 40;
+
+/** Küçük düşmanlar: Gezgin ve Avcı ayrı gövde, birer InstancedMesh. */
+export class SuruCizim {
+    private turler: { im: THREE.InstancedMesh; adet: number }[] = [];
+    private m = new THREE.Matrix4();
+    private q = new THREE.Quaternion();
+    private p = new THREE.Vector3();
+    private bir = new THREE.Vector3(1, 1, 1);
+    private eksen = new THREE.Vector3(0, 1, 0);
+    private beyaz = new THREE.Color(1, 1, 1);
+    private mavi = new THREE.Color(0.55, 0.85, 1.6);
+    private sicak = new THREE.Color(9, 7, 4.6);
+    private renk = new THREE.Color();
+
+    constructor(sahne: THREE.Scene) {
+        for (const [ad, boy] of [['gezgin', 44], ['cokus_uzak', 52]] as const) {
+            const { g } = modelKur(ad, boy);
+            g.updateMatrixWorld(true);
+            let im: THREE.InstancedMesh | null = null;
+            g.traverse(o => {
+                const mesh = o as THREE.Mesh;
+                if (mesh.isMesh && !im) im = new THREE.InstancedMesh(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mesh.material, SURU_KAP);
+            });
+            im ??= new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(), 1);   // dosya yok: görünmez, oyun sürer
+            const n = im as THREE.InstancedMesh;
+            n.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            n.setColorAt(0, this.beyaz);
+            n.receiveShadow = true;   // gölgesi düşecek yer yok, üçgeni ikiye katlardı
+            n.count = 0;
+            n.frustumCulled = false;
+            sahne.add(n);
+            this.turler.push({ im: n, adet: 0 });
+        }
+    }
+
+    guncelle(ist: Istemci, ox: number, oz: number, vurus: VurusParlamasi): void {
+        const simdi = performance.now();
+        for (const t of this.turler) t.adet = 0;
+        for (const s of ist.suru.values()) {
+            const t = this.turler[s.bayrak & DUSMAN_BAYRAK.avci ? 1 : 0];
+            if (t.adet >= SURU_KAP) continue;
+            this.p.set(s.x - ox, Y_SURU, s.z - oz);
+            this.q.setFromAxisAngle(this.eksen, s.yon);
+            t.im.setMatrixAt(t.adet, this.m.compose(this.p, this.q, this.bir));
+            t.im.setColorAt(t.adet, this.renk.copy(s.yavas ? this.mavi : this.beyaz).lerp(this.sicak, vurus.deger(s.id, simdi)));
+            t.adet++;
+        }
+        for (const { im, adet } of this.turler) {
+            im.count = adet;
+            im.instanceMatrix.needsUpdate = true;
+            if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        }
+    }
+
+    temizle(): void {
+        for (const { im } of this.turler) im.count = 0;
+    }
+}

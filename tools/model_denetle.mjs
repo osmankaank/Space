@@ -5,8 +5,8 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const KOK = fileURLToPath(new URL('../public/assets/model/', import.meta.url));
-/** Üçgen, doku kenarı, dosya (MB). Oyuncu gemileri ayrıntılı, düşman hafif, sürü en hafif. */
-const SINIR = (ad) => (/_uzak$/.test(ad) ? [1_900, 512, 0.6] : /^(demirkor|ayaz)/.test(ad) ? [25_500, 2048, 3] : [8_500, 1024, 1.6]);
+/** Üçgen, doku kenarı, dosya (MB). Oyuncu gemileri ve boss ayrıntılı, düşman hafif, sürü en hafif. */
+const SINIR = (ad) => (/_uzak$|^gezgin$/.test(ad) ? [1_900, 512, 0.6] : /^(demirkor|ayaz)/.test(ad) ? [25_500, 2048, 3] : ad === 'dev' ? [14_500, 2048, 3] : [8_500, 1024, 1.6]);
 
 /** WebP başlığından genişlik (VP8, VP8L, VP8X). */
 function webpEn(b) {
