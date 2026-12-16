@@ -127,11 +127,11 @@ export class IsaretVfx {
     // Aşağıdakiler her kare çağrılır; konumlar gemiye göredir (dünya − köken).
 
     /** Hedef ayracı: yeni hedefte 0,18 sn'de kapanır; saldırıda içe titrer. */
-    kilit(id: string | number, x: number, z: number, r: number, saldiri: boolean, dt: number, t: number): void {
+    kilit(id: string | number, x: number, y: number, z: number, r: number, saldiri: boolean, dt: number, t: number): void {
         if (id !== this.kilitli) { this.kilitli = id; this.kilitT = 0; }
         this.kilitT += dt;
         const titre = saldiri ? 0.93 + 0.05 * Math.sin(t * 16) : 1;
-        this.oyun.ekle(TUR.kilit, x, 14, z, (r + 5) * 1.6 * titre, Math.min(1, this.kilitT / 0.18), 0, 1.5, saldiri ? 0xffb070 : 0xffffff);
+        this.oyun.ekle(TUR.kilit, x, y, z, (r + 5) * 1.6 * titre, Math.min(1, this.kilitT / 0.18), 0, 1.5, saldiri ? 0xffb070 : 0xffffff);
     }
 
     kilitYok(): void {

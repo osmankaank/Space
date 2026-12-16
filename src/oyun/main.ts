@@ -7,7 +7,6 @@ import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
 import { eventBus, GameEvents } from '../core/EventBus';
 import { inputManager } from '../core/InputManager';
-import { EffectsManager } from '../rendering/EffectsManager';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import { sceneManager } from '../rendering/SceneManager';
 import type { Vector3D } from '../types';
@@ -17,7 +16,7 @@ import { VfxPipeline } from '../vfx/VfxPipeline';
 import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
 import { Baglanti } from './baglanti';
-import { DO_PRELOAD, doYukle } from './do';
+import { DO_PRELOAD } from './do';
 import { CIZGI } from './cisimler';
 import { Istemci } from './istemci';
 import { Sahne, Y } from './sahne';
@@ -39,7 +38,6 @@ class Oyun {
     private bag = new Baglanti();
     private ist = new Istemci();
     private tahmin = new Tahmin();
-    private fx!: EffectsManager;
     private sahne!: Sahne;
     private yazilar!: Yazilar;
     private pen!: Pencereler;
@@ -93,14 +91,11 @@ class Oyun {
         sceneManager.onResizeChange((w, h, dpr) => this.vfx.resize(w, h, dpr));
 
         this.sicrama = new Sicrama(this.atlas);
-        this.fx = new EffectsManager(sceneManager.scene);
-        this.sahne = new Sahne(sceneManager.scene, sceneManager.renderer, this.fx, this.ist);
+        this.sahne = new Sahne(sceneManager.scene, sceneManager.renderer, this.ist);
         this.yazilar = new Yazilar();
 
         const yon = new PencereYoneticisi();
-        const doHazir = doYukle();
         await modelLibrary.preloadModels(DO_PRELOAD);
-        await doHazir;
         this.sahne.init(this.atlas);
 
         this.pen = new Pencereler({
@@ -389,7 +384,6 @@ class Oyun {
             this.sahne.gokKameraHazirla(sceneManager.camera);
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
             this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);
-            this.fx.update(dt);
 
             if (me && !me.olu && me.v <= SC.FTL_ESIK && me.gaz <= 0.05) {
                 for (const [key, i] of Object.entries(BECERI_TUSU)) {

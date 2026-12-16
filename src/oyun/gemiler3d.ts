@@ -10,6 +10,7 @@ import type { HalkaTur } from '../../shared/oyun/halka';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import { DO_GEMI, doModel } from './do';
 import { MotorAlevi, soketBul, type Soket } from './gemiTepki';
+import { vurusEkle } from './mermiCizim';
 
 export interface HalkaUniforms {
     uAktif: { value: number };
@@ -29,6 +30,8 @@ export interface Gemi3DKaydi {
     halkaAktif: number;
     alev: MotorAlevi;
     soket: Soket;
+    /** Vuruş parlaması, 0..1. */
+    vurus: { value: number };
     gemiId: number;
     halkaTur: HalkaTur;
     halka2Tur: HalkaTur | null;
@@ -225,7 +228,7 @@ export function buildGemi3D(
     const gemiYol = doModel(DO_GEMI.gemiler[gemiId] ?? DO_GEMI.gemiler[1]) ?? DO_GEMI.avci;
 
     const { root: govde, size } = centerAndFit(gemiYol, gemiBoy);
-    const soket = soketBul(govde);
+    const soket = soketBul(govde), vurus = vurusEkle(govde);
     model.add(govde);
 
     const halkaUniforms: HalkaUniforms = {
@@ -261,7 +264,7 @@ export function buildGemi3D(
     return {
         g, model, govde, halka1, halka2, halkaMatlar, halkaUniforms,
         halkaAktif: 0,
-        alev, soket,
+        alev, soket, vurus,
         gemiId, halkaTur, halka2Tur, benim,
     };
 }

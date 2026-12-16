@@ -1,13 +1,9 @@
-// DarkOrbit görselleri: tools/do_varlik.py'nin çıktısı, public/assets/do/.
+// DarkOrbit modelleri: tools/do_varlik.py'nin çıktısı, public/assets/do/.
 //
 // Bigpoint'in varlıkları — yalnızca yerel kullanım, .gitignore'da. Hiçbiri
 // zorunlu değil: dosya yoksa her çağıran kendi prosedürel görseline düşer,
 // temiz bir klonda oyun yine çalışır.
-//
-// Efektlerin tarifleri DarkOrbit'in parçacık dosyalarından (3d/fx/*.awp, düz
-// JSON) okundu: süre, doku, karışım modu, parlaklık eğrisi birebir.
 
-import * as THREE from 'three';
 import type { HalkaTur } from '../../shared/oyun/halka';
 import { modelLibrary } from '../rendering/ModelLibrary';
 
@@ -105,69 +101,3 @@ export const npcModeli = (kademe: number) => `${KOK}gemi/${npcAilesi(kademe).toL
 
 /** DarkOrbit modeli yüklendiyse yolu, yoksa null — çağıran eski görsele düşer. */
 export const doModel = (yol: string): string | null => (modelLibrary.isModelCached(yol) ? yol : null);
-
-const yukleyici = new THREE.TextureLoader();
-
-/** Eksik dosyada Vite HTML döndürür, resim çözülemez → null. */
-export function doDoku(yol: string): Promise<THREE.Texture | null> {
-    return yukleyici.loadAsync(KOK + yol)
-        .then(t => { t.colorSpace = THREE.SRGBColorSpace; return t; })
-        .catch(() => null);
-}
-
-/** Her karede senkron lazım olan dokular (lazer, efekt) açılışta bir kez yüklenir. */
-export const DOKU: Record<string, THREE.Texture | null> = {};
-
-export async function doYukle(): Promise<void> {
-    const adlar = [
-        ...[0, 1, 2, 3, 5, 6].map(i => `sprite/laser${i}`), 'sprite/laser_mor', 'sprite/rocket1',
-        'efekt/impact_hull_laser',
-    ];
-    await Promise.all(adlar.map(async a => { DOKU[a] = await doDoku(`${a}.png`); }));
-}
-
-// ---------------------------------------------------------------- efektler
-
-interface Efekt { o: THREE.Object3D; t: number; omur: number; adim: (k: number) => void }
-
-const toplamali = (map: THREE.Texture, ek: THREE.MaterialParameters = {}) => ({
-    map, transparent: true, depthWrite: false, toneMapped: false,
-    blending: THREE.AdditiveBlending, ...ek,
-});
-
-export class DoEfektler {
-    private liste: Efekt[] = [];
-
-    constructor(private sahne: THREE.Scene) {}
-
-    /** Gövde darbesi (impact_hull_laser): kısa, yönlü turuncu sıçrama. */
-    govde(x: number, z: number, yon: number, boy: number): boolean {
-        const map = DOKU['efekt/impact_hull_laser'];
-        if (!map) return false;
-        const s = new THREE.Sprite(new THREE.SpriteMaterial(toplamali(map)));
-        s.material.rotation = yon;
-        s.position.set(x, 18, z);
-        s.renderOrder = 9;
-        this.sahne.add(s);
-        this.liste.push({
-            o: s, t: 0, omur: 0.28,
-            adim: k => { s.scale.setScalar(boy * (0.7 + k * 0.6)); s.material.opacity = 1 - k * k; },
-        });
-        return true;
-    }
-
-    update(dt: number): void {
-        for (let i = this.liste.length - 1; i >= 0; i--) {
-            const e = this.liste[i];
-            e.t += dt;
-            const k = Math.min(1, e.t / e.omur);
-            e.adim(k);
-            if (k < 1) continue;
-            e.o.parent?.remove(e.o);
-            e.o.traverse(x => {
-                ((x as THREE.Mesh).material as THREE.Material | undefined)?.dispose();
-            });
-            this.liste.splice(i, 1);
-        }
-    }
-}

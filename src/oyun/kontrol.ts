@@ -12,6 +12,7 @@ import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { anahtarYon } from './isik';
+import { VurusParlamasi } from './mermiCizim';
 import { uzayPaleti } from './uzayArka';
 
 let sayac = 0;
@@ -113,6 +114,14 @@ function ok(kosul: unknown, mesaj: string): void {
     md.name = 'motor_sol'; md.position.set(8, 0, -28); kok.add(md);
     ok(soketBul(kok).motor.length === 1 && soketBul(kok).motor[0].x === 8, 'motor_ düğümü varsa o kullanılır');
     ok(soketBul(new THREE.Group()).motor[0].length() === 0, 'yüklenmemiş boş gövdede soket merkezde, Infinity yok');
+}
+
+// ---------------------------------------------------------------- vuruş parlaması
+{
+    const vp = new VurusParlamasi();
+    ok(vp.deger(7, 0) === 0, 'vurulmamış hedef parlamaz');
+    vp.vur(7, 1000); vp.vur(7, 1000);
+    ok(vp.deger(7, 1000) === 1 && Math.abs(vp.deger(7, 1040) - 0.5) < 0.1 && vp.deger(7, 1080) === 0, 'parlama 80 ms; üst üste vuruşta 1 ile sınırlı');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

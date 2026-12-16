@@ -1,4 +1,4 @@
-// Küçük çizim yardımcıları: renk basma, kutu, ölçekleme, lazer dokusu.
+// Küçük çizim yardımcıları: renk basma, kutu, ölçekleme.
 
 import * as THREE from 'three';
 
@@ -33,42 +33,4 @@ export function fitTo(g: THREE.Group, target: number): THREE.Group {
     const longest = Math.max(size.x, size.y, size.z);
     if (longest > 1e-3) g.scale.setScalar(target / longest);
     return g;
-}
-
-const isinDokulari = new Map<number, THREE.Texture>();
-/**
- * DarkOrbit lazeri: beyaz sıcak çekirdek, renkli parıltı; baş parlak, kuyruk
- * sönük. Silindir yerine yere yatık düz bir kart — üstten bakan kamerada
- * gerçek bir ışık çizgisi gibi okunuyor, silindir ise gri bir çubuk gibiydi.
- */
-export function isinDokusu(renk: number): THREE.Texture {
-    let t = isinDokulari.get(renk);
-    if (t) return t;
-    const W = 32, H = 128;
-    const cv = document.createElement('canvas');
-    cv.width = W; cv.height = H;
-    const g = cv.getContext('2d')!;
-    const img = g.createImageData(W, H);
-    const c = new THREE.Color(renk);
-    for (let y = 0; y < H; y++) {
-        // v: 0 kuyruk → 1 baş. Kuyruk uzun söner, baş yuvarlak biter.
-        const v = 1 - y / (H - 1);
-        const boy = Math.pow(v, 1.4) * Math.min(1, (1 - v) / 0.08);
-        for (let x = 0; x < W; x++) {
-            const u = (x + 0.5) / W * 2 - 1;
-            const cekirdek = Math.exp(-(u * u) / 0.012);
-            const parilti = Math.exp(-(u * u) / 0.16);
-            const a = Math.min(1, cekirdek + parilti * 0.75) * boy;
-            const i = (y * W + x) * 4;
-            img.data[i] = Math.round(255 * (c.r + (1 - c.r) * cekirdek));
-            img.data[i + 1] = Math.round(255 * (c.g + (1 - c.g) * cekirdek));
-            img.data[i + 2] = Math.round(255 * (c.b + (1 - c.b) * cekirdek));
-            img.data[i + 3] = Math.round(255 * a);
-        }
-    }
-    g.putImageData(img, 0, 0);
-    t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    isinDokulari.set(renk, t);
-    return t;
 }
