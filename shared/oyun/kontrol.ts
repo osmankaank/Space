@@ -1716,4 +1716,18 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     }
 }
 
+// ---------------------------------------------------------------- gezegen ortamı gezegenin türünden gelir
+{
+    // Yer kodu `SİSTEM/2`, gezegenin kimliği `p2`: ikisi karışınca gaz devi "harabe" oluyordu.
+    const e = evrenKur(31), p = giris(e, 'b', 'B', () => yeniKayit('B')), su = e.sistemler[p.sistem];
+    const ORTAM: Record<string, string> = { gaz: 'gaz', volkanik: 'korona', okyanus: 'iyon', buzul: 'iyon' };
+    su.sys.planets.forEach((g, i) => {
+        if (!ORTAM[g.kind]) return;
+        su.gemiler.b.x = g.pos.x + g.radius + 400; su.gemiler.b.z = g.pos.z;
+        evrenAdim(e, dt);
+        const ortam = su.bolgeler.get(`${su.kod}/${i + 1}`)?.dunya.biyom.tur;
+        ok(ortam === ORTAM[g.kind], `${i + 1}. gezegen (${g.kind}) çevresinde ${ORTAM[g.kind]} ortamı (${ortam})`);
+    });
+}
+
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

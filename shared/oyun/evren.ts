@@ -249,7 +249,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         ad: poi.ad,
         tur: poi.tur,
     };
-    const gezegen = poi.tur === 'gezegen' ? su.sys.planets.find(q => `${su.kod}/${q.id}` === poi.kod) : undefined;
+    const gezegen = poi.tur === 'gezegen' ? su.sys.planets.find((_, i) => `${su.kod}/${i + 1}` === poi.kod) : undefined;
     const ay = poi.tur === 'ay' ? su.sys.moons.find(q => `${su.kod}/${q.id}` === poi.kod) : undefined;
     const biyom = han || bos ? 'yok' : biyomSec(poi.tur, gezegen?.kind, ay?.kind, su.sys.star.kind, su.sistem.tohum ^ (poi.kod.charCodeAt(poi.kod.length - 1) || 0));
     const dunya = sistemKur({
