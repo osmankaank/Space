@@ -888,6 +888,9 @@ export class GemiPenceresi {
             return;
         }
         const yeni = { p: p.id, ...this.capa(t, c), r: t.r };
+        // Yerinden oynamadan bırakılan parça: yalnız tıklandı, takma sesi ve niyet yok
+        const simdiki = t.takili ? kayit.izgara.find(z => z.p === p.id) : undefined;
+        if (simdiki && simdiki.x === yeni.x && simdiki.y === yeni.y && simdiki.r === yeni.r) { this.ciz(); return; }
         const cak = cakisanlar(kayit.gemi, kayit.parcalar, kayit.izgara, yeni, acilan);
         if (!cak || cak.length > 1) { ses.cal('parca_uymaz'); this.ciz(); return; }   // sığmıyor: yerine döner
         const eski = cak.length === 1 ? kayit.izgara.find(z => z.p === cak[0]) : undefined;

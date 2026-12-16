@@ -22,6 +22,7 @@ import { IsaretVfx } from './isaretVfx';
 import { KalkanVfx } from './kalkanVfx';
 import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '../../shared/oyun/sistem';
 import { D } from '../../shared/oyun/denge';
+import type { DusenYuk } from '../../shared/oyun/kayit';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
 import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
@@ -139,6 +140,8 @@ export class Sahne {
     private dekor!: DekorCizim;
     /** Açılışta kendi motorum henüz sönük. */
     motorSonuk = false;
+    /** Son ölümde kalan ekipmanım (kayıttan). */
+    dusen: DusenYuk | null = null;
     private kivilcim = 0;
     private suruPatlama = 0;
     private gorunenBen = new THREE.Vector3();
@@ -465,11 +468,12 @@ export class Sahne {
         this.scVfx.guncelle(ben ?? (meSat ? { x: meSat.x, z: meSat.z, yon: meSat.yon, hiz: meSat.v, cekim: meSat.ck } : null), this.ox, this.oz, tSunucu);
         this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, this.isaretler, !!meSat?.s || (ben?.hiz ?? 0) > 240);
         this.dekor.guncelle(d, this.ox, this.oz, tSunucu, Y, this.isaretler);
+        this.dekor.enkazim(this.dusen, d.poi.find(p => p.tur === 'dusen'), this.ox, this.oz, tSunucu, Y, this.isaretler);
         for (const p of d.poi) {
             // Gökte gövdesi olmayan yerler (han, karşılaşma) etiketin üstünde küçük bir yıldızla durur
-            if (p.tur !== 'han' && p.tur !== 'hikaye') continue;
+            if (p.tur !== 'han' && p.tur !== 'hikaye' && p.tur !== 'dusen') continue;
             const x = p.x - this.ox, z = p.z - this.oz, u = Math.hypot(x, z);
-            if (u > 900 && u < 95_000) this.isaretler.uzakYer(this.v.set(x, 0, z).addScaledVector(GOK_ILERI, 60_000), p.tur === 'han' ? 0x7fdcff : 0xffd88a);
+            if (u > 900 && u < 95_000) this.isaretler.uzakYer(this.v.set(x, 0, z).addScaledVector(GOK_ILERI, 60_000), p.tur === 'han' ? 0x7fdcff : p.tur === 'dusen' ? 0xff8a4a : 0xffd88a);
         }
         this.alan.bitir(this.ox, this.oz, tSunucu);
         this.isaretler.bitir(this.ox, this.oz, dt, tSunucu, this.ekran.set(innerWidth, innerHeight));

@@ -25,7 +25,7 @@ import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from '.
 import {
     acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak,
     kaldir, kopya, lazerSec, muhurle, parcaEkle, plakaAc, sat, semaEkle, sok, yakitAyarla, yakitDegistir, yakitEsitle,
-    yeniKayit, yerlestir, type IstasyonKaydi, type Kayit,
+    yeniKayit, yerlestir, type DusenYuk, type IstasyonKaydi, type Kayit,
 } from './kayit';
 import { MAX_AKTIF_KONTRAT, hanKontratlari, sinyalKaydiDusur, sistemBossAdi, type Kontrat, type KontratHedefTur } from './kontrat';
 import {
@@ -601,7 +601,11 @@ export function odaPoiListesi(su: SistemOdasi, hikayeKod: string | null = null, 
 export const karsilasmaAcik = (p: Pilot, su: SistemOdasi): boolean => su.kod !== HANLAR[0].kod || p.kayit.hikaye > adimNo('yagma');
 
 /** Pilotun görebildiği yerler. */
-export const pilotPoiListesi = (su: SistemOdasi, p: Pilot): ScPoi[] => odaPoiListesi(su, aktifHikayeKodu(p), karsilasmaAcik(p, su));
+export function pilotPoiListesi(su: SistemOdasi, p: Pilot): ScPoi[] {
+    const l = odaPoiListesi(su, aktifHikayeKodu(p), karsilasmaAcik(p, su)), dusen = dusenYeri(su, l, p);
+    if (dusen) l.push(dusen);
+    return l;
+}
 
 // ---------------------------------------------------------------- Hyperspace & Hikâye
 
@@ -687,20 +691,48 @@ function hyperspaceVaris(e: Evren, p: Pilot): void {
     mesajSistem(su, `${p.ad} ${hs.ad} sistemine vardı`);
 }
 
+/** Noktanın en yakın gök cismine göre yeri. */
+function cismeGore(su: SistemOdasi, x: number, z: number): Pick<DusenYuk, 'sistem' | 'yer' | 'x' | 'z'> {
+    const c = sistemPoiListesi(su.sys, su.sistem).reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+    return { sistem: su.kod, yer: c.kod, x: Math.round(x - c.x), z: Math.round(z - c.z) };
+}
+
+/** Son ölünen yerde kalan ekipman; yalnız sahibi görür. */
+function dusenYeri(su: SistemOdasi, cisimler: readonly ScPoi[], p: Pilot): ScPoi | null {
+    const n = p.kayit.dusen;
+    if (n?.sistem !== su.kod) return null;
+    const c = cisimler.find(q => q.kod === n.yer);
+    return { kod: `${su.kod}/dusen`, ad: 'Enkazın', tur: 'dusen', x: n.x + (c?.x ?? 0), z: n.z + (c?.z ?? 0), localR: 0, exR: 0, kutleR: 0, r: 60 };
+}
+
+function dusenTopla(su: SistemOdasi, p: Pilot, g: Gemi): void {
+    const { parcalar, halkalar } = p.kayit.dusen!;
+    p.kayit.parcalar.push(...parcalar);
+    p.kayit.halkalar.push(...halkalar);
+    delete p.kayit.dusen;
+    if (g.hedefPoi === `${su.kod}/dusen`) g.hedefPoi = null;
+    p.degisti = true;
+    if (!p.yedekKayit) p.kaydet = true;
+    mesajSistem(su, `${p.ad} enkazından ${parcalar.length + halkalar.length} parça aldı`);
+}
+
 function handaDog(e: Evren, p: Pilot): void {
-    const su = e.sistemler[p.sistem];
+    const su = e.sistemler[p.sistem], g = su?.gemiler[p.id];
     if (su) sistemdenCik(su, p);
     let kayip = 0, yari = 0;
     const acilis = acilista(p.kayit.hikaye);   // açılışta ölen hiçbir şey kaybetmez, aynı yerde uyanır
     if (p.yedekKayit && !acilis) {
-        const once = new Set(p.yedekKayit.parcalar.map(q => q.id));
-        kayip = p.kayit.parcalar.filter(q => !once.has(q.id)).length;
+        const olen = p.kayit, once = new Set([...p.yedekKayit.parcalar, ...p.yedekKayit.halkalar].map(q => q.id));
+        const parcalar = olen.parcalar.filter(q => !once.has(q.id)), halkalar = olen.halkalar.filter(q => !once.has(q.id));
+        kayip = parcalar.length + halkalar.length;
         yari = Math.floor(p.kazanilan / 2);
-        const ist = p.kayit.istatistik, hikaye = p.kayit.hikaye;
         p.kayit = p.yedekKayit;
-        p.kayit.istatistik = ist;
-        p.kayit.hikaye = hikaye;
-        p.kayit.kredi += yari;
+        p.kayit.istatistik = olen.istatistik;
+        p.kayit.hikaye = olen.hikaye;
+        p.kayit.sonrakiId = olen.sonrakiId;
+        p.kayit.kredi = Math.max(0, olen.kredi - p.kazanilan + yari);   // yolda harcanan geri gelmez: alınan parça enkazda
+        delete p.kayit.dusen;   // toplanmamış eski enkaz gider
+        if (kayip && su && g) p.kayit.dusen = { ...cismeGore(su, g.x, g.z), gemi: olen.gemi, parcalar, halkalar };
         p.yedekKayit = null;
     }
     p.kazanilan = 0;
@@ -713,7 +745,7 @@ function handaDog(e: Evren, p: Pilot): void {
     p.degisti = true;
     sistemeKoy(e, p, p.kayit.han);
     const hanSu = e.sistemler[p.sistem];
-    if (hanSu && !acilis) mesajSistem(hanSu, `${p.ad} istasyonda doğdu${kayip ? ` — ${kayip} modül kayboldu` : ''}${yari ? `, ${yari} Kredi kaldı` : ''}`);
+    if (hanSu && !acilis) mesajSistem(hanSu, `${p.ad} istasyonda doğdu${kayip ? ` — ${kayip} parça düştüğü yerde kaldı (${su?.sistem.ad ?? ''})` : ''}${yari ? `, ${yari} Kredi kurtuldu` : ''}`);
 }
 
 // ---------------------------------------------------------------- bağlantı
@@ -842,6 +874,9 @@ export function evrenAdim(e: Evren, dt: number): void {
                 p.sicrama = null;
                 continue;
             }
+
+            const dusen = dusenYeri(su, poiList, p);
+            if (dusen && g.hiz <= SC.FTL_ESIK && Math.hypot(g.x - dusen.x, g.z - dusen.z) <= D.DUSEN_TOPLAMA) dusenTopla(su, p, g);
 
             // Saldırı hedefi (burun kilidi için)
             const curBolge = aktifBolge(su, p);

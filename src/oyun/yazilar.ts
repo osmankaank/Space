@@ -65,6 +65,7 @@ export class Yazilar {
                 else if (m.includes('rezonanslandı')) ses.ocak('dov');
                 else if (m.includes('ayrıştırıldı')) ses.ocak('sok');
                 else if (m.includes('Sinyal Kaydı')) ses.kontrat();
+                else if (m.includes('enkazından')) ses.ganimet(4, 0);
                 continue;
             }
             if (o[0] !== 'v') continue;

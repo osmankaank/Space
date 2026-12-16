@@ -26,6 +26,8 @@ import { Istemci } from './istemci';
 import { MODEL_YOLLARI } from './modeller';
 import { Sahne, Y } from './sahne';
 import { ses } from './ses';
+import { motorSesi } from '../ses/tablo';
+import { SICRAMA_HAZIRLIK } from '../../shared/oyun/evren';
 import { Sicrama } from './sicrama';
 import { Tahmin } from './tahmin';
 import { Yazilar } from './yazilar';
@@ -62,7 +64,6 @@ class Oyun {
     private sonGazGonder = 0;
     private gazKirli = false;
     private wasFtl = false;
-    private wasSarj = false;
     private wasOrtuyor = false;
     private sonMotorUyari = 0;
     private sonKilitUyari = 0;
@@ -155,7 +156,7 @@ class Oyun {
             if (!this.boot.classList.contains('hidden') && this.bag.durum === 'acik') this.bootCiz();
         };
         this.bag.onSuru = (k) => this.ist.suruKaresi(k);
-        this.bag.onBen = (b) => { this.sinema.adim(adimBul(b.kayit.hikaye).kod); this.pen.benDegisti(b); };
+        this.bag.onBen = (b) => { this.sahne.dusen = b.kayit.dusen ?? null; this.sinema.adim(adimBul(b.kayit.hikaye).kod); this.pen.benDegisti(b); };
         this.bag.onIncele = (p) => this.pen.inceleGoster(p);
 
         inputManager.init(canvas, sceneManager.camera, Y);
@@ -503,9 +504,6 @@ class Oyun {
             this.vfx.triggerShockwave(0.5, 0.5, 1.0, 0.52);
             ses.sicrama('giris');
         }
-        const sarjNow = !!this.bag.gx?.hd && !this.sicrama.ortuyor;
-        if (sarjNow && !this.wasSarj) ses.sicrama('sarj');
-        this.wasSarj = sarjNow;
         if (this.wasOrtuyor && !this.sicrama.ortuyor) ses.sicrama('cikis');
         this.wasOrtuyor = this.sicrama.ortuyor;
 
@@ -516,6 +514,12 @@ class Oyun {
             ses.ftlGiris();
         } else if (this.wasFtl && !nowFtl && !this.sicrama.ortuyor) ses.ftlCikis();
         this.wasFtl = nowFtl;
+
+        const me = this.bag.d?.g.find(x => x.id === this.bag.id), hazir = !!this.bag.gx?.hd;
+        ses.motor(motorSesi({
+            hiz: (this.tahmin.durum()?.hiz ?? 0) / Math.max(1, me?.hz ?? 1), ftl: ftlOran, tunel: this.sicrama.ortuyor,
+            sarj: hazir && me ? 1 - me.sj / SICRAMA_HAZIRLIK : 0, sonuk: !this.sicrama.ortuyor && (!me || !!me.olu || this.sinema.sonuk),   // tünelde gemi pakette yok
+        }));
 
         sceneManager.setEffects(etki.fovEk + ftlOran * 3.8, etki.sarsinti + ftlOran * 0.035);
         this.vfx.update(dt);

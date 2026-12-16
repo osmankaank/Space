@@ -1,7 +1,7 @@
 // Oyuncunun kalıcı kaydı (surum: 5). Sunucu data/oyun/<ad>.json'a yazar.
 // Eski surum 1-4 kayıtları kayıpsız surum 5'e göçer.
 
-import { GK, HANLAR, acikHan } from './galaksi';
+import { GK, HANLAR, acikHan, sistemBul } from './galaksi';
 import { gomuluTasZarla, zarAt } from './ganimet';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { ACILIS_ADIM, ADIMLAR } from './hikaye';
@@ -18,6 +18,19 @@ export interface IstasyonKaydi {
     alinan: number[];
     satilan: Parca[];
     sicrama: number;
+}
+
+/** Son ölünen yerde kalan ekipman. Yeri en yakın gök cismine göre saklanır: onunla birlikte kayar. */
+export interface DusenYuk {
+    sistem: string;
+    /** Gök cisminin kodu; x ve z ona göredir. */
+    yer: string;
+    x: number;
+    z: number;
+    /** Düşen geminin tanımı: enkazın gövdesi. */
+    gemi: number;
+    parcalar: Parca[];
+    halkalar: HalkaParca[];
 }
 
 export interface Kayit {
@@ -61,6 +74,8 @@ export interface Kayit {
     istasyonlar?: Record<string, IstasyonKaydi>;
     /** Toplam yıldızlar arası sıçrama sayacı (3 sıçramada istasyon stoğunun 1/3'ü yenilenir). */
     sicramaSayaci?: number;
+    /** Son ölümde düşen, henüz geri alınmamış ekipman. */
+    dusen?: DusenYuk;
     sonrakiId: number;
     istatistik: { kesilen: number };
 }
@@ -264,32 +279,28 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         }
     }
 
-    // Parçalar
     const gorulen = new Set<string>();
-    for (const p of Array.isArray(h.parcalar) ? h.parcalar : []) {
-        if (!p || typeof p.id !== 'string' || gorulen.has(p.id) || !turVarMi(p.tur)) continue;
-        gorulen.add(p.id);
-        k.parcalar.push(parcaTemizle(p));
-        const no = Number(p.id.slice(1));
+    const yeniMi = (id: unknown): id is string => {
+        if (typeof id !== 'string' || gorulen.has(id)) return false;
+        gorulen.add(id);
+        const no = Number(id.slice(1));
         if (Number.isFinite(no)) k.sonrakiId = Math.max(k.sonrakiId, no + 1);
-    }
-
+        return true;
+    };
+    const parcaListesi = (l: unknown): Parca[] => (Array.isArray(l) ? l as Parca[] : []).filter(p => p && turVarMi(p.tur) && yeniMi(p.id)).map(parcaTemizle);
+    const halkaListesi = (l: unknown): HalkaParca[] => (Array.isArray(l) ? l as HalkaParca[] : []).filter(p => p && halkaTurVarMi(p.tur) && yeniMi(p.id)).map(p => {
+        const kap = HALKALAR[p.tur].kap;
+        return { id: p.id, tur: p.tur, dolu: ondalikSayi(p.dolu, kap, 0, kap), superSarj: p.superSarj ? 1 : 0 };
+    });
+    k.parcalar = parcaListesi(h.parcalar);
     // Halkalar (surum 4 ve sonrası; eski surum 1/2/3 kayıtlarda yakit → kervan halkası!)
-    const hGorulen = new Set<string>();
-    if (Array.isArray(h.halkalar) && h.halkalar.length > 0) {
-        for (const hp of h.halkalar) {
-            if (!hp || typeof hp.id !== 'string' || hGorulen.has(hp.id) || !halkaTurVarMi(hp.tur)) continue;
-            hGorulen.add(hp.id);
-            const kap = HALKALAR[hp.tur].kap;
-            k.halkalar.push({
-                id: hp.id,
-                tur: hp.tur,
-                dolu: ondalikSayi(hp.dolu, kap, 0, kap),
-                superSarj: hp.superSarj ? 1 : 0,
-            });
-            const no = Number(hp.id.slice(1));
-            if (Number.isFinite(no)) k.sonrakiId = Math.max(k.sonrakiId, no + 1);
-        }
+    k.halkalar = halkaListesi(h.halkalar);
+    const dy = h.dusen;
+    if (dy && typeof dy.sistem === 'string' && sistemBul(dy.sistem) && typeof dy.yer === 'string' && Number.isFinite(dy.x) && Number.isFinite(dy.z)) {
+        k.dusen = {
+            sistem: dy.sistem, yer: dy.yer, x: dy.x, z: dy.z, gemi: gemiTanim(sayi(dy.gemi, 1, 1, GEMILER.length)).id,
+            parcalar: parcaListesi(dy.parcalar), halkalar: halkaListesi(dy.halkalar),
+        };
     }
     if (k.halkalar.length === 0) {
         k.halkalar.push({ id: `h${k.sonrakiId++}`, tur: 'kervan', dolu: Math.max(0, Math.min(HALKALAR.kervan.kap, k.yakit)) });

@@ -1694,7 +1694,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         adim(wd, dt);
         ok((tas.bagKesikT ?? 0) >= 4.5, `Taşıyıcı kalkan bağı uçarak kesilir (${tas.bagKesikT?.toFixed(1)} sn)`);
 
-        // Yansıtıcı ön ±85° yansıtma vs arka %125 hasar
+        // Yansıtıcı ön yansıtma vs arka %125 hasar
         const yan = objDusmanDogur(wd, 'yansitici', gd.x, gd.z + 200, null);
         yan.yon = Math.PI; // oyuncuya bakıyor
         kilitle(wd, gd, yan.id);
@@ -1712,7 +1712,18 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         don(wd, 1.0);
         const arkaHasarY = yCan0 - yan.can;
         ok(yansiyan > 50 && arkaHasarY > onHasarY * 4,
-            `Yansıtıcı önden %45 yansıtır ve %20 alır, arkadan %125 alır (ön=${Math.round(onHasarY)}, arka=${Math.round(arkaHasarY)}, yansıyan=${Math.round(yansiyan)})`);
+            `Yansıtıcı önden yansıtır ve %20 alır, arkadan %125 alır (ön=${Math.round(onHasarY)}, arka=${Math.round(arkaHasarY)}, yansıyan=${Math.round(yansiyan)})`);
+        // Vuruşun yarısı döner (alınan %20'nin 2,5 katı); ayna ±78°
+        const vur = (derece: number): number => {
+            const cevir = () => { yan.cd = 99; yan.yon = Math.atan2(gd.x - yan.x, gd.z - yan.z) + derece * Math.PI / 180; };
+            for (const q of wd.dusmanlar) if (q !== yan) q.olu = true;
+            yan.can = yCan0; gd.can = gd.yapi.maxCan; gd.kalkan = 0; gd.kalkanBekle = 99; gd.cd = {}; cevir();
+            kilitle(wd, gd, yan.id); beceri(wd, gd, 1);
+            for (let i = 0; i < 40 && yan.can === yCan0; i++) { cevir(); adim(wd, dt); }
+            return (gd.yapi.maxCan - gd.can) / (yCan0 - yan.can);
+        };
+        ok(Math.abs(vur(0) - 2.5) < 0.1, `Yansıtıcı hasarın yarısını geri yollar (%${(vur(0) * 20).toFixed(0)})`);
+        ok(vur(74) > 2 && vur(82) < 0.1, `ayna yayı ±78° (${vur(74).toFixed(2)}, ${vur(82).toFixed(2)})`);
     }
 
     // 4) 3 yeni objektif: Kopan Kargo (çekici ışın + silah kilidi), Sessiz Geçiş (gizlilik bonusu), Tutulma (gölge + kaçış)
@@ -1901,6 +1912,55 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     let takilan = '';
     for (let u = SC.HAN_YANAS_R + 50; u < yu && !takilan; u += 200) { const k = kutleLimiti(sh, sh.hanPos!.x + (yg.x - sh.hanPos!.x) * u / yu, sh.hanPos!.z + (yg.z - sh.hanPos!.z) * u / yu); if (k.kutleKilit) takilan = `${k.yakinGovde}, ${Math.round(u)} br`; }
     ok(!takilan, `istasyondan yağmaya düz yol bir gök cismine takılmaz (${takilan})`);
+}
+
+// ---------------------------------------------------------------- ölünce düşen ekipman son ölünen yerde durur
+{
+    const e = evrenKur(77), p = giris(e, 'd', 'D', () => deneyimli('D')), su = e.sistemler['Sultanhanı'], g = () => su.gemiler.d;
+    const bekle = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };
+    const koy = (x: number, z: number) => { Object.assign(g(), { x, z, hiz: 0, vx: 0, vz: 0, scGaz: 0, hedef: null, olumsuz: true }); bekle(0.1); };
+    const bul = (tur: string, n: number) => { evrenNiyet(e, 'd', { t: 'god', k: 'parca', a: [tur, String(n)] }); return p.kayit.parcalar[p.kayit.parcalar.length - 1]; };
+    const dus = () => { evrenNiyet(e, 'd', { t: 'god', k: 'kaybet' }); bekle(D.DOGUS_SURESI + 0.2); };
+    const yer = () => sistemDurumPaketi(su, sistemGemileri(su), p, galaksiDurumu(e, p), false).poi.find(q => q.tur === 'dusen');
+    const han = { ...su.sys.hanPos! }, evde = p.kayit.parcalar.length, a = { x: han.x + 14_000, z: han.z + 3_000 };
+    ok(!yer(), 'ölmemiş pilotun enkazı yok');
+
+    koy(a.x, a.z);
+    const lazer = bul('lazer', 3), halka = halkaEkle(p.kayit, 'sessiz');
+    lazer.zar = 109; lazer.kalite = 2;
+    p.kayit.kredi = 900; p.yedekKayit!.kredi = 1000;   // yolda 100 harcadı (kara borsa)
+    dus();
+    ok(p.hanIcinde && p.kayit.parcalar.length === evde && p.kayit.dusen?.parcalar.length === 1 && p.kayit.dusen.halkalar.length === 1, 'ölünce bulunan parça ve Halka enkazda kalır');
+    ok(p.kayit.kredi === 900, `yolda harcanan Kredi ölünce geri gelmez (${p.kayit.kredi})`);
+    const y1 = yer()!;
+    ok(y1 && hipot(y1.x - a.x, y1.z - a.z) < 40, `enkaz öldüğü yerde (${y1 && Math.round(hipot(y1.x - a.x, y1.z - a.z))} br)`);
+
+    const disk = kayitDuzelt(JSON.parse(JSON.stringify(p.kayit))).dusen!, dn = p.kayit.dusen!;
+    ok(disk.yer === dn.yer && disk.x === dn.x && disk.z === dn.z && JSON.stringify(disk.parcalar) === JSON.stringify(dn.parcalar) && disk.halkalar[0].id === halka.id, 'enkaz diske yazılıp aynen okunur');
+    ok(kayitDuzelt({ ...p.kayit, dusen: { sistem: 'yok', yer: 3, x: NaN, parcalar: 'x' } }).dusen === undefined, 'bozuk enkaz kaydı oyunu bozmaz');
+
+    // Yakın gök cismi yörüngede kayınca enkaz da onunla kayar
+    const t0 = su.t, cisim = odaPoiListesi(su).find(q => q.kod === p.kayit.dusen!.yer)!, fark = [y1.x - cisim.x, y1.z - cisim.z];
+    su.t += 3_000; bekle(0.1);
+    const c2 = odaPoiListesi(su).find(q => q.kod === cisim.kod)!, y2 = yer()!;
+    ok(hipot(c2.x - cisim.x, c2.z - cisim.z) > 1 && Math.abs(y2.x - c2.x - fark[0]) < 3 && Math.abs(y2.z - c2.z - fark[1]) < 3, 'enkaz yanındaki gök cismiyle birlikte kayar');
+    su.t = t0; bekle(0.1);
+
+    const yeniParca = (koy(han.x - 9_000, han.z - 9_000), bul('zirh', 1));
+    ok(!p.kayit.dusen!.parcalar.some(q => q.id === yeniParca.id), 'sonra bulunan parça enkazdakiyle aynı kimliği almaz');
+    Object.assign(g(), { x: y1.x, z: y1.z, hiz: 9_000, scGaz: 1 }); evrenAdim(e, dt);
+    ok(!!p.kayit.dusen, 'üstünden hızlı uçuşla geçen toplamaz');
+    koy(yer()!.x + D.DUSEN_TOPLAMA - 20, yer()!.z);
+    const geri = p.kayit.parcalar.find(q => q.id === lazer.id);
+    ok(!p.kayit.dusen && !yer() && geri?.zar === 109 && geri.kalite === 2 && p.kayit.halkalar.some(h => h.id === halka.id) && p.yedekKayit, 'yanına varınca hepsi aynen geri gelir, yine riskte');
+
+    // Toplananla yeniden ölen: hepsi yeni yerde, çoğalmadan
+    const b = { x: han.x + 6_000, z: han.z + 12_000 };
+    koy(b.x, b.z); dus();
+    const y3 = yer()!;
+    ok(hipot(y3.x - b.x, y3.z - b.z) < 40 && p.kayit.dusen!.parcalar.length === 2 && p.kayit.parcalar.length === evde, 'enkaz hep son ölünen yerde, parça çoğalmaz');
+    koy(han.x + 14_000, han.z - 5_000); dus();
+    ok(!p.kayit.dusen && !yer(), 'toplamadan yeniden ölen eski enkazı kaybeder');
 }
 
 // ---------------------------------------------------------------- açılış: dış uçta uyanma, enkaz, ilk bağ, ilk temas

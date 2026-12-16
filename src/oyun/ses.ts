@@ -15,7 +15,7 @@ class Ses extends SesMotoru {
     tarama(): void { this.cal('tarama'); }
     ftlGiris(): void { this.cal('ftl_giris'); }
     ftlCikis(): void { this.cal('ftl_cikis'); }
-    sicrama(faz: 'sarj' | 'giris' | 'cikis'): void { this.cal(faz === 'sarj' ? 'sicrama_sarj' : faz === 'giris' ? 'sicrama_kirilma' : 'sicrama_varis'); }
+    sicrama(faz: 'giris' | 'cikis'): void { this.cal(faz === 'giris' ? 'sicrama_kirilma' : 'sicrama_varis'); }
     kontrat(): void { this.cal('kilit'); this.cal('parca_tak'); }
 
     /** Değerli parça düştü: renk ne kadar nadirse o kadar dolgun; Eşsiz ve Mühür'de bir de derin vuruş. */

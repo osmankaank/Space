@@ -428,7 +428,7 @@ export interface YerTanim {
     /** 0: varış/han · 1..6: gezegen · 11..62: ay · 70+: kuşak · 80: yıldız korona · 90: hikâye · 95: acil. */
     sira: number;
     ad: string;
-    tur: 'han' | 'yildiz' | 'gezegen' | 'ay' | 'kusak' | 'hikaye' | 'acil';
+    tur: 'han' | 'yildiz' | 'gezegen' | 'ay' | 'kusak' | 'hikaye' | 'acil' | 'dusen';
 }
 
 /** Galaksideki bir sistemin içi: sunucu, gök ve haritalar hep buradan üretir. */

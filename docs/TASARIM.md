@@ -55,8 +55,10 @@ HAN (güvende) ─ sıçra / sistemin içinde git ─→ YER: av · yaratık ist
 ```
 
 - **Handan ayrılınca risk başlar.** Bir hana yanaşınca bulduğun her şey senin, Halka dolar.
-- **Ölürsen** 5 sn sonra son yanaştığın handa doğarsın. Yanaşmadan bulduğun parçalar gider,
-  o arada kazandığın Kredi'nin yarısı kalır.
+- **Ölürsen** 5 sn sonra son yanaştığın handa doğarsın. Yanaşmadan bulduğun parçalar ve Halkalar **son öldüğün yerde**
+  kalır: kendi geminin sönük enkazı orada durur, yakın gök cismiyle birlikte kayar, yanına varınca (130 br) hepsi geri
+  gelir ve yine riskte olur. Toplamadan yeniden ölürsen eskisi gider. O arada kazandığın Kredi'nin yarısı kalır,
+  harcadığın geri gelmez. Enkazı yalnız sen görürsün (`Kayit.dusen`).
 - Galaksi tek ve ortak; aynı yerdeki herkes aynı dünyadadır (Bölüm 5, 6).
 
 **Değişmeyen çekirdek: uçuş ve DarkOrbit savaşı**

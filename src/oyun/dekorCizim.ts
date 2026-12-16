@@ -1,13 +1,17 @@
 // Hikâye sahnesinin dekoru: ölü kervan gemileri, sandıklar, kopmuş parçalar.
-// Yerleri ve ışıkları sunucudan gelir (DurumPaketi.dk, shared/oyun/sahneler.ts).
+// Yerleri ve ışıkları sunucudan gelir (DurumPaketi.dk, shared/oyun/sahneler.ts). Son öldüğün yerdeki kendi enkazın da burada.
 
 import * as THREE from 'three';
 import type { DurumPaketi } from '../../shared/oyun/ag';
+import type { DusenYuk } from '../../shared/oyun/kayit';
+import { gemiTanim } from '../../shared/oyun/parca';
 import type { DekorTur } from '../../shared/oyun/sahneler';
+import type { UreticiId } from '../../shared/oyun/uretici';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import { parlamaAz } from '../vfx/sarsinti';
 import { fitTo } from './cizim';
 import { DO_GEMI, doModel } from './do';
+import { N_RENK } from './mermiCizim';
 import { modelKur } from './modeller';
 import type { IsaretVfx } from './isaretVfx';
 
@@ -29,6 +33,7 @@ interface Nesne { g: THREE.Group; tur: DekorTur; malzeme: THREE.MeshStandardMate
 export class DekorCizim {
     private nesneler = new Map<number, Nesne>();
     private sahneAdi = '';
+    private benim: { n: Nesne; yuk: DusenYuk } | null = null;
 
     constructor(private sahne: THREE.Scene) {}
 
@@ -50,15 +55,28 @@ export class DekorCizim {
         }
     }
 
-    private kur(tur: DekorTur): Nesne {
+    /** Öldüğün yerdeki gemin: karanlık, yan yatmış, ışığı titrer; üstündeki sütun en iyi parçanın renginde. */
+    enkazim(yuk: DusenYuk | null, yer: { x: number; z: number } | undefined, ox: number, oz: number, t: number, y: number, isaret: IsaretVfx): void {
+        const x = (yer?.x ?? 0) - ox, z = (yer?.z ?? 0) - oz, gorunur = !!yuk && !!yer && Math.hypot(x, z) < 9_000;
+        if (this.benim && (!gorunur || this.benim.yuk !== yuk)) { this.sil(this.benim.n); this.benim = null; }
+        if (!gorunur) return;
+        const { n } = this.benim ??= { n: this.kur('kervan', 76, gemiTanim(yuk.gemi).uretici), yuk };
+        n.g.position.set(x, y - 4, z);
+        n.g.rotation.set(0.22, 2.3, -0.45 + Math.sin(t * 0.35) * 0.05);
+        const guc = titrek(t, 2.2, parlamaAz());
+        for (const m of n.malzeme) m.emissiveIntensity = guc * (m.name === 'isik' ? 2.2 : 4);
+        isaret.ganimet(x, z, 300, 24, 1.3 + Math.sin(t * 3) * 0.12, N_RENK[Math.max(0, ...yuk.parcalar.map(p => p.n))]);
+    }
+
+    private kur(tur: DekorTur, boy = 260, uretici: UreticiId = 'demirkor'): Nesne {
         const g = new THREE.Group(), malzeme: THREE.MeshStandardMaterial[] = [];
-        if (tur === 'kervan') g.add(modelKur('demirkor', 260).g);   // kervanlar Demirkor gövdesi: halkalı, siyah
+        if (tur === 'kervan') g.add(modelKur(uretici, boy).g);   // kervanlar Demirkor gövdesi: halkalı, siyah
         else {
-            const { yol, boy } = YAPI[tur];
+            const { yol, boy: yapiBoy } = YAPI[tur];
             if (doModel(yol)) {
                 const m = modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group());
                 new THREE.Box3().setFromObject(m).getCenter(m.position).negate();
-                g.add(fitTo(new THREE.Group().add(m) as THREE.Group, boy));
+                g.add(fitTo(new THREE.Group().add(m) as THREE.Group, yapiBoy));
             }
         }
         g.traverse(o => {
@@ -76,10 +94,12 @@ export class DekorCizim {
     }
 
     private temizle(): void {
-        for (const n of this.nesneler.values()) {
-            this.sahne.remove(n.g);
-            for (const m of n.malzeme) m.dispose();
-        }
+        for (const n of this.nesneler.values()) this.sil(n);
         this.nesneler.clear();
+    }
+
+    private sil(n: Nesne): void {
+        this.sahne.remove(n.g);
+        for (const m of n.malzeme) m.dispose();
     }
 }

@@ -234,6 +234,8 @@ export class Pencereler {
                 if (Number.isFinite(ox) && Number.isFinite(oz)) this.b.git(ox, oz);
                 return;
             }
+            const rota = el.closest<HTMLElement>('[data-rota]');
+            if (rota) { this.galaksi.hedefSec(sistemBul(rota.dataset.rota!)); this.p.galaksi.ac(); return; }
             if (el.closest('[data-kefaret]')) this.b.niyet({ t: 'kefaret' });
         });
 
@@ -444,8 +446,8 @@ export class Pencereler {
                 g.beginPath(); g.arc(sx, sz, p.localR * k, 0, Math.PI * 2); g.stroke();
             }
             g.fillStyle = p.tur === 'yildiz' ? '#ffd48a' : p.tur === 'han' ? '#4fd6ff'
-                : p.tur === 'hikaye' ? '#ffd24a' : p.tur === 'ay' ? '#8fd8ff' : p.tur === 'kusak' ? '#b8a27a' : '#9ab4d4';
-            const r = Math.max(p.tur === 'yildiz' ? 4.5 : p.tur === 'han' || p.tur === 'hikaye' ? 3.8 : p.tur === 'gezegen' ? 3 : 2, Math.min(18, p.r * k));
+                : p.tur === 'hikaye' ? '#ffd24a' : p.tur === 'dusen' ? '#ff7a3a' : p.tur === 'ay' ? '#8fd8ff' : p.tur === 'kusak' ? '#b8a27a' : '#9ab4d4';
+            const r = Math.max(p.tur === 'yildiz' ? 4.5 : p.tur === 'han' || p.tur === 'hikaye' || p.tur === 'dusen' ? 3.8 : p.tur === 'gezegen' ? 3 : 2, Math.min(18, p.r * k));
             g.beginPath(); g.arc(sx, sz, r, 0, Math.PI * 2); g.fill();
             if (p.kod === hedefKod) {
                 g.strokeStyle = '#28f0a0';
@@ -770,7 +772,21 @@ export class Pencereler {
             bar = ['sicrama', SICRAMA_HAZIRLIK - me.sj, SICRAMA_HAZIRLIK, false];
         } else if (w.f === 'sandik') satir = `Düşenleri topla <b>${Math.max(0, Math.ceil(D.SANDIK_SURESI - w.ft))}</b>`;
 
-        // En yakın işaret: ok (ekran uzayı) + tek birimli mesafe (canlı tahmin konumundan)
+        // İşaret: ok (ekran uzayı) + tek birimli mesafe (canlı tahmin konumundan)
+        const isaretSatiri = (ad: string, x: number, z: number): string => {
+            const deg = this.b.ekranYon(x, z);
+            const ok = deg === null ? '' : `<span class="yon-ok" style="transform:rotate(${deg.toFixed(0)}deg)">▲</span>`;
+            return `<div class="yakin-is">${ok}<b>${ad}</b><span class="soluk">${mesafeYaz(Math.hypot(x - mx, z - mz))}</span><span class="ara"></span>
+                    <button class="dugme ikincil kucuk-d" data-obj-git="${Math.round(x)},${Math.round(z)}">Yönel</button></div>`;
+        };
+        // Öldüğün yerde kalan ekipman: buradaysa yönü, başka sistemdeyse rotası
+        const dusen = this.b.bag.ben?.kayit.dusen;
+        let dusenHtml = '';
+        if (dusen && gx.yd <= 0 && me && !me.olu) {
+            const y = d.poi.find(q => q.tur === 'dusen'), ad = `Enkazın (${dusen.parcalar.length + dusen.halkalar.length})`;
+            dusenHtml = y ? isaretSatiri(ad, y.x, y.z)
+                : `<div class="yakin-is"><b>${ad}</b><span class="soluk">${sistemBul(dusen.sistem)?.ad ?? dusen.sistem}</span><span class="ara"></span><button class="dugme ikincil kucuk-d" data-rota="${dusen.sistem}">Rota</button></div>`;
+        }
         let yakinIsHtml = '';
         if (gx.yd <= 0 && me && !me.olu && !objHtml && d.obj?.length) {
             let best: { ad: string; x: number; z: number; mes: number } | null = null;
@@ -779,12 +795,7 @@ export class Pencereler {
                 const mes = Math.hypot(o.x - mx, o.z - mz);
                 if (!best || mes < best.mes) best = { ad: o.ad, x: o.x, z: o.z, mes };
             }
-            if (best) {
-                const deg = this.b.ekranYon(best.x, best.z);
-                const ok = deg === null ? '' : `<span class="yon-ok" style="transform:rotate(${deg.toFixed(0)}deg)">▲</span>`;
-                yakinIsHtml = `<div class="yakin-is">${ok}<b>${best.ad}</b><span class="soluk">${mesafeYaz(best.mes)}</span><span class="ara"></span>
-                    <button class="dugme ikincil kucuk-d" data-obj-git="${Math.round(best.x)},${Math.round(best.z)}">Yönel</button></div>`;
-            }
+            if (best) yakinIsHtml = isaretSatiri(best.ad, best.x, best.z);
         }
         const r = this.galaksi.rota, h = this.galaksi.hedef, yh = this.galaksi.yakitHesabi();
         const yakit = yh ? ` · Öz ${yh.gerek}${yh.yeter < r!.length - 1 ? ` <span class="uyari-k">(depoda ${yh.depo})</span>` : ''}` : '';
@@ -799,7 +810,7 @@ export class Pencereler {
             : '';
         const lider = gx.tk ? this.b.bag.pilotlar.find(r => r[0] === gx.tk) : null;
         const takip = lider ? `<div class="kucuk soluk">Takip: <b style="color:#7dffb0">${lider[1]}</b>${lider[2] === dg ? '' : ` · ${yerAdi(lider[2])}`}</div>` : '';
-        yama(g, `${baslik}${satir ? `<div class="gorev-satir">${satir}</div>` : ''}${bar ? cubuk(bar[0], 'gb') : ''}${objHtml}${yakinIsHtml}${konHtml}${rota}${takip}`);
+        yama(g, `${baslik}${satir ? `<div class="gorev-satir">${satir}</div>` : ''}${bar ? cubuk(bar[0], 'gb') : ''}${objHtml}${dusenHtml}${yakinIsHtml}${konHtml}${rota}${takip}`);
         if (bar) cubukYaz(g, 'gb', bar[1], bar[2], bar[3]);
     }
 

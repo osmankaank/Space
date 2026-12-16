@@ -835,15 +835,15 @@ function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: Si
     if (d.tur === 'kapan') d.gizli = false;
     // Taşıyıcı kalkan bağı: -%70 hasar azaltma
     if ((d.kalkanBagli ?? 0) > 0) gercekMiktar *= 0.30;
-    // Yansıtıcı ayna yayı (±85° ön: %45 geri yansıtır ve yalnız %20 alır; arka: %125 hasar)
+    // Yansıtıcı ayna yayı (önü yansıtır ve yalnız %20 alır; arka: %125 hasar)
     if (d.tur === 'yansitici' && g && !g.olu) {
         const gelis = Math.atan2(g.x - d.x, g.z - d.z);
         let fark = gelis - d.yon;
         while (fark > Math.PI) fark -= PI2;
         while (fark < -Math.PI) fark += PI2;
-        if (Math.abs(fark) <= 1.4835) {
+        if (Math.abs(fark) <= D.AYNA_ACI) {
             gercekMiktar *= 0.20;
-            gemiyeHasar(w, g.id, miktar * 0.45, d.id);
+            gemiyeHasar(w, g.id, miktar * D.AYNA_PAY, d.id);
             w.olaylar.push(['a', d.id, g.id, SILAH_KODU.dusman, 3, 0]);
         } else {
             gercekMiktar *= 1.25;

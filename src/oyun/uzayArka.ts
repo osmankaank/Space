@@ -37,6 +37,8 @@ export function uzayPaleti(yildiz: StarType, bolge: Bolge): UzayPalet {
 const BULUT_BOY = 1536;
 /** Dokunun gürültü uzayındaki kenarı ve ekran yüksekliğine düşen parçası. */
 const BULUT_EN = 4.4, GORUNEN = 1.7;
+/** Arka planın payı (doğrusal): ekrandaki parlaklığı yarıya indirir. Gemileri aydınlatan uzay ışığı (isik.ts) değişmez. */
+const SONUK = 0.50;
 
 const DORTGEN_VS = /* glsl */ `
 varying vec2 v;
@@ -77,7 +79,7 @@ varying vec2 v;
 uniform sampler2D tBulut;
 uniform vec2 uKay;
 uniform float uEn;
-void main() { gl_FragColor = vec4(texture2D(tBulut, 0.5 + uKay + v * vec2(uEn, 1.0) * ${(GORUNEN / BULUT_EN / 2).toFixed(4)}).rgb, 1.0); }`;
+void main() { gl_FragColor = vec4(texture2D(tBulut, 0.5 + uKay + v * vec2(uEn, 1.0) * ${(GORUNEN / BULUT_EN / 2).toFixed(4)}).rgb * ${SONUK.toFixed(2)}, 1.0); }`;
 
 // ---------------------------------------------------------------- yıldızlar
 

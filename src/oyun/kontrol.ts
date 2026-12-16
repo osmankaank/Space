@@ -13,7 +13,7 @@ import { parlaklikOzeti } from '../vfx/kareOlcer';
 import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
 import { Donma, Sarsinti, sarsintiPayi } from '../vfx/sarsinti';
 import { SesSinir, ayarOku, kaydirici, konumKazanci, konumPan } from '../ses/motor';
-import { SESLER, type SesTanim } from '../ses/tablo';
+import { SESLER, motorSesi, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
@@ -169,6 +169,12 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(gecen === 5, 'bitmeyen en çok 5 ses');
     sn.birak('x');
     ok(sn.izin('x', tn, 2000), 'biten ses yerini bırakır');
+    const m = (ek: Partial<Parameters<typeof motorSesi>[0]>) => motorSesi({ hiz: 0, ftl: 0, sarj: 0, tunel: false, sonuk: false, ...ek });
+    const top = (q: ReturnType<typeof m>) => q.motor + q.yol;
+    ok(top(m({})) < 0.1 && top(m({ hiz: 1 })) < 0.3 && m({ hiz: 1 }).yol === 0, 'motor: dururken çok hafif, savaşta kısık, yolculuk sesi yok');
+    ok([0, 0.1, 0.4, 1].every((f, i, a) => !i || top(m({ hiz: 1, ftl: f })) > top(m({ hiz: 1, ftl: a[i - 1] }))) && m({ ftl: 1 }).yol > 0.5, 'hızlı uçuşta artar, yolculuk sesi eklenir');
+    ok([0, 0.3, 0.7, 1].every((s, i, a) => !i || (top(m({ sarj: s })) > top(m({ sarj: a[i - 1] })) && m({ sarj: s }).perde > m({ sarj: a[i - 1] }).perde)) && top(m({ tunel: true })) > top(m({ sarj: 1 })), 'sıçrama dolarken yükselir, tünelde en üstte');
+    ok(top(m({ sonuk: true, ftl: 1 })) === 0, 'güçsüz gemide motor susar');
     for (const [ad, t] of Object.entries(SESLER)) ok(t.katman.length > 0 && t.katman.every(k => !!k.dosya !== !!k.sentez && k.kazanc > 0 && k.kazanc <= 1.2) && t.enCok > 0, `${ad}: ses tanımı tutarlı`);
 }
 

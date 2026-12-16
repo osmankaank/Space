@@ -1,8 +1,8 @@
 // Ses motoru (Web Audio): sesler hatlarına, hatlar ana sese, o da yalnız emniyet için duran sınırlayıcıya gider.
-// Uzaktaki ses kısılır, yana kayar ve boğulur; yankı ses başına gönderilir. Hiçbir ses döngüye girmez.
+// Uzaktaki ses kısılır, yana kayar ve boğulur; yankı ses başına gönderilir. Dönen yalnız motorun iki sesi (DONGULER); sekme gizlenince hepsi susar.
 // Dosyalar ilk tıklamadan sonra yüklenir; eksik dosya o katmanı susturur, oyunu bozmaz.
 
-import { SESLER, type Hat, type Katman, type SesAd, type SesTanim } from './tablo';
+import { DONGULER, SESLER, type DonguAd, type Hat, type Katman, type SesAd, type SesTanim } from './tablo';
 
 const ANAHTAR = 'oyun.ses', KOK = '/assets/ses/';
 const HATLAR: Hat[] = ['savas', 'arayuz', 'ortam', 'telsiz'];
@@ -58,6 +58,7 @@ export class SesMotoru {
     private sonCesit = new Map<string, number>();
     private sinir = new SesSinir();
     private kulak = { x: 0, z: 0 };
+    private donen = new Map<DonguAd, { kaynak: AudioBufferSourceNode; kazanc: GainNode }>();
 
     /** İlk kullanıcı hareketinde çağrılır: tarayıcı sesi ancak o zaman açar. */
     ac(): void {
@@ -65,6 +66,7 @@ export class SesMotoru {
         if (!this.c) {
             try { this.c = this.kur(new AudioContext()); } catch { return; }
             void this.yukle();
+            document.addEventListener('visibilitychange', () => { void (document.hidden ? this.c!.ctx.suspend() : this.c!.ctx.resume()).catch(() => { /* sonraki tıklamada */ }); });
         }
         if (this.c.ctx.state === 'suspended') void this.c.ctx.resume().catch(() => { /* sonraki tıklamada yeniden */ });
     }
@@ -113,6 +115,26 @@ export class SesMotoru {
             kaynak.son.connect(cikis);
         }
         if (!bekleyen) this.sinir.birak(ad);
+    }
+
+    /** Motorun dönen sesleri, her karede: gürlük ve perde yumuşak izler. Dosya yüklenince kendiliğinden başlar. */
+    motor(g: Record<DonguAd | 'perde', number>): void {
+        const c = this.c;
+        if (!c || c.ctx.state !== 'running') return;
+        const t = c.ctx.currentTime;
+        for (const ad of Object.keys(DONGULER) as DonguAd[]) {
+            let q = this.donen.get(ad);
+            if (!q) {
+                const buffer = this.tampon.get(`${ad}_1`);
+                if (!buffer) continue;
+                q = { kaynak: new AudioBufferSourceNode(c.ctx, { buffer, loop: true }), kazanc: new GainNode(c.ctx, { gain: 0 }) };
+                q.kaynak.connect(q.kazanc).connect(c.hat.ortam);
+                q.kaynak.start();
+                this.donen.set(ad, q);
+            }
+            q.kazanc.gain.setTargetAtTime(g[ad] * DONGULER[ad].kazanc, t, 0.25);
+            q.kaynak.playbackRate.setTargetAtTime(g.perde, t, 0.35);
+        }
     }
 
     // ---------------------------------------------------------------- katmanlar
@@ -184,7 +206,7 @@ export class SesMotoru {
 
     private async yukle(): Promise<void> {
         const c = this.c!, adlar = new Set<string>(), eksik: string[] = [];
-        for (const t of Object.values(SESLER) as SesTanim[]) for (const k of t.katman) if (k.dosya) for (let i = 1; i <= (k.cesit ?? 1); i++) adlar.add(`${k.dosya}_${i}`);
+        for (const k of [...(Object.values(SESLER) as SesTanim[]).flatMap(t => t.katman), ...Object.values(DONGULER)]) if (k.dosya) for (let i = 1; i <= (k.cesit ?? 1); i++) adlar.add(`${k.dosya}_${i}`);
         await Promise.all([...adlar].map(async ad => {
             try {
                 const r = await fetch(`${KOK}${ad}.ogg`);

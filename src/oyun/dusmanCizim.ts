@@ -33,7 +33,7 @@ export const BUYUK: Record<number, BuyukTanim> = {
     8: { model: 'bekci', boy: 150 },
     9: { model: 'kapan', boy: 64, ton: [3.2, 1.2, 0.18] },              // Kapan: kızıl
     10: { model: 'yuva', boy: 92, ton: [1.2, 0.6, 9] },                 // Taşıyıcı: mavi keseler
-    11: { model: 'kalkanli', boy: 84, onAci: Math.PI * 0.47, ayna: true },   // Yansıtıcı: ayna gibi
+    11: { model: 'kalkanli', boy: 84, onAci: D.AYNA_ACI, ayna: true },   // Yansıtıcı: ayna gibi
 };
 
 export interface BuyukGovde { g: THREE.Group; malzeme: THREE.MeshStandardMaterial[]; isik: number; vurus: { value: number }; tanim: BuyukTanim }

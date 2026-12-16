@@ -48,7 +48,7 @@ export function mesafeYaz(br: number): string {
     return `${km.toFixed(1).replace('.', ',')} km`;
 }
 
-export type ScPoiTur = 'yildiz' | 'han' | 'gezegen' | 'ay' | 'kusak' | 'hikaye';
+export type ScPoiTur = 'yildiz' | 'han' | 'gezegen' | 'ay' | 'kusak' | 'hikaye' | 'dusen';
 
 export interface ScPoi {
     kod: string;
