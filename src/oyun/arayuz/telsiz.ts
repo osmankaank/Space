@@ -22,6 +22,9 @@ export class TelsizKuyruk {
         return true;
     }
 
+    /** Söylenen satır kalır, sıradakiler silinir (yeni adım gelince eski sözün hükmü yok). */
+    kirp(): void { this.sira.length = Math.min(this.sira.length, this.calan ? 1 : 0); }
+
     /** Zamanı ilerletir, o an söylenen satırı döner. */
     adim(dt: number): Satir | null {
         if (this.calan && (this.kalan -= dt) <= 0) { this.sira.shift(); this.calan = false; }
@@ -39,7 +42,7 @@ const YUZ: Record<string, string> = { pervin: '50% 21%', dogan: '64% 8%', defter
 export class Telsiz {
     private kuyruk = new TelsizKuyruk();
     private simdi: Satir | null = null;
-    private el = document.createElement('div');
+    readonly el = document.createElement('div');
 
     constructor() {
         this.el.className = 'telsiz';
@@ -51,6 +54,7 @@ export class Telsiz {
     get dolu(): boolean { return this.kuyruk.dolu; }
 
     soyle(kod: string): void { this.kuyruk.ekle(kod); }
+    kirp(): void { this.kuyruk.kirp(); }
 
     guncelle(dt: number): void {
         const s = this.kuyruk.adim(dt);

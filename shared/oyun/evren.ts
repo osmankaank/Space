@@ -574,9 +574,9 @@ export function aktifBolge(su: SistemOdasi, p: Pilot): Bolge | null {
 }
 
 /** Sistemdeki görünür tüm POI'ler (yıldız, han, gezegen, ay, kuşak + keşfedilen objektifler + hikâye). */
-export function odaPoiListesi(su: SistemOdasi, hikayeKod: string | null = null): ScPoi[] {
+export function odaPoiListesi(su: SistemOdasi, hikayeKod: string | null = null, karsilasma = true): ScPoi[] {
     const liste = sistemPoiListesi(su.sys, su.sistem, hikayeKod);
-    for (const o of su.objektifler) {
+    if (karsilasma) for (const o of su.objektifler) {
         if (o.gizli || o.durum === 'tamam' || o.durum === 'basarisiz') continue;
         liste.push({
             kod: o.id,
@@ -592,6 +592,12 @@ export function odaPoiListesi(su: SistemOdasi, hikayeKod: string | null = null):
     }
     return liste;
 }
+
+/** Sultanhanı'nda ilk görev (yağma) bitene kadar karşılaşma yok: yeni pilotun ekranı sessiz kalır. */
+export const karsilasmaAcik = (p: Pilot, su: SistemOdasi): boolean => su.kod !== HANLAR[0].kod || p.kayit.hikaye > adimNo('yagma');
+
+/** Pilotun görebildiği yerler. */
+export const pilotPoiListesi = (su: SistemOdasi, p: Pilot): ScPoi[] => odaPoiListesi(su, aktifHikayeKodu(p), karsilasmaAcik(p, su));
 
 // ---------------------------------------------------------------- Hyperspace & Hikâye
 
@@ -904,7 +910,15 @@ export function evrenAdim(e: Evren, dt: number): void {
             if (hanAcik && su.sys.hanPos) {
                 const dh = Math.hypot(g.x - su.sys.hanPos.x, g.z - su.sys.hanPos.z);
                 if (dh <= SC.HAN_YANAS_R && g.hiz <= SC.FTL_ESIK) {
-                    if (!p.hanIcinde) yanas(su, p);
+                    if (!p.hanIcinde) {
+                        yanas(su, p);
+                        if (g.hedefPoi === su.kod) g.hedefPoi = null;
+                        // Hızlı uçuştan gelen çemberin kenarında kalmaz: istasyona süzülür
+                        if (!g.hedef && dh > 900) {
+                            const h = su.sys.hanPos;
+                            g.hedef = { x: h.x + (g.x - h.x) / dh * 560, z: h.z + (g.z - h.z) / dh * 560 };
+                        }
+                    }
                     g.saldiri = false;
                     g.kilit = null;
                 } else if (dh > SC.HAN_CIKIS_R) {
@@ -1007,7 +1021,7 @@ export function evrenAdim(e: Evren, dt: number): void {
         }
 
         // 6 Yaratıcı Sistem İçi Objektif adımı (hareketli kervan/ödül avı + etkileşimler + dalgalar)
-        objektiflerAdim(e, su, aktifPilotlar, dt);
+        objektiflerAdim(e, su, aktifPilotlar.filter(p => karsilasmaAcik(p, su)), dt);
 
         // YALNIZCA içinde pilot bulunan balonları simüle et (uyuyan balonlar 0 CPU!)
         for (const [kod, b] of su.bolgeler) {
@@ -1594,7 +1608,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (n.hedef !== undefined) {
                 if (n.hedef === null) g.hedefPoi = null;
                 else if (metin(n.hedef)) {
-                    const poiler = odaPoiListesi(su, aktifHikayeKodu(p));
+                    const poiler = pilotPoiListesi(su, p);
                     if (poiler.some(q => q.kod === n.hedef)) g.hedefPoi = n.hedef;
                 }
             }
@@ -2080,7 +2094,7 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
         case 'suru': if (w && g) suruYagdir(w, g, tam(0, 100, 1, 500)); break;
         case 'isinla': {
             if (!su || !g) break;
-            const yer = odaPoiListesi(su, aktifHikayeKodu(p)).find(q => q.kod === a.join(' '));
+            const yer = pilotPoiListesi(su, p).find(q => q.kod === a.join(' '));
             const x = Number(a[0]), z = Number(a[1]);
             if (yer) { g.x = yer.x + Math.max(1_500, yer.r * 1.2); g.z = yer.z; }
             else if (a.length === 2 && Number.isFinite(x) && Number.isFinite(z)) { g.x = x; g.z = z; }

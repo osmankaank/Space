@@ -291,7 +291,7 @@ class Oyun {
             const k = key.toLowerCase();
             if (k === 'l') { this.yorungeler = !this.yorungeler; return; }
             if (k === 'k') { this.pen.hikayeAc(); return; }
-            if (k === 'j') { this.sicra(); return; }
+            if (k === 'j') { if (!this.pen.acilista()) this.sicra(); return; }
             const yolda = (this.bag.d?.gx.yd ?? 0) > 0 || this.sicrama.ortuyor;
             if (k === 'c') { if (!yolda) this.gazAyarla(0.75); return; }
             if (k === 'x') { if (!yolda) this.gazAyarla(0); return; }
@@ -457,7 +457,9 @@ class Oyun {
     /** Açılışta takılan oyuncuya tek tuş: telsiz susunca, yaptığı işin yanında. */
     private ipucuGuncelle(dt: number, d: DurumPaketi, me: OyuncuSatiri | undefined): void {
         const ben = this.bag.ben, kod = ben ? adimBul(ben.kayit.hikaye).kod : '';
-        this.yazilar.ipucu = null;
+        this.yazilar.benEtiketi = kod !== 'uyanis' && kod !== 'enkaz';
+        // Yanaşınca istasyon kendiliğinden açılmaz: tek tuş istasyonun yanında
+        this.yazilar.ipucu = d.gx.hn === 1 && d.w.ist && !this.pen.istasyonAcik() ? { tus: 'F', is: 'İstasyon', yer: Math.hypot(d.w.ist.x - this.sahne.ox, d.w.ist.z - this.sahne.oz) < 900 ? d.w.ist : { x: this.sahne.ox, z: this.sahne.oz } } : null;
         if (!ben || !me || me.olu || !['uyanis', 'enkaz', 'bagla', 'temas', 'isik'].includes(kod)) return;
         const gemi = { x: this.sahne.ox, z: this.sahne.oz }, uzak = (p: { x: number; z: number }) => Math.hypot(p.x - gemi.x, p.z - gemi.z);
         const kilit = me.k === null ? null : this.sahne.konum(me.k, d, this.bag.id);

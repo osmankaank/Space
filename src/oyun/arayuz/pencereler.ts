@@ -24,6 +24,7 @@ import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { GalaksiPenceresi, ganimetNokta } from './galaksi';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti } from './gemi';
 import { HikayeAni } from './hikayeAni';
+import { gorunurPencereler } from './kademe';
 import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
 import type { Pencere, PencereYoneticisi } from './pencere';
@@ -139,9 +140,11 @@ export class Pencereler {
         ekle('yildiz', 'Yıldız haritası', 'yildiz', { orta: 0, ust: 150 }, false, { tus: 'm' });
         ekle('galaksi', 'Galaksi haritası', 'galaksi', { orta: 0, ust: 70 }, false, { tus: 'h', genislik: 822 });
         // Tüccar yıldız haritasının (ust 150, ~340 boy) altında durur.
-        ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, genislik: 520 });
+        ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: 'f', genislik: 520 });
         ekle('ayarlar', 'Ayarlar', 'ayarlar', { orta: 0, ust: 160 }, false, { tus: 'o', genislik: 300 });
         if (b.bag.god) ekle('god', 'GOD', 'god', { sol: 12, ust: 150 }, false, { tus: 'f2', genislik: 260, sinif: 'god-pen' });
+
+        y.kisitla(gorunurPencereler('uyanis'));   // pilot gelene kadar boş ekran
 
         this.gemi = new GemiPenceresi(this.p.gemi, n => b.niyet(n), () => b.yon.olcek);
         this.p.yildiz.onAc = () => this.yildiz();
@@ -161,6 +164,8 @@ export class Pencereler {
 
     /** Galaksi haritası penceresi açık mı (ana sahne GPU kısıtlaması için). */
     gemiAcik(): boolean { return this.p.gemi.acik; }
+    istasyonAcik(): boolean { return this.p.tuccar.acik; }
+    acilista(): boolean { return !this.b.bag.ben || !!gorunurPencereler(adimBul(this.b.bag.ben.kayit.hikaye).kod); }
 
     galaksiAcik(): boolean {
         return this.p.galaksi?.acik ?? false;
@@ -280,6 +285,10 @@ export class Pencereler {
         const ftl = hiz > SC.FTL_ESIK || gaz > 0.05;
         const hudAcik = d.gx.yd <= 0 && (ftl || !!me?.hp || !!this.yerHedef);
 
+        if (ben) this.b.yon.kisitla(gorunurPencereler(adimBul(ben.kayit.hikaye).kod));
+        this.telsiz.el.classList.toggle('ust', !this.p.gorev.acik || this.p.gorev.el.classList.contains('kademe'));
+        this.p.hedef.el.classList.toggle('bos', (me?.k ?? null) === null);
+        this.p.ganimet.el.classList.toggle('bos', !this.p.ganimet.govde.querySelector('.g-satir'));
         this.scHud.classList.toggle('kapali', !hudAcik);
         this.p.eylem.el.style.opacity = ftl ? '0.28' : '';
         this.p.hedef.el.style.opacity = ftl ? '0.28' : '';
@@ -1024,6 +1033,7 @@ export class Pencereler {
         localStorage.setItem(anahtar, kod);
         // surum 5'ten önce burada adımın sırası yazılıydı
         if (yazili && /^\d+$/.test(yazili) && adimBul(Number(yazili) + ACILIS_ADIM).kod === kod) return;
+        this.telsiz.kirp();
         if (adimBul(ben.kayit.hikaye).kareler) this.anBekliyor = true;
         else this.hikayeAc();
     }
@@ -1061,10 +1071,8 @@ export class Pencereler {
 
     private tuccar(d: DurumPaketi, ben: BenPaketi | null): void {
         const var_ = !!ben?.tuccar && d.gx.hn === 1;
-        const ilk = var_ && !this.p.tuccar.gorunur;
         this.b.yon.goster('tuccar', var_);
         if (!var_ || !ben) return;
-        if (ilk) this.p.tuccar.ac();
         const kredi = d.g.find(o => o.id === this.b.bag.id)?.kr ?? ben.kayit.kredi;
         const oz = d.gx.yk;
         const ozKap = d.gx.hkap ?? 100;

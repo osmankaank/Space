@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { BOLGE_ADI, type Bolge } from '../../shared/oyun/galaksi';
 import { TELSIZ } from '../../shared/oyun/hikaye';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
+import type { ScPoi } from '../../shared/oyun/supercruise';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
 import { flareKaynaklari, type EkranGovde } from './flareKaynak';
 import { aydinlikPay, gunesYonu } from './gezegenCizim';
@@ -16,6 +17,7 @@ import { SESLER, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
+import { etiketSec, gorunurPencereler } from './arayuz/kademe';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
@@ -175,6 +177,9 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(tk.adim(0)?.soz === TELSIZ.uyanis[0].soz && !tk.ekle('uyanis') && tk.adim(60)?.soz === TELSIZ.uyanis[1].soz, 'gizli sekmeden dönüşte satır atlanmaz');
     ok(tk.dolu && tk.adim(60) === null && !tk.dolu, 'kuyruk biter');
     ok(tk.ekle('uyanis') && tk.adim(0)?.soz === TELSIZ.uyanis[0].soz, 'bitmiş kayıt yeniden dinlenebilir');
+    tk.kirp();
+    tk.ekle('enkaz');
+    ok(tk.adim(0)?.soz === TELSIZ.uyanis[0].soz && tk.adim(60)?.soz === TELSIZ.enkaz[0].soz, 'yeni adım gelince söylenen satır biter, söylenmemiş eski satır atlanır');
 
     const ip = { adim: 'uyanis', gecen: 1, yapti: false, menzilde: false };
     ok(ipucuSec(ip) === null && ipucuSec({ ...ip, gecen: 3, yapti: true }) === null, 'takılmayan oyuncu ipucu görmez');
@@ -184,6 +189,20 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(ipucuSec({ ...ip, adim: 'yagma', gecen: 99 }) === null, 'açılıştan sonra ipucu yok');
     const tl = new Takilma();
     ok(tl.adim(2, 'uyanis', false) === 0 && tl.adim(2, 'uyanis', false) === 2 && tl.adim(2, 'uyanis', true) === 0 && tl.adim(5, 'enkaz', false) === 0, 'takılma süresi iş yapınca ve adım değişince sıfırlanır');
+}
+
+// ---------------------------------------------------------------- aşamalı ekran ve uzaydaki yazılar
+{
+    const acik = (k: string) => { const s = gorunurPencereler(k); return s ? [...s].sort().join() : 'hepsi'; };
+    ok(acik('uyanis') === '' && acik('enkaz') === '' && acik('bagla') === 'durum,gemi', 'boş ekranla başlar, önce Gemi penceresi gelir');
+    ok(acik('temas') === 'durum,eylem,gemi,hedef' && acik('isik') === 'durum,eylem,gemi,gorev,hedef,mini,yildiz' && acik('yagma') === 'hepsi', 'gerisi ihtiyaç doğdukça');
+    ok(gorunurPencereler('temas') === gorunurPencereler('temas'), 'aynı adım aynı küme: her karede yeniden çizilmez');
+    const yer = (kod: string, x: number, tur: ScPoi['tur'] = 'gezegen'): ScPoi => ({ kod, ad: kod, tur, x, z: 0, localR: 0, exR: 0, kutleR: 0, r: 1 });
+    const yerler = [yer('kusak', 500, 'kusak'), yer('a', 1_000), yer('b', 2_000), yer('c', 3_000), yer('uzak', 90_000), yer('d', 14_000)];
+    const sec = (o: object) => etiketSec(yerler, { x: 0, z: 0, hedef: 'uzak', ftl: false, savasta: false, ...o }).join();
+    ok(sec({}) === 'uzak,a,b' && sec({ ftl: true }) === 'uzak,a,b,c', 'hedef + en yakın 2, hızlı uçuşta 3');
+    ok(sec({ hedef: 'a' }) === 'a,b,c', 'hedef iki kez sayılmaz');
+    ok(sec({ savasta: true }) === 'uzak' && sec({ hedef: null, savasta: true }) === '' && sec({ hedef: null, x: 60_000 }) === '', 'savaşta yalnız hedef, 12.000 br ötesi yazılmaz');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

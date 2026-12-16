@@ -1945,8 +1945,16 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     ok(a.yedekKayit !== null && !a.kaydet, 'ilk yanaşmaya kadar diske yazılmaz');
     hanaKoy('a');
     ok(kod(a) === 'yagma' && a.hanIcinde && a.kaydet, 'hana yanaşınca açılış biter, kayıt yazılır');
+    ok(su.gemiler.a.hedefPoi === null, 'varılan hedef rotadan kalkar');
     hanaKoy('b');
     ok(kod(b) === 'yagma' && b.hanIcinde, 'açılışı atlayıp doğrudan hana uçan takılmaz');
+    // Hızlı uçuştan gelen gemi yanaşma çemberinin kenarında kalmaz, istasyona süzülür
+    const hanaUzak = () => hipot(su.gemiler.b.x - su.sys.hanPos!.x, su.gemiler.b.z - su.sys.hanPos!.z);
+    b.hanIcinde = false; su.gemiler.b.x = su.sys.hanPos!.x + 2_300; su.gemiler.b.z = su.sys.hanPos!.z; su.gemiler.b.hedef = null; bekle(14);
+    ok(b.hanIcinde && hanaUzak() > 400 && hanaUzak() < 700, `yanaşan gemi istasyona süzülür (${Math.round(hanaUzak())} br)`);
+    const yol = { x: su.sys.hanPos!.x + 2_300, z: su.sys.hanPos!.z - 900 };
+    b.hanIcinde = false; su.gemiler.b.x = yol.x; su.gemiler.b.hedef = { ...yol }; bekle(0.2);
+    ok(b.hanIcinde && su.gemiler.b.hedef?.x === yol.x && su.gemiler.b.hedef.z === yol.z, 'oyuncunun verdiği yön değişmez');
     const es = giris(ea, 'e', 'E', () => kayitDuzelt({ ...yeniKayit('E'), surum: 4, hikaye: 2 }));
     ok(es.hanIcinde && kod(es) === 'muhur', 'eski pilot açılışı görmez, handa ve kendi adımında başlar');
     const c = giris(ea, 'c', 'C', () => yeniKayit('C'));
@@ -1955,6 +1963,19 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     ok(!aktifBolge(su, c)!.dunya.gemiler.e, 'başkası açılış sahnesine karışmaz');
     evrenNiyet(ea, 'e', { t: 'god', k: 'adim', a: ['uyanis'] }); bekle(0.1);
     ok(kod(es) === 'uyanis' && aktifBolge(su, es)?.sahne?.ad === 'acilis', 'GOD adim uyanis: açılışı baştan oynatır');
+}
+
+// ---------------------------------------------------------------- sessiz ilk perde: karşılaşmalar ilk görevden sonra
+{
+    const ek = evrenKur(777), ac = giris(ek, 'y', 'Y', () => ({ ...yeniKayit('Y'), hikaye: adimNo('yagma') }));
+    const sk = ek.sistemler['Sultanhanı'], ar = sk.objektifler.find(o => o.tur === 'arena')!;
+    const gorur = (p: Parameters<typeof sistemDurumPaketi>[2]) => { const q = sistemDurumPaketi(sk, sistemGemileri(sk), p, galaksiDurumu(ek, p), false); return !!q.obj?.length || q.poi.some(y => y.kod === ar.id); };
+    const git = (id: string) => { sk.gemiler[id].x = ar.x; sk.gemiler[id].z = ar.z; evrenAdim(ek, dt); };
+    git('y');
+    ok(ar.durum === 'bekliyor' && !gorur(ac), 'ilk görev bitene kadar karşılaşma yok, işareti de yok');
+    const us = giris(ek, 'u', 'U', () => deneyimli('U'));
+    git('u');
+    ok(ar.durum === 'aktif' && gorur(us) && !gorur(ac), 'aynı sistemde ilerlemiş pilot onu başlatır');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

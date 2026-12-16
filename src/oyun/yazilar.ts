@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { DUSMAN_BAYRAK, type DurumPaketi } from '../../shared/oyun/ag';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
+import { etiketSec } from './arayuz/kademe';
 import { GEZEGEN_BUYUTME } from './gezegenCizim';
 import type { Istemci, SuruG } from './istemci';
 import type { Sahne } from './sahne';
@@ -14,6 +15,8 @@ import { ses } from './ses';
 const SAYI_HAVUZ = 48;
 const SAYI_OMUR = 0.9;
 const SURU_ETIKET_MAX = 16;
+/** Karşılaşma bu kadar yakınken adı durumuyla birlikte yazılır (br). */
+const KARSILASMA_YAKIN = 3_200;
 
 interface Sayi { el: HTMLElement; x: number; z: number; t: number; aktif: boolean }
 interface EtiketKaydi { el: HTMLElement; html: string; cls: string; x: number; y: number; kare: number }
@@ -30,6 +33,8 @@ export class Yazilar {
     private suruAday: { s: SuruG; skor: number }[] = [];
     /** Tuş ipucu (arayuz/ipucu.ts): dünya konumunda ya da (yer yoksa) ekranın altında. */
     ipucu: { tus: string; is: string; yer: { x: number; z: number } | null } | null = null;
+    /** Kendi adım ve çubuklarım (açılışın ilk anlarında yok). */
+    benEtiketi = true;
 
     constructor() {
         this.kok = document.createElement('div');
@@ -151,7 +156,7 @@ export class Yazilar {
         const kilitId = me?.k ?? null;
 
         for (const g of d.g) {
-            if (g.olu) continue;
+            if (g.olu || (g.id === benId && !this.benEtiketi)) continue;
             const p = sahne.konum(g.id, d, benId);
             if (!p) continue;
             const dist = Math.hypot(p.x - ox, p.z - oz);
@@ -163,10 +168,12 @@ export class Yazilar {
 
         // Görünür POI etiketleri (gök kamerası üzerinden)
         const gokKam = sahne.gokKamera;
+        const yazilan = etiketSec(d.poi, { x: ox, z: oz, hedef: hedefPoi, ftl: (me?.v ?? 0) > SC.FTL_ESIK, savasta: kilitId !== null });
         for (const p of d.poi) {
-            if (p.tur === 'kusak') continue;
+            if (!yazilan.includes(p.kod)) continue;
             const dist = Math.hypot(p.x - ox, p.z - oz);
-            if (dist < 300 || dist > 95_000) continue;
+            // Yakındaki karşılaşmanın yazısı aşağıda, durumuyla birlikte
+            if (dist < 300 || (dist < KARSILASMA_YAKIN && d.obj?.some(o => o.id === p.kod))) continue;
             const [sx, sy, onde] = this.ekran(gokKam, p.x, p.z, ox, oz, 0);
             if (!onde) continue;
             const kilit = p.kod === hedefPoi;
@@ -205,7 +212,7 @@ export class Yazilar {
         this.suruAday.length = 0;
         for (const s of ist.suru.values()) {
             const dist2 = (s.x - ox) * (s.x - ox) + (s.z - oz) * (s.z - oz);
-            if (dist2 > 1800 * 1800 && s.id !== kilitId) continue;
+            if (s.id !== kilitId && (s.can >= 0.99 || dist2 > 1800 * 1800)) continue;   // sağlam sürü adsızdır
             const oncelik = s.id === kilitId ? -1e12 : (s.can < 0.99 ? -1e8 : 0);
             this.suruAday.push({ s, skor: oncelik + dist2 });
         }
@@ -227,7 +234,7 @@ export class Yazilar {
 
         for (const o of d.obj ?? []) {
             const dist = Math.hypot(o.x - ox, o.z - oz);
-            if (dist > 14_000) continue;
+            if (dist > KARSILASMA_YAKIN) continue;
             const kuleHp = o.tur === 'kule' && o.dg[0] ? ` · %${o.dg[0][4]}` : '';
             const ek = o.tur === 'yarik' && o.d === 'a' ? ` · ×${o.cp.toFixed(1)} · ${Math.ceil(o.sr)} sn`
                 : o.tur === 'arena' && (o.d === 'a' || o.d === 'p') ? ` · Tur ${o.tn ?? 1}/5 · ×${o.cp}`

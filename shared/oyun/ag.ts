@@ -4,7 +4,7 @@
 
 import { biyomPaketle, type BiyomPaket } from './biyom';
 import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
-import { aktifBolge, aktifHikayeKodu, odaPoiListesi, tehlikeSeviyesi, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
+import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
 import type { HalkaTur } from './halka';
 import type { Kayit } from './kayit';
 import type { Kontrat } from './kontrat';
@@ -252,7 +252,7 @@ export function sistemDurumPaketi(
     const ol: Olay[] = [...su.olaylar, ...(w ? olaySuz(w.olaylar, p.id) : [])];
     const myG = su.gemiler[p.id];
     const ox = myG?.x ?? 0, oz = myG?.z ?? 0;
-    const obj = su.objektifler
+    const obj = !karsilasmaAcik(p, su) ? [] : su.objektifler
         .filter(o => !o.gizli && o.durum !== 'tamam' && o.durum !== 'basarisiz')
         .map(o => objPaketle(o, ox, oz));
     const pkt: DurumPaketi = {
@@ -274,7 +274,7 @@ export function sistemDurumPaketi(
             ba: w?.bossAd ?? null,
         },
         g: gemiler,
-        poi: odaPoiListesi(su, aktifHikayeKodu(p)),
+        poi: pilotPoiListesi(su, p),
         e,
         en: w ? w.enkazlar.map(x => [x.id, Math.round(x.x), Math.round(x.z), x.durum, x.kalan]) : [],
         al: w ? w.alanlar.map(a => [a.id, a.sekil, Math.round(a.x), Math.round(a.z), a.r, a.r2, Math.round(a.x2), Math.round(a.z2), r2(a.kalan), a.toplam]) : [],

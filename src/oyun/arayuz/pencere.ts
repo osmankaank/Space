@@ -169,6 +169,7 @@ export class PencereYoneticisi {
     olcek = 1;
     private z = 10;
     private kayitli: Record<string, Kayitli> = {};
+    private kisit: ReadonlySet<string> | null = null;
 
     constructor() {
         this.kok = document.createElement('div');
@@ -229,7 +230,7 @@ export class PencereYoneticisi {
         const w = p.el.offsetWidth, h = p.el.offsetHeight;
         const xs: number[] = [0, vw - w], ys: number[] = [RIHTIM_Y, vh - h];
         for (const o of this.pencereler.values()) {
-            if (o === p || !o.acik) continue;
+            if (o === p || !o.acik || o.el.matches('.kademe, .bos')) continue;
             const ow = o.el.offsetWidth, oh = o.el.offsetHeight;
             // Dikeyde yakınsa yan yana yapış; yatayda yakınsa üst üste.
             if (y < o.y + oh + YAPIS && y + h > o.y - YAPIS) xs.push(o.x + ow, o.x - w, o.x, o.x + ow - w);
@@ -274,6 +275,19 @@ export class PencereYoneticisi {
         this.rihtim.querySelector(`[data-id="${id}"]`)?.classList.toggle('nokta', var_);
     }
 
+    /** Yalnız bu pencereler vardır (null: hepsi). Yerleşime dokunmaz; gizli pencerenin kısayolu da çalışmaz. */
+    kisitla(izinli: ReadonlySet<string> | null): void {
+        if (izinli === this.kisit) return;
+        this.kisit = izinli;
+        for (const p of this.pencereler.values()) p.el.classList.toggle('kademe', !this.izinli(p));
+        this.rihtimCiz();
+    }
+
+    /** Ses ve sarsıntı ayarı her zaman açılabilir. */
+    private izinli(p: Pencere): boolean {
+        return !this.kisit || ['ayarlar', 'god'].includes(p.ayar.id) || this.kisit.has(p.ayar.id);
+    }
+
     /** Durumsal pencerenin rıhtımda görünmesi. */
     goster(id: string, var_: boolean): void {
         const p = this.pencereler.get(id);
@@ -287,7 +301,7 @@ export class PencereYoneticisi {
     private rihtimHtml = '';
 
     rihtimCiz(): void {
-        const ic = [...this.pencereler.values()].filter(p => p.gorunur).map(p => {
+        const ic = [...this.pencereler.values()].filter(p => p.gorunur && this.izinli(p)).map(p => {
             const nokta = this.rihtim.querySelector(`[data-id="${p.ayar.id}"]`)?.classList.contains('nokta') ? ' nokta' : '';
             return `<button class="r-simge${p.acik ? ' acik' : ''}${nokta}" data-id="${p.ayar.id}" title="${p.ayar.baslik}${p.ayar.tus ? ` (${p.ayar.tus.toUpperCase()})` : ''}">${ikon(p.ayar.ikon, 18)}</button>`;
         }).join('');
@@ -306,7 +320,7 @@ export class PencereYoneticisi {
     /** Kısayol tuşu: o pencereyi aç/küçült. true = tuş kullanıldı. */
     tus(t: string): boolean {
         for (const p of this.pencereler.values()) {
-            if (p.ayar.tus === t && p.gorunur) {
+            if (p.ayar.tus === t && p.gorunur && this.izinli(p)) {
                 this.nokta(p.ayar.id, false);
                 p.degistir();
                 return true;
