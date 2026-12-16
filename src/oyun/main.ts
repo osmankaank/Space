@@ -93,6 +93,7 @@ class Oyun {
 
         this.sicrama = new Sicrama(this.atlas);
         this.sahne = new Sahne(sceneManager.scene, sceneManager.renderer, this.ist);
+        this.sahne.onKuruldu = () => this.vfx.isit(sceneManager.renderer, sceneManager.scene, sceneManager.camera);
         this.sahne.onEtki = (x, z, travma, sok) => {
             const pay = sarsintiPayi(Math.hypot(x - this.sahne.ox, z - this.sahne.oz));
             sceneManager.sarsinti.ekle(travma * pay);

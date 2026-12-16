@@ -189,6 +189,8 @@ export class Sahne {
     private mermiler!: MermiCizim;
     /** Kamerayı sarsan olaylar: dünya konumu, travma, ekranı büken dalga. main.ts bağlar. */
     onEtki: PatlamaVfx['onEtki'] = () => { /* bağlanana kadar yok */ };
+    /** Yeni sistem kuruldu (ışık ve yansıma değişti). */
+    onKuruldu: () => void = () => { /* bağlanana kadar yok */ };
     private vurus = new VurusParlamasi();
     private donma = new Donma();
     /** Ölen büyükler patlayana kadar sahnede kalır: donar ya da içine çekilir. */
@@ -313,6 +315,7 @@ export class Sahne {
         if (this.istasyon) { this.sahne.remove(this.istasyon); this.istasyon = null; this.istasyonKurulu = false; }
         this.ucanKredi.length = 0;
         this.suru.temizle();
+        this.onKuruldu();
     }
 
     // ---------------------------------------------------------------- olaylar

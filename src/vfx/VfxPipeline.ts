@@ -78,6 +78,13 @@ export class VfxPipeline {
         this.bozulma.sok.ekle(uvX, uvY, strength, dur);
     }
 
+    /** Sahnedeki bütün malzemeleri bu zincirin tamponu için derler: ilk patlamada, ilk kalkanda takılma olmaz. */
+    isit(r: THREE.WebGLRenderer, sahne: THREE.Scene, kamera: THREE.Camera): void {
+        r.setRenderTarget(this.besteci.inputBuffer);
+        r.compile(sahne, kamera);
+        r.setRenderTarget(null);
+    }
+
     render(ciz: (r: THREE.WebGLRenderer) => void, dt: number): void {
         const etkin = this.isinma || this.bozulma.etkin;
         this.isinma = false;
