@@ -1436,16 +1436,16 @@ export class Pencereler {
 
     private ayarlar(): void {
         const g = this.p.ayarlar.govde;
-        const sa = ses.ayarGetir();
+        const SES_ADI = { ana: 'Ana ses', savas: 'Savaş', arayuz: 'Arayüz', ortam: 'Uzay ve uçuş', telsiz: 'Telsiz' } as const;
+        const sa = ses.ayar;
         const efY = Math.round(efektYogunlukGetir() * 100);
         g.innerHTML = `
             <div class="satir"><span class="etiket-k" style="width:110px">Arayüz boyu</span>
                 <input type="range" min="80" max="150" step="5" value="${Math.round(this.b.yon.olcek * 100)}" style="flex:1" data-olcek>
                 <span data-olcek-y>${Math.round(this.b.yon.olcek * 100)}%</span></div>
-            <div class="satir"><span class="etiket-k" style="width:110px">Ses efektleri</span>
-                <input type="range" min="0" max="100" step="5" value="${Math.round(sa.vol * 100)}" style="flex:1" data-ses>
-                <span data-ses-y>${Math.round(sa.vol * 100)}%</span>
-                <button class="dugme ikincil kucuk-d" data-sessiz>${sa.sessiz ? 'Kapalı' : 'Açık'}</button></div>
+            ${(Object.keys(SES_ADI) as (keyof typeof SES_ADI)[]).map(k => `<div class="satir"><span class="etiket-k" style="width:110px">${SES_ADI[k]}</span>
+                <input type="range" min="0" max="100" step="5" value="${Math.round(sa[k] * 100)}" style="flex:1" data-ses="${k}" aria-label="${SES_ADI[k]}">
+                <span data-ses-y="${k}">${Math.round(sa[k] * 100)}%</span>${k === 'ana' ? `<button class="dugme ikincil kucuk-d" data-sessiz>${sa.sessiz ? 'Kapalı' : 'Açık'}</button>` : ''}</div>`).join('')}
             <div class="satir"><span class="etiket-k" style="width:110px">Efekt yoğunluğu</span>
                 <input type="range" min="20" max="100" step="5" value="${efY}" style="flex:1" data-efekt>
                 <span data-efekt-y>${efY}%</span></div>
@@ -1465,18 +1465,23 @@ export class Pencereler {
                 G: Gemi · P: Ekip · K: Hikâye · L: Yörünge · O: Ayarlar${this.b.bag.god ? ' · F2: GOD' : ''} · Teker: yakınlaş</div>`;
         const r = g.querySelector<HTMLInputElement>('[data-olcek]')!;
         r.oninput = () => { this.b.yon.olcekAyarla(Number(r.value) / 100); yaz(g.querySelector('[data-olcek-y]'), `${r.value}%`); };
-        const sr = g.querySelector<HTMLInputElement>('[data-ses]')!;
         const sBtn = g.querySelector<HTMLElement>('[data-sessiz]')!;
-        sr.oninput = () => {
-            ses.ac();
-            ses.sesAyarla(Number(sr.value) / 100);
-            yaz(g.querySelector('[data-ses-y]'), `${sr.value}%`);
-            yaz(sBtn, ses.ayarGetir().sessiz ? 'Kapalı' : 'Açık');
-        };
+        // Sürgü bırakılınca o hattan bir örnek çalar
+        const ORNEK = { ana: 'lazer', savas: 'patlama_kucuk', arayuz: 'parca_tak', ortam: 'tarama', telsiz: 'telsiz_ac' } as const;
+        g.querySelectorAll<HTMLInputElement>('[data-ses]').forEach(el => {
+            const k = el.dataset.ses as keyof typeof SES_ADI;
+            el.oninput = () => {
+                ses.ac();
+                ses.ayarla({ [k]: Number(el.value) / 100, ...(k === 'ana' && Number(el.value) > 0 ? { sessiz: false } : {}) });
+                yaz(g.querySelector(`[data-ses-y="${k}"]`), `${el.value}%`);
+                yaz(sBtn, ses.ayar.sessiz ? 'Kapalı' : 'Açık');
+            };
+            el.onchange = () => ses.cal(ORNEK[k]);
+        });
         sBtn.onclick = () => {
             ses.ac();
-            const kapali = ses.sessizDegistir();
-            yaz(sBtn, kapali ? 'Kapalı' : 'Açık');
+            ses.ayarla({ sessiz: !ses.ayar.sessiz });
+            yaz(sBtn, ses.ayar.sessiz ? 'Kapalı' : 'Açık');
         };
         const er = g.querySelector<HTMLInputElement>('[data-efekt]')!;
         er.oninput = () => {

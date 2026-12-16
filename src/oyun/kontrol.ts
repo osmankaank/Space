@@ -10,6 +10,8 @@ import { aydinlikPay, gunesYonu } from './gezegenCizim';
 import { parlaklikOzeti } from '../vfx/kareOlcer';
 import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
 import { Donma, Sarsinti, sarsintiPayi } from '../vfx/sarsinti';
+import { SesSinir, ayarOku, kaydirici, konumKazanci, konumPan } from '../ses/motor';
+import { SESLER, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { anahtarYon } from './isik';
@@ -142,6 +144,24 @@ function ok(kosul: unknown, mesaj: string): void {
     for (let i = 0; i < 5; i++) dn.dondur(5, 120, 2000 + i * 30);
     ok(dn.donuk(5, 2149) && !dn.donuk(5, 2151), 'üst üste vuruş donmayı 150 ms ötesine uzatmaz');
     ok(sarsintiPayi(0) === 1 && Math.abs(sarsintiPayi(600) - 0.5) < 1e-9 && sarsintiPayi(1600) === 0 && sarsintiPayi(9000) === 0, 'sarsıntı uzaklıkla azalır');
+}
+
+// ---------------------------------------------------------------- ses: eğriler, ayar, hız sınırı
+{
+    ok(konumKazanci(0) === 1 && konumKazanci(420) === 0.5 && konumPan(9999) === 0.85 && konumPan(-9999) === -0.85 && kaydirici(0.5) === 0.25, 'uzaklık, yön ve sürgü eğrileri');
+    const ea = ayarOku('{"vol":0.49,"sessiz":true}');
+    ok(Math.abs(ea.ana - 0.7) < 1e-9 && ea.sessiz && ea.savas === 1 && ea.telsiz === 1, 'eski ses ayarı aynı yükseklikte taşınır');
+    ok(ayarOku('{bozuk').ana === 0.7 && ayarOku(null).ana === 0.7, 'bozuk ya da boş ayar varsayılana döner');
+    ok(ayarOku('{"ana":5,"savas":"x","ortam":-1}').ana === 1 && ayarOku('{"ana":5,"savas":"x","ortam":-1}').savas === 1 && ayarOku('{"ortam":-1}').ortam === 0, 'aralık dışı ayar kırpılır');
+    const sn = new SesSinir(), tn = { hat: 'savas', katman: [], enAzAra: 60, enCok: 5, yanki: 0, perdeOyna: 0 } as SesTanim;
+    let gecen = 0;
+    for (let i = 0; i < 300; i++) if (sn.izin('x', tn, 0)) gecen++;
+    ok(gecen === 1, 'aynı andaki 300 patlama tek ses');
+    for (let t = 60; t <= 1000; t += 10) if (sn.izin('x', tn, t)) gecen++;
+    ok(gecen === 5, 'bitmeyen en çok 5 ses');
+    sn.birak('x');
+    ok(sn.izin('x', tn, 2000), 'biten ses yerini bırakır');
+    for (const [ad, t] of Object.entries(SESLER)) ok(t.katman.length > 0 && t.katman.every(k => !!k.dosya !== !!k.sentez && k.kazanc > 0 && k.kazanc <= 1.2) && t.enCok > 0, `${ad}: ses tanımı tutarlı`);
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);
