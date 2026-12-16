@@ -12,10 +12,10 @@ import type { ObjPaket } from '../../shared/oyun/objektif';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import { ALAN, ALAN_RENK, type AlanVfx } from './alanVfx';
 import { fitTo } from './cizim';
+import type { IsaretVfx } from './isaretVfx';
 import { DO_GEMI, doModel } from './do';
 
 const MAX_ROCKS = 24;
-const MAX_TRAILS = 32;
 const MAX_NODES = 32;
 
 /** Preload edilmiş DarkOrbit GLB'den normalize edilmiş (yarıçap = unitScale) InstancedMesh grubu çıkarır. */
@@ -145,7 +145,6 @@ export class ObjektifCizim {
     private coreMeshes: THREE.InstancedMesh[];
     private neutronJet1: THREE.Mesh;
     private neutronJet2: THREE.Mesh;
-    private trailMesh: THREE.InstancedMesh;
     private tetherLine: THREE.LineSegments;
     private tetherPos = new Float32Array(12 * 3);
     private objGruplar = new Map<string, { tur: ObjPaket['tur']; g: THREE.Group; spin: THREE.Object3D | null; wx: number; wz: number; yon: number }>();
@@ -189,20 +188,6 @@ export class ObjektifCizim {
         this.coreMeshes = instancedFromGlb(DO_GEMI.cekirdek, MAX_NODES, 24, 0xffa838, 1.15);
         for (const im of this.coreMeshes) this.grup.add(im);
 
-        // 6. Ödül Avı Öz İzleri
-        this.trailMesh = new THREE.InstancedMesh(
-            new THREE.RingGeometry(14, 24, 16).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0xd87aff, transparent: true, opacity: 0.72,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-            MAX_TRAILS,
-        );
-        this.trailMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.trailMesh.frustumCulled = false;
-        this.trailMesh.count = 0;
-        this.grup.add(this.trailMesh);
-
         // 9. Kadim Kasa Harmonik Işınları (LineSegments)
         const tGeo = new THREE.BufferGeometry();
         tGeo.setAttribute('position', new THREE.BufferAttribute(this.tetherPos, 3));
@@ -216,7 +201,7 @@ export class ObjektifCizim {
     }
 
     /** `gurultu`: ben ateş ediyor ya da hızlı uçuyorum; sensör konileri bana karşı büyür. */
-    guncelle(d: DurumPaketi, ox: number, oz: number, dt: number, t: number, alan: AlanVfx, gurultu: boolean): void {
+    guncelle(d: DurumPaketi, ox: number, oz: number, dt: number, t: number, alan: AlanVfx, isaret: IsaretVfx, gurultu: boolean): void {
 
         // ---- Biyomlar ----
         const biy = d.biy;
@@ -282,24 +267,14 @@ export class ObjektifCizim {
 
         // ---- Objektifler ----
         this._gorulen.clear();
-        let relI = harabeRelI, corI = 0, ti = 0, tetherIdx = 0;
+        let relI = harabeRelI, corI = 0, tetherIdx = 0;
 
         for (const o of d.obj ?? []) {
             const rx = o.x - ox, rz = o.z - oz;
             const dist = Math.hypot(rx, rz);
 
             if (o.iz) {
-                for (const [ix, iz, kalan] of o.iz) {
-                    if (ti >= MAX_TRAILS) break;
-                    const tx = ix - ox, tz = iz - oz;
-                    if (Math.hypot(tx, tz) > 22_000) continue;
-                    this._v3.set(tx, 10, tz);
-                    this._q.identity();
-                    const sc = 0.8 + (kalan / 30) * 1.4;
-                    this._s3.setScalar(sc);
-                    this._m4.compose(this._v3, this._q, this._s3);
-                    this.trailMesh.setMatrixAt(ti++, this._m4);
-                }
+                for (const [ix, iz, kalan] of o.iz) if (Math.hypot(ix - ox, iz - oz) < 2500) isaret.iz(ix - ox, iz - oz, 0.25 + kalan / 30, 0xc06bff);
             }
 
             if (dist > 14_000) continue;
@@ -435,9 +410,6 @@ export class ObjektifCizim {
             im.instanceMatrix.needsUpdate = true;
             if (im.instanceColor) im.instanceColor.needsUpdate = true;
         }
-
-        this.trailMesh.count = ti;
-        this.trailMesh.instanceMatrix.needsUpdate = true;
 
         this.tetherLine.visible = tetherIdx > 0;
         if (tetherIdx > 0) {

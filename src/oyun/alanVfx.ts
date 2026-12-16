@@ -122,7 +122,7 @@ void main() {
         float ro = length(vL), g = 1.0 - k, f = r * (1.0 - 0.86 * g * g * g) + dal * min(r * 0.08, 60.0);
         float en = 1.6 + r * 0.010;
         tel = ip(ro - f, en * 0.5) * g * 0.8;
-        hale = (ip(ro - f, en * 3.0) * 0.30 + step(ro, f) * exp(-(f - ro) / (r * 0.14)) * 0.10) * g + exp(-k * 9.0 - ro * ro / (r * r) * 14.0) * 1.2;
+        hale = (ip(ro - f, en * 3.0) * 0.30 + step(ro, f) * exp(-(f - ro) / (r * 0.14)) * 0.10 * min(1.0, 160.0 / r)) * g + exp(-k * 9.0 - ro * ro / (r * r) * 14.0) * 1.2;
     } else if (vTur < 6.5) {                                            // bulut: kenarı yenmiş pus, ara ara içten aydınlanır
         vec2 p = vL / 230.0;
         float b1 = fbm(p + uT * 0.03), b2 = fbm(p * 2.4 - uT * 0.04 + b1 * 1.6);

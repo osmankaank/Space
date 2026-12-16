@@ -53,11 +53,11 @@ export class GokKatmani {
     private yildiz: THREE.Group | null = null;
     private yildizKure: THREE.Object3D | null = null;
     private yildizDisks: THREE.Object3D[] = [];
-    private gezegenYorungeleri: THREE.Mesh[] = [];
+    private gezegenYorungeleri: THREE.LineLoop[] = [];
     private kusaklar: THREE.Object3D[] = [];
     private gezegenler = new Map<string, GovdeKaydi>();
     private aylar = new Map<string, GovdeKaydi>();
-    private ayYorungeleri = new Map<string, THREE.Mesh>();
+    private ayYorungeleri = new Map<string, THREE.LineLoop>();
     private pMap = new Map<string, Planet>();
     private gunes = new THREE.Vector3();
     private konum = new THREE.Vector3();

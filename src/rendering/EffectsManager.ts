@@ -1,5 +1,5 @@
 // ================================================
-// Effects: hit sparks and the "move here" ring under a click
+// Effects: hit sparks
 // ================================================
 
 import * as THREE from 'three';
@@ -14,29 +14,8 @@ interface Spark {
 
 export class EffectsManager {
     private sparks: Spark[] = [];
-    private moveIndicator: THREE.Mesh | null = null;
 
     constructor(private parent: THREE.Object3D) { }
-
-    init(): void {
-        if (this.moveIndicator) return;
-        this.moveIndicator = new THREE.Mesh(
-            new THREE.RingGeometry(3, 5, 16),
-            new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
-        );
-        this.moveIndicator.rotation.x = -Math.PI / 2;
-        this.moveIndicator.visible = false;
-        this.parent.add(this.moveIndicator);
-    }
-
-    showMoveIndicator(position: Vector3D): void {
-        if (!this.moveIndicator) return;
-        this.moveIndicator.position.set(position.x, position.y, position.z);
-        this.moveIndicator.visible = true;
-        setTimeout(() => {
-            if (this.moveIndicator) this.moveIndicator.visible = false;
-        }, 1000);
-    }
 
     createHitSpark(position: Vector3D): void {
         const count = 15;
@@ -95,6 +74,5 @@ export class EffectsManager {
             positions.needsUpdate = true;
             (spark.particles.material as THREE.PointsMaterial).opacity = 1 - progress;
         }
-        if (this.moveIndicator?.visible) this.moveIndicator.scale.setScalar(1 + Math.sin(now * 0.01) * 0.2);
     }
 }

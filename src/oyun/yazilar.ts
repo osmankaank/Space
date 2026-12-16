@@ -175,6 +175,17 @@ export class Yazilar {
             this.etiketKoy(`poi_${p.kod}`, kilit ? 'gemi-etiket kritik' : 'gemi-etiket pasif ufak', html, sx, sy + yari + 14);
         }
 
+        // Seçili hedef ekranın dışındaysa kenarda tek ok ve mesafe
+        const rota = hedefPoi ? d.poi.find(p => p.kod === hedefPoi) : undefined;
+        if (rota) {
+            const [sx, sy] = this.ekran(gokKam, rota.x, rota.z, ox, oz, 0);
+            const dx = sx - innerWidth / 2, dy = sy - innerHeight / 2, k = Math.min((innerWidth / 2 - 90) / Math.max(1, Math.abs(dx)), (innerHeight / 2 - 110) / Math.max(1, Math.abs(dy)));
+            if (k < 1) {
+                const aci = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 3) * 3;
+                this.etiketKoy('rota', 'rota-ok', `<i style="transform:rotate(${aci}deg)">➤</i><div>${esc(rota.ad)} · ${mesafeYaz(Math.hypot(rota.x - ox, rota.z - oz))}</div>`, innerWidth / 2 + dx * k, innerHeight / 2 + dy * k);
+            }
+        }
+
         const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');
         const buyukAd: Record<number, string> = {
             1: 'Elit', 3: 'Kalkanlı', 4: 'Topçu', 5: 'Yuva', 6: 'Mayıncı', 7: 'Bağlayıcı', 8: 'Kadim Bekçi',

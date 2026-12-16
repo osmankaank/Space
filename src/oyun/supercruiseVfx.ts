@@ -1,21 +1,10 @@
-// Kesintisiz Supercruise & Navigasyon VFX Katmanı (Seçenek A · Floating Origin · <= 6 draw call):
-//   1. Alcubierre Öz Pruva Dalgası: alt-ışıkta görünmez, FTL hızına çıktıkça pürüzsüzce parlar.
-//   2. Topografik Kütleçekim Çukuru Konturları (InstancedMesh, FTL veya Nav hedefinde hafifçe belirir).
-//   3. Nav Hedef Halkası + İnce Pusula Oku (düz hat yönlendirmesi — her hızda çalışır).
-//   4. İnce Tel Kafes POI / Han / Hikâye İşaretleri (1 InstancedMesh).
-//   5. Sistem Tarama Darbesi (Tab) genişleyen altın-zümrüt halka.
+// Hızlı uçuşun pruva dalgası: alt-ışıkta görünmez, hızlandıkça parlar; ucundan plazma kıvılcımları kopar.
 
 import * as THREE from 'three';
-import type { DurumPaketi } from '../../shared/oyun/ag';
 import { SC } from '../../shared/oyun/supercruise';
 import type { VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
-import { GOK_ILERI } from './cisimler';
 
-const MAX_CONTOURS = 48;
-const MAX_BEACONS = 32;
 const MAX_SPARKS = 72;
-const DERIN_KONTUR = 76000;
-const DERIN_TARAMA = 75000;
 
 interface ScSpark {
     side: number;
@@ -131,33 +120,21 @@ void main() {
 
 export class SupercruiseVfx {
     readonly grup = new THREE.Group();
-    readonly gokGrup = new THREE.Group();
     private bowGroup = new THREE.Group();
     private bowMesh: THREE.Mesh;
     private bowMat: THREE.ShaderMaterial;
     private sparkMesh: THREE.InstancedMesh;
     private sparks: ScSpark[] = [];
-    private contourMesh: THREE.InstancedMesh;
-    private contourMat: THREE.MeshBasicMaterial;
-    private navRing: THREE.Mesh;
-    private navInner: THREE.Mesh;
-    private pusula: THREE.Mesh;
-    private beaconMesh: THREE.InstancedMesh;
-    private scanRing: THREE.Mesh;
-    private scanT = 1;
-    private scanWorld = new THREE.Vector2();
 
     private _m4 = new THREE.Matrix4();
     private _v3 = new THREE.Vector3();
     private _s3 = new THREE.Vector3();
     private _q = new THREE.Quaternion();
-    private _up = new THREE.Vector3(0, 1, 0);
     private _col = new THREE.Color();
 
-    constructor(sahne: THREE.Scene, gokSahne: THREE.Scene, atlas: VfxTextureAtlas) {
+    constructor(sahne: THREE.Scene, atlas: VfxTextureAtlas) {
         this.grup.renderOrder = 6;
         sahne.add(this.grup);
-        gokSahne.add(this.gokGrup);
 
         // 1. Uzay-Yırtan Yarım Elips 'U' Pruva Dalgası + Arkaya Süzülen Plazma Kıvılcımları
         this.grup.add(this.bowGroup);
@@ -231,92 +208,16 @@ export class SupercruiseVfx {
         this.bowGroup.add(this.sparkMesh);
         this.bowGroup.visible = false;
 
-        // 2. Topografik Kütleçekim Çukuru Konturları (gök sahnesinde gezegen/ay/yıldızla birebir hizalı)
-        const cGeo = new THREE.RingGeometry(0.985, 1.0, 96);
-        cGeo.rotateX(-Math.PI / 2);
-        this.contourMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff, transparent: true, opacity: 0.16,
-            side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-        });
-        this.contourMesh = new THREE.InstancedMesh(cGeo, this.contourMat, MAX_CONTOURS);
-        this.contourMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.contourMesh.frustumCulled = false;
-        this.contourMesh.count = 0;
-        this.gokGrup.add(this.contourMesh);
-
-        // 3. Nav Hedef Halkası (gök sahnesinde hedef gövdenin çevresinde) + Pusula Oku (gemi etrafında)
-        this.navRing = new THREE.Mesh(
-            new THREE.RingGeometry(0.96, 1.0, 96).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0x28f0a0, transparent: true, opacity: 0.68,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.navInner = new THREE.Mesh(
-            new THREE.RingGeometry(0.90, 0.925, 64).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0xffd26a, transparent: true, opacity: 0.38,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.navRing.visible = this.navInner.visible = false;
-        this.gokGrup.add(this.navRing, this.navInner);
-
-        const okGeo = new THREE.ConeGeometry(5.5, 14, 3);
-        okGeo.rotateX(Math.PI / 2);
-        this.pusula = new THREE.Mesh(
-            okGeo,
-            new THREE.MeshBasicMaterial({ color: 0xffd26a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
-        );
-        this.pusula.visible = false;
-        this.grup.add(this.pusula);
-
-        // 4. Düz Zemin İşaret Halkaları (Han / Hikâye / Kuşak — sıfır 3B geometrik şekil)
-        const bGeo = new THREE.RingGeometry(24, 32, 32).rotateX(-Math.PI / 2);
-        const bMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff, transparent: true, opacity: 0.65,
-            side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-        });
-        this.beaconMesh = new THREE.InstancedMesh(bGeo, bMat, MAX_BEACONS);
-        this.beaconMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.beaconMesh.frustumCulled = false;
-        this.beaconMesh.count = 0;
-        this.grup.add(this.beaconMesh);
-
-        // 5. Tarama Darbesi Halkası (Tab — gök sahnesinde tüm sistemi tarayan altın-zümrüt halka)
-        this.scanRing = new THREE.Mesh(
-            new THREE.RingGeometry(0.95, 1.0, 96).rotateX(-Math.PI / 2),
-            new THREE.MeshBasicMaterial({
-                color: 0x28f0a0, transparent: true, opacity: 0,
-                side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-            }),
-        );
-        this.scanRing.visible = false;
-        this.gokGrup.add(this.scanRing);
     }
 
-    taramaBaslat(wx: number, wz: number): void {
-        this.scanWorld.set(wx, wz);
-        this.scanT = 0.001;
-        this.scanRing.visible = true;
-    }
-
-    guncelle(
-        d: DurumPaketi,
-        ben: { x: number; z: number; yon: number; hiz: number; gaz: number; cekim: number } | null,
-        hedefPoi: string | null,
-        ox: number,
-        oz: number,
-        dt: number,
-        t: number,
-    ): void {
+    guncelle(ben: { x: number; z: number; yon: number; hiz: number; cekim: number } | null, ox: number, oz: number, t: number): void {
         if (!ben) {
-            this.bowGroup.visible = this.navRing.visible = this.navInner.visible = this.pusula.visible = false;
-            this.sparkMesh.count = this.contourMesh.count = this.beaconMesh.count = 0;
+            this.bowGroup.visible = false;
+            this.sparkMesh.count = 0;
             return;
         }
 
-        // 1. Hilal → Yarım Elips 'U' Pruva Dalgası + Arkaya Süzülen Plazma Kıvılcımları
+        // Hilal → Yarım Elips 'U' Pruva Dalgası + Arkaya Süzülen Plazma Kıvılcımları
         const rawFtl = THREE.MathUtils.clamp((ben.hiz - SC.FTL_ESIK * 0.80) / (SC.V_MAX * 0.85 - SC.FTL_ESIK * 0.80), 0, 1);
         const ftlVis = rawFtl > 0 ? Math.pow(rawFtl, 0.58) : 0;
         this.bowGroup.visible = ftlVis > 0.01;
@@ -362,85 +263,6 @@ export class SupercruiseVfx {
             this.sparkMesh.count = 0;
         }
 
-        // 2. Kütleçekim Çukuru Konturları (FTL'deyken veya Nav hedefi varken yumuşakça görünür)
-        const konturOpak = Math.max(ftlVis * 0.16, hedefPoi ? 0.08 : 0);
-        this.contourMat.opacity = konturOpak;
-        let ci = 0;
-        let bi = 0;
-        for (const p of d.poi) {
-            const rx = p.x - ox, rz = p.z - oz;
-            const dist = Math.hypot(rx, rz);
-            if (konturOpak > 0.01 && p.kutleR > 0 && dist < 85_000 && (p.tur === 'yildiz' || p.tur === 'gezegen' || p.tur === 'ay')) {
-                const katlar = p.tur === 'yildiz' ? [0.48, 0.76, 1.0] : p.tur === 'gezegen' ? [0.42, 1.0] : [1.0];
-                for (const mult of katlar) {
-                    if (ci >= MAX_CONTOURS) break;
-                    this._v3.set(rx, 0, rz).addScaledVector(GOK_ILERI, DERIN_KONTUR);
-                    this._q.identity();
-                    this._s3.setScalar(p.kutleR * mult);
-                    this._m4.compose(this._v3, this._q, this._s3);
-                    this.contourMesh.setMatrixAt(ci, this._m4);
-                    this._col.setHex(p.tur === 'yildiz' ? 0xffaa44 : p.tur === 'ay' ? 0x66d2e8 : 0x7cb0e0);
-                    this.contourMesh.setColorAt(ci, this._col);
-                    ci++;
-                }
-            }
-            if ((p.tur === 'han' || p.tur === 'hikaye' || p.tur === 'kusak') && dist > 600 && dist < 70_000 && bi < MAX_BEACONS) {
-                this._v3.set(rx, 16, rz);
-                this._q.setFromAxisAngle(this._up, t * 1.4 + bi);
-                const pulse = 1 + Math.sin(t * 4 + bi) * 0.16;
-                this._s3.setScalar((p.tur === 'han' ? 1.35 : p.tur === 'hikaye' ? 1.25 : 0.95) * pulse);
-                this._m4.compose(this._v3, this._q, this._s3);
-                this.beaconMesh.setMatrixAt(bi, this._m4);
-                this._col.setHex(
-                    p.tur === 'han' ? 0x4fd6ff : p.tur === 'hikaye' ? 0xffd24a : 0xb8a27a,
-                ).multiplyScalar(1.3);
-                this.beaconMesh.setColorAt(bi, this._col);
-                bi++;
-            }
-        }
-        this.contourMesh.count = ci;
-        this.contourMesh.instanceMatrix.needsUpdate = true;
-        if (this.contourMesh.instanceColor) this.contourMesh.instanceColor.needsUpdate = true;
-
-        this.beaconMesh.count = bi;
-        this.beaconMesh.instanceMatrix.needsUpdate = true;
-        if (this.beaconMesh.instanceColor) this.beaconMesh.instanceColor.needsUpdate = true;
-
-        // 3. Nav Hedef Halkası & Pusula Oku
-        const hedef = hedefPoi ? d.poi.find(q => q.kod === hedefPoi) ?? null : null;
-        if (hedef) {
-            const rx = hedef.x - ox, rz = hedef.z - oz;
-            const dist = Math.hypot(rx, rz);
-            const icerde = dist <= hedef.localR;
-            const renk = icerde ? 0x28f0a0 : 0xffd26a;
-            this.navRing.visible = this.navInner.visible = dist < 95_000;
-            if (this.navRing.visible) {
-                this.navRing.position.set(rx, 0, rz).addScaledVector(GOK_ILERI, DERIN_KONTUR);
-                this.navInner.position.set(rx, 0, rz).addScaledVector(GOK_ILERI, DERIN_KONTUR - 200);
-                this.navRing.scale.setScalar(hedef.localR);
-                this.navInner.scale.setScalar(hedef.localR * (0.95 + Math.sin(t * 4) * 0.025));
-                (this.navRing.material as THREE.MeshBasicMaterial).color.setHex(renk);
-                (this.navInner.material as THREE.MeshBasicMaterial).color.setHex(renk);
-            }
-            this.pusula.visible = dist > Math.max(450, hedef.localR * 0.45);
-            if (this.pusula.visible) {
-                const a = Math.atan2(rx, rz);
-                this.pusula.position.set((ben.x - ox) + Math.sin(a) * 84, 18, (ben.z - oz) + Math.cos(a) * 84);
-                this.pusula.rotation.y = a;
-                (this.pusula.material as THREE.MeshBasicMaterial).color.setHex(renk);
-            }
-        } else {
-            this.navRing.visible = this.navInner.visible = this.pusula.visible = false;
-        }
-
-        // 4. Tarama darbesi halkası (gök sahnesinde gezegenleri tarar)
-        if (this.scanT < 1) {
-            this.scanT = Math.min(1, this.scanT + dt * 0.55);
-            this.scanRing.position.set(this.scanWorld.x - ox, 0, this.scanWorld.y - oz).addScaledVector(GOK_ILERI, DERIN_TARAMA);
-            this.scanRing.scale.setScalar(450 + this.scanT * 28_000);
-            (this.scanRing.material as THREE.MeshBasicMaterial).opacity = (1 - this.scanT) * 0.72;
-            if (this.scanT >= 1) this.scanRing.visible = false;
-        }
     }
 
     dispose(): void {
@@ -448,9 +270,5 @@ export class SupercruiseVfx {
         this.bowMat.dispose();
         this.sparkMesh.geometry.dispose();
         (this.sparkMesh.material as THREE.Material).dispose();
-        this.contourMesh.geometry.dispose();
-        this.contourMat.dispose();
-        this.beaconMesh.geometry.dispose();
-        (this.beaconMesh.material as THREE.Material).dispose();
     }
 }

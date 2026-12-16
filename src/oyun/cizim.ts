@@ -1,4 +1,4 @@
-// Küçük çizim yardımcıları: motor alevi, renk basma, kutu, ölçekleme, halka, lazer dokusu.
+// Küçük çizim yardımcıları: motor alevi, renk basma, kutu, ölçekleme, lazer dokusu.
 
 import * as THREE from 'three';
 
@@ -83,16 +83,6 @@ export function fitTo(g: THREE.Group, target: number): THREE.Group {
     const longest = Math.max(size.x, size.y, size.z);
     if (longest > 1e-3) g.scale.setScalar(target / longest);
     return g;
-}
-
-export function ring(r: number, thickness: number, color: number, opacity = 0.55): THREE.Mesh {
-    const m = new THREE.Mesh(
-        new THREE.RingGeometry(r - thickness, r, 96),
-        // toneMapped:false — halkalar arayüz öğesi, ACES onları soldurmasın.
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
-    );
-    m.rotation.x = -Math.PI / 2;
-    return m;
 }
 
 const isinDokulari = new Map<number, THREE.Texture>();

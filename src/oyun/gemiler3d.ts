@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { HalkaTur } from '../../shared/oyun/halka';
 import { modelLibrary } from '../rendering/ModelLibrary';
-import { engineFlame, ring } from './cizim';
+import { engineFlame } from './cizim';
 import { DO_GEMI, doModel } from './do';
 
 export interface HalkaUniforms {
@@ -300,10 +300,7 @@ export function buildGemi3D(
         g.add(kubbe);
     }
 
-    // İnce zemin kimlik halkası
-    const r = ring(gemiBoy * 0.56, 1.6, benim ? 0x35d6a0 : 0x4fc3f7, 0.36);
-    r.position.y = -5;
-    g.add(r, model);
+    g.add(model);
 
     return {
         g, model, govde, halka1, halka2, halkaMatlar, halkaUniforms,

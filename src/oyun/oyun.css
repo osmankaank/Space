@@ -730,6 +730,17 @@ tspan.kotu { fill: var(--tehlike); }
 .gemi-etiket.pasif { color: #e8eef8; }
 .gemi-etiket.ufak { font-size: 10px; opacity: 0.9; }
 .gemi-etiket.ufak .cubuk { width: 36px; height: 3px; }
+.rota-ok {
+  position: absolute;
+  left: 0;
+  top: 0;
+  text-align: center;
+  font-size: 11px;
+  color: #ffd88a;
+  text-shadow: 0 0 4px #000;
+  white-space: nowrap;
+}
+.rota-ok i { display: inline-block; font-style: normal; font-size: 20px; line-height: 1; }
 .mesaj-akis {
   position: absolute;
   top: 24vh;

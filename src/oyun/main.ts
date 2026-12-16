@@ -18,6 +18,7 @@ import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
 import { Baglanti } from './baglanti';
 import { DO_PRELOAD, doYukle } from './do';
+import { CIZGI } from './cisimler';
 import { Istemci } from './istemci';
 import { Sahne, Y } from './sahne';
 import { ses } from './ses';
@@ -66,6 +67,8 @@ class Oyun {
     private sonBeceri = [0, 0, 0, 0, 0];
     private secimTiki = false;
     private fps = 60;
+    /** L: yörünge çizgileri hep açık. */
+    private yorungeler = false;
     private olcer!: KareOlcer;
     private ornekIste: ((o: ParlaklikOzeti) => void) | null = null;
     private diag = {
@@ -83,7 +86,6 @@ class Oyun {
         sceneManager.init(canvas);
         sceneManager.setZoomLimits(60, 450, 450);
         sceneManager.renderer.info.autoReset = false;
-        sceneManager.camera.layers.enable(1);
 
         this.atlas = createVfxTextureAtlas(window.innerWidth < 768);
         this.vfx = new VfxPipeline(sceneManager.renderer);
@@ -92,7 +94,6 @@ class Oyun {
 
         this.sicrama = new Sicrama(this.atlas);
         this.fx = new EffectsManager(sceneManager.scene);
-        this.fx.init();
         this.sahne = new Sahne(sceneManager.scene, sceneManager.renderer, this.fx, this.ist);
         this.yazilar = new Yazilar();
 
@@ -278,7 +279,7 @@ class Oyun {
         });
         eventBus.on<{ key: string }>(GameEvents.INPUT_KEY_DOWN, ({ key }) => {
             const k = key.toLowerCase();
-            if (k === 'l') { sceneManager.camera.layers.toggle(1); return; }
+            if (k === 'l') { this.yorungeler = !this.yorungeler; return; }
             if (k === 'k') { this.pen.hikayeAc(); return; }
             if (k === 'j') { this.sicra(); return; }
             const yolda = (this.bag.d?.gx.yd ?? 0) > 0 || this.sicrama.ortuyor;
@@ -384,6 +385,7 @@ class Oyun {
             // Floating Origin: kamera her kare (0, 0, 0) merkezinde!
             sceneManager.followTarget(SIFIR, dt);
             sceneManager.camera.updateMatrixWorld();
+            sceneManager.camera.layers[this.yorungeler || ftlOran > 0.04 || me?.hp ? 'enable' : 'disable'](CIZGI);
             this.sahne.gokKameraHazirla(sceneManager.camera);
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
             this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);

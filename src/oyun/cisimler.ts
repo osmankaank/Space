@@ -239,23 +239,19 @@ export function buildBelt(b: Belt): THREE.Object3D {
     return im;
 }
 
-/** Yörünge çizgisi: gövdenin izlediği daire. Sistemi okunur kılar. */
-/**
- * Aç/kapa çizgi katmanı (L tuşu): yörüngeler, menzil ve yağma halkaları.
- * Kameranın bu katmanı kapatılınca hepsi gizlenir. Çöküş çizgisi bu katmanda DEĞİL.
- */
+/** Kameranın bu katmanı açıkken yörüngeler görünür (hızlı uçuş, seçili hedef ya da L tuşu; main.ts). */
 export const CIZGI = 1;
-export const cizgi = <T extends THREE.Object3D>(o: T): T => { o.layers.set(CIZGI); return o; };
 
-export function orbitRing(radius: number, renk: number, opacity: number): THREE.Mesh {
-    const w = Math.max(18, radius * 0.0012);
-    const m = new THREE.Mesh(
-        new THREE.RingGeometry(radius - w, radius + w, 200),
-        new THREE.MeshBasicMaterial({
-            color: renk, transparent: true, opacity, side: THREE.DoubleSide,
-            depthWrite: false, toneMapped: false,
-        })
-    );
-    m.rotation.x = -Math.PI / 2;
-    return cizgi(m);
+const DAIRE = new THREE.BufferGeometry().setFromPoints(
+    Array.from({ length: 720 }, (_, i) => new THREE.Vector3(Math.cos(i * Math.PI / 360), 0, Math.sin(i * Math.PI / 360))));
+
+/** Yörünge: gövdenin izlediği daire, tek piksellik çizgi. */
+export function orbitRing(radius: number, renk: number, opacity: number): THREE.LineLoop {
+    const m = new THREE.LineLoop(DAIRE, new THREE.LineBasicMaterial({
+        color: renk, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    m.scale.setScalar(radius);
+    m.layers.set(CIZGI);
+    m.frustumCulled = false;
+    return m;
 }
