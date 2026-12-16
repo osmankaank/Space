@@ -1076,10 +1076,14 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     adim(wi, dt);
     ok(iyonIcindeMi(wi.biyom, gi.x, gi.z) && gi.gizli && av.ofke === null, 'iyon bulutu gizlilik verir ve düşman kilidini kırar');
 
-    // 3) Korona biyomu: gölge konisi güneş patlamasından korur; açıkta ısı artar.
+    // 3) Korona biyomu: güneş patlaması kapalı (D.GUNES_PATLAMASI). Açılırsa gölge konisi korur, açıkta ısı artar.
     const wc = sistemKur({ tohum: 43, seviye: 2, tur: 'savas', biyom: 'korona' });
     const gc = gemiEkle(wc, 'p', 'P', yapiOf(yeniKayit('P')));
-    wc.biyom.parlamaT = 19.5;
+    gc.olumsuz = true;
+    let patladi = false;
+    for (let i = 0; i < 25 * D.TICK_HZ; i++) { adim(wc, dt); patladi ||= wc.biyom.parlamaFaz !== 'sakin' || gc.isi > 0; }
+    ok(!patladi, 'güneş patlaması kapalı: uyarı da ısı da yok');
+    wc.biyom.parlamaFaz = 'aktif';
     wc.biyom.parlamaAci = 0;
     const k0 = wc.biyom.kayalar[0];
     ok(golgedeMi([{ x: k0.x, z: k0.z, r: k0.r }], k0.x + 250, k0.z, 0), 'kaya arkası güneş patlamasında gölge konisi sağlar');

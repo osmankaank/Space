@@ -178,6 +178,8 @@ export const D = {
     KORONA_ISI_HIZ: 4.5,
     KORONA_ISI_SOGUMA: 8,
     KORONA_ISI_HASAR: 45,
+    /** Güneş patlaması (korona biyomu): şimdilik kapalı. true yapınca uyarısı, görüntüsü ve ısısı geri gelir. */
+    GUNES_PATLAMASI: false as boolean,
 };
 
 /** Seviye L için düşman çarpanları. */

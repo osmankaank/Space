@@ -613,8 +613,7 @@ export class Sahne {
             c.tepme = Math.max(0, c.tepme - dt * 22);
             c.rec.vurus.value = this.vurus.deger(s.id, simdi);
             c.rec.alev.guncelle(dt, t, Math.min(1, hiz / Math.max(60, s.hz)) + (benim && ben ? ben.gaz : s.gaz) * 0.6);
-            if (benim && Math.max(...tepki.rcs) > 0.5) ses.cal('rcs');
-            if (ftlO < 0.02) this.egzoz(c, tepki.rcs, dt, hiz / Math.max(60, s.hz));
+            if (ftlO < 0.02) this.egzoz(c, dt, hiz / Math.max(60, s.hz));
             if (s.gid === 4) this.kalkan.kubbe(c.g, 220, s.va === 1);
             if (c.kal > 0 && s.kal <= 0) { this.kalkan.kirilma(c.g, 44); ses.cal('kalkan_kir', c); }
             c.kal = s.kal;
@@ -632,8 +631,8 @@ export class Sahne {
         }
     }
 
-    /** Motorlardan kısa iz, iticilerden gaz püskürtmesi. */
-    private egzoz(c: GemiCizim, rcs: readonly number[], dt: number, gaz: number): void {
+    /** Motorlardan kısa iz. */
+    private egzoz(c: GemiCizim, dt: number, gaz: number): void {
         const sn = Math.sin(c.yon), cs = Math.cos(c.yon), r = () => Math.random() - 0.5;
         const dunya = (v: THREE.Vector3) => ({ x: c.x + v.x * cs + v.z * sn, y: Y + v.y, z: c.z - v.x * sn + v.z * cs });
         for (const m of c.rec.soket.motor) {
@@ -643,15 +642,6 @@ export class Sahne {
                 omur: 0.3 + Math.random() * 0.25, boy: 1.5, uzama: 0.02, surtunme: 2, renk: 0x6ab8ff, guc: 0.7, tur: 2,
             }));
         }
-        rcs.forEach((g, i) => {
-            const m = c.rec.soket.rcs[i];
-            if (!m || g < 0.15 || Math.random() > dt * 110) return;
-            const yx = [1, -1, 0, 0][i], yz = [0, 0, 1, -1][i];   // gövdenin yerel yüzü
-            this.havuz.sac(1, () => ({
-                ...dunya(m), vx: (yx * cs + yz * sn) * 95 + c.vx + r() * 22, vy: r() * 16, vz: (-yx * sn + yz * cs) * 95 + c.vz + r() * 22,
-                omur: 0.09 + Math.random() * 0.07, boy: 1.2, uzama: 0.035, surtunme: 5, renk: 0xbfdcff, guc: 0.42 * g, tur: 1,
-            }));
-        });
     }
 
     private dronlar(c: GemiCizim, s: OyuncuSatiri, t: number): void {

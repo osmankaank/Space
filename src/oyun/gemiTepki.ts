@@ -1,10 +1,9 @@
-// Geminin ağırlığı gözle: ivmeye göre yatış ve yunuslama, iticilerin kısa püskürtmesi, motor alevi.
+// Geminin ağırlığı gözle: ivmeye göre yatış ve yunuslama, motor alevi.
 // Hepsi görseldir; konumu ve hızı supercruise.ts belirler.
 
 import * as THREE from 'three';
 
 const YAY = 9;                 // 1/sn, kritik sönüm
-const RCS_SONUM = 0.06;        // sn
 
 /** Kritik sönümlü yay, tam çözüm: dt ne olursa olsun kararlı. */
 const yay = (s: { x: number; v: number }, hedef: number, dt: number): number => {
@@ -18,10 +17,9 @@ export class GemiTepki {
     private once: { vx: number; vz: number; yon: number } | null = null;
     private z = { x: 0, v: 0 };
     private x = { x: 0, v: 0 };
-    private rcs: [number, number, number, number] = [0, 0, 0, 0];
 
-    /** Hız (br/sn, dünya) ve burun yönünden; `rcs` gövdenin yerel +x, −x, +z, −z yüzündeki iticiler, 0..1. */
-    adim(dt: number, vx: number, vz: number, yon: number): { yatis: number; yunus: number; rcs: [number, number, number, number] } {
+    /** Hız (br/sn, dünya) ve burun yönünden. */
+    adim(dt: number, vx: number, vz: number, yon: number): { yatis: number; yunus: number } {
         const o = this.once ?? { vx, vz, yon };
         this.once = { vx, vz, yon };
         const s = Math.max(dt, 1e-3), ax = (vx - o.vx) / s, az = (vz - o.vz) / s, c = Math.cos(yon), n = Math.sin(yon);
@@ -32,21 +30,16 @@ export class GemiTepki {
         const kis = THREE.MathUtils.clamp;
         const yatis = yay(this.z, kis(-yan * 0.0009 - donus / s * 0.05, -0.6, 0.6), dt);
         const yunus = yay(this.x, kis(-ileri * 0.00022, -0.16, 0.16), dt);
-        [yan < 0 ? -yan : 0, yan > 0 ? yan : 0, ileri < 0 ? -ileri : 0, ileri > 0 ? ileri : 0].forEach((g, i) => {
-            const h = kis((g - 60) / 700, 0, 1);
-            this.rcs[i] = h > 0 ? Math.max(h, this.rcs[i] * Math.exp(-dt / RCS_SONUM)) : this.rcs[i] * Math.exp(-dt / RCS_SONUM);
-            if (this.rcs[i] < 0.01) this.rcs[i] = 0;
-        });
-        return { yatis, yunus, rcs: this.rcs };
+        return { yatis, yunus };
     }
 }
 
 // ---------------------------------------------------------------- soketler
 
 /** Modelin bağlantı noktaları, kökün yerel uzayında. */
-export interface Soket { motor: THREE.Vector3[]; namlu: THREE.Vector3[]; rcs: THREE.Vector3[] }
+export interface Soket { motor: THREE.Vector3[]; namlu: THREE.Vector3[] }
 
-/** `motor_*` (ya da DarkOrbit'in `engine*`), `namlu_*`, `rcs_*` düğümleri; yoksa gövde kutusunun arkası, önü ve yanları. */
+/** `motor_*` (ya da DarkOrbit'in `engine*`) ve `namlu_*` düğümleri; yoksa gövde kutusunun arkası ve önü. */
 export function soketBul(kok: THREE.Object3D): Soket {
     kok.updateMatrixWorld(true);
     const ters = kok.matrixWorld.clone().invert();
@@ -63,7 +56,6 @@ export function soketBul(kok: THREE.Object3D): Soket {
     return {
         motor: ya(ara(/^(motor_|engine)/i), [m.x, m.y, min.z]),
         namlu: ya(ara(/^namlu_/i), [m.x, m.y, max.z]),
-        rcs: ya(ara(/^rcs_/i), [max.x, m.y, m.z], [min.x, m.y, m.z], [m.x, m.y, max.z], [m.x, m.y, min.z]),
     };
 }
 

@@ -4,6 +4,7 @@
 //   3. `korona`: 22 sn döngülü haberli Güneş Patlaması Dalgası (enkaz/kaya gölgesi korur, ısı +%35 kritik / yanık).
 //   4. `notron`: Radyal + girdap çekim akıntısı + dönen Nötron Jet Konisi (kenarda 2.5 sn → 1× 2× Hyperspace menzili).
 
+import { D } from './denge';
 import type { MoonKind, PlanetKind, StarType } from './sistem';
 import type { ScPoiTur } from './supercruise';
 
@@ -253,7 +254,7 @@ export function biyomZamanAdimi(b: BiyomDurum, cx: number, cz: number, yariCap: 
                 }
             }
         }
-    } else if (b.tur === 'korona') {
+    } else if (b.tur === 'korona' && D.GUNES_PATLAMASI) {
         b.parlamaT += dt;
         if (b.parlamaT >= PARLAMA_DONEM) {
             b.parlamaT -= PARLAMA_DONEM;

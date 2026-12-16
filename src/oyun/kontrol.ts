@@ -106,7 +106,7 @@ function ok(kosul: unknown, mesaj: string): void {
     const gt = new GemiTepki();
     gt.adim(1 / 60, 0, 0, 0);
     const s = gt.adim(1 / 60, 90, 0, 0);
-    ok(s.yatis !== 0 && s.rcs[1] > 0 && s.rcs[0] === 0, '+x yönüne itilen gemi yatar, −x yüzündeki itici yanar');
+    ok(s.yatis !== 0, '+x yönüne itilen gemi yatar');
     for (let i = 0; i < 60; i++) gt.adim(1 / 60, 90, 0, 0);
     ok(Math.abs(gt.adim(1 / 60, 90, 0, 0).yatis) < 0.02, 'sabit hızda gemi düzelir');
     ok(Number.isFinite(gt.adim(5, 0, 0, 0).yatis), 'büyük dt NaN yapmaz');

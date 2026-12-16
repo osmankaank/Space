@@ -17,7 +17,7 @@ TEPE = 10 ** (-3 / 20)
 BUTCE = 4 * 1024 * 1024
 # Asıl darbesi hemen duyulması gerekenler: önündeki hazırlık kesilir
 VURUS = {'lazer', 'yildirim', 'dusman_ates', 'isabet_govde', 'isabet_kalkan', 'kritik', 'siyirma', 'patlama_kucuk', 'patlama_elit',
-         'alan_patla', 'kilit', 'kredi', 'parca_tak', 'parca_don', 'parca_uymaz', 'tik', 'rcs', 'telsiz_kapa'}
+         'alan_patla', 'kilit', 'kredi', 'parca_tak', 'parca_don', 'parca_uymaz', 'tik', 'telsiz_kapa'}
 # Asıl darbesi tam bu saniyede gelmesi gerekenler (boss önce 0,35 sn içine çekilir)
 HIZALA = {'patlama_boss': 0.35}
 

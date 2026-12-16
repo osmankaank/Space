@@ -53,7 +53,6 @@ export const SESLER = {
     alan_uyari: ses('savas', 150, 3, 0.10, 0.05, d('alan_uyari', 2, 0.36)),
     alan_patla: ses('savas', 150, 3, 0.25, 0.05, d('alan_patla', 3, 0.65), alt(0.45)),
     // uçuş
-    rcs: ses('savas', 110, 2, 0.04, 0.12, d('rcs', 4, 0.07)),
     ftl_giris: ses('ortam', 500, 1, 0.35, 0.02, d('ftl_giris', 2, 0.75), alt(0.40, 0.25, 0.8), { sentez: 'hava', kazanc: 0.10 }),
     ftl_cikis: ses('ortam', 500, 1, 0.30, 0.02, d('ftl_cikis', 2, 0.60), alt(0.30)),
     sicrama_sarj: ses('ortam', 400, 1, 0.25, 0, d('sicrama_sarj', 1, 0.65)),

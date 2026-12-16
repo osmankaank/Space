@@ -537,7 +537,9 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
   ortalaması 0,004–0,05 (`window.oyun.ornekle()`).
 - **Zeminin dili** (masa oyunu halkası yok; hepsi ışık):
   - Tehlike alanı (`src/oyun/alanVfx.ts`): kızıl kenarı alanın sınırı, içeriden yürüyen sıcak cephe kalan süresidir;
-    cephe kenara varınca patlar. Güneş patlamasında ateş cephesi gemiye yürür, kayanın arkasındaki mavi koridor güvenlidir.
+    cephe kenara varınca patlar.
+  - Güneş patlaması şimdilik kapalı (`D.GUNES_PATLAMASI`). Açılırsa ateş cephesi gemiye yürür, kayanın arkasındaki mavi
+    koridor güvenlidir.
   - Sınır (taret menzili, arena, uyuyan yuva) dolaşan kıvılcımlardır. Sensör konisi gürültü yapınca büyür, alarmda kızarır.
   - İşaretler (`src/oyun/isaretVfx.ts`): seçili hedefte köşe ayracı, tıklanan yere yakınsayan üç çizgi, ganimette ışık
     sütunu, gövdesi olmayan uzak yerde küçük yıldız, ekran dışındaki hedefte kenar oku. Yörüngeler yalnız hızlı uçuşta,
