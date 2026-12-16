@@ -1730,4 +1730,15 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     });
 }
 
+// ---------------------------------------------------------------- GOD ışınla
+{
+    const e = evrenKur(77), p = giris(e, 'g', 'G', () => yeniKayit('G')), su = e.sistemler[p.sistem], g = su.gemiler.g, dev = su.sys.planets[1];
+    evrenNiyet(e, 'g', { t: 'god', k: 'isinla', a: ['Sultanhanı/2'] });
+    ok(hipot(g.x - dev.pos.x, g.z - dev.pos.z) < 3_500 && g.hiz === 0, 'GOD ışınla: gök cisminin yanına');
+    evrenNiyet(e, 'g', { t: 'god', k: 'isinla', a: ['1000', '-2000'] });
+    ok(g.x === 1000 && g.z === -2000, 'GOD ışınla: koordinata');
+    evrenNiyet(e, 'g', { t: 'god', k: 'isinla', a: ['yok'] });
+    ok(g.x === 1000 && g.z === -2000, 'GOD ışınla: bilinmeyen yer yok sayılır');
+}
+
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

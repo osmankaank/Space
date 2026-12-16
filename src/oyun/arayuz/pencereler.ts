@@ -41,7 +41,7 @@ export interface Baglam {
         x: number; z: number; yon?: number; hiz?: number; gaz?: number; cekim?: number;
         kutleKilit?: boolean; yakinGovde?: string | null; kilitMesafe?: number;
     } | null;
-    olcum(): { fps: number; cagri: number; ucgen: number };
+    olcum(): { fps: number; gpu: number; cagri: number; ucgen: number };
     /** Dünya konumunun ekran-uzayı yönü (derece; 0 = yukarı, saat yönünde). */
     ekranYon(wx: number, wz: number): number | null;
 }
@@ -1501,7 +1501,7 @@ export class Pencereler {
         ];
         p.govde.innerHTML = `<div>${komutlar.map(([k, ad]) => `<button class="dugme ikincil kucuk-d" data-k="${k}">${ad}</button>`).join('')}
             <button class="dugme ikincil kucuk-d" data-sayac-sifirla>Süre sıfırla</button></div>
-            <input placeholder="komut: parca lazer 4 · suru 300 · kredi 500" data-girdi>
+            <input placeholder="komut: parca lazer 4 · suru 300 · isinla Sultanhanı/2" data-girdi>
             <div class="olcum" data-olcum></div>`;
         const calistir = (s: string) => {
             const [k, ...a] = s.trim().split(/\s+/);
@@ -1523,7 +1523,7 @@ export class Pencereler {
         const top = Math.max(0.1, s.savas + s.yol + s.han + s.ocak);
         const yz = (v: number) => Math.round((v / top) * 100);
         yama(this.p.god.govde.querySelector('[data-olcum]') as HTMLElement,
-            `FPS ${o.fps} · ping ${this.b.bag.ping} ms · ağ ${this.b.bag.kbps.toFixed(1)} KB/s<br>`
+            `FPS ${o.fps} · GPU ${o.gpu} ms · ping ${this.b.bag.ping} ms · ağ ${this.b.bag.kbps.toFixed(1)} KB/s<br>`
             + `Düşman ${this.b.ist.suru.size} · Elit/Boss ${d.e.length} · POI ${d.poi.length} · hız ${me?.v ?? 0} br/sn<br>`
             + `çizim çağrısı ${o.cagri} · üçgen ${sayi(o.ucgen)}<br>`
             + `${d.w.sis} · ${d.w.bad ?? 'Açık Uzay'} · Öz ${d.gx.yk.toFixed(1)}<br>`

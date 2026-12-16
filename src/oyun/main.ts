@@ -11,6 +11,7 @@ import { EffectsManager } from '../rendering/EffectsManager';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import { sceneManager } from '../rendering/SceneManager';
 import type { Vector3D } from '../types';
+import { KareOlcer, tuvalOzeti, type ParlaklikOzeti } from '../vfx/kareOlcer';
 import { createVfxTextureAtlas, type VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
 import { VfxPipeline } from '../vfx/VfxPipeline';
 import { PencereYoneticisi } from './arayuz/pencere';
@@ -65,8 +66,10 @@ class Oyun {
     private sonBeceri = [0, 0, 0, 0, 0];
     private secimTiki = false;
     private fps = 60;
+    private olcer!: KareOlcer;
+    private ornekIste: ((o: ParlaklikOzeti) => void) | null = null;
     private diag = {
-        fps: 60, drawCalls: 0, triangles: 0, geometries: 0, textures: 0,
+        fps: 60, gpuMs: 0, drawCalls: 0, triangles: 0, geometries: 0, textures: 0,
         shipId: 1, halka: 'kervan', biome: 'yok', activeObjectives: 0, ox: 0, oz: 0,
     };
     private yildiz: { kod: string; tur: StarType; renk: number } = { kod: '', tur: 'sari', renk: YILDIZLAR[0].renk };
@@ -84,6 +87,7 @@ class Oyun {
 
         this.atlas = createVfxTextureAtlas(window.innerWidth < 768);
         this.vfx = new VfxPipeline(sceneManager.renderer);
+        this.olcer = new KareOlcer(sceneManager.renderer.getContext() as WebGL2RenderingContext);
         sceneManager.onResizeChange((w, h, dpr) => this.vfx.resize(w, h, dpr));
 
         this.sicrama = new Sicrama(this.atlas);
@@ -121,7 +125,7 @@ class Oyun {
             },
             olcum: () => {
                 const i = sceneManager.renderer.info.render;
-                return { fps: Math.round(this.fps), cagri: i.calls, ucgen: i.triangles };
+                return { fps: Math.round(this.fps), gpu: this.diag.gpuMs, cagri: i.calls, ucgen: i.triangles };
             },
         });
 
@@ -397,6 +401,7 @@ class Oyun {
                 this.pen.guncelle();
                 const ri = r.info.render, mi = r.info.memory;
                 this.diag.fps = Math.round(this.fps);
+                this.diag.gpuMs = Math.round(this.olcer.gpuMs * 100) / 100;
                 this.diag.drawCalls = ri.calls;
                 this.diag.triangles = ri.triangles;
                 this.diag.geometries = mi.geometries;
@@ -417,6 +422,7 @@ class Oyun {
                 this.sonAnaCiz = simdi;
                 r.info.reset();
                 const aspect = sceneManager.camera.aspect;
+                this.olcer.basla();
                 this.vfx.render(rend => {
                     if (this.sicrama.ortuyor) this.sicrama.ciz(rend, aspect);
                     else {
@@ -424,6 +430,8 @@ class Oyun {
                         this.sicrama.ciz(rend, aspect);
                     }
                 });
+                this.olcer.bitir();
+                if (this.ornekIste) { this.ornekIste(tuvalOzeti(r.domElement)); this.ornekIste = null; }
             }
         } else {
             r.autoClear = true;
@@ -431,6 +439,11 @@ class Oyun {
         }
         requestAnimationFrame(this.dongu);
     };
+
+    /** Sıradaki karenin parlaklık özeti (denetim için: window.oyun.ornekle()). */
+    ornekle(): Promise<ParlaklikOzeti> {
+        return new Promise(coz => { this.ornekIste = coz; });
+    }
 
     private uygulaVfx(dt: number): void {
         const etki = this.sicrama.etki;

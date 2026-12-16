@@ -2042,6 +2042,16 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
     };
     switch (komut) {
         case 'suru': if (w && g) suruYagdir(w, g, tam(0, 100, 1, 500)); break;
+        case 'isinla': {
+            if (!su || !g) break;
+            const yer = odaPoiListesi(su, aktifHikayeKodu(p)).find(q => q.kod === a.join(' '));
+            const x = Number(a[0]), z = Number(a[1]);
+            if (yer) { g.x = yer.x + Math.max(1_500, yer.r * 1.2); g.z = yer.z; }
+            else if (a.length === 2 && Number.isFinite(x) && Number.isFinite(z)) { g.x = x; g.z = z; }
+            else break;
+            g.hiz = 0; g.scGaz = 0; g.hedef = null;
+            break;
+        }
         case 'elit': if (w && g) elitDogur(w, g); break;
         case 'boss': if (w) bossuCagir(w); break;
         case 'olumsuz': if (g) g.olumsuz = !g.olumsuz; break;
