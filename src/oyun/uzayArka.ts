@@ -107,9 +107,9 @@ void main() {
 
 /** [adet, boy px, parlaklık, paralaks (oyun düzlemine göre), hızlı uçuşta uzama] */
 const KATMANLAR = [
-    [1700, 1.15, 0.50, 0.012, 7],
-    [380, 1.5, 0.85, 0.035, 13],
-    [34, 2.1, 1.5, 0.08, 20],
+    [1700, 1.15, 0.50, 0.012, 6],
+    [380, 1.5, 0.85, 0.035, 9],
+    [34, 2.1, 1.5, 0.08, 12],
 ] as const;
 /** Olağan yakınlıkta ekran yüksekliğine düşen dünya birimi (paralaksın ölçüsü). */
 const EKRAN_BR = 560;

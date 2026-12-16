@@ -7,7 +7,7 @@ import type { FlareKaynak } from '../oyun/flareKaynak';
 import { BozulmaEffect } from './BozulmaEffect';
 import { FlareEffect } from './FlareEffect';
 
-const ISIMA = 0.9;
+const ISIMA = 0.9, VINYET = 0.48;
 
 class KatmanPass extends Pass {
     ciz: ((r: THREE.WebGLRenderer) => void) | null = null;
@@ -28,6 +28,7 @@ export class VfxPipeline {
     private katman = new KatmanPass();
     private isima = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.9, luminanceSmoothing: 0.25, intensity: ISIMA, radius: 0.72, levels: 7 });
     private flare = new FlareEffect();
+    private vinyet = new VignetteEffect({ offset: 0.28, darkness: VINYET });
     private bozulma = new BozulmaEffect();
     private ana: EffectPass;
     private son: EffectPass;
@@ -37,7 +38,7 @@ export class VfxPipeline {
     constructor(renderer: THREE.WebGLRenderer) {
         this.besteci = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 4, depthBuffer: true, stencilBuffer: false });
         const kamera = new THREE.Camera();
-        this.ana = new EffectPass(kamera, this.isima, this.flare, new ToneMappingEffect({ mode: ToneMappingMode.AGX }), new VignetteEffect({ offset: 0.28, darkness: 0.48 }));
+        this.ana = new EffectPass(kamera, this.isima, this.flare, new ToneMappingEffect({ mode: ToneMappingMode.AGX }), this.vinyet);
         this.son = new EffectPass(kamera, this.bozulma);
         for (const p of [this.ana, this.son]) p.fullscreenMaterial.dithering = true;   // koyu geçişlerde bantlaşma olmasın
         for (const p of [this.katman, this.ana, this.son]) this.besteci.addPass(p);
@@ -58,9 +59,9 @@ export class VfxPipeline {
         this.isima.intensity = ISIMA + bloomBoost;
     }
 
-    /** Hızlı uçuşta kenar ışıması (normal uzayda 0). */
+    /** Hızlı uçuşta kenarlar kararır (normal uzayda 0). Ana geçişte: ek tam ekran geçiş gerekmez. */
     setSupercruiseVignette(v: number): void {
-        this.bozulma.ayarla('uKenar', v);
+        this.vinyet.darkness = VINYET + 0.3 * v;
     }
 
     /** Sıçrama tünelinde kenar karartması. */

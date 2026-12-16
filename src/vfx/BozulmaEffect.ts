@@ -1,4 +1,4 @@
-// Ekranı büken her şey tek geçişte: şok dalgaları, renk sapması, kırılma flaşı, kenar ışıması ve karartma.
+// Ekranı büken her şey tek geçişte: şok dalgaları, renk sapması, kırılma flaşı ve karartma.
 // Yalnız biri etkinken çalışır (VfxPipeline açıp kapatır).
 
 import * as THREE from 'three';
@@ -41,7 +41,7 @@ export class SokDalgalari {
 
 const FS = /* glsl */ `
 uniform vec4 uSok[${YUVA}];      // xy merkez, z ilerleme, w güç
-uniform float uChroma, uFlash, uKenar, uKaranlik, uZaman;
+uniform float uChroma, uFlash, uKaranlik;
 
 void mainImage(const in vec4 giris, const in vec2 uv, out vec4 cikis) {
     vec2 oran = vec2(aspect, 1.0);
@@ -70,9 +70,6 @@ void mainImage(const in vec4 giris, const in vec2 uv, out vec4 cikis) {
 
     // Flaş merkezden doğar; doğrusal ışıkta düz bir katman griye boğar, bu yüzden kare ve dar.
     c += vec3(1.0, 0.94, 0.80) * (exp(-merkez * merkez * 34.0) * 9.0 + exp(-merkez * merkez * 5.0) * 1.1) * uFlash * uFlash;
-    float kenar = smoothstep(0.32, 0.72, length(vec2(m.x * aspect * 0.65, m.y)));
-    // Hızlı uçuş: kenarlar kararır, dibinde ince bir mavi kalır. Açık renk eklemek uzayı sise çeviriyor.
-    c = c * (1.0 - 0.45 * kenar * uKenar) + vec3(0.002, 0.007, 0.016) * kenar * uKenar * (1.0 + 0.3 * sin(uZaman * 1.8));
     c *= 1.0 - smoothstep(0.28, 0.85, length(vec2(m.x * aspect * 0.62, m.y))) * clamp(uKaranlik, 0.0, 1.0) * 0.72;
     cikis = vec4(c, giris.a);
 }`;
@@ -88,25 +85,22 @@ export class BozulmaEffect extends Effect {
                 ['uSok', new THREE.Uniform(Array.from({ length: YUVA }, () => new THREE.Vector4()))],
                 ['uChroma', new THREE.Uniform(0)],
                 ['uFlash', new THREE.Uniform(0)],
-                ['uKenar', new THREE.Uniform(0)],
                 ['uKaranlik', new THREE.Uniform(0)],
-                ['uZaman', new THREE.Uniform(0)],
             ]),
         });
     }
 
-    ayarla(ad: 'uChroma' | 'uFlash' | 'uKenar' | 'uKaranlik', v: number): void {
+    ayarla(ad: 'uChroma' | 'uFlash' | 'uKaranlik', v: number): void {
         this.uniforms.get(ad)!.value = v;
     }
 
     get etkin(): boolean {
         const u = (ad: string) => this.uniforms.get(ad)!.value as number;
-        return this.sok.etkin || u('uChroma') + u('uFlash') + u('uKenar') + u('uKaranlik') > 0.001;
+        return this.sok.etkin || u('uChroma') + u('uFlash') + u('uKaranlik') > 0.001;
     }
 
     adim(dt: number): void {
         this.sok.adim(dt);
-        (this.uniforms.get('uZaman')!.value as number) += dt;
         const hedef = this.uniforms.get('uSok')!.value as THREE.Vector4[];
         this.sok.yuva.forEach((y, i) => hedef[i].set(y.u, y.v, y.k, y.guc));
     }

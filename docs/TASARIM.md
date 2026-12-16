@@ -1,5 +1,8 @@
 # ÇÖKÜŞ — Tasarım ve Plan
 
+> **Act 1 dönüşümü sürüyor (2026-12-16):** görünüş, savaş hissi, ses ve açılış `docs/CLAUDE_ACT1_PLAN.md`
+> brifine göre yenileniyor; brif bu belgeyle çelişirse brif geçerli. Biten: gök, ışık ve görüntü zinciri (Bölüm 12).
+>
 > **Durum (2026-12-13):** Hedef **Arkadaş Sürümü**: arkadaşlarla oynanacak ilk sürüm, sıra
 > Faz 0 → A → B → C → D (Bölüm 13). Konsey kararları onaylandı: tek kesintisiz yıldız sistemi,
 > sistemin içinde Öz yanmaz, Halka gemide sabit mekanik parça, eşya derinliği ve Han Merkezi (Bölüm 3).
@@ -514,8 +517,15 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
   söyleyen tek satır (ör. "görsel: Sultanhanı dış görünüş"). Dosya klasöre konunca yer tutucunun yerine geçer.
 - **Dosya yoksa oyun bozulmaz:** yer tutucu ya da yedek çizim görünür. Yeni bir görsel için kod değişmez, dosya eklenir.
 - Karakter, portre ya da sahne kodla ya da vektörle çizilmez.
+- **Görünüş:** karanlık, sinematik uzay. Tek ışık yıldızdan gelir (`src/oyun/isik.ts`): sert anahtar ışık ve gölgesi,
+  zayıf soğuk dolgu, metallerin yansıttığı karanlık oda. Uzay neredeyse siyahtır; rengi bölgeye göre değişen hafif bir
+  bulutsu taşır (`src/oyun/uzayArka.ts`). Görüntü zinciri `src/vfx/VfxPipeline.ts` (pmndrs postprocessing): ışıma,
+  lens flare, AgX ton eşleme, vinyet; bozulma yalnız gerektiğinde. Parlaklık hedefi: açık uzayda karenin doğrusal
+  ortalaması 0,004–0,05 (`window.oyun.ornekle()`).
 - **Bugün var olanlar:**
-  - Gök cisimleri: `public/assets/models/celestial/` (`star_<tür>.glb`, `planet_<tür>.glb`; klasördeki README).
+  - Gezegen ve aylar: `public/assets/gezegen/` (25 takım doku). `tools/gezegen_pisir.py` bunları Blender'da, kullanıcının
+    eklentisiyle pişirir; eklenti GPL olduğu için kodu oyuna girmez, yalnız ürettiği görseller girer. Atmosfer, halka ve
+    ışık `src/oyun/gezegenCizim.ts`'te gerçek zamanlıdır.
   - DarkOrbit varlıkları: yalnız yerelde (`public/assets/do/`, git dışı, `tools/do_varlik.py`); her birinin yedeği var.
 - **Hikâye görselleri:** `public/assets/hikaye/<ad>.webp` (16:9, 1920×1080; kaynakları `docs/*.jpg`). 1. perdenin
   hepsi ve iki kilit an (kopus, firlatilma) yerinde. Tam ekran hikâye anında gösterilir (`src/oyun/arayuz/hikayeAni.ts`):
