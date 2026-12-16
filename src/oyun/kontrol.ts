@@ -1,12 +1,14 @@
 // İstemcinin saf mantık denetimi (shared/oyun/kontrol.ts biçeminde). Tarayıcı gerektiren hiçbir şey burada çalışmaz.
 // Çalıştır: cd server && npx tsx ../src/oyun/kontrol.ts
 
+import * as THREE from 'three';
 import { BOLGE_ADI, type Bolge } from '../../shared/oyun/galaksi';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
 import { flareKaynaklari, type EkranGovde } from './flareKaynak';
 import { aydinlikPay, gunesYonu } from './gezegenCizim';
 import { parlaklikOzeti } from '../vfx/kareOlcer';
+import { anahtarYon } from './isik';
 import { uzayPaleti } from './uzayArka';
 
 let sayac = 0;
@@ -66,6 +68,13 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(guc(0, { ...yl, u: 1.4 }, []) > 0 && guc(0, { ...yl, u: 1.4 }, []) < 0.25, 'ekran dışındaki yıldız hafifçe sızar');
     ok(guc(1, yl, [gz(0.5, 1)]) > 0 && guc(1, yl, [gz(0.5, 1)]) <= 0.075 && guc(1, yl, [gz(0.5)]) === 0, 'yalnız arkadan aydınlanan kenar parlar');
     ok(flareKaynaklari(yl, [0.1, 0.2, 0.3, 0.8, 0.9].map(u => gz(u, 1)), 16 / 9).length === 4, 'en çok dört kaynak');
+}
+
+// ---------------------------------------------------------------- tek yıldız ışığı
+{
+    const yon = anahtarYon(3, 4, new THREE.Vector3());
+    ok(Math.abs(yon.length() - 1) < 1e-6 && Math.abs(yon.x / yon.z - 0.75) < 1e-6 && yon.y > 0.4, 'anahtar ışık yıldızın gerçek yönünden');
+    ok(anahtarYon(0, 0, new THREE.Vector3(0, 1, 0)).y === 1, 'yıldızın tam üstünde önceki yön kalır, NaN yok');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

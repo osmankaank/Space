@@ -9,9 +9,11 @@ import { modelLibrary } from '../rendering/ModelLibrary';
 import type { EffectsManager } from '../rendering/EffectsManager';
 import type { FlareKaynak } from './flareKaynak';
 import { GokKatmani, type GokDunya } from './gok';
+import { YildizIsigi } from './isik';
+import { uzayPaleti } from './uzayArka';
 import { DOKU, DO_GEMI, DoEfektler, doModel, npcModeli } from './do';
 import { fitTo, isinDokusu, ring } from './cizim';
-import { generateSystem, sistemKonumlari, type StarSystem } from '../../shared/oyun/sistem';
+import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '../../shared/oyun/sistem';
 import { D } from '../../shared/oyun/denge';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
 import { DUSMAN_BAYRAK, type AlanSatiri, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
@@ -148,6 +150,7 @@ class SuruCizim {
             const im = new THREE.InstancedMesh(geo, mat, SURU_KAP);
             im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
             im.setColorAt(0, this.beyaz);
+            im.castShadow = im.receiveShadow = true;
             im.count = 0;
             im.frustumCulled = false;
             sahne.add(im);
@@ -391,7 +394,7 @@ export class Sahne {
     private istasyonKurulu = false;
     private kilit1!: THREE.Mesh;
     private kilit2!: THREE.Mesh;
-    private yildizIsigi!: THREE.HemisphereLight;
+    private isik: YildizIsigi;
     private kurulanSis = '';
     private sys: StarSystem | null = null;
     private gokDunya: GokDunya | null = null;
@@ -411,8 +414,9 @@ export class Sahne {
     private _seenStr = new Set<string>();
     private _seenNum = new Set<number>();
 
-    constructor(private sahne: THREE.Scene, private fx: EffectsManager, private ist: Istemci) {
+    constructor(private sahne: THREE.Scene, r: THREE.WebGLRenderer, private fx: EffectsManager, private ist: Istemci) {
         this.doFx = new DoEfektler(sahne);
+        this.isik = new YildizIsigi(sahne, r);
     }
 
     /** Modeller önceden yüklenmiş olmalı (fitTo yedek kutuyu ölçmesin). */
@@ -459,21 +463,6 @@ export class Sahne {
         this.kilit2 = ring(1.18, 0.05, 0xffffff, 0.6);
         for (const r of [this.kilit1, this.kilit2]) { r.visible = false; r.renderOrder = 6; this.sahne.add(r); }
 
-        // Işık: okunabilirlik tabanı + yukarıdan anahtar ışık (RoomEnvironment IBL SceneManager'dan gelir — 66 MB HDRI yüklenmez).
-        this.sahne.add(new THREE.AmbientLight(0xffffff, 1.4));
-        this.yildizIsigi = new THREE.HemisphereLight(0xfff0d4, 0x2a3346, 1.6);
-        this.yildizIsigi.position.set(0, 1000, 0);
-        this.sahne.add(this.yildizIsigi);
-        for (const [renk, guc, x, y, z] of [
-            [0xfff2dc, 2.0, 0.8, 1.4, 0.5],
-            [0x9fb4dc, 1.1, -1, 1.2, -0.7],
-            [0xffffff, 0.8, 0, 0.6, -1.2],
-            [0x8899bb, 0.5, 0, -0.8, 0.3],
-        ] as const) {
-            const l = new THREE.DirectionalLight(renk, guc);
-            l.position.set(x, y, z);
-            this.sahne.add(l);
-        }
     }
 
     /**
@@ -503,7 +492,7 @@ export class Sahne {
             velZ: 0,
             ftlOran: 0,
         };
-        this.yildizIsigi.color.setHex(s.star.isik);
+        this.isik.sistem(s.star, uzayPaleti(s.star.kind, this.gokDunya.bolge));
 
         for (const c of this.gemiler.values()) {
             this.sahne.remove(c.g);
@@ -650,6 +639,7 @@ export class Sahne {
             this.gokDunya.velZ = Math.cos(yon) * hiz;
             this.gokDunya.ftlOran = Math.max(0, Math.min(1, (hiz - SC.FTL_ESIK * 0.85) / (SC.V_MAX - SC.FTL_ESIK * 0.85)));
             this.gok.guncelle(this.gokDunya, this.ox, this.oz, dt);
+            this.isikGuncelle(this.sys);
         }
 
         const k = 1 - Math.exp(-12 * dt);
@@ -675,6 +665,16 @@ export class Sahne {
             tSunucu,
         );
         this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu);
+    }
+
+    private isikGuncelle(s: StarSystem): void {
+        let yakin: Planet | null = null, enYakin = Infinity;
+        for (const p of s.planets) {
+            const d2 = (p.pos.x - this.ox) ** 2 + (p.pos.z - this.oz) ** 2;
+            if (d2 < enYakin) { enYakin = d2; yakin = p; }
+        }
+        this.isik.guncelle(s.star.pos.x - this.ox, s.star.pos.z - this.oz,
+            yakin && { x: yakin.pos.x - this.ox, z: yakin.pos.z - this.oz, r: yakin.radius, renk: yakin.renk });
     }
 
     flare(): FlareKaynak[] {

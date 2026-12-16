@@ -1,10 +1,9 @@
 // ================================================
 // Scene Manager: three.js scene, 45° follow camera, wheel zoom,
-// smooth Supercruise scale, Hyperspace FOV/shake & RoomEnvironment IBL
+// smooth Supercruise scale, Hyperspace FOV/shake. Lights live in src/oyun/isik.ts.
 // ================================================
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const CAMERA_ANGLE = 37;
 const BASE_FOV = 50;
@@ -46,14 +45,9 @@ export class SceneManager {
         });
         this.renderer.setSize(window.innerWidth, window.innerHeight);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.pixelRatioCap));
-        this.renderer.shadowMap.enabled = false;
+        this.renderer.shadowMap.enabled = true;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.toneMapping = THREE.NoToneMapping;   // ton eşleme VfxPipeline'da
-
-        // Neutral PBR studio IBL fallback until HDRI loads (metals/obsidian read richly immediately).
-        const pmrem = new THREE.PMREMGenerator(this.renderer);
-        this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-        pmrem.dispose();
 
         window.addEventListener('resize', this.onResize);
         canvas.addEventListener('wheel', this.onWheel, { passive: false });

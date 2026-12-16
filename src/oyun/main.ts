@@ -93,7 +93,7 @@ class Oyun {
         this.sicrama = new Sicrama(this.atlas);
         this.fx = new EffectsManager(sceneManager.scene);
         this.fx.init();
-        this.sahne = new Sahne(sceneManager.scene, this.fx, this.ist);
+        this.sahne = new Sahne(sceneManager.scene, sceneManager.renderer, this.fx, this.ist);
         this.yazilar = new Yazilar();
 
         const yon = new PencereYoneticisi();
