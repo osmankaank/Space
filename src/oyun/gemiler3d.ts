@@ -1,300 +1,75 @@
-// ÇÖKÜŞ — 5 Gerçek DarkOrbit Gemisi + Gerçekçi Fiziksel Mekanik Dikey Halka:
-//   - Gemiler: 1 Saka (goliath) · 2 Gölge (spearhead) · 3 Kündekâr (cyborg) · 4 Burç (citadel) · 5 Kervansaray (aegis-veteran).
-//   - Halkalar (100% katı fiziksel DarkOrbit mühendislik halkaları, koyu titanyum-bronz kaplama + gövdeye bağlı mekanik payandalar):
-//     kervan (jumpgate-regular), sessiz (galaxygate-alfa), derin (galaxygate-beta), asiri (galaxygate-gamma).
-//   - Büyü/enerji küçülme-büyüme YOK: Halka her zaman geminin arka-orta gövdesine fiziksel olarak sabitlidir.
-//     Altın ışık kuralı: durgun hâlde koyu metal; yalnızca Öz akarken (Hızlı Uçuş / Sıçrama şarjı) gömülü kanallar ısınır.
+// Oyuncu gemileri: modeli üreticisinden gelir (uretici.ts, modeller.ts); halka gövdeyle birdir, dönmez.
+// Halkanın ışık şeridi takılı Halka türünün renginde: durgunken sönük, Öz akarken (hızlı uçuş, sıçrama
+// şarjı, Öz Yakımı) parlar; Öz azaldıkça söner.
 
 import * as THREE from 'three';
 import type { HalkaTur } from '../../shared/oyun/halka';
-import { modelLibrary } from '../rendering/ModelLibrary';
-import { DO_GEMI, doModel } from './do';
-import { MotorAlevi, soketBul, type Soket } from './gemiTepki';
+import { gemiTanim } from '../../shared/oyun/parca';
+import type { UreticiId } from '../../shared/oyun/uretici';
+import { MotorAlevi, type Soket } from './gemiTepki';
 import { vurusEkle } from './mermiCizim';
-
-export interface HalkaUniforms {
-    uAktif: { value: number };
-    uOzOran: { value: number };
-    uZaman: { value: number };
-    uOverchannel: { value: number };
-}
+import { modelKur } from './modeller';
 
 export interface Gemi3DKaydi {
     g: THREE.Group;
     model: THREE.Group;
-    govde: THREE.Group;
-    halka1: THREE.Group;
-    halka2: THREE.Group | null;
-    halkaMatlar: THREE.MeshStandardMaterial[];
-    halkaUniforms: HalkaUniforms;
+    /** Halkanın ışık şeridi; model yoksa null. */
+    serit: THREE.MeshStandardMaterial | null;
     halkaAktif: number;
     alev: MotorAlevi;
+    /** Motor izi ve alev rengi: üreticinin imzası. */
+    alevRenk: number;
     soket: Soket;
     /** Vuruş parlaması, 0..1. */
     vurus: { value: number };
     gemiId: number;
     halkaTur: HalkaTur;
     halka2Tur: HalkaTur | null;
-    benim: boolean;
 }
 
-const GEMI_BOY: Record<number, number> = {
-    1: 66,  // Saka (Goliath)
-    2: 62,  // Gölge (Spearhead)
-    3: 68,  // Kündekâr (Cyborg)
-    4: 78,  // Burç (Citadel)
-    5: 74,  // Kervansaray (Aegis Veteran)
+/** Boy (br) ve gövdenin eni, yüksekliği, boyu: aynı üreticinin gemileri oranından ayrılır. */
+const GOVDE: Record<number, { boy: number; oran: [number, number, number] }> = {
+    1: { boy: 72, oran: [1, 1, 1] },            // Saka
+    2: { boy: 68, oran: [0.88, 0.92, 1] },      // Gölge: ince
+    3: { boy: 76, oran: [1.12, 1, 1] },         // Atmaca: geniş kanat
+    4: { boy: 88, oran: [1.36, 1.22, 1] },      // Burç: kalın kale
+    5: { boy: 108, oran: [0.98, 1.06, 1] },     // Turna: uzun anagemi
 };
 
-/** Arketip renk çiftleri: ana altın Öz enerjisi + ikincil vurgu tonu. */
-const HALKA_PALET: Record<HalkaTur, { ana: number; vurgu: number }> = {
-    kervan: { ana: 0xffd252, vurgu: 0xff9e22 },
-    sessiz: { ana: 0xe8cf68, vurgu: 0x38e8a8 },
-    derin:  { ana: 0xffd870, vurgu: 0x62c8ff },
-    asiri:  { ana: 0xffb838, vurgu: 0xff5e18 },
+const ALEV: Record<UreticiId, { renk: number; en: number }> = {
+    demirkor: { renk: 0xff8a3a, en: 3.6 },
+    ayaz: { renk: 0x8fd6ff, en: 2.4 },
 };
 
-/** Preload edilmiş GLB'yi merkeze alır ve targetSize'a ölçekler. */
-function centerAndFit(path: string, targetSize: number): { root: THREE.Group; size: THREE.Vector3 } {
-    const raw = modelLibrary.createModelContainer({ path }, () => new THREE.Group());
-    raw.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(raw);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
+const HALKA_RENK: Record<HalkaTur, number> = { kervan: 0xffb03a, sessiz: 0x38e8a8, derin: 0x4fb4ff, asiri: 0xff5e18 };
 
-    const longest = Math.max(size.x, size.y, size.z);
-    const scale = longest > 1e-3 ? targetSize / longest : 1;
-
-    const inner = new THREE.Group();
-    raw.position.set(-center.x, -center.y, -center.z);
-    inner.add(raw);
-    inner.scale.setScalar(scale);
-
-    const root = new THREE.Group();
-    root.add(inner);
-    root.updateMatrixWorld(true);
-
-    size.multiplyScalar(scale);
-    return { root, size };
-}
-
-/**
- * Gerçekçi Mekanik Titanyum-Bronz Halka Gölgelendiricisi (`onBeforeCompile`, NaN-safe):
- *   - 100% katı fiziksel metal (yarı saydam büyü efekti ve küçülüp büyüme YOK).
- *   - Durgun hâlde (`uAktif = 0`): mat koyu obsidyen-titanyum gövde + çok hafif gömülü kanal izi.
- *   - Öz akarken (`uAktif → 1`, Hızlı Uçuş / Sıçrama şarjı): gömülü mühendislik Öz kanalları ısınıp parlar.
- */
-function halkaMekanikMalzeme(
-    src: THREE.MeshStandardMaterial,
-    tur: HalkaTur,
-    u: HalkaUniforms,
-): THREE.MeshStandardMaterial {
-    const pal = HALKA_PALET[tur] ?? HALKA_PALET.kervan;
-    const mat = src.clone();
-    mat.transparent = false;
-    mat.depthWrite = true;
-    mat.side = THREE.DoubleSide;
-    mat.metalness = 0.84;
-    mat.roughness = 0.34;
-    mat.emissive = new THREE.Color(pal.ana);
-    mat.emissiveIntensity = 1.0;
-
-    const anaCol = new THREE.Color(pal.ana);
-    const vurguCol = new THREE.Color(pal.vurgu);
-
-    mat.onBeforeCompile = (shader) => {
-        shader.uniforms.uAktif = u.uAktif;
-        shader.uniforms.uOzOran = u.uOzOran;
-        shader.uniforms.uZaman = u.uZaman;
-        shader.uniforms.uOverchannel = u.uOverchannel;
-        shader.uniforms.uEnergyCol = { value: anaCol };
-        shader.uniforms.uAccentCol = { value: vurguCol };
-
-        shader.vertexShader = shader.vertexShader
-            .replace(
-                '#include <common>',
-                `#include <common>
-                varying vec3 vHalkaPos;`,
-            )
-            .replace(
-                '#include <begin_vertex>',
-                `#include <begin_vertex>
-                vHalkaPos = position;`,
-            );
-
-        shader.fragmentShader = shader.fragmentShader
-            .replace(
-                '#include <common>',
-                `#include <common>
-                uniform float uAktif;
-                uniform float uOzOran;
-                uniform float uZaman;
-                uniform float uOverchannel;
-                uniform vec3 uEnergyCol;
-                uniform vec3 uAccentCol;
-                varying vec3 vHalkaPos;`,
-            )
-            .replace(
-                '#include <color_fragment>',
-                `#include <color_fragment>
-                // Koyu obsidyen-titanyum endüstriyel metal tonu (askeri gemiyle birebir tutarlı)
-                diffuseColor.rgb = diffuseColor.rgb * vec3(0.42, 0.45, 0.50) + vec3(0.02, 0.025, 0.03);`,
-            )
-            .replace(
-                '#include <emissivemap_fragment>',
-                `#include <emissivemap_fragment>
-                float hOz = clamp(uOzOran, 0.0, 1.0);
-                float hAkt = clamp(uAktif, 0.0, 1.0);
-                float hAng = atan(vHalkaPos.y, vHalkaPos.z + 1e-5);
-                float hBand = 0.5 + 0.5 * sin(hAng * 10.0 - uZaman * (1.8 + hAkt * 4.5));
-                float hOzMul = mix(0.12, 1.0, pow(max(0.0001, hOz), 0.75));
-                // Kural: durgun hâlde çok sönük teknik gösterge; yalnız Öz akarken gömülü kanallar ısınır
-                vec3 conduit = mix(uAccentCol, uEnergyCol, 0.65) * (0.02 + 0.36 * hAkt * (0.45 + 0.55 * hBand)) * hOzMul;
-                totalEmissiveRadiance = totalEmissiveRadiance * (0.09 + 0.85 * hAkt * hOzMul + uOverchannel * 0.75) + conduit;`,
-            );
-    };
-    mat.customProgramCacheKey = () => `halka_mekanik_${tur}`;
-    return mat;
-}
-
-/**
- * Sabit Fiziksel DİKEY DarkOrbit Halka:
- *   - YZ düzleminden XY (dikey) düzleme alınır, her zaman katı koyu titanyum mühendislik parçası olarak kalır.
- */
-function buildHalkaRing(
-    tur: HalkaTur,
-    diam: number,
-    u: HalkaUniforms,
-    matList: THREE.MeshStandardMaterial[],
-): THREE.Group {
-    const holder = new THREE.Group();
-    const yol = doModel(DO_GEMI.halkalar[tur]) ?? DO_GEMI.halkalar.kervan;
-    const { root } = centerAndFit(yol, diam);
-
-    // YZ → XY dikey dönüşümü
-    root.rotation.y = Math.PI / 2;
-
-    root.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-        if (src && (src as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-            const mMat = halkaMekanikMalzeme(src as THREE.MeshStandardMaterial, tur, u);
-            mesh.material = mMat;
-            matList.push(mMat);
-        }
+export function buildGemi3D(gemiId: number, halkaTur: HalkaTur, halka2Tur: HalkaTur | null): Gemi3DKaydi {
+    const g = new THREE.Group(), model = new THREE.Group();
+    const { uretici } = gemiTanim(gemiId), { boy, oran } = GOVDE[gemiId] ?? GOVDE[1], alevAyar = ALEV[uretici];
+    const { g: govde, soket } = modelKur(uretici, boy);
+    govde.scale.set(...oran);
+    for (const p of [...soket.motor, ...soket.namlu]) p.multiply(govde.scale);
+    const vurus = vurusEkle(govde);
+    let serit: THREE.MeshStandardMaterial | null = null;
+    govde.traverse(o => {
+        const k = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (k?.name === 'isik') serit = k;
     });
-
-    holder.add(root);
-    holder.scale.z = 0.64;
-    return holder;
-}
-
-const PAYANDA_MAT = new THREE.MeshStandardMaterial({
-    color: 0x323944,
-    metalness: 0.88,
-    roughness: 0.34,
-});
-
-/** Yalnızca gövde yanları ile halka iç kasnağı arasındaki dar boşluğu birleştiren iki ince yan payanda (kanat kesmez). */
-function buildPayanda(hullHalfW: number, halkaDiam: number, zKonum: number): THREE.Group {
-    const g = new THREE.Group();
-    g.position.set(0, -1.2, zKonum);
-    const icX = Math.max(6, hullHalfW * 0.55);
-    const disX = Math.max(icX + 3, halkaDiam * 0.44);
-    const boy = disX - icX;
-    const midX = (icX + disX) * 0.5;
-    for (const dir of [-1, 1]) {
-        const kol = new THREE.Mesh(new THREE.BoxGeometry(boy, 1.3, 1.8), PAYANDA_MAT);
-        kol.position.x = dir * midX;
-        const kelepce = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.0, 2.8), PAYANDA_MAT);
-        kelepce.position.x = dir * disX;
-        g.add(kol, kelepce);
+    if (serit) {
+        const renk = (serit as THREE.MeshStandardMaterial).emissive.setHex(HALKA_RENK[halkaTur] ?? HALKA_RENK.kervan);
+        if (halka2Tur) renk.lerp(new THREE.Color(HALKA_RENK[halka2Tur]), 0.5);   // iki Halka taşıyan gemi: iki rengin karışımı
     }
-    return g;
-}
-
-export function buildGemi3D(
-    gemiId: number,
-    halkaTur: HalkaTur,
-    halka2Tur: HalkaTur | null,
-    benim: boolean,
-): Gemi3DKaydi {
-    const g = new THREE.Group();
-    const model = new THREE.Group();
-    const gemiBoy = GEMI_BOY[gemiId] ?? 66;
-    const gemiYol = doModel(DO_GEMI.gemiler[gemiId] ?? DO_GEMI.gemiler[1]) ?? DO_GEMI.avci;
-
-    const { root: govde, size } = centerAndFit(gemiYol, gemiBoy);
-    const soket = soketBul(govde), vurus = vurusEkle(govde);
-    model.add(govde);
-
-    const halkaUniforms: HalkaUniforms = {
-        uAktif: { value: 0 },
-        uOzOran: { value: 1 },
-        uZaman: { value: 0 },
-        uOverchannel: { value: 0 },
-    };
-
-    // Sabit fiziksel mekanik Halka: geminin arka-orta gövdesine ince yan titanyum payandalarla monteli
-    const halkaMatlar: THREE.MeshStandardMaterial[] = [];
-    const halkaDiam = Math.max(gemiBoy * 0.68, size.x * 0.88);
-    const halkaZ = -Math.max(8, size.z * 0.14);
-    const hullHalfW = size.x * 0.5;
-
-    const halka1 = buildHalkaRing(halkaTur, halkaDiam, halkaUniforms, halkaMatlar);
-    halka1.position.z = halkaZ;
-    model.add(halka1, buildPayanda(hullHalfW, halkaDiam, halkaZ));
-
-    let halka2: THREE.Group | null = null;
-    if (gemiId === 5 && halka2Tur) {
-        const h2Diam = halkaDiam * 0.90;
-        const h2Z = halkaZ - 9.5;
-        halka2 = buildHalkaRing(halka2Tur, h2Diam, halkaUniforms, halkaMatlar);
-        halka2.position.z = h2Z;
-        model.add(halka2, buildPayanda(hullHalfW, h2Diam, h2Z));
-    }
-
-    const alev = new MotorAlevi(soket.motor, 3.4, 0x4a9cff);
-    model.add(alev.mesh);
+    const alev = new MotorAlevi(soket.motor, alevAyar.en * boy / 72, alevAyar.renk);
+    model.add(govde, alev.mesh);
     g.add(model);
-
-    return {
-        g, model, govde, halka1, halka2, halkaMatlar, halkaUniforms,
-        halkaAktif: 0,
-        alev, soket, vurus,
-        gemiId, halkaTur, halka2Tur, benim,
-    };
+    return { g, model, serit, halkaAktif: 0, alev, alevRenk: alevAyar.renk, soket, vurus, gemiId, halkaTur, halka2Tur };
 }
 
-/** Kare başına sıfır tahsisli güncelleme (sabit mekanik Halka devir/kanal ısınması). */
-export function gemi3DGuncelle(
-    rec: Gemi3DKaydi,
-    dt: number,
-    t: number,
-    ozOran: number,
-    ftlOran: number,
-    sarjAktif: boolean,
-    vAktif: boolean,
-): void {
-    const ozClamped = ozOran < 0 ? 0 : ozOran > 1 ? 1 : ozOran;
-    const overchannel = rec.gemiId === 3 && vAktif ? 1.0 : 0.0;
-
-    // Öz akışı yalnız Hızlı Uçuş / Sıçrama şarjı / Öz Yakımı sırasında mekanik kanalları ısıtır
-    const hedefAktif = sarjAktif ? 1.0 : Math.min(1.0, Math.max(0.0, ftlOran * 1.6, overchannel * 0.85));
-    rec.halkaAktif += (hedefAktif - rec.halkaAktif) * Math.min(1, dt * 3.0);
-    if (Math.abs(hedefAktif - rec.halkaAktif) < 0.002) rec.halkaAktif = hedefAktif;
-
-    rec.halkaUniforms.uAktif.value = rec.halkaAktif;
-    rec.halkaUniforms.uOzOran.value = ozClamped;
-    rec.halkaUniforms.uZaman.value = t;
-    rec.halkaUniforms.uOverchannel.value = overchannel;
-
-    // Sakin mekanik rölanti (0.12 rad/sn); Hızlı Uçuş ve Sıçrama şarjında devir yükselir
-    const donus = 0.12 + rec.halkaAktif * 1.4 + ftlOran * 3.2 + (sarjAktif ? 4.8 : 0) + overchannel * 2.0;
-    rec.halka1.rotation.z += donus * dt;
-    if (rec.halka2) rec.halka2.rotation.z -= donus * 0.8 * dt;
-
+/** Şeridin parlaklığı: Öz akışı yalnız hızlı uçuş, sıçrama şarjı ve Öz Yakımı'nda. */
+export function gemi3DGuncelle(rec: Gemi3DKaydi, dt: number, t: number, ozOran: number, ftlOran: number, sarjAktif: boolean, vAktif: boolean): void {
+    const hedef = sarjAktif ? 1 : Math.min(1, Math.max(0, ftlOran * 1.6, rec.gemiId === 3 && vAktif ? 0.85 : 0));
+    rec.halkaAktif += (hedef - rec.halkaAktif) * Math.min(1, dt * 3);
+    if (!rec.serit) return;
+    const oz = THREE.MathUtils.clamp(ozOran, 0, 1);
+    rec.serit.emissiveIntensity = (0.35 + 0.65 * oz) * (0.55 + rec.halkaAktif * (6 + Math.sin(t * 9) * 0.8));
 }

@@ -17,21 +17,21 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CIKTI = os.path.join(KOK, 'public', 'assets', 'model')
 
 # Konumlar: (yan, yukarı, ileri), boy 1. Işık: (renk tonu aralığı 0-1, en az doygunluk, en az parlaklık, yayılan renk).
-# halka: ileri aralığı, merkezin yüksekliği, açı aralığı (derece, 0 = sağ, 90 = üst), kapalı mı.
+# halka: ileri aralığı, merkezin yüksekliği, açı aralığı (derece, 0 = sağ, 90 = üst), kapalı mı, ışık panelinin eni.
 GEMI = {
     'demirkor': dict(
-        ucgen=24000, doku=2048, metal=0.82, puruz=0.44, parlak=0.85,
+        ucgen=24000, doku=2048, metal=0.68, puruz=0.56, parlak=0.85, uzak=(1500, 512),
         isik=[((0.065, 0.16), 0.50, 0.46, (1.0, 0.40, 0.06))],
         motor=[(0.080, 0.003, -0.445), (-0.080, 0.003, -0.445)],
         namlu=[(0.0, 0.0, 0.5), (0.155, 0.0, 0.06), (-0.155, 0.0, 0.06)],
-        halka=dict(ileri=(-0.135, -0.005), merkez=0.0, aci=(0, 360), kapali=True),
+        halka=dict(ileri=(-0.135, -0.005), merkez=0.0, aci=(0, 360), kapali=True, en=0.011),
     ),
     'ayaz': dict(
-        ucgen=24000, doku=2048, metal=0.25, puruz=0.34, parlak=0.92,
+        ucgen=24000, doku=2048, metal=0.22, puruz=0.46, parlak=0.66, uzak=(1500, 512),
         isik=[((0.08, 0.17), 0.28, 0.78, (1.0, 0.78, 0.42))],
         motor=[(0.070, -0.050, -0.375), (-0.070, -0.050, -0.375)],
         namlu=[(0.032, -0.035, 0.44), (-0.032, -0.035, 0.44)],
-        halka=dict(ileri=(-0.170, -0.112), merkez=-0.045, aci=(4, 176), kapali=False),
+        halka=dict(ileri=(-0.170, -0.112), merkez=-0.045, aci=(4, 176), kapali=False, en=0.007),
     ),
     'cokus': dict(
         ucgen=8000, doku=1024, metal=0.55, puruz=0.46, parlak=0.62, uzak=(1500, 512),
@@ -229,33 +229,29 @@ def serit(ham, h):
         oluk = np.abs(ii - orta) < 0.006
         nokta.append((a, rr[oluk & dis].max() if (oluk & dis).any() else rr.max(), orta))
     d = np.array(nokta)
-    for s in (1, 2):                                      # ölçüm gürültüsü: komşularla ortala
+    for s in (1, 2):                                      # kelepçe ve perçinler: önce ortanca, sonra ortalama
         y = d[:, s]
-        for _ in range(2):
-            o2 = np.roll(y, 1) + np.roll(y, -1)
-            z = (y * 2 + o2) / 4
-            if not h['kapali']:
-                z[0], z[-1] = y[0], y[-1]
-            y = z
+        for kac, islem in ((1, np.median), (6, np.mean)):
+            for _ in range(kac):
+                kom = np.pad(y, 3 if kac == 1 else 1, mode='wrap' if h['kapali'] else 'edge')
+                y = islem(np.lib.stride_tricks.sliding_window_view(kom, 7 if kac == 1 else 3), axis=1)
         d[:, s] = y
-    c = bpy.data.curves.new('serit', 'CURVE')
-    c.dimensions = '3D'
-    c.bevel_depth = 0.0034
-    c.bevel_resolution = 1
-    c.use_fill_caps = True
-    sp = c.splines.new('POLY')
-    sp.points.add(N - 1)
-    sp.use_cyclic_u = h['kapali']
-    for q, (a, rr, ii) in zip(sp.points, d):
+    # Yassı panel: dışa bakar, halkanın dışına çok az taşar
+    kose_, yuz = [], []
+    for a, rr, ii in d:
         t = math.radians(a)
-        rr += 0.0015
-        q.co = (*yer((math.cos(t) * rr, math.sin(t) * rr + h['merkez'], ii)), 1)
-    o = bpy.data.objects.new('serit', c)
+        for yan in (-h['en'] / 2, h['en'] / 2):
+            kose_.append(yer((math.cos(t) * (rr + 0.002), math.sin(t) * (rr + 0.002) + h['merkez'], ii + yan)))
+    for i in range(N if h['kapali'] else N - 1):
+        j = (i + 1) % N
+        yuz.append((2 * i, 2 * j, 2 * j + 1, 2 * i + 1))
+    me = bpy.data.meshes.new('serit')
+    me.from_pydata(kose_, [], yuz)
+    me.update()
+    o = bpy.data.objects.new('isik', me)
     bpy.context.scene.collection.objects.link(o)
-    etkin(o)
-    bpy.ops.object.convert(target='MESH')
-    o = bpy.context.view_layer.objects.active
-    o.name = 'isik'
+    if (me.polygons[0].normal.dot(me.polygons[0].center - yer((0, h['merkez'], d[0, 2])))) < 0:
+        me.flip_normals()
     m = bpy.data.materials.new('isik')
     m.use_nodes = True
     p = next(q for q in m.node_tree.nodes if q.type == 'BSDF_PRINCIPLED')
@@ -291,7 +287,7 @@ def hazirla(ham_kok, ad):
     for ek, ucgen, boy in [('', a['ucgen'], a['doku'])] + ([('_uzak', *a['uzak'])] if 'uzak' in a else []):
         o = incelt(ham, ucgen)
         dokula(ham, o, a, boy)
-        nesneler = [o] + ([serit(ham, a['halka'])] if a['halka'] else [])
+        nesneler = [o] + ([serit(ham, a['halka'])] if a['halka'] and not ek else [])
         yaz(ad + ek, nesneler, a)
         for n in [n for n in bpy.data.objects if n is not ham]:
             bpy.data.objects.remove(n)

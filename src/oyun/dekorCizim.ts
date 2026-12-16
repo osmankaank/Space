@@ -8,10 +8,10 @@ import { modelLibrary } from '../rendering/ModelLibrary';
 import { parlamaAz } from '../vfx/sarsinti';
 import { fitTo } from './cizim';
 import { DO_GEMI, doModel } from './do';
+import { modelKur } from './modeller';
 import type { IsaretVfx } from './isaretVfx';
 
-const MODEL: Record<DekorTur, { yol: string; boy: number }> = {
-    kervan: { yol: DO_GEMI.kervan, boy: 250 },
+const YAPI: Record<Exclude<DekorTur, 'kervan'>, { yol: string; boy: number }> = {
     kargo: { yol: DO_GEMI.ganimet, boy: 26 },
     parca: { yol: DO_GEMI.enkazParca, boy: 58 },
 };
@@ -45,28 +45,32 @@ export class DekorCizim {
             else n.g.rotation.set(id + t * 0.05 * Math.sin(id), yon + t * 0.04, id * 2);
             if (tur !== 'kervan') continue;
             const guc = isik ? titrek(t, id * 1.7, parlamaAz()) : 0;
-            for (const m of n.malzeme) m.emissiveIntensity = guc * 0.7;
+            for (const m of n.malzeme) m.emissiveIntensity = guc * (m.name === 'isik' ? 2.2 : 4);   // halka şeridi ve aralıklardaki kor
             if (guc > 0.02) isaret.iz(x - ox, z - oz, guc * 1.5, IKAZ);
         }
     }
 
     private kur(tur: DekorTur): Nesne {
-        const { yol, boy } = MODEL[tur], g = new THREE.Group(), malzeme: THREE.MeshStandardMaterial[] = [];
-        if (doModel(yol)) {
-            const m = modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group());
-            new THREE.Box3().setFromObject(m).getCenter(m.position).negate();
-            m.traverse(o => {
-                const mesh = o as THREE.Mesh;
-                if (!mesh.isMesh) return;
-                const k = ((Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial).clone();
-                k.color.multiplyScalar(0.5);   // güçsüz gövde: yalnız yıldız ışığı
-                k.emissive.setHex(IKAZ);   // dokunun neon renkleri değil, can çekişen tek renk
-                k.emissiveIntensity = 0;
-                mesh.material = k;
-                malzeme.push(k);
-            });
-            g.add(fitTo(new THREE.Group().add(m) as THREE.Group, boy));
+        const g = new THREE.Group(), malzeme: THREE.MeshStandardMaterial[] = [];
+        if (tur === 'kervan') g.add(modelKur('demirkor', 260).g);   // kervanlar Demirkor gövdesi: halkalı, siyah
+        else {
+            const { yol, boy } = YAPI[tur];
+            if (doModel(yol)) {
+                const m = modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group());
+                new THREE.Box3().setFromObject(m).getCenter(m.position).negate();
+                g.add(fitTo(new THREE.Group().add(m) as THREE.Group, boy));
+            }
         }
+        g.traverse(o => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const k = (mesh.material as THREE.MeshStandardMaterial).clone();
+            k.color.multiplyScalar(0.38);   // güçsüz gövde: yalnız yıldız ışığı
+            if (k.name === 'isik') k.emissive.setHex(IKAZ);
+            k.emissiveIntensity = 0;
+            mesh.material = k;
+            malzeme.push(k);
+        });
         this.sahne.add(g);
         return { g, tur, malzeme };
     }

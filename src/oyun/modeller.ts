@@ -15,6 +15,9 @@ export const MODEL = {
     ayaz: M('ayaz', 78, 25_500, 3),
     /** Çöküş: kırık, dikenli kabuk; mor ve zümrüt çatlak ışığı. */
     cokus: M('cokus', 120, 8_500, 5),
+    /** Az üçgenli hâller: sürü ve dronlar. */
+    demirkor_uzak: M('demirkor_uzak', 20, 1_900, 5),
+    ayaz_uzak: M('ayaz_uzak', 20, 1_900, 3),
     cokus_uzak: M('cokus_uzak', 40, 1_900, 5),
 };
 export type ModelAd = keyof typeof MODEL;

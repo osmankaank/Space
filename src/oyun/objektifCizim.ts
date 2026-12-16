@@ -14,6 +14,7 @@ import { ALAN, ALAN_RENK, type AlanVfx } from './alanVfx';
 import { fitTo } from './cizim';
 import type { IsaretVfx } from './isaretVfx';
 import { DO_GEMI, doModel } from './do';
+import { modelKur } from './modeller';
 
 const MAX_ROCKS = 24;
 const MAX_NODES = 32;
@@ -92,8 +93,7 @@ function buildObjMesh(tur: ObjPaket['tur']): { g: THREE.Group; spin: THREE.Objec
         g.add(m);
         spin = m;
     } else if (tur === 'kervan') {
-        const m = fitDoModel(DO_GEMI.kervan, 195);
-        g.add(m);
+        g.add(modelKur('demirkor', 210).g);
     } else if (tur === 'kruvazor') {
         const ana = fitDoModel(DO_GEMI.kruvazor, 235);
         const parca = fitDoModel(DO_GEMI.enkazParca, 135);

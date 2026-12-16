@@ -129,7 +129,7 @@ export class Yazilar {
     /** Ekran dışındaki yer: kenarda ok, ad ve mesafe. */
     private kenarOk(id: string, yer: { ad: string }, sx: number, sy: number, uzak: number): void {
         const dx = sx - innerWidth / 2, dy = sy - innerHeight / 2;
-        const k = Math.min((innerWidth / 2 - 90) / Math.max(1, Math.abs(dx)), (innerHeight / 2 - 110) / Math.max(1, Math.abs(dy)));
+        const k = Math.min((innerWidth / 2 - 90) / Math.max(1, Math.abs(dx)), (innerHeight / 2 - (dy > 0 ? 200 : 110)) / Math.max(1, Math.abs(dy)));   // altta eylem çubuğu var
         if (k >= 1) return;
         const aci = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 3) * 3;
         this.etiketKoy(id, 'rota-ok', `<i style="transform:rotate(${aci}deg)">➤</i><div>${esc(yer.ad)} · ${mesafeYaz(uzak)}</div>`, innerWidth / 2 + dx * k, innerHeight / 2 + dy * k);

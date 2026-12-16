@@ -13,7 +13,9 @@ import { YildizIsigi } from './isik';
 import { uzayPaleti } from './uzayArka';
 import { DO_GEMI, doModel, npcModeli } from './do';
 import { fitTo } from './cizim';
+import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, vurusEkle, type Gudumlu } from './mermiCizim';
+import { modelKur } from './modeller';
 import { GOK_ILERI } from './cisimler';
 import { IsaretVfx } from './isaretVfx';
 import { KalkanVfx } from './kalkanVfx';
@@ -156,8 +158,8 @@ function doKlon(yol: string, boy: number): THREE.Group {
     return g;
 }
 
-function gemiKur(benim: boolean, gemiId = 1, halkaTur: HalkaTur = 'kervan', halka2Tur: HalkaTur | null = null): GemiCizim {
-    const rec = buildGemi3D(gemiId, halkaTur, halka2Tur, benim);
+function gemiKur(gemiId = 1, halkaTur: HalkaTur = 'kervan', halka2Tur: HalkaTur | null = null): GemiCizim {
+    const rec = buildGemi3D(gemiId, halkaTur, halka2Tur);
     return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, tepme: 0, rec, kal: 0, canOran: 0, yon: 0, x: 0, z: 0 };
 }
 
@@ -587,7 +589,7 @@ export class Sahne {
             }
             let yeniKuruldu = false;
             if (!c) {
-                c = gemiKur(benim, s.gid ?? 1, s.ht ?? 'kervan', h2);
+                c = gemiKur(s.gid ?? 1, s.ht ?? 'kervan', h2);
                 c.x = s.x; c.z = s.z; c.yon = s.yon;
                 c.g.rotation.y = s.yon;
                 this.sahne.add(c.g);
@@ -647,14 +649,14 @@ export class Sahne {
             if (gaz < 0.15 || Math.random() > dt * 34 * gaz) continue;
             this.havuz.sac(1, () => ({
                 ...dunya(m), vx: -sn * 55 + c.vx * 0.35 + r() * 14, vy: r() * 10, vz: -cs * 55 + c.vz * 0.35 + r() * 14,
-                omur: 0.3 + Math.random() * 0.25, boy: 1.5, uzama: 0.02, surtunme: 2, renk: 0x6ab8ff, guc: 0.7, tur: 2,
+                omur: 0.25 + Math.random() * 0.2, boy: 1.1, uzama: 0.09, surtunme: 2, renk: c.rec.alevRenk, guc: 0.6, tur: 0,
             }));
         }
     }
 
     private dronlar(c: GemiCizim, s: OyuncuSatiri, t: number): void {
         while (c.dronlar.length < s.dr) {
-            const m = doKlon(DO_GEMI.dron, 22);
+            const m = modelKur(`${gemiTanim(c.rec.gemiId).uretici}_uzak`, 20).g;   // üreticinin küçük gövdesi
             this.sahne.add(m);
             c.dronlar.push(m);
         }
