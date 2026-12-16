@@ -47,7 +47,7 @@ export const D = {
         boss: { hiz: 500, onde: 0.8, yelpaze: 5, aci: Math.PI / 15 },
         diger: { hiz: 450, onde: 0.5, yelpaze: 1, aci: 0 },
     },
-    /** Kaçılabildiği için vurunca daha çok acıtır; yelpazenin tamamı tek mermiden ×1,4 fazla eder. */
+    /** Kaçılabildiği için vurunca daha çok acıtır. Yelpazenin ortası tam vurur (kavga uzaklığında yalnız o değer); yandakiler kalan ×0,4'ü bölüşür. */
     ATIS_HASAR: 1.5,
     ATIS_YELPAZE: 1.4,
     ATIS_YARICAP: 7,

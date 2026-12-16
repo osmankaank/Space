@@ -579,7 +579,9 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
   Kadim Bekçi Çöküş'ten değildir: sekiz köşeli taş yıldız. Çatlak ışığı ruh hâlidir: uyuyan sönük, öfkeli parlak, canı
   azalan titrer.
 - **Ses** (`src/ses/`): tablo (`tablo.ts`) hangi olayın hangi katmanlardan oluştuğunu, motor (`motor.ts`) hatları, uzaklığı
-  ve yankıyı bilir. Bip ve sürekli uğultu yok; her vuruşun tokluğu motorun ürettiği derin katmandan gelir. Uzaktaki ses
+  ve yankıyı bilir. Bip yok; her vuruşun tokluğu ses motorunun ürettiği derin katmandan gelir. Geminin motoru
+  kesintisiz duyulur ama dururken yok denecek kadar azdır; hızlı uçuşta yolculuk sesi eklenir, sıçrama dolarken yükselir,
+  tünelde en üsttedir (`motorSesi`). Uzaktaki ses
   kısılır, yana kayar ve boğulur. Ayarlarda beş sürgü var: Ana, Savaş, Arayüz, Uzay ve uçuş, Telsiz. Yeni ses: ham dosyayı
   `<ad>_<n>` adıyla koy, tabloya satır ekle, `python tools/ses_hazirla.py <klasör>` çalıştır; betik bip gibi duyulacak
   sesi kendisi reddeder.

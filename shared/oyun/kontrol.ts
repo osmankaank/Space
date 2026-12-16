@@ -1914,6 +1914,54 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     ok(!takilan, `istasyondan yağmaya düz yol bir gök cismine takılmaz (${takilan})`);
 }
 
+// ---------------------------------------------------------------- denetçi bulguları (2026-12-16)
+{
+    const koyY = (e: Evren, id: string, ad: string) => { const q = giris(e, id, ad, () => ({ ...yeniKayit(ad), hikaye: adimNo('yagma') })); e.sistemler['Sultanhanı'].gemiler[id].olumsuz = true; return q; };
+    const e = evrenKur(90), a = koyY(e, 'a', 'A'), b = koyY(e, 'b', 'B'), s = e.sistemler['Sultanhanı'];
+    const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) { for (const q of s.bolgeler.values()) q.dunya.olaylar.length = 0; evrenAdim(e, dt); } };
+    const y = hikayeKonumu(s.sys, 'Sultanhanı/yagma'), oku = (id: string, p: typeof a) => {
+        for (const q of aktifBolge(s, p)!.sahne!.dekor.filter(r => r.tur === 'kervan')) { Object.assign(s.gemiler[id], { x: q.x + 80, z: q.z }); kos(0.1); }
+    };
+    Object.assign(s.gemiler.a, { x: y.x + 900, z: y.z }); kos(0.2); oku('a', a);
+    hepsiniOldur(aktifBolge(s, a)!.dunya); kos(3);
+    Object.assign(s.gemiler.b, { x: y.x + 700, z: y.z }); kos(0.2);
+    aktifBolge(s, a)!.dunya.dusenler.length = 0; kos(14);
+    ok(a.kayit.hikaye > adimNo('yagma') && b.kayit.hikaye === adimNo('yagma') && aktifBolge(s, b)!.dunya.dusmanlar.some(q => !q.olu && q.tur === 'boss'), 'boss öldükten sonra gelen arkadaşa sahne yeniden kurulur');
+    oku('b', b); hepsiniOldur(aktifBolge(s, b)!.dunya); kos(0.2); aktifBolge(s, b)!.dunya.dusenler.length = 0; kos(1);
+    ok(b.kayit.hikaye > adimNo('yagma'), 'geç gelen de adımı bitirir');
+    evrenNiyet(e, 'a', { t: 'halkaAktar', hedefId: 'constructor', halkaId: halkaEkle(a.kayit, 'derin').id });
+    ok(a.kayit.halkalar.length === 2, 'uydurma pilot kimliği sunucuyu düşürmez');
+}
+{
+    const e = evrenKur(41), p = giris(e, 'k', 'K', () => yeniKayit('K')), s = e.sistemler['Sultanhanı'], g = s.gemiler.k, bas = { x: g.x, z: g.z };
+    const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };
+    kos(0.1); ok(g.hedefPoi === null, 'açılış sahnesinde hedef gösterilmez');
+    g.x = bas.x * 0.5; g.z = bas.z * 0.5; kos(0.1);
+    ok(g.hedefPoi === 'Sultanhanı', 'açılışta sahneden kaçan pilota istasyon gösterilir');
+    g.x = bas.x; g.z = bas.z; kos(0.1);
+    ok(g.hedefPoi === null, 'sahneye dönünce yine enkaz işaretlenir');
+    p.kayit.hikaye = adimNo('temas'); g.olumsuz = true; kos(0.2);
+    const w = aktifBolge(s, p)!.dunya; g.x += 2_600; kos(45);
+    ok(w.dusmanlar.some(q => !q.olu && hipot(q.x - g.x, q.z - g.z) < 600), 'ilk düşman uzaktaki pilotu bırakmaz');
+}
+for (const tur of ['bekci', 'boss'] as const) {
+    const w = sistemKur({ tohum: 71, seviye: 1, tur: 'savas', bos: true }), g = gemiEkle(w, 'b', 'B', yapiOf(yeniKayit('B')));
+    const d = objDusmanDogur(w, tur, g.x, g.z + 230, 'b'); d.cd = 0; d.saldiriT = 99; adim(w, dt);
+    const h = w.mermiler.map(m => m.hasar), orta = h[(h.length - 1) / 2];
+    ok(Math.abs(orta - d.hasar * 1.5) < 0.01 && Math.abs(h.reduce((a, b) => a + b, 0) - d.hasar * 2.1) < 0.01, `${tur}: yelpazenin ortası tam vurur (${h.map(q => (q / d.hasar).toFixed(2)).join(' ')})`);
+}
+{
+    // Hızlı uçuşta hedefi bırakma uzaklığı kare hızına bağlı değil: sunucu ile istemci aynı yerde döner
+    const s = evrenKur(5); giris(s, 'a', 'A', () => deneyimli('A')); const sys = s.sistemler['Sultanhanı'].sys;
+    const birak = (adim: number) => {
+        const q = { x: 150_000, z: -150_000, yon: 0, hedef: { x: 150_000, z: -110_000 } as { x: number; z: number } | null, hiz: 12_000, scGaz: 0.6, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, vx: 0, vz: 12_000, yapi: { hiz: 180 } };
+        let son = 0; for (let i = 0; i < 60 / adim && q.hedef; i++) { son = hipot(q.hedef.x - q.x, q.hedef.z - q.z); ucusAdimi(sys, q, adim); }
+        return son / q.hiz;
+    };
+    const x = birak(1 / 20), z = birak(1 / 144);
+    ok(x <= 0.081 && x > 0.029 && z <= 0.081 && z > 0.072, `hedef 20 Hz'de ve 144 Hz'de aynı uzaklıkta bırakılır (${x.toFixed(3)}, ${z.toFixed(3)} sn kala)`);
+}
+
 // ---------------------------------------------------------------- ölünce düşen ekipman son ölünen yerde durur
 {
     const e = evrenKur(77), p = giris(e, 'd', 'D', () => deneyimli('D')), su = e.sistemler['Sultanhanı'], g = () => su.gemiler.d;

@@ -230,7 +230,7 @@ export function ucusAdimi(
         if (g.hedef) {
             const dx = g.hedef.x - g.x, dz = g.hedef.z - g.z;
             const d = Math.hypot(dx, dz);
-            const varis = Math.max(80, g.hiz * dt * 1.6);
+            const varis = Math.max(80, g.hiz * 0.08);   // kare hızından bağımsız: istemci ile sunucu aynı yerde bırakır
             if (d <= varis) {
                 g.hedef = null;
                 if (g.scGaz <= 0.001) g.hiz = Math.min(g.hiz, normalHiz);

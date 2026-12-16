@@ -110,6 +110,9 @@ function ok(kosul: unknown, mesaj: string): void {
     h.guncelle(290_000, 1_000, 0.1);   // köken 4.096 br'den fazla kaydı: havuz yeniden köklenir
     const [px, pz] = h.dunyaKonumu(0);
     ok(Math.abs(px - 283_010.5) < 0.01 && Math.abs(pz - 1_020.25) < 0.01, 'parçacık uzak koordinatta ve köken değişince yerinde kalır');
+    h.sac(1, () => ({ x: 290_000, y: 14, z: 1_000, vx: 0, vy: 0, vz: 0, omur: 9, boy: 1, uzama: 0, surtunme: 0, renk: 0xffffff, guc: 1, tur: 0 }));
+    const dogum = (h as unknown as { nitelik: THREE.InstancedBufferAttribute[] }).nitelik[0];
+    ok(dogum.updateRanges.some(r => r.start === 0 && r.count === dogum.array.length), 'köken değişince bütün havuz yüklenir: eski kıvılcım hayalet gibi yeniden oynamaz');
 
     const gt = new GemiTepki();
     gt.adim(1 / 60, 0, 0, 0);

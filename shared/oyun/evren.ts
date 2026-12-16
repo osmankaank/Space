@@ -1037,6 +1037,11 @@ export function evrenAdim(e: Evren, dt: number): void {
             const varis = enYakinKod === g.hedefPoi && g.hiz <= SC.FTL_ESIK ? poiByKod.get(enYakinKod ?? '') : undefined;
             if (varis && enYakinD < Math.max(2_400, varis.localR * 0.6)) g.hedefPoi = null;
             p.yer = enYakinKod ?? su.kod;
+            // Açılış sahnesinden kaçan, boş ekranda kaybolmasın: istasyon gösterilir; sahneye dönünce enkaz yine öne çıkar
+            if (p.acilis && ADIMLAR[p.kayit.hikaye].kod !== ACILIS_SON) {
+                if (enYakinKod !== `${su.kod}/acilis@${p.id}`) g.hedefPoi ??= su.kod;
+                else if (g.hedefPoi === su.kod) g.hedefPoi = null;
+            }
 
             // Hiçbir balonda değilken (açık uzay) kalkan/can yenilenmesi yine işlesin
             if (!aktifBolge(su, p)) {
@@ -1085,6 +1090,11 @@ export function evrenAdim(e: Evren, dt: number): void {
                 if (tetik === 'temizle') su.gemiler[sahip.id].hedefPoi = HANLAR[0].kod;
             }
             if (b.sahne && b.dunya.faz === 'sandik') b.yenen ??= new Map(Object.keys(b.dunya.gemiler).map(id => [id, GANIMET_SURESI]));
+            // Boss öldükten sonra gelen arkadaş takılmaz: yerde ganimet kalmayınca sahne boss'uyla yeniden kurulur
+            if (b.sahne && b.dunya.faz === 'bitti' && !b.yenen?.size && !b.dunya.dusenler.length && Object.keys(b.dunya.gemiler).some(id => {
+                const a = ADIMLAR[su.katilimcilar[id]?.kayit.hikaye ?? 0];
+                return a.t === 'yen' && a.yer === kod;
+            })) su.bolgeler.delete(kod);
         }
     }
 }
@@ -1810,7 +1820,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             return;
         }
         case 'halkaAktar': {
-            if (!su || !g || g.olu || !metin(n.hedefId) || !metin(n.halkaId)) return;
+            if (!su || !g || g.olu || !metin(n.hedefId) || !metin(n.halkaId) || !Object.keys(su.katilimcilar).includes(n.hedefId)) return;
             const hedefP = su.katilimcilar[n.hedefId];
             const hedefG = su.gemiler[n.hedefId];
             if (!hedefP || !hedefG || hedefG.olu || hedefP.id === p.id) return;

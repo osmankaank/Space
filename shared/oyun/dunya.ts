@@ -1341,7 +1341,7 @@ function atesEt(w: Dunya, d: Dusman, h: Hedef, hasar: number): void {
     for (let i = 0; i < a.yelpaze; i++) {
         const y = yon + (i - (a.yelpaze - 1) / 2) * a.aci, m: DusmanMermisi = {
             id: w.sonrakiId++, sahip: d.id, x: d.x, z: d.z, vx: Math.sin(y) * a.hiz, vz: Math.cos(y) * a.hiz, omur,
-            hasar: hasar * D.ATIS_HASAR * (a.yelpaze > 1 ? D.ATIS_YELPAZE / a.yelpaze : 1), r: d.tur === 'boss' ? 10 : D.ATIS_YARICAP,
+            hasar: hasar * D.ATIS_HASAR * (i === (a.yelpaze - 1) / 2 ? 1 : (D.ATIS_YELPAZE - 1) / (a.yelpaze - 1)), r: d.tur === 'boss' ? 10 : D.ATIS_YARICAP,
         };
         w.mermiler.push(m);
         w.olaylar.push(['z', m.id, Math.round(m.x), Math.round(m.z), Math.round(m.vx), Math.round(m.vz), Math.round(omur * 100) / 100, agir ? 2 : d.tur === 'elit' ? 1 : 0]);

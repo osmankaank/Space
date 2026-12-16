@@ -127,7 +127,8 @@ export class KivilcimHavuzu {
         if (!this.kurulu || Math.abs(ox - this.kokX) > KOK_MENZIL || Math.abs(oz - this.kokZ) > KOK_MENZIL || t - this.kokT > KOK_MENZIL || t < this.kokT) {
             const dx = this.kokX - ox, dz = this.kokZ - oz, dt = this.kokT - t, d = this.nitelik[0];
             for (let i = 0; i < this.kap; i++) d.setXYZW(i, d.getX(i) + dx, d.getY(i), d.getZ(i) + dz, d.getW(i) + dt);
-            d.clearUpdateRanges();   // aralıksız: tamamı yüklenir
+            d.clearUpdateRanges();
+            d.addUpdateRange(0, d.array.length);   // açıkça tamamı: bu karede sonra eklenen parçacık yüklemeyi tek kıvılcıma daraltmasın
             d.needsUpdate = true;
             this.kokX = ox; this.kokZ = oz; this.kokT = t;
             this.kurulu = true;
