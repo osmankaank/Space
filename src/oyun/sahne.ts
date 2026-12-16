@@ -16,6 +16,7 @@ import { DOKU, DO_GEMI, DoEfektler, doModel, npcModeli } from './do';
 import { fitTo, isinDokusu } from './cizim';
 import { GOK_ILERI } from './cisimler';
 import { IsaretVfx } from './isaretVfx';
+import { KalkanVfx } from './kalkanVfx';
 import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '../../shared/oyun/sistem';
 import { D } from '../../shared/oyun/denge';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
@@ -286,6 +287,8 @@ interface GemiCizim {
     alevler: THREE.Object3D[];
     dronlar: THREE.Object3D[];
     rec: Gemi3DKaydi;
+    /** Son görülen kalkan: sıfıra düştüğü an kırılma oynar. */
+    kal: number;
     yon: number;
     x: number; z: number;
 }
@@ -308,7 +311,7 @@ function doKlon(yol: string, boy: number): THREE.Group {
 
 function gemiKur(benim: boolean, gemiId = 1, halkaTur: HalkaTur = 'kervan', halka2Tur: HalkaTur | null = null): GemiCizim {
     const rec = buildGemi3D(gemiId, halkaTur, halka2Tur, benim);
-    return { g: rec.g, model: rec.model, alevler: rec.alevler, dronlar: [], rec, yon: 0, x: 0, z: 0 };
+    return { g: rec.g, model: rec.model, alevler: rec.alevler, dronlar: [], rec, kal: 0, yon: 0, x: 0, z: 0 };
 }
 
 const fark = (a: number, b: number) => {
@@ -329,7 +332,8 @@ export class Sahne {
     private patlama!: PatlamaVfx;
     private izler!: Izler;
     private gemiler = new Map<string, GemiCizim>();
-    private buyukler = new Map<number, { g: THREE.Group; x: number; z: number; yon: number; boss: boolean }>();
+    private buyukler = new Map<number, { g: THREE.Group; x: number; z: number; yon: number; boss: boolean; onAci: number }>();
+    private kalkan = new KalkanVfx();
     private enkazlar = new Map<string, { g: THREE.Group; wx: number; wz: number }>();
     private alan!: AlanVfx;
     private parcalar = new Map<number, THREE.Object3D>();
@@ -600,6 +604,7 @@ export class Sahne {
         this.patlama.guncelle(dt, this.ox, this.oz, this.alan);
         this.izler.guncelle(dt, this.ox, this.oz);
         this.doFx.update(dt);
+        this.kalkan.guncelle(dt, tSunucu);
         this.scVfx.guncelle(ben ?? (meSat ? { x: meSat.x, z: meSat.z, yon: meSat.yon, hiz: meSat.v, cekim: meSat.ck } : null), this.ox, this.oz, tSunucu);
         this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, this.isaretler, !!meSat?.s || (ben?.hiz ?? 0) > 240);
         for (const p of d.poi) {
@@ -685,6 +690,9 @@ export class Sahne {
                 a.scale.z += (alevHedef - a.scale.z) * Math.min(1, dt * 8);
                 a.scale.x = a.scale.y = 0.75 + Math.min(1.2, a.scale.z * 0.28);
             }
+            if (s.gid === 4) this.kalkan.kubbe(c.g, 220, s.va === 1);
+            if (c.kal > 0 && s.kal <= 0) this.kalkan.kirilma(c.g, 44);
+            c.kal = s.kal;
             if (benim) this.gorunenBen.set(c.x, 0, c.z);
             this.dronlar(c, s, t);
         }
@@ -748,21 +756,10 @@ export class Sahne {
                 const g = new THREE.Group();
                 const model = doKlon(yol, boyHarita[tur] ?? ELIT_BOY);
                 g.add(model);
-                // Kalkanlı (tur 3): ön ±65° camgöbeği kalkan yayı; Yansıtıcı (tur 11): ön ±85° parlak gümüş-altın ayna yayı
-                if (tur === 3 || tur === 11) {
-                    const aci = tur === 11 ? Math.PI * 0.47 : Math.PI * 0.36;
-                    const yayGeo = new THREE.RingGeometry(36, 47, 24, 1, -aci, aci * 2);
-                    yayGeo.rotateX(-Math.PI / 2);
-                    yayGeo.rotateY(Math.PI / 2);
-                    const yayMat = new THREE.MeshBasicMaterial({
-                        color: tur === 11 ? 0xfff0c4 : 0x4de8ff, transparent: true, opacity: tur === 11 ? 0.85 : 0.75,
-                        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-                    });
-                    const yay = new THREE.Mesh(yayGeo, yayMat);
-                    yay.position.y = 4;
-                    g.add(yay);
-                }
-                b = { g, x, z, yon, boss };
+                // Önden vuruşu kesen kalkan: Kalkanlı ±65°, Yansıtıcı ±85°
+                if (tur === 3) this.kalkan.yay(g, Math.PI * 0.36, 52, 0x4de8ff);
+                if (tur === 11) this.kalkan.yay(g, Math.PI * 0.47, 52, 0xfff0c4);
+                b = { g, x, z, yon, boss, onAci: tur === 3 ? Math.PI * 0.36 : tur === 11 ? Math.PI * 0.47 : 0 };
                 this.sahne.add(g);
                 this.buyukler.set(id, b);
             }
@@ -936,7 +933,10 @@ export class Sahne {
         if (typeof m.hedef === 'string') {
             const g = this.gemiler.get(m.hedef);
             const sat = d.g.find(x => x.id === m.hedef);
-            if (g && sat && sat.kal > 0 && this.doFx.kalkan(g.g, yon + Math.PI, 34)) return;
+            if (g && sat && sat.kal > 0) { this.kalkan.darbe(g.g, yon + Math.PI, 44); return; }
+        } else {
+            const b = this.buyukler.get(m.hedef);
+            if (b && Math.abs(fark(b.yon, yon + Math.PI)) < b.onAci) { this.kalkan.darbe(b.g, yon + Math.PI, 52); return; }
         }
         if (!this.doFx.govde(m.tx - this.ox, m.tz - this.oz, yon, m.kod === SILAH_KODU.boss ? 60 : 30)) {
             this.fx.createHitSpark({ x: m.tx - this.ox, y: 14, z: m.tz - this.oz });

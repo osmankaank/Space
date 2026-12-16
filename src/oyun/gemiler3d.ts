@@ -28,7 +28,6 @@ export interface Gemi3DKaydi {
     halkaUniforms: HalkaUniforms;
     halkaAktif: number;
     alevler: THREE.Object3D[];
-    kubbe: THREE.Mesh | null;
     gemiId: number;
     halkaTur: HalkaTur;
     halka2Tur: HalkaTur | null;
@@ -281,36 +280,17 @@ export function buildGemi3D(
         return f;
     });
 
-    // Burç 360° Altın Kalkan Kubbesi (220 br — V aktifken parlar)
-    let kubbe: THREE.Mesh | null = null;
-    if (gemiId === 4) {
-        kubbe = new THREE.Mesh(
-            new THREE.SphereGeometry(220, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
-            new THREE.MeshBasicMaterial({
-                color: 0xffd26a,
-                wireframe: true,
-                transparent: true,
-                opacity: 0.34,
-                depthWrite: false,
-                blending: THREE.AdditiveBlending,
-                toneMapped: false,
-            }),
-        );
-        kubbe.visible = false;
-        g.add(kubbe);
-    }
-
     g.add(model);
 
     return {
         g, model, govde, halka1, halka2, halkaMatlar, halkaUniforms,
         halkaAktif: 0,
-        alevler, kubbe,
+        alevler,
         gemiId, halkaTur, halka2Tur, benim,
     };
 }
 
-/** Kare başına sıfır tahsisli güncelleme (sabit mekanik Halka devir/kanal ısınması + Burç kubbesi). */
+/** Kare başına sıfır tahsisli güncelleme (sabit mekanik Halka devir/kanal ısınması). */
 export function gemi3DGuncelle(
     rec: Gemi3DKaydi,
     dt: number,
@@ -338,11 +318,4 @@ export function gemi3DGuncelle(
     rec.halka1.rotation.z += donus * dt;
     if (rec.halka2) rec.halka2.rotation.z -= donus * 0.8 * dt;
 
-    if (rec.kubbe) {
-        rec.kubbe.visible = vAktif;
-        if (vAktif) {
-            rec.kubbe.rotation.y += 0.35 * dt;
-            (rec.kubbe.material as THREE.MeshBasicMaterial).opacity = 0.28 + Math.sin(t * 6) * 0.08;
-        }
-    }
 }

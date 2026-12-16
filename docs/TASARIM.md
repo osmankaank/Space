@@ -1,7 +1,8 @@
 # ÇÖKÜŞ — Tasarım ve Plan
 
 > **Act 1 dönüşümü sürüyor (2026-12-16):** görünüş, savaş hissi, ses ve açılış `docs/CLAUDE_ACT1_PLAN.md`
-> brifine göre yenileniyor; brif bu belgeyle çelişirse brif geçerli. Biten: gök, ışık ve görüntü zinciri (Bölüm 12).
+> brifine göre yenileniyor; brif bu belgeyle çelişirse brif geçerli. Biten: gök, ışık, görüntü zinciri; zemin
+> halkaları yerine plazma alanlar ve ışık işaretleri (Bölüm 12).
 >
 > **Durum (2026-12-13):** Hedef **Arkadaş Sürümü**: arkadaşlarla oynanacak ilk sürüm, sıra
 > Faz 0 → A → B → C → D (Bölüm 13). Konsey kararları onaylandı: tek kesintisiz yıldız sistemi,
@@ -522,6 +523,14 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
   bulutsu taşır (`src/oyun/uzayArka.ts`). Görüntü zinciri `src/vfx/VfxPipeline.ts` (pmndrs postprocessing): ışıma,
   lens flare, AgX ton eşleme, vinyet; bozulma yalnız gerektiğinde. Parlaklık hedefi: açık uzayda karenin doğrusal
   ortalaması 0,004–0,05 (`window.oyun.ornekle()`).
+- **Zeminin dili** (masa oyunu halkası yok; hepsi ışık):
+  - Tehlike alanı (`src/oyun/alanVfx.ts`): kızıl kenarı alanın sınırı, içeriden yürüyen sıcak cephe kalan süresidir;
+    cephe kenara varınca patlar. Güneş patlamasında ateş cephesi gemiye yürür, kayanın arkasındaki mavi koridor güvenlidir.
+  - Sınır (taret menzili, arena, uyuyan yuva) dolaşan kıvılcımlardır. Sensör konisi gürültü yapınca büyür, alarmda kızarır.
+  - İşaretler (`src/oyun/isaretVfx.ts`): seçili hedefte köşe ayracı, tıklanan yere yakınsayan üç çizgi, ganimette ışık
+    sütunu, gövdesi olmayan uzak yerde küçük yıldız, ekran dışındaki hedefte kenar oku. Yörüngeler yalnız hızlı uçuşta,
+    hedef seçiliyken ya da L ile görünür.
+  - Kalkan (`src/oyun/kalkanVfx.ts`): duruşta görünmez; vurulduğu yerde altıgen örgü belirir, bitince parçalanır.
 - **Bugün var olanlar:**
   - Gezegen ve aylar: `public/assets/gezegen/` (25 takım doku). `tools/gezegen_pisir.py` bunları Blender'da, kullanıcının
     eklentisiyle pişirir; eklenti GPL olduğu için kodu oyuna girmez, yalnız ürettiği görseller girer. Atmosfer, halka ve
