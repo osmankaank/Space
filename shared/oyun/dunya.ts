@@ -242,6 +242,8 @@ export type Olay =
     | ['m', number, number, number, string]
     | ['M', number]
     | ['s', string]
+    /** Telsiz: hikaye.ts TELSIZ kodu. */
+    | ['t', string]
     | ['tarama', string, number, number];
 
 export interface Dunya {

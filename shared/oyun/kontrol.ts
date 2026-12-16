@@ -990,7 +990,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         kosH(D.DOGUS_SURESI + 0.2);
         ok(h.sistem === 'Sultanhanı' && h.hanIcinde && h.kayit.hikaye === adimNo('muhur') && !h.yedekKayit, 'ölünce hikâye adımı geri gitmez');
         evrenNiyet(eh, 'f', { t: 'god', k: 'sifirla' });
-        ok(f.sistem === 'Sultanhanı' && f.hanIcinde && !f.yedekKayit && f.kayit.kredi === 0 && f.kayit.hikaye === 0, "kayıt sıfırla: Sultanhanı'nda yeni pilot");
+        ok(f.sistem === 'Sultanhanı' && !f.hanIcinde && f.kayit.kredi === 0 && f.kayit.hikaye === 0, 'kayıt sıfırla: yeni pilot açılışta uyanır');
         const s = giris(eh, 's', 'S', () => ({ ...deneyimli('S'), han: 'Alay Han', hikaye: adimNo('yuk') }));
         ok(s.sistem === 'Alay Han' && s.kayit.hikaye === adimNo('sir') && s.kayit.parcalar.filter(q => q.tur === 'plaka').length === 1, "1. perde: Alay Han'da Gövde Plakası");
     }
@@ -1891,6 +1891,66 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     ok(JSON.stringify(sh.planets) === JSON.stringify(generateSystem(HANLAR[0].tohum, HANLAR[0].yildiz, true).planets), 'gezegenler değişmez');
     const yg = hikayeKonumu(sh, 'Sultanhanı/yagma'), yu = hipot(yg.x - sh.hanPos!.x, yg.z - sh.hanPos!.z);
     ok(yu > 20_000 && yu < 40_000 && hipot(yg.x, yg.z) < SISTEM_YARICAPI * 1.1, `yağma yeri hanın yakınında, sistemin içinde (${Math.round(yu)} br)`);
+}
+
+// ---------------------------------------------------------------- açılış: dış uçta uyanma, enkaz, ilk bağ, ilk temas
+{
+    const ea = evrenKur(41), kod = (p: { kayit: Kayit }) => ADIMLAR[p.kayit.hikaye].kod;
+    const telsiz: string[] = [];
+    const bekle = (sn: number) => {
+        for (let i = 0; i < sn * D.TICK_HZ; i++) {
+            for (const b of su?.bolgeler.values() ?? []) b.dunya.olaylar.length = 0;
+            evrenAdim(ea, dt);
+            for (const o of aktifBolge(su, a)?.dunya.olaylar ?? []) if (o[0] === 't') telsiz.push(o[1]);
+        }
+    };
+    const a = giris(ea, 'a', 'A', () => yeniKayit('A')), b = giris(ea, 'b', 'B', () => yeniKayit('B'));
+    const su = ea.sistemler['Sultanhanı'];
+    ok(!a.hanIcinde && !a.tuccar && hipot(su.gemiler.a.x, su.gemiler.a.z) > 255_000, 'yeni pilot sistemin dış ucunda uyanır');
+    ok(hipot(su.gemiler.a.x - su.gemiler.b.x, su.gemiler.a.z - su.gemiler.b.z) > SC.SLEEP_R, 'iki açılış birbirinden ayrı');
+    bekle(0.1);
+    const bol = aktifBolge(su, a)!, enk = bol.sahne!.dekor.find(q => q.tur === 'kervan')!, bas = { ...su.gemiler.a };
+    ok(Math.abs(hipot(enk.x - bas.x, enk.z - bas.z) - 900) < 2 && Math.abs(Math.atan2(enk.x - bas.x, enk.z - bas.z) - bas.yon) < 0.01, 'enkaz tam önde');
+    const paket = sistemDurumPaketi(su, sistemGemileri(su), a, galaksiDurumu(ea, a), false);
+    ok(paket.dk?.some(q => q[1] === 'kervan') && !paket.poi.some(q => q.kod.includes('acilis')), 'enkaz pakette, açılış yeri haritada değil');
+    su.gemiler.a.x += 450; bekle(0.1);
+    ok(kod(a) === 'enkaz' && kod(b) === 'uyanis', 'adım yalnız kendi pilotunda ilerler');
+    su.gemiler.a.x = enk.x + 200; su.gemiler.a.z = enk.z; bekle(0.1);
+    const tas = () => a.kayit.parcalar.find(q => q.tur === 'coklu');
+    ok(kod(a) === 'bagla' && !!tas() && bol.dunya.dusmanlar.length === 0, 'enkaz parçayı verir, henüz düşman yok');
+    evrenNiyet(ea, 'a', { t: 'god', k: 'kaybet' }); bekle(D.DOGUS_SURESI + 0.3);
+    ok(kod(a) === 'bagla' && !a.hanIcinde && !!tas() && hipot(su.gemiler.a.x - bas.x, su.gemiler.a.z - bas.z) < 1, 'açılışta ölen aynı adımda, parçasıyla, aynı yerde uyanır');
+    cikis(ea, 'a'); su.bolgeler.delete('Sultanhanı/acilis@a');   // uzun ara: boş balon silinmiş
+    giris(ea, 'a', 'A', () => { throw new Error('bellekteki pilot diskten okunmaz'); }); bekle(0.1);
+    ok(kod(a) === 'bagla' && aktifBolge(su, a)!.sahne!.dekor.some(q => q.tur === 'kervan'), 'sekme kapanıp açılınca açılış aynı adımdan sürer');
+
+    const w = () => aktifBolge(su, a)!.dunya, canli = () => w().dusmanlar.filter(d => !d.olu).map(d => d.tur).sort().join();
+    su.gemiler.a.olumsuz = true;
+    evrenNiyet(ea, 'a', { t: 'yerlestir', p: tas()!.id, x: 3, y: 1, r: 0 }); bekle(0.2);
+    ok(kod(a) === 'temas' && canli() === 'suru', 'ilk bağ kurulunca tek Gezgin gelir');
+    evrenNiyet(ea, 'a', { t: 'god', k: 'kaybet' }); bekle(D.DOGUS_SURESI + 0.3);
+    ok(kod(a) === 'temas' && a.yapi.baglar.length === 2, 'açılışta ölünce kurulan bağ bozulmaz');
+    hepsiniOldur(w()); bekle(2);
+    ok(canli() === 'suru,topcu', 'sonra bir Topçu ve bir Gezgin');
+    const ga = su.gemiler.a;
+    for (let i = 0; i < 2; i++) { w().alanlar.push({ id: 9_000 + i, sekil: 0, x: ga.x, z: ga.z, r: 90, r2: 0, x2: 0, z2: 0, kalan: 0.05, toplam: 1, hasar: 1 }); bekle(0.2); }
+    ok(telsiz.join() === 'temas_vuruldu', 'alanda vurulana bir kez söylenir');
+    hepsiniOldur(w()); bekle(0.2);
+    ok(kod(a) === 'isik' && su.gemiler.a.hedefPoi === 'Sultanhanı', 'temas bitince rota Sultanhanı');
+    const hanaKoy = (id: string) => { su.gemiler[id].x = su.sys.hanPos!.x; su.gemiler[id].z = su.sys.hanPos!.z + 500; bekle(0.1); };
+    ok(a.yedekKayit !== null && !a.kaydet, 'ilk yanaşmaya kadar diske yazılmaz');
+    hanaKoy('a');
+    ok(kod(a) === 'yagma' && a.hanIcinde && a.kaydet, 'hana yanaşınca açılış biter, kayıt yazılır');
+    hanaKoy('b');
+    ok(kod(b) === 'yagma' && b.hanIcinde, 'açılışı atlayıp doğrudan hana uçan takılmaz');
+    const es = giris(ea, 'e', 'E', () => kayitDuzelt({ ...yeniKayit('E'), surum: 4, hikaye: 2 }));
+    ok(es.hanIcinde && kod(es) === 'muhur', 'eski pilot açılışı görmez, handa ve kendi adımında başlar');
+    const c = giris(ea, 'c', 'C', () => yeniKayit('C'));
+    ok(hipot(su.gemiler.c.x - bas.x, su.gemiler.c.z - bas.z) < 500 && !c.hanIcinde, 'biten açılışın yeri yeni pilota açılır');
+    su.gemiler.e.x = su.gemiler.c.x + 100; su.gemiler.e.z = su.gemiler.c.z; bekle(0.1);
+    ok(!aktifBolge(su, c)!.dunya.gemiler.e, 'başkası açılış sahnesine karışmaz');
+    evrenNiyet(ea, 'e', { t: 'god', k: 'adim', a: ['uyanis'] }); bekle(0.1);
+    ok(kod(es) === 'uyanis' && aktifBolge(su, es)?.sahne?.ad === 'acilis', 'GOD adim uyanis: açılışı baştan oynatır');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

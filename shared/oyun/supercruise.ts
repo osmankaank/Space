@@ -59,6 +59,8 @@ export interface ScPoi {
     kutleR: number;
     /** Görsel yarıçap (adaptive radar ve etiket yerleşimi için). */
     r: number;
+    /** Yalnız bu pilota özel yer (açılış sahnesi): başkası bağlanmaz. */
+    sahip?: string;
 }
 
 export interface UcusGemi {

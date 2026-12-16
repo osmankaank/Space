@@ -10,6 +10,7 @@ import type { Kayit } from './kayit';
 import type { Kontrat } from './kontrat';
 import { objPaketle, type ObjPaket } from './objektif';
 import type { Parca, Yapi, Yerlesim } from './parca';
+import type { DekorTur } from './sahneler';
 import type { ScPoi } from './supercruise';
 
 export const OYUN_PORT = 3003;
@@ -137,6 +138,8 @@ export interface DurumPaketi {
     biy?: BiyomPaket;
     /** Sistemdeki görünür objektifler (keşfedilmiş + hareketli kervan/ödül avı). */
     obj?: ObjPaket[];
+    /** Hikâye sahnesinin dekoru: [id, tür, x, z, yön, ışık 1 titrer / 0 ölü]. */
+    dk?: [number, DekorTur, number, number, number, 0 | 1][];
     L?: {
         k: [number, number, number, number][];
         m: [number, number, number, string][];
@@ -277,6 +280,7 @@ export function sistemDurumPaketi(
         al: w ? w.alanlar.map(a => [a.id, a.sekil, Math.round(a.x), Math.round(a.z), a.r, a.r2, Math.round(a.x2), Math.round(a.z2), r2(a.kalan), a.toplam]) : [],
         biy: w ? biyomPaketle(w.biyom, w.merkezX, w.merkezZ) : undefined,
         obj: obj.length ? obj : undefined,
+        dk: b?.sahne?.dekor.map(q => [q.id, q.tur, Math.round(q.x), Math.round(q.z), r2(q.yon), q.isik]),
         ol,
         gx,
     };
