@@ -3,7 +3,7 @@
 // Yazı az: perde, başlık, konuşan, tek cümle; görev satırı ve düğmeler son karede.
 // Oyun durmaz (çok oyunculu): anlar yalnız güvenli anlarda gelir (yanaşınca, boss yenilince).
 
-import type { Adim } from '../../../shared/oyun/hikaye';
+import type { Adim, Kare } from '../../../shared/oyun/hikaye';
 import { ikon } from './ikonlar';
 
 /** Selçuklu sekizgen yıldızı (iki kare): süs çizgisinin ortası. */
@@ -17,6 +17,7 @@ interface Toz { x: number; y: number; r: number; vx: number; vy: number; a: numb
 export class HikayeAni {
     private el: HTMLElement | null = null;
     private a: Adim | null = null;
+    private kareler: Kare[] = [];
     private perde = '';
     private kare = 0;
     private basla = 0;
@@ -27,9 +28,10 @@ export class HikayeAni {
 
     get acik(): boolean { return !!this.el; }
 
-    ac(a: Adim, perde: string): void {
+    ac(a: Adim, kareler: Kare[], perde: string): void {
         this.kapat(true);
         this.a = a;
+        this.kareler = kareler;
         this.perde = perde;
         this.kare = 0;
         const el = this.el = document.createElement('div');
@@ -65,12 +67,12 @@ export class HikayeAni {
         const el = this.el, a = this.a;
         if (!el || !a) return;
         if (!el.classList.contains('tam') && performance.now() - this.basla < (this.kare ? 2400 : 3200)) { el.classList.add('tam'); return; }
-        if (this.kare < a.kareler.length - 1) { this.kare++; this.ciz(); }
+        if (this.kare < this.kareler.length - 1) { this.kare++; this.ciz(); }
         else if (dugme) this.kapat();
     }
 
     private ciz(): void {
-        const el = this.el!, a = this.a!, k = a.kareler[this.kare], son = this.kare === a.kareler.length - 1;
+        const el = this.el!, a = this.a!, k = this.kareler[this.kare], son = this.kare === this.kareler.length - 1;
         this.basla = performance.now();
         el.classList.remove('tam');
         el.classList.toggle('sag', k.yan === 'sag');

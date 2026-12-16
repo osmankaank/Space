@@ -1,10 +1,10 @@
-// Oyuncunun kalıcı kaydı (surum: 4 — Faz 3: 5 Gemi, Fiziksel Halka, Şemalar, Aranan).
-// Sunucu data/oyun/<ad>.json'a yazar. Eski surum 1/2/3 kayıtları kayıpsız surum 4'e göçer.
+// Oyuncunun kalıcı kaydı (surum: 5). Sunucu data/oyun/<ad>.json'a yazar.
+// Eski surum 1-4 kayıtları kayıpsız surum 5'e göçer.
 
 import { GK, HANLAR, acikHan } from './galaksi';
 import { gomuluTasZarla, zarAt } from './ganimet';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
-import { ADIMLAR } from './hikaye';
+import { ACILIS_ADIM, ADIMLAR } from './hikaye';
 import type { Kontrat } from './kontrat';
 import {
     BILE_ADIM, BILE_KREDI, BILE_OZ, BIRLESTIRME_BEDELI, CUBUK_BOYU, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, SOK_TASMA_KREDI,
@@ -21,8 +21,8 @@ export interface IstasyonKaydi {
 }
 
 export interface Kayit {
-    /** 2: v5 maske. 3: Kalkan 2 kare. 4: 5 gemi (izgaralar/cubuklar), fiziksel Halkalar, şemalar, aranan. */
-    surum: 4;
+    /** 2: v5 maske. 3: Kalkan 2 kare. 4: 5 gemi (izgaralar/cubuklar), fiziksel Halkalar, şemalar, aranan. 5: hikâyenin başına açılış. */
+    surum: 5;
     ad: string;
     kredi: number;
     gemi: number;
@@ -116,7 +116,7 @@ export function yakitAyarla(k: Kayit, miktar: number): number {
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 4, ad, kredi: 0, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {},
+        surum: 5, ad, kredi: 0, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {},
         parcalar: [], izgara: [], cubuk: [], izgaralar: {}, cubuklar: {},
         halkalar: [{ id: 'h1', tur: 'kervan', dolu: HALKALAR.kervan.kap }],
         takiliHalkalar: ['h1'],
@@ -202,13 +202,13 @@ const sayi = (v: unknown, varsayilan: number, min: number, max: number) =>
 const ondalikSayi = (v: unknown, varsayilan: number, min: number, max: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : varsayilan;
 
-/** Diskten/ağdan gelen kaydı onarır ve surum 1/2/3 kayıtlarını kayıpsız surum 4'e taşır. */
+/** Diskten/ağdan gelen kaydı onarır ve eski surum kayıtlarını kayıpsız surum 5'e taşır. */
 export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (!ham || typeof ham !== 'object') return yeniKayit(ad);
     const h = ham as Partial<Omit<Kayit, 'surum'>> & { surum?: number };
     const gemiId = gemiTanim(sayi(h.gemi, 1, 1, GEMILER.length)).id;
     const k: Kayit = {
-        surum: 4,
+        surum: 5,
         ad: typeof h.ad === 'string' && h.ad.trim() ? h.ad.trim().slice(0, 16) : ad,
         kredi: sayi(h.kredi, 0, 0, 1e9),
         gemi: gemiId,
@@ -225,7 +225,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         han: typeof h.han === 'string' && acikHan(HANLAR.find(x => x.kod === h.han) ?? null) ? h.han : HANLAR[0].kod,
         yakit: ondalikSayi(h.yakit, GK.DEPO, 0, 200),
         aranan: sayi(h.aranan, 0, 0, 3600),
-        hikaye: sayi(h.hikaye, 0, 0, ADIMLAR.length - 1),
+        hikaye: Math.min(ADIMLAR.length - 1, sayi(h.hikaye, 0, 0, 99) + (h.surum === 5 ? 0 : ACILIS_ADIM)),
         muhur: sayi(h.muhur, 0, 0, 999),
         kontratlar: Array.isArray(h.kontratlar)
             ? h.kontratlar.filter((c): c is Kontrat => !!c && typeof c.kod === 'string' && typeof c.baslik === 'string' && (c.durum === 'aktif' || c.durum === 'tamam')).slice(0, 3)
@@ -274,7 +274,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         if (Number.isFinite(no)) k.sonrakiId = Math.max(k.sonrakiId, no + 1);
     }
 
-    // Halkalar (surum 4'ten oku; eski surum 1/2/3 kayıtlarda yakit → kervan halkası!)
+    // Halkalar (surum 4 ve sonrası; eski surum 1/2/3 kayıtlarda yakit → kervan halkası!)
     const hGorulen = new Set<string>();
     if (Array.isArray(h.halkalar) && h.halkalar.length > 0) {
         for (const hp of h.halkalar) {
@@ -303,7 +303,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (!k.takiliHalkalar[0]) k.takiliHalkalar[0] = k.halkalar[0].id;
     yakitEsitle(k);
 
-    if (h.surum !== 2 && h.surum !== 3 && h.surum !== 4) {
+    if (![2, 3, 4, 5].includes(h.surum ?? 1)) {
         baslangicDiz(k);
         k.izgaralar[String(k.gemi)] = [...k.izgara];
         k.cubuklar[String(k.gemi)] = [...k.cubuk];

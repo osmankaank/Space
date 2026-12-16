@@ -583,7 +583,11 @@ function hikayeIlerle(p: Pilot, t: 'yanas' | 'yen', yer: string): void {
     const a = ADIMLAR[p.kayit.hikaye];
     if (!a || a.t !== t || a.yer !== yer) return;
     p.kayit.hikaye++;
-    for (let i = 0; i < (a.plaka ?? 0); i++) parcaEkle(p.kayit, 'plaka', 0);
+    // Ödül ölünce geri alınmasın: yanaşmadan kazanıldıysa yedeğe de yazılır
+    for (const k of p.yedekKayit ? [p.kayit, p.yedekKayit] : [p.kayit]) {
+        if (a.odul) parcaEkle(k, a.odul[0], a.odul[1]);
+        for (let i = 0; i < (a.plaka ?? 0); i++) parcaEkle(k, 'plaka', 0);
+    }
     p.degisti = true;
     if (!p.yedekKayit) p.kaydet = true;
 }
@@ -2069,6 +2073,14 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
             p.degisti = true;
             if (!p.yedekKayit) p.kaydet = true;
             break;
+        case 'adim': {
+            const i = ADIMLAR.findIndex(x => x.kod === a[0]);
+            if (i < 0) break;
+            p.kayit.hikaye = i;
+            p.degisti = true;
+            if (!p.yedekKayit) p.kaydet = true;
+            break;
+        }
         case 'yakit': {
             const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
             yakitAyarla(p.kayit, tam(0, ho.kap, 0, ho.kap));

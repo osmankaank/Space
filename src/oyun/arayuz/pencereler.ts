@@ -6,7 +6,7 @@ import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePa
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
 import { GK, sistemBul, sistemKodu, sistemYerleri, uzaklik, yakitBedeli, yerCoz, type YerTanim } from '../../../shared/oyun/galaksi';
-import { PERDE_ADI, adimBul, hikayeYeri } from '../../../shared/oyun/hikaye';
+import { ACILIS_ADIM, PERDE_ADI, adimBul, hikayeYeri } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem } from '../../../shared/oyun/sistem';
 import { SC, mesafeYaz, scHizC } from '../../../shared/oyun/supercruise';
@@ -998,15 +998,17 @@ export class Pencereler {
     /** Hikâye adımının hedefi (hana yanaş ya da hikâye yeri); bitti ise null. */
     private hikayeHedefi(): string | null {
         const a = this.b.bag.ben ? adimBul(this.b.bag.ben.kayit.hikaye) : null;
-        return a && a.t !== 'son' ? a.yer : null;
+        return a?.yer || null;
     }
 
-    /** Yeni adım (bu tarayıcıda görülmemiş) gelince hikâye anı tam ekran açılır; K yeniden gösterir. */
+    /** Yeni adım (bu tarayıcıda görülmemiş) büyük bir ansa tam ekran açılır; K yeniden gösterir. */
     private hikaye(ben: BenPaketi | null): void {
         if (!ben) return;
-        const anahtar = `oyun.hikaye.${ben.kayit.ad}`, i = ben.kayit.hikaye;
-        if (localStorage.getItem(anahtar) === String(i)) return;
-        localStorage.setItem(anahtar, String(i));
+        const anahtar = `oyun.hikaye.${ben.kayit.ad}`, kod = adimBul(ben.kayit.hikaye).kod, yazili = localStorage.getItem(anahtar);
+        if (yazili === kod) return;
+        localStorage.setItem(anahtar, kod);
+        // surum 5'ten önce burada adımın sırası yazılıydı
+        if (yazili && /^\d+$/.test(yazili) && adimBul(Number(yazili) + ACILIS_ADIM).kod === kod) return;
         this.hikayeAc();
     }
 
@@ -1014,7 +1016,7 @@ export class Pencereler {
         const ben = this.b.bag.ben;
         if (!ben) return;
         const a = adimBul(ben.kayit.hikaye);
-        this.an.ac(a, PERDE_ADI[a.perde] ?? '');
+        if (a.kareler) this.an.ac(a, a.kareler, PERDE_ADI[a.perde] ?? '');
     }
 
     /** Hikâye hedefini göster: sistemin içindeyse Yıldız haritası, değilse Galaksi haritasında rota. */

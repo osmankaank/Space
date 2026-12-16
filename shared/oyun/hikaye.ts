@@ -1,8 +1,9 @@
 // Hikâye (docs/KITAP.md, TASARIM §11): pilot başına tek sıralı adım (kayıtta `hikaye`).
-// Adım, bir hana yanaşınca ya da bir hikâye yerinin boss'u yenilince geçilir. Hikâye yerleri
-// tayfaya özel dünyalardır (evren.ts: yer anahtarı `KOD/ad@tayfa`); sırası gelmeden girilmez.
-// Bu dosya yalnız veri: yeni perde çoğunlukla buraya satır ekler. Metinler kitabın kısaltılmışı:
-// her an tam ekran (istemci: arayuz/hikayeAni.ts), az okuma, tek cümle.
+// İlk beş adım oynanan açılıştır (sahneler.ts); sonrakiler bir hana yanaşınca ya da bir hikâye
+// yerinin boss'u yenilince geçilir. Bu dosya yalnız veri: yeni perde çoğunlukla buraya satır ekler.
+// Üç büyük an tam ekrandır (istemci: arayuz/hikayeAni.ts); gerisi oynarken telsizden akar (TELSIZ).
+
+import type { Nadirlik, TurId } from './parca';
 
 export interface HikayeYeri {
     /** Bulunduğu sistemin kodu (han adı ya da adres). */
@@ -31,49 +32,64 @@ export interface Kare {
     yan?: 'sol' | 'sag';
 }
 
+/** Telsizde tek satır. */
+export interface Satir {
+    kim: string;
+    soz: string;
+    /** Konuşanın küçük resmi: `public/assets/hikaye/<yuz>.webp`. */
+    yuz?: string;
+}
+
+/** Adımı bitiren olay. Açılış: yol al, enkaza yaklaş, ilk bağı kur, düşmanları temizle.
+ *  Sonrası: `yer` hanına yanaş ya da `yer` hikâye yerinin boss'unu yen. 'son': devamı yazılıyor. */
+export type Tetik = 'uzaklas' | 'yaklas' | 'bagla' | 'temizle' | 'yanas' | 'yen' | 'son';
+
 export interface Adim {
+    /** Kalıcı ad: araya adım girse de değişmez. */
+    kod: string;
     perde: number;
     /** Anın başlığı (2-4 kelime). */
     baslik: string;
-    /** Kareler sırayla gösterilir; görev satırı ve düğmeler sonuncuda. */
-    kareler: Kare[];
     /** Görev satırı. */
     hedef: string;
-    /** Tetik: `yer` hanına yanaş ya da `yer` hikâye yerinin boss'unu yen. 'son': devamı yazılıyor. */
-    t: 'yanas' | 'yen' | 'son';
+    t: Tetik;
     yer: string;
+    /** Tam ekran an: yalnız büyük anlarda. Sırayla gösterilir; görev satırı ve düğmeler sonuncuda. */
+    kareler?: Kare[];
+    /** Adım başlarken telsizden akan satırlar (TELSIZ). */
+    telsiz?: string;
+    /** Adım geçilince verilen parça: tür ve nadirlik. */
+    odul?: [TurId, Nadirlik];
     /** Adım geçilince verilen Gövde Plakası. */
     plaka?: number;
 }
 
 export const PERDE_ADI: Record<number, string> = { 1: 'Son Kervan', 2: 'Kararan Yol' };
 
+/** surum 5'te başa eklenen açılış adımları: eski kayıtların sırası bu kadar kayar. */
+export const ACILIS_ADIM = 5;
+/** Açılışın son adımı: Sultanhanı'na yanaşınca biter. */
+export const ACILIS_SON = 'isik';
+
 export const ADIMLAR: Adim[] = [
+    { kod: 'uyanis', perde: 1, baslik: 'Uyanış', hedef: 'Öne doğru uç', t: 'uzaklas', yer: '', telsiz: 'uyanis' },
+    { kod: 'enkaz', perde: 1, baslik: 'Ölü Yankı', hedef: 'Öndeki gemiye yaklaş', t: 'yaklas', yer: '', telsiz: 'enkaz', odul: ['coklu', 0] },
+    { kod: 'bagla', perde: 1, baslik: 'İlk Bağ', hedef: 'Bulduğun parçayı silahının yanına tak · Gemi (G)', t: 'bagla', yer: '', telsiz: 'bagla' },
+    { kod: 'temas', perde: 1, baslik: 'Temas', hedef: 'Gelenleri yok et', t: 'temizle', yer: '', telsiz: 'temas' },
+    { kod: 'isik', perde: 1, baslik: 'Tek Işık', hedef: 'Sultanhanı\'na uç ve yanaş · Hızlı uçuş (Shift)', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
     {
-        perde: 1, baslik: 'Yolun Dış Ucu',
+        kod: 'yagma', perde: 1, baslik: 'Yolun Dış Ucu',
         kareler: [
             { gorsel: ['sultanhani', 'Sultanhanı; arkasında sönük 1. Kadim Kapı'], soz: 'Sultanhanı. Sarmal Yol\'un dış ucu; ardında sönük 1. Kadim Kapı.' },
             { gorsel: ['pervin', 'Pervin, Sultanhanı hancısı'], kim: 'Pervin', soz: 'Üç aydır içeriden kervan gelmiyor. Dün gece kendi göğümüzde bir kervan pusuya düşürüldü. Git bak.' },
         ],
         hedef: 'Yağmalanmış kervana git, Yağmacı\'yı yen · Yıldız haritası (M)', t: 'yen', yer: 'Sultanhanı/yagma',
     },
+    { kod: 'sonmus', perde: 1, baslik: 'Sönmüş Devreler', hedef: 'Sultanhanı\'na yanaş · bulduğun yanaşana kadar riskte', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus' },
+    { kod: 'muhur', perde: 1, baslik: 'Ağzıkara Mührü', hedef: 'Ağzıkara Han\'a yanaş · Galaksi haritası (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
+    { kod: 'iz', perde: 1, baslik: 'Kervanbaşının İzi', hedef: 'Sessiz Kervan\'ı bul (VN-83-2), Özyiyen\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
     {
-        perde: 1, baslik: 'Sönmüş Devreler',
-        kareler: [{ gorsel: ['yagma', 'Yağmalanmış kervan: altın devreleri sönmüş gemiler'], soz: 'Altın devreleri sönmüş, ambarı boş. Sandıklarda Ağzıkara\'nın mührü var.', yan: 'sag' }],
-        hedef: 'Sultanhanı\'na yanaş · bulduğun yanaşana kadar riskte', t: 'yanas', yer: 'Sultanhanı',
-    },
-    {
-        perde: 1, baslik: 'Ağzıkara Mührü',
-        kareler: [{ gorsel: ['pervin', 'Pervin, Sultanhanı hancısı'], kim: 'Pervin', soz: 'Mühür Ağzıkara\'nın; Doğan bilir. Yol altı sıçrama. Yakıtını hesapla: öz bedava değil.' }],
-        hedef: 'Ağzıkara Han\'a yanaş · Galaksi haritası (H)', t: 'yanas', yer: 'Ağzıkara Han',
-    },
-    {
-        perde: 1, baslik: 'Kervanbaşının İzi',
-        kareler: [{ gorsel: ['dogan', 'Doğan, Ağzıkara hancısı'], kim: 'Doğan', soz: 'Son kervan Ilgaz\'ındı. Yoldan saptı, sinyali VN-83-2\'de kesildi. Oraya bir depo yetmez.' }],
-        hedef: 'Sessiz Kervan\'ı bul (VN-83-2), Özyiyen\'i yen', t: 'yen', yer: 'VN-83-2/kervan',
-    },
-    {
-        perde: 1, baslik: 'Mühürlü Yük',
+        kod: 'yuk', perde: 1, baslik: 'Mühürlü Yük',
         kareler: [
             { gorsel: ['kervan', 'Sessiz Kervan: turuncu yıldızın önünde ışıksız üç gemi'], soz: 'Üç gemi de hasarsız, ama karanlık. Yakıtları sonuna dek çekilmiş.', yan: 'sag' },
             { gorsel: ['defter', 'Kervanbaşı Ilgaz\'ın astral kayıt levhası'], soz: 'Ilgaz\'ın kayıt levhası: «Yük: saf Öz. Ulu Han\'dan. Mühürlü.»' },
@@ -81,14 +97,55 @@ export const ADIMLAR: Adim[] = [
         hedef: 'Levhayı Alay Han\'a götür', t: 'yanas', yer: 'Alay Han', plaka: 1,
     },
     {
-        perde: 1, baslik: 'Ulu Han\'ın Sırrı',
+        kod: 'sir', perde: 1, baslik: 'Ulu Han\'ın Sırrı',
         kareler: [{ gorsel: ['selime', 'Selime, Alay hancısı'], kim: 'Selime', soz: 'Hanların özü Ulu Han\'dan gelirmiş; kimse bilmezdi. Ilgaz içeri, Çöküş\'e doğru gitti.', yan: 'sag' }],
         hedef: 'Gövde Plakası senin: Gemi (G) penceresinde kilitli bir kareye bırak · 2. perde yazılıyor', t: 'son', yer: '',
     },
 ];
+
+/** Telsiz metinleri, tek yerde. "Saka" geminin kendi sesidir. Adımların `telsiz` kodu burayı gösterir;
+ *  kalanlarını sahneler söyler (sahneler.ts). */
+export const TELSIZ: Record<string, Satir[]> = {
+    uyanis: [{ kim: 'Saka', soz: 'Ana güç yok. Halka soğuk.' }, { kim: 'Saka', soz: 'Yedek devre tuttu. Motor senin.' }],
+    enkaz: [{ kim: 'Saka', soz: 'Önde bir yankı. Kervan kodu. Cevap yok.' }],
+    bagla: [
+        { kim: 'Kayıt 114', soz: 'Işıkları kapatın. Işığa geliyorlar. Hepsini kap—', yuz: 'yagma' },
+        { kim: 'Saka', soz: 'Ambarında sağlam bir parça kalmış.' },
+    ],
+    temas: [{ kim: 'Saka', soz: 'Yankı kıpırdadı.' }],
+    temas_vuruldu: [{ kim: 'Saka', soz: 'Işık toplanınca altından çık.' }],
+    isik: [
+        { kim: 'Pervin', soz: 'Sultanhanı bandı. Dışarıda tek bir ışık görüyorum.', yuz: 'pervin' },
+        { kim: 'Pervin', soz: 'Sensen Halkayı yak, gel.', yuz: 'pervin' },
+    ],
+    yagma_1: [{ kim: 'Saka', soz: 'İlk gemi sustu. Gövdesi sağlam, devreleri ölü.' }],
+    yagma_2: [{ kim: 'Kayıt 9', soz: 'Bizi soymadılar. Işığımızı içtiler.', yuz: 'yagma' }],
+    yagma_3: [{ kim: 'Kayıt 9', soz: 'Sandıkları Ağzıkara mühürledi. Bilen biri bulsun.', yuz: 'yagma' }],
+    sonmus: [{ kim: 'Saka', soz: 'Üçünün de devreleri aynı yerden sönmüş. Mühür Ağzıkara\'nın.' }],
+    muhur: [
+        { kim: 'Pervin', soz: 'Mühür Ağzıkara\'nın; Doğan bilir.', yuz: 'pervin' },
+        { kim: 'Pervin', soz: 'Yol altı sıçrama. Yakıtını hesapla: öz bedava değil.', yuz: 'pervin' },
+    ],
+    iz: [
+        { kim: 'Doğan', soz: 'Son kervan Ilgaz\'ındı. Yoldan saptı, sinyali VN-83-2\'de kesildi.', yuz: 'dogan' },
+        { kim: 'Doğan', soz: 'Oraya bir depo yetmez.', yuz: 'dogan' },
+    ],
+    kervan_1: [{ kim: 'Ilgaz\'ın kaydı', soz: 'Yükü içeri götürmüyorum artık.', yuz: 'defter' }],
+    kervan_2: [{ kim: 'Ilgaz\'ın kaydı', soz: 'Bizi izlemiyorlar. Yükü izliyorlar.', yuz: 'defter' }],
+};
 
 export const hikayeYeri = (kod: string): HikayeYeri | null =>
     (Object.prototype.hasOwnProperty.call(HIKAYE_YERLERI, kod) ? HIKAYE_YERLERI[kod] : null);
 
 /** Kayıttaki sayının adımı (tablonun dışındaysa en yakın uç). */
 export const adimBul = (i: number): Adim => ADIMLAR[Math.max(0, Math.min(ADIMLAR.length - 1, Math.floor(i) || 0))];
+
+/** Adımın sırası; bilinmeyen kod yazım hatasıdır. */
+export function adimNo(kod: string): number {
+    const i = ADIMLAR.findIndex(a => a.kod === kod);
+    if (i < 0) throw new Error(`hikâye adımı yok: ${kod}`);
+    return i;
+}
+
+/** Açılış sürüyor mu (Sultanhanı'na ilk yanaşmadan önce)? */
+export const acilista = (i: number): boolean => i <= adimNo(ACILIS_SON);
