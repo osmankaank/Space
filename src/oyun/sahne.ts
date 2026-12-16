@@ -30,6 +30,7 @@ import { SupercruiseVfx } from './supercruiseVfx';
 import { OLUM_BEKLE, PatlamaVfx } from './patlamaVfx';
 import { Donma } from '../vfx/sarsinti';
 import { ses } from './ses';
+import { DekorCizim } from './dekorCizim';
 import { ObjektifCizim } from './objektifCizim';
 import { buildGemi3D, gemi3DGuncelle, type Gemi3DKaydi } from './gemiler3d';
 import type { HalkaTur } from '../../shared/oyun/halka';
@@ -210,6 +211,9 @@ export class Sahne {
     private gokDunya: GokDunya | null = null;
     private scVfx!: SupercruiseVfx;
     private objCiz!: ObjektifCizim;
+    private dekor!: DekorCizim;
+    /** Açılışta kendi motorum henüz sönük. */
+    motorSonuk = false;
     private kivilcim = 0;
     private suruPatlama = 0;
     private gorunenBen = new THREE.Vector3();
@@ -243,6 +247,7 @@ export class Sahne {
         this.scVfx = new SupercruiseVfx(this.sahne, atlas);
         this.isaretler = new IsaretVfx(this.sahne, this.gok.sahne);
         this.objCiz = new ObjektifCizim(this.sahne);
+        this.dekor = new DekorCizim(this.sahne);
 
         // Kredi parçacıkları: gerçek DarkOrbit ore-prometium kristali (InstancedMesh — 1 çizim çağrısı)
         let kg: THREE.BufferGeometry | null = null;
@@ -534,6 +539,7 @@ export class Sahne {
         this.kalkan.guncelle(dt, tSunucu);
         this.scVfx.guncelle(ben ?? (meSat ? { x: meSat.x, z: meSat.z, yon: meSat.yon, hiz: meSat.v, cekim: meSat.ck } : null), this.ox, this.oz, tSunucu);
         this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, this.isaretler, !!meSat?.s || (ben?.hiz ?? 0) > 240);
+        this.dekor.guncelle(d, this.ox, this.oz, tSunucu, Y, this.isaretler);
         for (const p of d.poi) {
             // Gökte gövdesi olmayan yerler (han, karşılaşma) etiketin üstünde küçük bir yıldızla durur
             if (p.tur !== 'han' && p.tur !== 'hikaye') continue;
@@ -608,12 +614,14 @@ export class Sahne {
             const ftlO = Math.max(0, Math.min(1, (hiz - SC.FTL_ESIK * 0.8) / (SC.V_MAX - SC.FTL_ESIK)));
             gemi3DGuncelle(c.rec, dt, t, s.oz ?? 1, ftlO, s.sj > 0, s.va === 1);
             const tepki = c.tepki.adim(dt, c.vx, c.vz, yon);
-            c.model.rotation.set(tepki.yunus, 0, tepki.yatis);
+            const sonuk = benim && this.motorSonuk, surukle = sonuk ? 1 : 0;
+            c.model.rotation.set(tepki.yunus + Math.sin(t * 0.31) * 0.10 * surukle, 0, tepki.yatis + Math.sin(t * 0.23 + 1) * 0.22 * surukle);
             c.model.position.z = -c.tepme;
             c.tepme = Math.max(0, c.tepme - dt * 22);
             c.rec.vurus.value = this.vurus.deger(s.id, simdi);
-            c.rec.alev.guncelle(dt, t, Math.min(1, hiz / Math.max(60, s.hz)) + (benim && ben ? ben.gaz : s.gaz) * 0.6);
-            if (ftlO < 0.02) this.egzoz(c, dt, hiz / Math.max(60, s.hz));
+            c.rec.alev.mesh.visible = !sonuk;
+            c.rec.alev.guncelle(dt, t, sonuk ? 0 : Math.min(1, hiz / Math.max(60, s.hz)) + (benim && ben ? ben.gaz : s.gaz) * 0.6);
+            if (ftlO < 0.02 && !sonuk) this.egzoz(c, dt, hiz / Math.max(60, s.hz));
             if (s.gid === 4) this.kalkan.kubbe(c.g, 220, s.va === 1);
             if (c.kal > 0 && s.kal <= 0) { this.kalkan.kirilma(c.g, 44); ses.cal('kalkan_kir', c); }
             c.kal = s.kal;

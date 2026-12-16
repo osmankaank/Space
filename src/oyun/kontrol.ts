@@ -19,6 +19,7 @@ import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
+import { titrek } from './dekorCizim';
 import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
 import { uzayPaleti } from './uzayArka';
@@ -203,6 +204,16 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(sec({}) === 'uzak,a,b' && sec({ ftl: true }) === 'uzak,a,b,c', 'hedef + en yakın 2, hızlı uçuşta 3');
     ok(sec({ hedef: 'a' }) === 'a,b,c', 'hedef iki kez sayılmaz');
     ok(sec({ savasta: true }) === 'uzak' && sec({ hedef: null, savasta: true }) === '' && sec({ hedef: null, x: 60_000 }) === '', 'savaşta yalnız hedef, 12.000 br ötesi yazılmaz');
+}
+
+// ---------------------------------------------------------------- ölü gemilerin ışığı
+{
+    let cakma = 0, once = 0, enAz = 1, enCok = 0;
+    for (let t = 0; t < 60; t += 1 / 60) { const v = titrek(t, 1.7, false); if (once < 0.5 && v >= 0.5) cakma++; once = v; enAz = Math.min(enAz, v); enCok = Math.max(enCok, v); }
+    ok(enAz >= 0 && enCok <= 1 && enAz < 0.05 && enCok > 0.8 && cakma > 10 && cakma < 60 * 3, `ışık düzensiz titrer, saniyede üçten az çakar (${cakma}/60 sn)`);
+    let ust = 0;
+    for (let t = 0; t < 60; t += 0.1) ust = Math.max(ust, Math.abs(titrek(t + 0.1, 0, true) - titrek(t, 0, true)));
+    ok(ust < 0.03, 'parlamaları azalt: çakma yerine yavaş nefes');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

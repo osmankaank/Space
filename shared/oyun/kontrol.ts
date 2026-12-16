@@ -14,6 +14,7 @@ import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiIns
 import { ADLI_BOSSLAR, hanKontratlari, sistemBossAdi } from './kontrat';
 import { gomuluTasZarla, zarAt } from './ganimet';
 import { BILE_ADIM, BILE_KREDI, BILE_OZ, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, type TurId } from './parca';
+import { sahneAdim, sahneKur } from './sahneler';
 import { SISTEM_YARICAPI, generateSystem, sistemKonumlari, zarci } from './sistem';
 import { SC, kutleLimiti, mesafeYaz, scYakitYakimi, ucusAdimi } from './supercruise';
 
@@ -984,6 +985,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         bossuCagir(yh.dunya);
         for (let i = 0; i < 5 * D.TICK_HZ && yh.dunya.faz !== 'boss'; i++) evrenAdim(eh, dt);
         hepsiniOldur(yh.dunya);
+        yh.dunya.dusenler.length = 0;   // düşenler toplandı
         kosH(0.1);
         ok(h.kayit.hikaye === adimNo('sonmus') && f.kayit.hikaye === adimNo('muhur') && h.yedekKayit, 'boss yenilince adım geçer, yalnız o adımdakine');
         evrenNiyet(eh, 'h', { t: 'god', k: 'kaybet' });
@@ -1895,6 +1897,9 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     ok(JSON.stringify(sh.planets) === JSON.stringify(generateSystem(HANLAR[0].tohum, HANLAR[0].yildiz, true).planets), 'gezegenler değişmez');
     const yg = hikayeKonumu(sh, 'Sultanhanı/yagma'), yu = hipot(yg.x - sh.hanPos!.x, yg.z - sh.hanPos!.z);
     ok(yu > 20_000 && yu < 40_000 && hipot(yg.x, yg.z) < SISTEM_YARICAPI * 1.1, `yağma yeri hanın yakınında, sistemin içinde (${Math.round(yu)} br)`);
+    let takilan = '';
+    for (let u = SC.HAN_YANAS_R + 50; u < yu && !takilan; u += 200) { const k = kutleLimiti(sh, sh.hanPos!.x + (yg.x - sh.hanPos!.x) * u / yu, sh.hanPos!.z + (yg.z - sh.hanPos!.z) * u / yu); if (k.kutleKilit) takilan = `${k.yakinGovde}, ${Math.round(u)} br`; }
+    ok(!takilan, `istasyondan yağmaya düz yol bir gök cismine takılmaz (${takilan})`);
 }
 
 // ---------------------------------------------------------------- açılış: dış uçta uyanma, enkaz, ilk bağ, ilk temas
@@ -1976,6 +1981,74 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     const us = giris(ek, 'u', 'U', () => deneyimli('U'));
     git('u');
     ok(ar.durum === 'aktif' && gorur(us) && !gorur(ac), 'aynı sistemde ilerlemiş pilot onu başlatır');
+}
+
+// ---------------------------------------------------------------- yağma ve Sessiz Kervan sahneleri
+{
+    // Yerdeki ganimet bitmeden adım geçmez, ama kimse de kilitlenmez
+    const yagmaSonu = (bitis: 'topla' | 'uzaklas' | 'bekle' | 'kop' | 'sicra'): string => {
+        const e = evrenKur(90), p = giris(e, 'y', 'Y', () => ({ ...yeniKayit('Y'), hikaye: adimNo('yagma') })), s = e.sistemler['Sultanhanı'], g = s.gemiler.y;
+        const soz: unknown[] = [], kod = () => ADIMLAR[p.kayit.hikaye].kod;
+        const bekle = (sn: number) => {
+            for (let i = 0; i < sn * D.TICK_HZ; i++) {
+                for (const b of s.bolgeler.values()) b.dunya.olaylar.length = 0;
+                evrenAdim(e, dt);
+                for (const b of s.bolgeler.values()) for (const o of b.dunya.olaylar) if (o[0] === 't') soz.push(o[1]);
+            }
+        };
+        const y = hikayeKonumu(s.sys, 'Sultanhanı/yagma');
+        g.olumsuz = true; g.x = y.x + 3_000; g.z = y.z; bekle(0.1);
+        const b = aktifBolge(s, p)!, w = b.dunya, kervan = b.sahne!.dekor.filter(q => q.tur === 'kervan'), boss = w.dusmanlar[0];
+        ok(kervan.length === 3 && w.dusmanlar.length === 1, 'üç ölü gemi, bir Yağmacı, başka düşman yok');
+        ok(boss.maxCan === D.BOSS.can * 2 && boss.can === boss.maxCan, 'açılışın hediyesi ateşi ikiye katlar, Yağmacı da iki kat dayanır');
+        const yerel = (q: { x: number; z: number }) => `${Math.round(q.x - w.merkezX)},${Math.round(q.z - w.merkezZ)}`, ara = kervan.map(yerel).join(' ');
+        for (const q of kervan) { ok(boss.uyuyor, 'Yağmacı üçüncü gemiye kadar uyur'); g.x = q.x + 80; g.z = q.z; bekle(0.1); ok(q.isik === 1, 'yaklaşılan geminin ışığı yanar'); }
+        ok(soz.join() === 'yagma_1,yagma_2,yagma_3' && !boss.uyuyor, 'üç kayıt birer kez; üçüncüde Yağmacı uyanır');
+        ok(kervan.map(yerel).join(' ') === ara, 'gemiler balonla birlikte kayar');
+        g.x = boss.x + 900; g.z = boss.z; hepsiniOldur(w); bekle(0.2);
+        ok(w.dusenler.some(q => q.sahip === 'y') && kod() === 'yagma', 'yerde parça varken adım geçmez');
+        if (bitis === 'topla') w.dusenler.length = 0; else if (bitis === 'uzaklas') g.x += 40_000; else if (bitis === 'kop') cikis(e, 'y');
+        else if (bitis === 'sicra') { g.olumsuz = false; p.kayit.han = 'Alay Han'; p.yedekKayit!.han = 'Alay Han'; evrenNiyet(e, 'y', { t: 'god', k: 'kaybet' }); bekle(D.DOGUS_SURESI + 0.2); ok(p.sistem === 'Alay Han', 'başka sistemde doğdu'); }
+        bekle(bitis === 'bekle' ? 30.2 : 0.2);
+        return kod();
+    };
+    for (const b of ['topla', 'uzaklas', 'bekle', 'kop', 'sicra'] as const) ok(yagmaSonu(b) === 'sonmus', `yağma biter: ${b}`);
+    // Hızlı uçuşla gelen gemi enkazın kütle alanında frenlenir, içinden geçip gitmez
+    const eh = evrenKur(92), ph = giris(eh, 'h', 'H', () => ({ ...yeniKayit('H'), hikaye: adimNo('yagma') })), sh = eh.sistemler['Sultanhanı'], gh = sh.gemiler.h;
+    const yer = hikayeKonumu(sh.sys, 'Sultanhanı/yagma'), hn = sh.sys.hanPos!, uz = hipot(yer.x - hn.x, yer.z - hn.z);
+    gh.olumsuz = true; gh.x = hn.x + (yer.x - hn.x) * 3_000 / uz; gh.z = hn.z + (yer.z - hn.z) * 3_000 / uz;
+    evrenNiyet(eh, 'h', { t: 'git', x: yer.x, z: yer.z }); evrenNiyet(eh, 'h', { t: 'gaz', gaz: 1, hedef: 'Sultanhanı/yagma' });
+    ok(gh.hedefPoi === 'Sultanhanı/yagma', 'hedef seçildi');
+    let enHiz = 0, enYakin = Infinity;
+    for (let i = 0; i < 12 * D.TICK_HZ; i++) { evrenAdim(eh, dt); enHiz = Math.max(enHiz, gh.hiz); enYakin = Math.min(enYakin, hipot(yer.x - gh.x, yer.z - gh.z)); if (enHiz > 5_000 && gh.hiz < 200) break; }
+    ok(enHiz > 5_000 && gh.scGaz === 0 && enYakin > 200 && hipot(yer.x - gh.x, yer.z - gh.z) < 2_000, `yağma yerine varınca durur (${Math.round(hipot(yer.x - gh.x, yer.z - gh.z))} br)`);
+    ok(gh.hedefPoi === null, 'varılan hedef rotadan kalkar');
+    evrenNiyet(eh, 'h', { t: 'gaz', gaz: 1 });
+    ok(gh.scGaz === 0 && ph.kayit.hikaye === adimNo('yagma'), 'enkazın içinde hızlı uçuş kilitli');
+    const ilk = aktifBolge(sh, ph)!.sahne!.dekor[0];
+    gh.x = ilk.x; gh.z = ilk.z; gh.hiz = 9_000; evrenAdim(eh, dt);
+    ok(ilk.isik === 0, 'yanından hızla geçen kaydı okumaz');
+
+    const w = sistemKur({ tohum: 3, seviye: 5, tur: 'savas', bos: true, boss: 'Özyiyen' }), g = gemiEkle(w, 'k', 'K', yapiOf(yeniKayit('K')));
+    const s = sahneKur('VN-83-2/kervan', w, 0)!, sk = s.dekor.filter(q => q.tur === 'kervan');
+    g.olumsuz = true;
+    const git = (q: { x: number; z: number }, sn: number) => { g.x = q.x; g.z = q.z; for (let i = 0; i < sn * D.TICK_HZ; i++) { adim(w, dt); sahneAdim(s, w, '', dt); } };
+    ok(sk.length === 3 && sk.every(q => q.isik === 0), 'Sessiz Kervan: üç karanlık gemi');
+    git(sk[0], 1); git(sk[1], 4);
+    ok(sk[0].isik === 1 && sk[1].isik === 1 && !w.dusmanlar.length && w.olaylar.filter(o => o[0] === 't').map(o => o[1]).join() === 'kervan_1,kervan_2', 'ilk iki gemide kayıt çalar, düşman gelmez');
+    git(sk[2], 3.3);
+    ok(sk[2].isik === 1 && w.dusmanlar.length === 1 && w.dusmanlar[0].tur === 'boss', 'üçüncü ışık yanınca Özyiyen gelir');
+
+    // İlk kaçış: Topçu menzil dışından gelir ve ilk alanını hemen atar, roketle vurulmadan önce
+    const wt = sistemKur({ tohum: 4, seviye: 1, tur: 'savas', bos: true }), gt = gemiEkle(wt, 'k', 'K', yapiOf(yeniKayit('K'))), st = sahneKur('acilis', wt, 0)!;
+    gt.olumsuz = true; gt.x = st.dekor[0].x; gt.z = st.dekor[0].z - 120;
+    const yurut = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) { adim(wt, dt); sahneAdim(st, wt, 'temas', dt); } };
+    yurut(0.1); hepsiniOldur(wt); yurut(1.4);
+    const topcu = wt.dusmanlar.find(q => q.tur === 'topcu')!, roketR = Math.max(...gt.yapi.silahlar.map(q => q.menzil));
+    ok(hipot(topcu.x - gt.x, topcu.z - gt.z) > roketR + 60, 'Topçu silah menzilinin dışında belirir');
+    let ilkAlan = -1;
+    for (let sn = 0; sn < 5 && ilkAlan < 0; sn += 0.1) { yurut(0.1); if (wt.alanlar.some(q => q.sahip === topcu.id)) ilkAlan = sn; }
+    ok(ilkAlan >= 0 && ilkAlan < 3, `ilk tehlike alanı hemen gelir (${ilkAlan.toFixed(1)} sn)`);
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

@@ -16,6 +16,7 @@ import { createVfxTextureAtlas, type VfxTextureAtlas } from '../vfx/ProceduralVf
 import { parlamaAz, sarsintiPayi } from '../vfx/sarsinti';
 import { VfxPipeline } from '../vfx/VfxPipeline';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
+import { AcilisSinema } from './acilisSinema';
 import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
 import { Baglanti } from './baglanti';
@@ -68,6 +69,7 @@ class Oyun {
     private sonBeceri = [0, 0, 0, 0, 0];
     private secimTiki = false;
     private takilma = new Takilma();
+    private sinema = new AcilisSinema();
     private fps = 60;
     /** L: yörünge çizgileri hep açık. */
     private yorungeler = false;
@@ -149,7 +151,7 @@ class Oyun {
             if (!this.boot.classList.contains('hidden') && this.bag.durum === 'acik') this.bootCiz();
         };
         this.bag.onSuru = (k) => this.ist.suruKaresi(k);
-        this.bag.onBen = (b) => this.pen.benDegisti(b);
+        this.bag.onBen = (b) => { this.sinema.adim(adimBul(b.kayit.hikaye).kod); this.pen.benDegisti(b); };
         this.bag.onIncele = (p) => this.pen.inceleGoster(p);
 
         inputManager.init(canvas, sceneManager.camera, Y);
@@ -262,7 +264,7 @@ class Oyun {
 
     private girdi(yon: PencereYoneticisi): void {
         eventBus.on<{ screenPosition?: { x: number; y: number }; worldPosition: Vector3D; ctrlKey: boolean }>(GameEvents.INPUT_CLICK, (e) => {
-            if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor) return;
+            if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
             const wx = e.worldPosition.x + this.sahne.ox;
             const wz = e.worldPosition.z + this.sahne.oz;
             const ben = this.tahmin.durum();
@@ -283,7 +285,7 @@ class Oyun {
             this.git(wx, wz, true);
         });
         eventBus.on<{ targetPosition: Vector3D; continuous: boolean; ctrlKey: boolean }>(GameEvents.PLAYER_MOVE, (e) => {
-            if ((e.continuous && this.secimTiki) || !this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor) return;
+            if ((e.continuous && this.secimTiki) || !this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
             if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
             this.git(e.targetPosition.x + this.sahne.ox, e.targetPosition.z + this.sahne.oz, !e.continuous);
         });
@@ -379,6 +381,8 @@ class Oyun {
             const bak = me && me.s && me.k !== null ? this.sahne.konum(me.k, d, benId) : null;
             this.tahmin.ilerlet(dt, this.tSunucu, bak);
             const ben = this.tahmin.durum();
+            if (this.sinema.atesle((ben?.hiz ?? 0) > 12)) { ses.cal('ftl_giris', undefined, 0.6); sceneManager.sarsinti.ekle(0.25); }
+            this.sahne.motorSonuk = this.sinema.sonuk;
             this.sahne.guncelle(d, benId, ben, dt, this.tSunucu);
 
             // Hıza göre kesintisiz kamera yakınlaştırması & Supercruise kenar ışıması
@@ -458,6 +462,10 @@ class Oyun {
     private ipucuGuncelle(dt: number, d: DurumPaketi, me: OyuncuSatiri | undefined): void {
         const ben = this.bag.ben, kod = ben ? adimBul(ben.kayit.hikaye).kod : '';
         this.yazilar.benEtiketi = kod !== 'uyanis' && kod !== 'enkaz';
+        // Okunmamış en yakın ölü gemi (açılışta: ışığı titreyen tek enkaz)
+        const olu = (d.dk ?? []).filter(q => q[1] === 'kervan' && (kod === 'enkaz' || (!q[5] && (kod === 'yagma' || kod === 'iz'))))
+            .map(q => ({ ad: 'Yankı', x: q[2], z: q[3] })).sort((a, b) => Math.hypot(a.x - this.sahne.ox, a.z - this.sahne.oz) - Math.hypot(b.x - this.sahne.ox, b.z - this.sahne.oz));
+        this.yazilar.isaret = olu[0] ?? null;
         // Yanaşınca istasyon kendiliğinden açılmaz: tek tuş istasyonun yanında
         this.yazilar.ipucu = d.gx.hn === 1 && d.w.ist && !this.pen.istasyonAcik() ? { tus: 'F', is: 'İstasyon', yer: Math.hypot(d.w.ist.x - this.sahne.ox, d.w.ist.z - this.sahne.oz) < 900 ? d.w.ist : { x: this.sahne.ox, z: this.sahne.oz } } : null;
         if (!ben || !me || me.olu || !['uyanis', 'enkaz', 'bagla', 'temas', 'isik'].includes(kod)) return;

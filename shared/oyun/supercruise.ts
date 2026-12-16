@@ -33,6 +33,8 @@ export const SC = {
     /** Han istasyonu otomatik yanaşma & güvenli alan çıkış yarıçapları (br). */
     HAN_YANAS_R: 2_400,
     HAN_CIKIS_R: 3_200,
+    /** Hikâye yerinin enkazında Hızlı Uçuş bu kadar yakında kilitlenir. */
+    HIKAYE_KILIT_R: 2_000,
     /** Sistem içi doğrusal mesafe ölçeği: 1 br = 10 m (sistem içinde ls yok). */
     METRE_BIRIM: 10,
 } as const;
@@ -122,13 +124,22 @@ export function scYakitYakimi(_gaz: number, _hiz: number): number {
     return 0;
 }
 
+/** Gök cismi olmayan kütle alanı: hikâye yerinin enkazı. Boss'lar kilitli alanda durur, gelen gemi orada frenlenir. */
+export interface KutleAlani { x: number; z: number; ad: string; kilitR: number; kutleR: number }
+
+/** Görünen yerlerin içindeki hikâye yerinin kütle alanı (karşılaşmaların kütlesi yoktur). */
+export function hikayeAlani(poi: readonly ScPoi[]): KutleAlani | null {
+    const p = poi.find(q => q.tur === 'hikaye' && q.kutleR > 0);
+    return p ? { x: p.x, z: p.z, ad: p.ad, kilitR: SC.HIKAYE_KILIT_R, kutleR: p.kutleR } : null;
+}
+
 /**
  * Tek kesintisiz kütleçekim eğrisi + Gök Cismi Kütle Kilidi (Elite Dangerous):
  *  - `d < kilitR`: KÜTLE KİLİDİ — Supercruise başlatılamaz (`lim < FTL_ESIK`); FTL ile giren gemi normal hıza frenler.
  *  - `kilitR <= d < kutleR`: pürüzsüz çıkış/giriş rampası (kilit sınırını geçince FTL açılır).
  *  - `d >= kutleR`: serbest uzay (`lim = V_MAX`).
  */
-export function kutleLimiti(sys: StarSystem, x: number, z: number, scHizMult = 1, cekimDirenc = 0): KutleSonuc {
+export function kutleLimiti(sys: StarSystem, x: number, z: number, scHizMult = 1, cekimDirenc = 0, ek: KutleAlani | null = null): KutleSonuc {
     const vMax = SC.V_MAX * scHizMult;
     let minLim: number = vMax;
     let yakinGovde: string | null = null;
@@ -183,6 +194,7 @@ export function kutleLimiti(sys: StarSystem, x: number, z: number, scHizMult = 1
     if (sys.hanPos) {
         uygula(sys.hanPos.x, sys.hanPos.z, SC.HAN_YANAS_R, 7_600, 'Han İstasyonu', true);
     }
+    if (ek) uygula(ek.x, ek.z, ek.kilitR, ek.kutleR, ek.ad, true);
     for (const b of sys.belts) {
         uygula(b.pos.x, b.pos.z, 3_200, 7_500, b.ad, false, 680);
     }
@@ -198,8 +210,9 @@ export function ucusAdimi(
     bak: { x: number; z: number } | null = null,
     scHizMult = 1,
     cekimDirenc = 0,
+    ek: KutleAlani | null = null,
 ): KutleSonuc {
-    const kl = kutleLimiti(sys, g.x, g.z, scHizMult, cekimDirenc);
+    const kl = kutleLimiti(sys, g.x, g.z, scHizMult, cekimDirenc, ek);
     g.cekim = kl.cekimOran;
     if (g.olu) { g.hiz = g.vx = g.vz = 0; g.scGaz = 0; return kl; }
     // Dışarıdan `hiz = 0` yazılan gemi (çapa, sıçrama, ışınlanma) eski hızıyla kaymasın.

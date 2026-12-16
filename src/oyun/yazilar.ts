@@ -33,6 +33,8 @@ export class Yazilar {
     private suruAday: { s: SuruG; skor: number }[] = [];
     /** Tuş ipucu (arayuz/ipucu.ts): dünya konumunda ya da (yer yoksa) ekranın altında. */
     ipucu: { tus: string; is: string; yer: { x: number; z: number } | null } | null = null;
+    /** Ekran dışında kalınca kenarda okla gösterilen yakın yer (ölü gemi). */
+    isaret: { ad: string; x: number; z: number } | null = null;
     /** Kendi adım ve çubuklarım (açılışın ilk anlarında yok). */
     benEtiketi = true;
 
@@ -124,6 +126,15 @@ export class Yazilar {
         }
     }
 
+    /** Ekran dışındaki yer: kenarda ok, ad ve mesafe. */
+    private kenarOk(id: string, yer: { ad: string }, sx: number, sy: number, uzak: number): void {
+        const dx = sx - innerWidth / 2, dy = sy - innerHeight / 2;
+        const k = Math.min((innerWidth / 2 - 90) / Math.max(1, Math.abs(dx)), (innerHeight / 2 - 110) / Math.max(1, Math.abs(dy)));
+        if (k >= 1) return;
+        const aci = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 3) * 3;
+        this.etiketKoy(id, 'rota-ok', `<i style="transform:rotate(${aci}deg)">➤</i><div>${esc(yer.ad)} · ${mesafeYaz(uzak)}</div>`, innerWidth / 2 + dx * k, innerHeight / 2 + dy * k);
+    }
+
     guncelle(d: DurumPaketi, benId: string | null, kamera: THREE.Camera, sahne: Sahne, ist: Istemci, dt: number): void {
         const ox = sahne.ox, oz = sahne.oz;
         this.kareId++;
@@ -170,7 +181,7 @@ export class Yazilar {
         const gokKam = sahne.gokKamera;
         const yazilan = etiketSec(d.poi, { x: ox, z: oz, hedef: hedefPoi, ftl: (me?.v ?? 0) > SC.FTL_ESIK, savasta: kilitId !== null });
         for (const p of d.poi) {
-            if (!yazilan.includes(p.kod)) continue;
+            if (!yazilan.includes(p.kod) || ((p.tur === 'hikaye' || p.tur === 'han') && p.kod === d.w.yer)) continue;   // içinde durduğum yer
             const dist = Math.hypot(p.x - ox, p.z - oz);
             // Yakındaki karşılaşmanın yazısı aşağıda, durumuyla birlikte
             if (dist < 300 || (dist < KARSILASMA_YAKIN && d.obj?.some(o => o.id === p.kod))) continue;
@@ -188,11 +199,10 @@ export class Yazilar {
         const rota = hedefPoi ? d.poi.find(p => p.kod === hedefPoi) : undefined;
         if (rota) {
             const [sx, sy] = this.ekran(gokKam, rota.x, rota.z, ox, oz, 0);
-            const dx = sx - innerWidth / 2, dy = sy - innerHeight / 2, k = Math.min((innerWidth / 2 - 90) / Math.max(1, Math.abs(dx)), (innerHeight / 2 - 110) / Math.max(1, Math.abs(dy)));
-            if (k < 1) {
-                const aci = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / 3) * 3;
-                this.etiketKoy('rota', 'rota-ok', `<i style="transform:rotate(${aci}deg)">➤</i><div>${esc(rota.ad)} · ${mesafeYaz(Math.hypot(rota.x - ox, rota.z - oz))}</div>`, innerWidth / 2 + dx * k, innerHeight / 2 + dy * k);
-            }
+            this.kenarOk('rota', rota, sx, sy, Math.hypot(rota.x - ox, rota.z - oz));
+        } else if (this.isaret) {
+            const [sx, sy] = this.ekran(kamera, this.isaret.x, this.isaret.z, ox, oz);
+            this.kenarOk('rota', this.isaret, sx, sy, Math.hypot(this.isaret.x - ox, this.isaret.z - oz));
         }
 
         const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');

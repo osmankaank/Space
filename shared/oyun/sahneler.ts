@@ -2,8 +2,9 @@
 // Yerler balonun merkezine ve yönüne göre sabittir (rastgele yok). Sahne durumu balonla yaşar:
 // balon silinip yeniden kurulursa sahne pilotun hikâye adımından sürer.
 
-import { ALAN_KODU, objDusmanDogur, type Dunya } from './dunya';
-import type { Tetik } from './hikaye';
+import { D } from './denge';
+import { ALAN_KODU, bossuCagir, objDusmanDogur, type Dunya } from './dunya';
+import { TELSIZ, type Tetik } from './hikaye';
 import type { StarSystem } from './sistem';
 
 export type DekorTur = 'kervan' | 'kargo' | 'parca';
@@ -32,6 +33,29 @@ const hipot = Math.hypot;
 
 /** Açılışta enkaz bu kadar önde; düşmanlar onun arkasından çıkar. */
 const ENKAZ_UZAK = 900, PUSU_UZAK = 260;
+/** Topçu silah menzilinin dışından gelir: ilk tehlike alanını atmadan vurulamasın. */
+const TOPCU_UZAK = 560;
+/** Ölü geminin kaydı bu kadar yakından okunur. */
+const OKUMA_R = 260;
+
+/** [tür, hana doğru ileri, sağa yan, dönüş (rad)]. İlk gemi hana en yakın olan. */
+type DekorSatiri = readonly [DekorTur, number, number, number];
+const DEKOR: Record<string, { gemiler: readonly DekorSatiri[]; cevre: readonly DekorSatiri[] }> = {
+    acilis: {
+        gemiler: [['kervan', ENKAZ_UZAK, 0, 2.3]],
+        cevre: [['kargo', 770, 150, 0.6], ['kargo', 1020, -190, 4.1], ['parca', 850, -120, 1.2], ['parca', 965, 130, 3.3], ['parca', 1060, 40, 5.2]],
+    },
+    // Pusuya düşmüş: dağınık, çevresi sandık ve parça dolu. Yağmacı üçüncünün arkasında uyur.
+    'Sultanhanı/yagma': {
+        gemiler: [['kervan', 760, -260, 0.9], ['kervan', 40, 250, 3.9], ['kervan', -800, -120, 2.2]],
+        cevre: [
+            ['kargo', 610, -90, 0.4], ['kargo', 880, -420, 2.0], ['kargo', 180, 90, 1.1], ['kargo', -160, 330, 5.0], ['kargo', -640, 60, 3.2],
+            ['parca', 690, -400, 0.7], ['parca', 560, -220, 4.4], ['parca', 130, 400, 2.9], ['parca', -70, 120, 1.8], ['parca', -690, -280, 5.6], ['parca', -930, 30, 0.2],
+        ],
+    },
+    // Hasarsız, sırasını bozmamış, karanlık: çevresinde hiçbir şey yok
+    'VN-83-2/kervan': { gemiler: [['kervan', 560, -110, 2.5], ['kervan', 0, 0, 2.5], ['kervan', -560, 110, 2.5]], cevre: [] },
+};
 
 /** Uyanış yeri: en dış gezegenin açısında, sistemin ucunda; burun hana dönük.
  *  Aynı anda açılışta olanların balonları birbirine değmez (aralık > SC.SLEEP_R). */
@@ -49,18 +73,22 @@ const yer = (w: Dunya, yon: number, ileri: number, yan = 0) => ({
 });
 
 export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
-    if (ad !== 'acilis') return null;
-    const dekor: Dekor[] = ([
-        ['kervan', ENKAZ_UZAK, 0, 2.3], ['kargo', 770, 150, 0.6], ['kargo', 1020, -190, 4.1],
-        ['parca', 850, -120, 1.2], ['parca', 965, 130, 3.3], ['parca', 1060, 40, 5.2],
-    ] as const).map(([tur, ileri, yan, don], i) => ({ id: i + 1, tur, ...yer(w, yon, ileri, yan), yon: yon + don, isik: i ? 0 : 1 }));
+    const s = DEKOR[ad];
+    if (!s) return null;
+    const dekor: Dekor[] = [...s.gemiler, ...s.cevre].map(([tur, ileri, yan, don], i) => ({ id: i + 1, tur, ...yer(w, yon, ileri, yan), yon: yon + don, isik: ad === 'acilis' && !i ? 1 : 0 }));
+    if (ad === 'Sultanhanı/yagma') {
+        const p = yer(w, yon, -1200, -120);
+        const boss = Object.assign(objDusmanDogur(w, 'boss', p.x, p.z), { uyuyor: true, saldirgan: false });
+        boss.can = boss.maxCan *= 2;   // açılışta verilen Çoğaltıcı ateş gücünü ikiye katlar
+    }
     return { ad, asama: 0, t: 0, dekor, soylenen: [] };
 }
 
-/** Sahneyi ilerletir; pilotun bulunduğu adım (`adimKod`) bittiyse tetiğini döner. */
+/** Sahneyi ilerletir; açılışta pilotun bulunduğu adım (`adimKod`) bittiyse tetiğini döner. */
 export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number): Tetik | null {
     const g = Object.values(w.gemiler).find(q => !q.olu);
     if (!g) return null;
+    if (s.ad !== 'acilis') { kervanOku(s, w); return null; }
     const enkaz = s.dekor[0];
     s.t += dt;
     if (adimKod === 'uyanis') return hipot(g.x - w.merkezX, g.z - w.merkezZ) >= 400 ? 'uzaklas' : null;
@@ -68,9 +96,9 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number):
     if (adimKod !== 'temas') return null;
 
     const yon = Math.atan2(enkaz.x - w.merkezX, enkaz.z - w.merkezZ);
-    const pusu = (tur: 'suru' | 'topcu', yan: number) => {
-        const p = yer(w, yon, ENKAZ_UZAK + PUSU_UZAK, yan);
-        objDusmanDogur(w, tur, p.x, p.z, g.id);
+    const pusu = (tur: 'suru' | 'topcu', yan: number, uzak = PUSU_UZAK) => {
+        const p = yer(w, yon, ENKAZ_UZAK + uzak, yan);
+        return objDusmanDogur(w, tur, p.x, p.z, g.id);
     };
     const temiz = w.dusmanlar.every(d => d.olu);
     if (s.asama === 0) {
@@ -80,7 +108,7 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number):
     } else if (s.asama === 1) {
         if (!temiz) s.t = 0;
         else if (s.t > 1.2) {
-            pusu('topcu', 140);
+            pusu('topcu', 140, TOPCU_UZAK).cd = 0;
             pusu('suru', -140);
             s.asama = 2;
         }
@@ -92,4 +120,16 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number):
         w.olaylar.push(['t', 'temas_vuruldu']);
     }
     return null;
+}
+
+/** Ölü gemiye yaklaşınca ışığı yanar, kaydı çalar. Işığa geliyorlar: üçüncüsü boss'u çağırır. */
+function kervanOku(s: SahneDurum, w: Dunya): void {
+    const gemiler = s.dekor.filter(q => q.tur === 'kervan');
+    for (const q of gemiler) {
+        if (q.isik || !Object.values(w.gemiler).some(g => !g.olu && g.hiz <= D.FTL_ESIK && hipot(g.x - q.x, g.z - q.z) < OKUMA_R)) continue;
+        q.isik = 1;
+        const kod = `${s.ad.split('/')[1]}_${++s.asama}`;
+        if (TELSIZ[kod]) w.olaylar.push(['t', kod]);
+        if (s.asama === gemiler.length && w.faz === 'savas') bossuCagir(w);
+    }
 }

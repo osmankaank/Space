@@ -16,6 +16,7 @@ export class SceneManager {
 
     private isInitialized = false;
     private currentZoom = 450;
+    private sinemaZoom: { bas: number; son: number; sure: number; t: number } | null = null;
     private targetZoom = 450;
     private minZoom = 60;
     private maxZoom = 450;
@@ -88,9 +89,19 @@ export class SceneManager {
         return this.currentZoom * this.scScale;
     }
 
+    /** Kamera `bas` yakınlığından `son`a `sure` sn'de yumuşakça gider; tekerlek çevrilince biter. */
+    sinema(bas: number, son: number, sure: number): void {
+        this.sinemaZoom = { bas, son, sure, t: 0 };
+        this.setZoom(son);
+    }
+
     followTarget(target: THREE.Vector3, dt = 1 / 60): void {
-        const k = Math.min(1, dt * 8);
-        this.currentZoom += (this.targetZoom - this.currentZoom) * k;
+        const s = this.sinemaZoom;
+        if (s) {
+            s.t = Math.min(s.sure, s.t + dt);
+            this.currentZoom = s.bas + (s.son - s.bas) * THREE.MathUtils.smootherstep(s.t, 0, s.sure);
+            if (s.t >= s.sure) this.sinemaZoom = null;
+        } else this.currentZoom += (this.targetZoom - this.currentZoom) * Math.min(1, dt * 8);
         this.scScale += (this.targetScScale - this.scScale) * Math.min(1, dt * 4);
         const wantFov = BASE_FOV + this.fovEk;
         if (Math.abs(this.camera.fov - wantFov) > 0.02) {
@@ -121,6 +132,7 @@ export class SceneManager {
 
     private onWheel = (event: WheelEvent): void => {
         event.preventDefault();
+        this.sinemaZoom = null;
         const zoomSpeed = (this.maxZoom - this.minZoom) / 8;
         this.setZoom(this.targetZoom + (event.deltaY > 0 ? zoomSpeed : -zoomSpeed));
     };

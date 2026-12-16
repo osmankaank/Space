@@ -6,7 +6,7 @@ import type { DurumPaketi, OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { generateSystem, sistemKonumlari, type StarSystem } from '../../shared/oyun/sistem';
-import { SC, kutleLimiti, ucusAdimi, type UcusGemi } from '../../shared/oyun/supercruise';
+import { SC, hikayeAlani, kutleLimiti, ucusAdimi, type KutleAlani, type UcusGemi } from '../../shared/oyun/supercruise';
 
 const TAZE = 350;
 
@@ -42,6 +42,8 @@ export class Tahmin {
     private kutleKilit = false;
     private yakinGovde: string | null = null;
     private kilitMesafe = 0;
+    /** Hikâye yerinin kütle alanı: sunucuyla aynı yerde frenlenir. */
+    private alan: KutleAlani | null = null;
     /** Önceki paket: kopmada gerçek hız vektörü iki konumun farkından kurulur. */
     private once = { x: 0, z: 0, t: 0 };
 
@@ -62,6 +64,7 @@ export class Tahmin {
             this.sisKod = d.w.sis;
             this.g = null;
         }
+        this.alan = hikayeAlani(d.poi);
         const sh = s.h ? { x: s.h[0], z: s.h[1] } : null;
         const once = this.once, gecen = d.w.t - once.t;
         this.once = { x: s.x, z: s.z, t: d.w.t };
@@ -129,7 +132,7 @@ export class Tahmin {
     ilerlet(dt: number, tSunucu: number, bak: { x: number; z: number } | null): void {
         if (!this.g || !this.sys) return;
         sistemKonumlari(this.sys, tSunucu);
-        const kl = ucusAdimi(this.sys, this.g, dt, bak);
+        const kl = ucusAdimi(this.sys, this.g, dt, bak, 1, 0, this.alan);
         this.kutleKilit = kl.kutleKilit;
         this.yakinGovde = kl.yakinGovde;
         this.kilitMesafe = kl.kilitMesafe;
@@ -137,7 +140,7 @@ export class Tahmin {
 
     kilitBilgi(): { kilit: boolean; govde: string | null; mesafe: number } {
         if (this.g && this.sys) {
-            const kl = kutleLimiti(this.sys, this.g.x, this.g.z);
+            const kl = kutleLimiti(this.sys, this.g.x, this.g.z, 1, 0, this.alan);
             this.kutleKilit = kl.kutleKilit;
             this.yakinGovde = kl.yakinGovde;
             this.kilitMesafe = kl.kilitMesafe;

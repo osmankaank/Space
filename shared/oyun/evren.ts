@@ -38,7 +38,7 @@ import {
 } from './parca';
 import { acilisNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
-import { SC, kutleLimiti, sistemPoiListesi, ucusAdimi, type ScPoi } from './supercruise';
+import { SC, hikayeAlani, kutleLimiti, sistemPoiListesi, ucusAdimi, type ScPoi } from './supercruise';
 
 /** Hyperspace sıçrama hazırlığı (sn). */
 export const SICRAMA_HAZIRLIK = 5;
@@ -157,6 +157,8 @@ export interface Bolge {
     sahip?: string;
     /** Oynanan hikâye sahnesi (sahneler.ts). */
     sahne?: SahneDurum;
+    /** Hikâye boss'u ölürken orada olan pilotlar → ganimeti toplamak için kalan sn. */
+    yenen?: Map<string, number>;
 }
 
 /** Tek kesintisiz yıldız sistemi odası (260.000 br yarıçap). */
@@ -258,7 +260,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
     };
     const gezegen = poi.tur === 'gezegen' ? su.sys.planets.find((_, i) => `${su.kod}/${i + 1}` === poi.kod) : undefined;
     const ay = poi.tur === 'ay' ? su.sys.moons.find(q => `${su.kod}/${q.id}` === poi.kod) : undefined;
-    const biyom = han || bos ? 'yok' : biyomSec(poi.tur, gezegen?.kind, ay?.kind, su.sys.star.kind, su.sistem.tohum ^ (poi.kod.charCodeAt(poi.kod.length - 1) || 0));
+    const biyom = han || bos || h ? 'yok' : biyomSec(poi.tur, gezegen?.kind, ay?.kind, su.sys.star.kind, su.sistem.tohum ^ (poi.kod.charCodeAt(poi.kod.length - 1) || 0));
     const dunya = sistemKur({
         tohum: su.sistem.tohum,
         seviye,
@@ -272,7 +274,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         merkezZ: poi.z,
         yariCap: Math.max(3200, poi.localR),
         biyom,
-        bos,
+        bos: bos || !!h,   // hikâye yerinde yalnız sahnenin düşmanları
     });
     if (poi.kod === `${su.kod}/han_av` && su.sys.hanPos) hanKiyisiDiz(dunya, su.sys.hanPos.x, su.sys.hanPos.z);
     const bak = su.sys.hanPos ?? su.sys.star.pos;
@@ -484,6 +486,7 @@ function yanas(su: SistemOdasi, p: Pilot): void {
 }
 
 function sistemdenCik(su: SistemOdasi, p: Pilot): void {
+    yenenBitir(su, p);
     for (const b of su.bolgeler.values()) {
         if (!b.dunya.gemiler[p.id]) continue;
         for (const q of b.dunya.dusenler) if (q.sahip === p.id) b.dunya.kazanc.parcalar.push({ oyuncu: p.id, parca: q.parca });
@@ -747,6 +750,7 @@ export function cikis(e: Evren, id: string): void {
     p.cevrimici = false;
     p.sicrama = null;
     p.takip = null;
+    if (e.sistemler[p.sistem]) yenenBitir(e.sistemler[p.sistem], p);
     for (const f of Object.values(e.pilotlar)) if (f.takip === id) f.takip = null;
 
     const curSu = e.sistemler[p.sistem];
@@ -821,6 +825,7 @@ export function evrenAdim(e: Evren, dt: number): void {
                 const dx = poi.x - b.sonX, dz = poi.z - b.sonZ;
                 if (dx !== 0 || dz !== 0) {
                     dunyaKaydir(b.dunya, dx, dz);
+                    for (const q of b.sahne?.dekor ?? []) { q.x += dx; q.z += dz; }
                     b.sonX = poi.x; b.sonZ = poi.z;
                 }
             }
@@ -880,7 +885,8 @@ export function evrenAdim(e: Evren, dt: number): void {
 
             const cekimDirenc = Math.min(0.65, ho.cekimDirenc + (g.gemiId === 2 ? 0.35 : 0));
             // Birleşik Seçenek A uçuş adımı (Halka SC hız & kütleçekimi direnci ile)
-            if (!sabit) ucusAdimi(su.sys, g, dt, bak, ho.scHiz, cekimDirenc);
+            const hk = aktifHikayeKodu(p);
+            if (!sabit) ucusAdimi(su.sys, g, dt, bak, ho.scHiz, cekimDirenc, hk ? hikayeAlani(poiList.filter(q => q.kod === hk)) : null);
             g.hizCarpani = oncekiHizC;
 
             // Çekici ışın aktifken silahlar kilitlenir; FTL'e geçilirse ışın kopar
@@ -912,7 +918,6 @@ export function evrenAdim(e: Evren, dt: number): void {
                 if (dh <= SC.HAN_YANAS_R && g.hiz <= SC.FTL_ESIK) {
                     if (!p.hanIcinde) {
                         yanas(su, p);
-                        if (g.hedefPoi === su.kod) g.hedefPoi = null;
                         // Hızlı uçuştan gelen çemberin kenarında kalmaz: istasyona süzülür
                         if (!g.hedef && dh > 900) {
                             const h = su.sys.hanPos;
@@ -992,6 +997,9 @@ export function evrenAdim(e: Evren, dt: number): void {
                 else if (b.dunya.gemiler[p.id]) delete b.dunya.gemiler[p.id];
             }
             g.icBolge = enYakinKod;
+            // Varılan hedef rotadan kalkar (yavaşlamış ve yerin içinde)
+            const varis = enYakinKod === g.hedefPoi && g.hiz <= SC.FTL_ESIK ? poiByKod.get(enYakinKod ?? '') : undefined;
+            if (varis && enYakinD < Math.max(2_400, varis.localR * 0.6)) g.hedefPoi = null;
             p.yer = enYakinKod ?? su.kod;
 
             // Hiçbir balonda değilken (açık uzay) kalkan/can yenilenmesi yine işlesin
@@ -1025,6 +1033,7 @@ export function evrenAdim(e: Evren, dt: number): void {
 
         // YALNIZCA içinde pilot bulunan balonları simüle et (uyuyan balonlar 0 CPU!)
         for (const [kod, b] of su.bolgeler) {
+            yenenAdim(su, b, dt);
             if (Object.keys(b.dunya.gemiler).length === 0) {
                 b.bos += dt;
                 if (b.bos >= YER_OMRU) su.bolgeler.delete(kod);
@@ -1034,19 +1043,29 @@ export function evrenAdim(e: Evren, dt: number): void {
             adim(b.dunya, dt, true);
             kazancIsle(su, b.dunya);
             const sahip = b.sahip ? su.katilimcilar[b.sahip] : undefined;
-            if (b.sahne && sahip) {
-                const tetik = sahneAdim(b.sahne, b.dunya, ADIMLAR[sahip.kayit.hikaye].kod, dt);
-                if (tetik) hikayeIlerle(sahip, tetik, '');
+            const tetik = b.sahne ? sahneAdim(b.sahne, b.dunya, sahip ? ADIMLAR[sahip.kayit.hikaye].kod : '', dt) : null;
+            if (tetik && sahip) {
+                hikayeIlerle(sahip, tetik, '');
                 if (tetik === 'temizle') su.gemiler[sahip.id].hedefPoi = HANLAR[0].kod;
             }
-            if (b.tanim.tur === 'hikaye' && b.dunya.faz === 'sandik') {
-                for (const pid of Object.keys(b.dunya.gemiler)) {
-                    const pp = su.katilimcilar[pid];
-                    if (pp) hikayeIlerle(pp, 'yen', b.tanim.kod);
-                }
-            }
+            if (b.sahne && b.dunya.faz === 'sandik') b.yenen ??= new Map(Object.keys(b.dunya.gemiler).map(id => [id, GANIMET_SURESI]));
         }
     }
+}
+
+/** Hikâye boss'u yenildi: adım, pilot yerdeki parçalarını toplayınca geçer. Giden, ölen ya da oyalanan da takılmaz. */
+const GANIMET_SURESI = 30;
+function yenenAdim(su: SistemOdasi, b: Bolge, dt: number): void {
+    for (const [id, kalan] of b.yenen ?? []) {
+        const p = su.katilimcilar[id];
+        if (p && kalan > dt && b.dunya.gemiler[id] && b.dunya.dusenler.some(q => q.sahip === id)) { b.yenen!.set(id, kalan - dt); continue; }
+        b.yenen!.delete(id);
+        if (p) hikayeIlerle(p, 'yen', b.kod);
+    }
+}
+/** Sistemden ayrılan pilot beklemez: adımı hemen geçer. */
+function yenenBitir(su: SistemOdasi, p: Pilot): void {
+    for (const b of su.bolgeler.values()) if (b.yenen?.delete(p.id)) hikayeIlerle(p, 'yen', b.kod);
 }
 
 export function pilotListesi(e: Evren): PilotSatiri[] {
@@ -1593,7 +1612,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (!su || !g || g.olu) return;
             if (sayi(n.gaz)) {
                 const istenen = Math.max(0, Math.min(1, n.gaz));
-                const kl = istenen > 0 ? kutleLimiti(su.sys, g.x, g.z) : null;
+                const kl = istenen > 0 ? kutleLimiti(su.sys, g.x, g.z, 1, 0, hikayeAlani(pilotPoiListesi(su, p))) : null;
                 if (istenen > 0 && kl?.kutleKilit) {
                     g.scGaz = 0;
                 } else {
