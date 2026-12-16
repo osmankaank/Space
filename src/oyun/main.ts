@@ -429,7 +429,7 @@ class Oyun {
                         this.sahne.ciz(rend, sceneManager.camera);
                         this.sicrama.ciz(rend, aspect);
                     }
-                });
+                }, dt);
                 this.olcer.bitir();
                 if (this.ornekIste) { this.ornekIste(tuvalOzeti(r.domElement)); this.ornekIste = null; }
             }

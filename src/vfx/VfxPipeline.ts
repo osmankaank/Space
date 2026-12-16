@@ -1,150 +1,87 @@
-// HDR Selective Bloom + Optical Impact VFX Pipeline (Three.js modern WebGL2).
-// Preserves ÇÖKÜŞ's multi-layer sky-parallax clearDepth() composition inside a
-// HalfFloatType MSAA EffectComposer so stars, lasers, Öz plasma, and rings bloom
-// crisply without clipping or washing out lit surfaces.
+// Görüntü zinciri (pmndrs postprocessing): katmanlı çizim → ışıma + ton eşleme + vinyet → gerekirse bozulma.
+// Oyunun üç geçişli çizimi (gök → derinlik sil → oyun) HDR ve MSAA'lı tek tampona iner.
 
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import type { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { createImpactPostPass, resetImpactPostUniforms } from './ImpactPostPass';
+import { BloomEffect, EffectComposer, EffectPass, Pass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
+import { BozulmaEffect } from './BozulmaEffect';
 
-class MultiLayerRenderPass extends Pass {
-    drawFn: ((r: THREE.WebGLRenderer) => void) | null = null;
+const ISIMA = 0.9;
+
+class KatmanPass extends Pass {
+    ciz: ((r: THREE.WebGLRenderer) => void) | null = null;
+
     constructor() {
-        super();
+        super('KatmanPass');
         this.needsSwap = false;
     }
-    override render(
-        renderer: THREE.WebGLRenderer,
-        _writeBuffer: THREE.WebGLRenderTarget,
-        readBuffer: THREE.WebGLRenderTarget,
-    ): void {
-        if (!this.drawFn) return;
-        const prevAuto = renderer.autoClear;
-        renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
-        this.drawFn(renderer);
-        renderer.autoClear = prevAuto;
+
+    override render(r: THREE.WebGLRenderer, girdi: THREE.WebGLRenderTarget | null): void {
+        r.setRenderTarget(girdi);
+        this.ciz?.(r);
     }
 }
 
-// Keep FullScreenQuad imported-clean check suppressed if unused
-void FullScreenQuad;
-
 export class VfxPipeline {
-    private composer: EffectComposer;
-    private layerPass: MultiLayerRenderPass;
-    private bloomPass: UnrealBloomPass;
-    private outputPass: OutputPass;
-    private impactPass: ShaderPass;
-    private shockT = 1;
-    private shockDur = 0.55;
-    private shockStr = 0;
+    private besteci: EffectComposer;
+    private katman = new KatmanPass();
+    private isima = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.9, luminanceSmoothing: 0.25, intensity: ISIMA, radius: 0.72, levels: 7 });
+    private bozulma = new BozulmaEffect();
+    private ana: EffectPass;
+    private son: EffectPass;
+    /** İlk karede bozulma da derlensin: ilk sıçramada takılma olmaz. */
+    private isinma = true;
 
-    constructor(private renderer: THREE.WebGLRenderer) {
-        const w = Math.max(1, window.innerWidth);
-        const h = Math.max(1, window.innerHeight);
-        const dpr = renderer.getPixelRatio();
-
-        const hdrTarget = new THREE.WebGLRenderTarget(Math.round(w * dpr), Math.round(h * dpr), {
-            type: THREE.HalfFloatType,
-            samples: renderer.capabilities.isWebGL2 ? 2 : 0,
-        });
-        this.composer = new EffectComposer(renderer, hdrTarget);
-        this.composer.setPixelRatio(dpr);
-        this.composer.setSize(w, h);
-
-        this.layerPass = new MultiLayerRenderPass();
-        this.composer.addPass(this.layerPass);
-
-        // Selective HDR bloom at half resolution: 75% less fill-rate with identical soft bloom.
-        const bw = Math.max(1, Math.floor(w * dpr * 0.5));
-        const bh = Math.max(1, Math.floor(h * dpr * 0.5));
-        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(bw, bh), 0.34, 0.28, 1.08);
-        this.composer.addPass(this.bloomPass);
-
-        this.outputPass = new OutputPass();
-        this.composer.addPass(this.outputPass);
-
-        this.impactPass = createImpactPostPass(w / h);
-        this.impactPass.enabled = false;
-        this.composer.addPass(this.impactPass);
+    constructor(renderer: THREE.WebGLRenderer) {
+        this.besteci = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 4, depthBuffer: true, stencilBuffer: false });
+        const kamera = new THREE.Camera();
+        this.ana = new EffectPass(kamera, this.isima, new ToneMappingEffect({ mode: ToneMappingMode.AGX }), new VignetteEffect({ offset: 0.28, darkness: 0.48 }));
+        this.son = new EffectPass(kamera, this.bozulma);
+        for (const p of [this.ana, this.son]) p.fullscreenMaterial.dithering = true;   // koyu geçişlerde bantlaşma olmasın
+        for (const p of [this.katman, this.ana, this.son]) this.besteci.addPass(p);
     }
 
-    resize(w: number, h: number, dpr: number): void {
-        const ww = Math.max(1, w), hh = Math.max(1, h);
-        this.composer.setPixelRatio(dpr);
-        this.composer.setSize(ww, hh);
-        const bw = Math.max(1, Math.floor(ww * dpr * 0.5));
-        const bh = Math.max(1, Math.floor(hh * dpr * 0.5));
-        this.bloomPass.setSize(bw, bh);
-        this.impactPass.uniforms.uAspect.value = ww / hh;
+    resize(w: number, h: number, _dpr: number): void {
+        this.besteci.setSize(Math.max(1, w), Math.max(1, h));
     }
 
     update(dt: number): void {
-        const u = this.impactPass.uniforms;
-        u.uTime.value += dt;
-        if (this.shockT < 1) {
-            this.shockT = Math.min(1, this.shockT + dt / this.shockDur);
-            u.uShockwaveProgress.value = this.shockT;
-            u.uShockwaveStrength.value = this.shockT < 1 ? this.shockStr : 0;
-        }
+        this.bozulma.adim(dt);
     }
 
-    /** Hyperspace breach / charge optical distortion. */
+    /** Sıçrama: renk sapması, kırılma flaşı ve ek ışıma. */
     setBreachWarp(chroma: number, flash: number, bloomBoost = 0): void {
-        this.impactPass.uniforms.uChroma.value = chroma;
-        this.impactPass.uniforms.uFlash.value = flash;
-        this.bloomPass.strength = 0.34 + bloomBoost;
+        this.bozulma.ayarla('uChroma', chroma);
+        this.bozulma.ayarla('uFlash', flash);
+        this.isima.intensity = ISIMA + bloomBoost;
     }
 
-    /** Supercruise kinetic edge vignette (0 when normal space). */
+    /** Hızlı uçuşta kenar ışıması (normal uzayda 0). */
     setSupercruiseVignette(v: number): void {
-        this.impactPass.uniforms.uVignette.value = v;
+        this.bozulma.ayarla('uKenar', v);
     }
 
-    /** Witchspace dark atmospheric vignette (darkens outer edges cleanly). */
+    /** Sıçrama tünelinde kenar karartması. */
     setDarkVignette(v: number): void {
-        this.impactPass.uniforms.uDarkVignette.value = v;
+        this.bozulma.ayarla('uKaranlik', v);
     }
 
-    /** Expanding radial shockwave (Supercruise drop / Hyperspace arrival). */
+    /** Ekranda genişleyen şok dalgası. */
     triggerShockwave(uvX = 0.5, uvY = 0.5, strength = 0.9, dur = 0.55): void {
-        (this.impactPass.uniforms.uTargetUV.value as THREE.Vector2).set(uvX, uvY);
-        this.shockT = 0.01;
-        this.shockDur = Math.max(0.15, dur);
-        this.shockStr = strength;
-        this.impactPass.uniforms.uShockwaveProgress.value = 0.01;
-        this.impactPass.uniforms.uShockwaveStrength.value = strength;
+        this.bozulma.sok.ekle(uvX, uvY, strength, dur);
     }
 
-    render(drawLayers: (r: THREE.WebGLRenderer) => void): void {
-        const u = this.impactPass.uniforms;
-        const active = (
-            (u.uColorWash.value as number) +
-            (u.uChroma.value as number) +
-            (u.uFlash.value as number) +
-            (u.uShockwaveStrength.value as number) +
-            (u.uVignette.value as number) +
-            (u.uDarkVignette.value as number)
-        ) > 0.001;
-        this.impactPass.enabled = active;
-        this.layerPass.drawFn = drawLayers;
-        this.composer.render();
-    }
-
-    reset(): void {
-        resetImpactPostUniforms(this.impactPass);
-        this.shockT = 1;
-        this.bloomPass.strength = 0.34;
+    render(ciz: (r: THREE.WebGLRenderer) => void, dt: number): void {
+        const etkin = this.isinma || this.bozulma.etkin;
+        this.isinma = false;
+        // pmndrs, `enabled` değişince son geçişi yeniden seçmez: elle taşınmazsa ekran siyah kalır.
+        this.son.enabled = etkin;
+        this.son.renderToScreen = etkin;
+        this.ana.renderToScreen = !etkin;
+        this.katman.ciz = ciz;
+        this.besteci.render(dt);
     }
 
     dispose(): void {
-        this.bloomPass.dispose();
-        this.outputPass.dispose();
-        this.impactPass.dispose();
-        this.composer.dispose();
+        this.besteci.dispose();
     }
 }

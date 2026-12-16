@@ -48,8 +48,7 @@ export class SceneManager {
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.pixelRatioCap));
         this.renderer.shadowMap.enabled = false;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.25;
+        this.renderer.toneMapping = THREE.NoToneMapping;   // ton eşleme VfxPipeline'da
 
         // Neutral PBR studio IBL fallback until HDRI loads (metals/obsidian read richly immediately).
         const pmrem = new THREE.PMREMGenerator(this.renderer);
