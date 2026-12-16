@@ -3,7 +3,8 @@
 > **Act 1 dönüşümü sürüyor (2026-12-16):** görünüş, savaş hissi, ses ve açılış `docs/CLAUDE_ACT1_PLAN.md`
 > brifine göre yenileniyor; brif bu belgeyle çelişirse brif geçerli. Biten: gök, ışık, görüntü zinciri; zemin
 > halkaları yerine plazma alanlar ve ışık işaretleri (Bölüm 12); uçuş ağırlığı ve savaş hissi (Bölüm 4); sesler (Bölüm 12);
-> oynanan açılış, telsiz ve aşamalı ekran (Bölüm 9 ve 11).
+> oynanan açılış, telsiz ve aşamalı ekran (Bölüm 9 ve 11);
+> iki gemi üreticisi ve oyunun kendi gemi ve düşman modelleri (Bölüm 3 ve 12).
 >
 > **Durum (2026-12-13):** Hedef **Arkadaş Sürümü**: arkadaşlarla oynanacak ilk sürüm, sıra
 > Faz 0 → A → B → C → D (Bölüm 13). Konsey kararları onaylandı: tek kesintisiz yıldız sistemi,
@@ -566,6 +567,15 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
     sütunu, gövdesi olmayan uzak yerde küçük yıldız, ekran dışındaki hedefte kenar oku. Yörüngeler yalnız hızlı uçuşta,
     hedef seçiliyken ya da L ile görünür.
   - Kalkan (`src/oyun/kalkanVfx.ts`): duruşta görünmez; vurulduğu yerde altıgen örgü belirir, bitince parçalanır.
+- **Gemi ve düşman modelleri** oyunun kendisinin (`public/assets/model/`, kayıt `src/oyun/modeller.ts`). Ham (milyonluk)
+  modeli `tools/model_hazirla.py` Blender'da oyuna hazırlar: inceltir, ayrıntıyı normal haritasına pişirir, ışıklı yerleri
+  ayırır, halka şeridini ve motor/namlu düğümlerini koyar. `node tools/model_denetle.mjs` sözleşmeyi denetler.
+  `cokus.html?vitrin=demirkor,ayaz,dev` modelleri oyunun ışığında döndürür. DarkOrbit modelleri yalnız yapılarda kaldı.
+- **Kim kimdir:** medeniyetin gemileri halkalı, düz yüzeyli ve simetrik; Çöküş kırık, dikenli kabuk, mor çatlak, zümrüt
+  çekirdek (`src/oyun/dusmanCizim.ts`). Her düşman rolü siluetinden okunur: Kalkanlı hilal kalkan, Topçu uzun boynuz
+  namlu, Yuva yumurta keseli böcek, Mayıncı ve Kapan (kızıl) altı bacaklı kapan, Bağlayıcı kuyruklu çan, Boss dev vatoz.
+  Kadim Bekçi Çöküş'ten değildir: sekiz köşeli taş yıldız. Çatlak ışığı ruh hâlidir: uyuyan sönük, öfkeli parlak, canı
+  azalan titrer.
 - **Ses** (`src/ses/`): tablo (`tablo.ts`) hangi olayın hangi katmanlardan oluştuğunu, motor (`motor.ts`) hatları, uzaklığı
   ve yankıyı bilir. Bip ve sürekli uğultu yok; her vuruşun tokluğu motorun ürettiği derin katmandan gelir. Uzaktaki ses
   kısılır, yana kayar ve boğulur. Ayarlarda beş sürgü var: Ana, Savaş, Arayüz, Uzay ve uçuş, Telsiz. Yeni ses: ham dosyayı

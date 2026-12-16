@@ -1,9 +1,9 @@
-// ÇÖKÜŞ — 4 Biyom + 6 Sistem İçi Objektif 3B Çizimi (100% Gerçek DarkOrbit GLB Varlıkları · Zero-Alloc):
+// ÇÖKÜŞ — 4 Biyom + 6 Sistem İçi Objektif 3B Çizimi (yapılar DarkOrbit GLB, gemiler modeller.ts):
 //   - Biyomlar: DarkOrbit asset-mmo-asteroid-b siper asteroitleri + ore-endurium plazma kristalleri,
 //     sürüklenen iyon bulutları, Güneş Patlaması koridoru, Nötron girdabı + çift kutuplu jetler.
-//   - Objektifler: Kadim Kasa (asset-vru-pyramid-a), Canlı Kervan (demaner-freighter),
+//   - Objektifler: Kadim Kasa (asset-vru-pyramid-a), Canlı Kervan (Demirkor),
 //     Dev Kruvazör Enkazı (destroyed-module + mmo-scrap), Çöküş Yarığı (galaxygate-hades),
-//     Ödül Avı (corsair), Kara Borsa (asset-eic-satellite1), Maden Platformu (asset-mmo-miningstation-a).
+//     Ödül Avı (kızıl Ayaz), Kara Borsa (asset-eic-satellite1), Maden Platformu (asset-mmo-miningstation-a).
 //   - Alt Düğümler: low-relay (rezonatör/jeneratör) + ore-palladium (çekirdek/kargo).
 
 import * as THREE from 'three';
@@ -107,12 +107,20 @@ function buildObjMesh(tur: ObjPaket['tur']): { g: THREE.Group; spin: THREE.Objec
         g.add(m);
         spin = m;
     } else if (tur === 'arena') {
-        const m = fitDoModel(DO_GEMI.halkalar.asiri, 165);
+        const m = fitDoModel(DO_GEMI.arena, 165);
         m.rotation.x = Math.PI / 2;
         g.add(m);
         spin = m;
     } else if (tur === 'iz_surme') {
-        const m = fitDoModel(DO_GEMI.korsan, 115);
+        // Kaçak kaptan: kızıla boyanmış Ayaz
+        const m = modelKur('ayaz', 130).g;
+        m.traverse(o => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const k = mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
+            if (k.name === 'isik') k.emissive.setHex(0xff3020);
+            else k.color.setRGB(0.62, 0.10, 0.08);
+        });
         g.add(m);
     } else if (tur === 'karaborsa') {
         const m = fitDoModel(DO_GEMI.karaborsa, 135);
