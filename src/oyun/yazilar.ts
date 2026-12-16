@@ -28,6 +28,8 @@ export class Yazilar {
     private v = new THREE.Vector3();
     private bana = { n: 0, x: 0, z: 0, t: 1 };
     private suruAday: { s: SuruG; skor: number }[] = [];
+    /** Tuş ipucu (arayuz/ipucu.ts): dünya konumunda ya da (yer yoksa) ekranın altında. */
+    ipucu: { tus: string; is: string; yer: { x: number; z: number } | null } | null = null;
 
     constructor() {
         this.kok = document.createElement('div');
@@ -248,6 +250,12 @@ export class Yazilar {
                     yerlestir(`od_${o.id}_${did}`, 'gemi-etiket kritik', '<div>✦ REAKTÖR ÇEKİRDEĞİ</div>', dx, dz, 34);
                 }
             }
+        }
+
+        if (this.ipucu) {
+            const { tus, is, yer } = this.ipucu, html = `<kbd>${tus}</kbd> ${is}`;
+            if (yer) yerlestir('ipucu', 'ipucu', html, yer.x, yer.z, 64);
+            else this.etiketKoy('ipucu', 'ipucu', html, innerWidth / 2, innerHeight - 150);
         }
 
         for (const [id, rec] of this.etiketler) {

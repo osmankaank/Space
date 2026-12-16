@@ -24,6 +24,7 @@ import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { GalaksiPenceresi, ganimetNokta } from './galaksi';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti } from './gemi';
 import { HikayeAni } from './hikayeAni';
+import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
 import type { Pencere, PencereYoneticisi } from './pencere';
 
@@ -93,6 +94,11 @@ export class Pencereler {
     private ekipAcildi = false;
     /** Tam ekran hikâye anı (K). */
     private readonly an = new HikayeAni(() => this.hikayeGoster());
+    readonly telsiz = new Telsiz();
+    /** Açılmayı bekleyen tam ekran an: telsiz susunca ve kavga bitince açılır. */
+    private anBekliyor = false;
+    private sonGovde = 0;
+    private hasarZamani = -Infinity;
     /** Sistemin içinde seçilen yer (G3, Yıldız haritası): J oraya götürür. */
     yerHedef: string | null = null;
     /** Takip ettiğim pilotun en son görülen yeri: aynı sistemde başka yere geçince oraya hedef seçilir. */
@@ -154,6 +160,8 @@ export class Pencereler {
     }
 
     /** Galaksi haritası penceresi açık mı (ana sahne GPU kısıtlaması için). */
+    gemiAcik(): boolean { return this.p.gemi.acik; }
+
     galaksiAcik(): boolean {
         return this.p.galaksi?.acik ?? false;
     }
@@ -285,6 +293,9 @@ export class Pencereler {
         this.yerHedefGuncelle(d);
         this.yildiz();
         this.tuccar(d, ben);
+        const govde = me ? me.can + me.kal : 0;
+        if (govde < this.sonGovde) this.hasarZamani = performance.now();
+        this.sonGovde = govde;
         this.hikaye(ben);
         this.krediAkisi(me);
         this.ganimetSoldur();
@@ -1004,15 +1015,17 @@ export class Pencereler {
         return a?.yer || null;
     }
 
-    /** Yeni adım (bu tarayıcıda görülmemiş) büyük bir ansa tam ekran açılır; K yeniden gösterir. */
+    /** Yeni adım (bu tarayıcıda görülmemiş): telsizden akar, büyük ansa tam ekran açılır. K yeniden gösterir. */
     private hikaye(ben: BenPaketi | null): void {
         if (!ben) return;
+        if (this.anBekliyor && !this.telsiz.dolu && performance.now() - this.hasarZamani > 3000) { this.anBekliyor = false; this.hikayeAc(); }
         const anahtar = `oyun.hikaye.${ben.kayit.ad}`, kod = adimBul(ben.kayit.hikaye).kod, yazili = localStorage.getItem(anahtar);
         if (yazili === kod) return;
         localStorage.setItem(anahtar, kod);
         // surum 5'ten önce burada adımın sırası yazılıydı
         if (yazili && /^\d+$/.test(yazili) && adimBul(Number(yazili) + ACILIS_ADIM).kod === kod) return;
-        this.hikayeAc();
+        if (adimBul(ben.kayit.hikaye).kareler) this.anBekliyor = true;
+        else this.hikayeAc();
     }
 
     hikayeAc(): void {
@@ -1020,6 +1033,7 @@ export class Pencereler {
         if (!ben) return;
         const a = adimBul(ben.kayit.hikaye);
         if (a.kareler) this.an.ac(a, a.kareler, PERDE_ADI[a.perde] ?? '');
+        else if (a.telsiz) this.telsiz.soyle(a.telsiz);
     }
 
     /** Hikâye hedefini göster: sistemin içindeyse Yıldız haritası, değilse Galaksi haritasında rota. */

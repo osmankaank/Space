@@ -731,6 +731,80 @@ tspan.kotu { fill: var(--tehlike); }
 .gemi-etiket.pasif { color: #e8eef8; }
 .gemi-etiket.ufak { font-size: 10px; opacity: 0.9; }
 .gemi-etiket.ufak .cubuk { width: 36px; height: 3px; }
+/* Tuş ipucu: tek tuş, tek fiil */
+.ipucu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 4px 12px 4px 5px;
+  border-radius: 9px;
+  background: rgba(4, 8, 17, 0.72);
+  font-size: 13px;
+  color: var(--yazi);
+  white-space: nowrap;
+  animation: belir .35s ease-out;
+}
+.ipucu kbd {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 216, 138, 0.55);
+  border-bottom-width: 2px;
+  background: rgba(255, 216, 138, 0.10);
+  color: #ffd88a;
+  font: inherit;
+  font-weight: 600;
+}
+@keyframes belir { from { opacity: 0; } }
+
+/* Telsiz: ince şerit, tıklamayı yutmaz */
+.telsiz {
+  position: fixed;
+  z-index: 30;
+  top: 150px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(760px, 92vw);
+  padding: 6px 20px 6px 7px;
+  border-radius: var(--kose);
+  border: 1px solid var(--kenar);
+  background: linear-gradient(90deg, rgba(10, 20, 38, 0.90), rgba(5, 10, 20, 0.66));
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition: opacity .28s, transform .28s;
+}
+.telsiz.acik { opacity: 1; transform: translate(-50%, 0); }
+.tl-yuz {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 216, 138, 0.35);
+  background: #0a1222 no-repeat;
+  background-size: auto 210%;
+  display: grid;
+  place-items: center;
+}
+.tl-yuz.gemi { color: var(--vurgu); border-color: rgba(79, 214, 255, 0.4); }
+.tl-dalga { flex: none; display: flex; align-items: center; gap: 2px; height: 22px; color: var(--vurgu); }
+.tl-dalga i { width: 2px; height: 100%; border-radius: 1px; background: currentColor; opacity: 0.75; transform: scaleY(0.12); }
+.telsiz.acik .tl-dalga i { animation: tl-dalga .62s ease-in-out infinite alternate; }
+.tl-dalga i:nth-child(2n) { animation-delay: -.21s !important; animation-duration: .47s !important; }
+.tl-dalga i:nth-child(3n) { animation-delay: -.40s !important; animation-duration: .55s !important; }
+.tl-dalga i:nth-child(4n) { animation-delay: -.11s !important; animation-duration: .39s !important; }
+@keyframes tl-dalga { from { transform: scaleY(0.12); } to { transform: scaleY(0.95); } }
+.tl-yazi { font-size: 15.5px; line-height: 1.35; color: #eef4fc; text-shadow: 0 1px 3px #000; }
+.tl-yazi b { display: block; font-size: 11px; letter-spacing: 0.10em; font-weight: 600; color: #ffd88a; }
+.tl-yazi span { display: block; }
+@media (prefers-reduced-motion: reduce) {
+  .telsiz.acik .tl-dalga i { animation: none; transform: scaleY(0.5); }
+}
+
 .rota-ok {
   position: absolute;
   left: 0;

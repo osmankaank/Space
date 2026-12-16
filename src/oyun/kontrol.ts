@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { BOLGE_ADI, type Bolge } from '../../shared/oyun/galaksi';
+import { TELSIZ } from '../../shared/oyun/hikaye';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
 import { flareKaynaklari, type EkranGovde } from './flareKaynak';
@@ -14,6 +15,8 @@ import { SesSinir, ayarOku, kaydirici, konumKazanci, konumPan } from '../ses/mot
 import { SESLER, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
+import { Takilma, ipucuSec } from './arayuz/ipucu';
+import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
 import { uzayPaleti } from './uzayArka';
@@ -162,6 +165,25 @@ function ok(kosul: unknown, mesaj: string): void {
     sn.birak('x');
     ok(sn.izin('x', tn, 2000), 'biten ses yerini bırakır');
     for (const [ad, t] of Object.entries(SESLER)) ok(t.katman.length > 0 && t.katman.every(k => !!k.dosya !== !!k.sentez && k.kazanc > 0 && k.kazanc <= 1.2) && t.enCok > 0, `${ad}: ses tanımı tutarlı`);
+}
+
+// ---------------------------------------------------------------- telsiz ve tuş ipuçları
+{
+    ok(satirSuresi('Kısa.') === 3.2 && Math.abs(satirSuresi('x'.repeat(60)) - 4.7) < 1e-9, 'satır okunacak kadar durur');
+    const tk = new TelsizKuyruk();
+    ok(tk.ekle('uyanis') && !tk.ekle('uyanis') && !tk.ekle('yok'), 'aynı kayıt iki kez çalmaz, bilinmeyen kod yok sayılır');
+    ok(tk.adim(0)?.soz === TELSIZ.uyanis[0].soz && !tk.ekle('uyanis') && tk.adim(60)?.soz === TELSIZ.uyanis[1].soz, 'gizli sekmeden dönüşte satır atlanmaz');
+    ok(tk.dolu && tk.adim(60) === null && !tk.dolu, 'kuyruk biter');
+    ok(tk.ekle('uyanis') && tk.adim(0)?.soz === TELSIZ.uyanis[0].soz, 'bitmiş kayıt yeniden dinlenebilir');
+
+    const ip = { adim: 'uyanis', gecen: 1, yapti: false, menzilde: false };
+    ok(ipucuSec(ip) === null && ipucuSec({ ...ip, gecen: 3, yapti: true }) === null, 'takılmayan oyuncu ipucu görmez');
+    ok(JSON.stringify(ipucuSec({ ...ip, gecen: 3 })) === '{"tus":"Sol tık","is":"uç"}', 'takılana tek tuş, tek fiil');
+    const tm = { ...ip, adim: 'temas', gecen: 3 };
+    ok(ipucuSec(tm)?.is === 'seç' && ipucuSec({ ...tm, menzilde: true })?.is === 'ateş', 'önce hedef seçmeyi, sonra ateşi öğretir');
+    ok(ipucuSec({ ...ip, adim: 'yagma', gecen: 99 }) === null, 'açılıştan sonra ipucu yok');
+    const tl = new Takilma();
+    ok(tl.adim(2, 'uyanis', false) === 0 && tl.adim(2, 'uyanis', false) === 2 && tl.adim(2, 'uyanis', true) === 0 && tl.adim(5, 'enkaz', false) === 0, 'takılma süresi iş yapınca ve adım değişince sıfırlanır');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

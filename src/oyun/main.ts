@@ -1,8 +1,9 @@
 // ÇÖKÜŞ — tek kesintisiz yıldız sistemi istemcisi (Seçenek A · Floating Origin · Witchspace Hyperspace).
 
 import * as THREE from 'three';
-import type { Niyet } from '../../shared/oyun/ag';
+import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul } from '../../shared/oyun/galaksi';
+import { adimBul } from '../../shared/oyun/hikaye';
 import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
 import { eventBus, GameEvents } from '../core/EventBus';
@@ -14,6 +15,7 @@ import { KareOlcer, tuvalOzeti, type ParlaklikOzeti } from '../vfx/kareOlcer';
 import { createVfxTextureAtlas, type VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
 import { parlamaAz, sarsintiPayi } from '../vfx/sarsinti';
 import { VfxPipeline } from '../vfx/VfxPipeline';
+import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
 import { Baglanti } from './baglanti';
@@ -65,6 +67,7 @@ class Oyun {
     private sonAnaCiz = 0;
     private sonBeceri = [0, 0, 0, 0, 0];
     private secimTiki = false;
+    private takilma = new Takilma();
     private fps = 60;
     /** L: yörünge çizgileri hep açık. */
     private yorungeler = false;
@@ -140,6 +143,7 @@ class Oyun {
             this.sahne.olaylar(d, this.bag.id);
             this.ist.durum(d);
             this.yazilar.olaylar(d, this.bag.id);
+            for (const o of d.ol) if (o[0] === 't') this.pen.telsiz.soyle(o[1]);
             this.tahmin.duzelt(d, d.g.find(x => x.id === this.bag.id));
             this.tSunucu = Math.abs(this.tSunucu - d.w.t) > 0.5 ? d.w.t : this.tSunucu + (d.w.t - this.tSunucu) * 0.1;
             if (!this.boot.classList.contains('hidden') && this.bag.durum === 'acik') this.bootCiz();
@@ -394,6 +398,8 @@ class Oyun {
             sceneManager.camera.layers[this.yorungeler || ftlOran > 0.04 || me?.hp ? 'enable' : 'disable'](CIZGI);
             this.sahne.gokKameraHazirla(sceneManager.camera);
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
+            this.pen.telsiz.guncelle(dt);
+            this.ipucuGuncelle(dt, d, me);
             this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);
 
             if (me && !me.olu && me.v <= SC.FTL_ESIK && me.gaz <= 0.05) {
@@ -447,6 +453,27 @@ class Oyun {
         }
         requestAnimationFrame(this.dongu);
     };
+
+    /** Açılışta takılan oyuncuya tek tuş: telsiz susunca, yaptığı işin yanında. */
+    private ipucuGuncelle(dt: number, d: DurumPaketi, me: OyuncuSatiri | undefined): void {
+        const ben = this.bag.ben, kod = ben ? adimBul(ben.kayit.hikaye).kod : '';
+        this.yazilar.ipucu = null;
+        if (!ben || !me || me.olu || !['uyanis', 'enkaz', 'bagla', 'temas', 'isik'].includes(kod)) return;
+        const gemi = { x: this.sahne.ox, z: this.sahne.oz }, uzak = (p: { x: number; z: number }) => Math.hypot(p.x - gemi.x, p.z - gemi.z);
+        const kilit = me.k === null ? null : this.sahne.konum(me.k, d, this.bag.id);
+        const menzilde = !!kilit && uzak(kilit) <= Math.max(...ben.yapi.silahlar.map(s => s.menzil), 0);
+        const hiz = this.tahmin.durum()?.hiz ?? 0;
+        const yapti = this.pen.telsiz.dolu
+            || (kod === 'temas' ? !!me.s || (!!kilit && !menzilde)
+            : kod === 'isik' ? this.tahmin.gaz > 0.05 || hiz > SC.FTL_ESIK || (!!d.w.ist && uzak(d.w.ist) < 9_000)
+            : kod !== 'bagla' && hiz > 20);
+        const pencere = this.pen.gemiAcik();
+        const ip = ipucuSec({ adim: kod, gecen: this.takilma.adim(dt, kod, yapti), yapti, menzilde, pencere });
+        if (!ip) return;
+        const enkaz = d.dk?.[0];
+        const dusman = kod === 'temas' && !menzilde ? [...this.ist.suru.values(), ...d.e.map(e => ({ x: e[2], z: e[3] }))].sort((a, b) => uzak(a) - uzak(b))[0] : undefined;
+        this.yazilar.ipucu = { ...ip, yer: pencere ? null : kod === 'enkaz' && enkaz ? { x: enkaz[2], z: enkaz[3] } : dusman ?? gemi };
+    }
 
     /** Sıradaki karenin parlaklık özeti (denetim için: window.oyun.ornekle()). */
     ornekle(): Promise<ParlaklikOzeti> {
