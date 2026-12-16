@@ -1039,15 +1039,21 @@ export class Pencereler {
     /** Yeni adım (bu tarayıcıda görülmemiş): telsizden akar, büyük ansa tam ekran açılır. K yeniden gösterir. */
     private hikaye(ben: BenPaketi | null): void {
         if (!ben) return;
-        if (this.anBekliyor && !this.telsiz.dolu && performance.now() - this.hasarZamani > 3000) { this.anBekliyor = false; this.hikayeAc(); }
-        const anahtar = `oyun.hikaye.${ben.kayit.ad}`, kod = adimBul(ben.kayit.hikaye).kod, yazili = localStorage.getItem(anahtar);
-        if (yazili === kod) return;
-        localStorage.setItem(anahtar, kod);
-        // surum 5'ten önce burada adımın sırası yazılıydı
-        if (yazili && /^\d+$/.test(yazili) && adimBul(Number(yazili) + ACILIS_ADIM).kod === kod) return;
-        this.telsiz.kirp();
-        if (adimBul(ben.kayit.hikaye).kareler) this.anBekliyor = true;
-        else this.hikayeAc();
+        const anahtar = `oyun.hikaye.${ben.kayit.ad}`, a = adimBul(ben.kayit.hikaye), yazili = localStorage.getItem(anahtar);
+        if (yazili === a.kod) return;
+        // Tam ekran an açılınca görülmüş sayılır: beklerken sekme kapanırsa sonraki girişte yine açılır
+        if (this.anBekliyor) {
+            if (this.telsiz.dolu || performance.now() - this.hasarZamani <= 3000) return;
+            this.anBekliyor = false;
+        } else if (yazili && /^\d+$/.test(yazili) && adimBul(Number(yazili) + ACILIS_ADIM).kod === a.kod) {
+            localStorage.setItem(anahtar, a.kod);   // surum 5'ten önce burada adımın sırası yazılıydı
+            return;
+        } else {
+            this.telsiz.kirp();
+            if (a.kareler) { this.anBekliyor = true; return; }
+        }
+        localStorage.setItem(anahtar, a.kod);
+        this.hikayeAc();
     }
 
     hikayeAc(): void {

@@ -445,7 +445,13 @@ function yanas(su: SistemOdasi, p: Pilot): void {
     p.kayit.han = su.kod;
     p.hanIcinde = true;
     // Açılış ilk yanaşmada biter; atlayıp doğrudan uçan da takılmaz
-    if (acilista(p.kayit.hikaye)) { p.kayit.hikaye = adimNo(ACILIS_SON) + 1; p.acilis = null; }
+    if (acilista(p.kayit.hikaye)) {
+        // Enkaza uğramadan gelen de hediyeyi alır: ilk boss ona göre ayarlı
+        const odul = ADIMLAR.slice(p.kayit.hikaye, adimNo(ACILIS_SON)).find(a => a.odul)?.odul;
+        if (odul) parcaEkle(p.kayit, odul[0], odul[1]);
+        p.kayit.hikaye = adimNo(ACILIS_SON) + 1;
+        p.acilis = null;
+    }
     const sv = tehlikeSeviyesi(su.sistem.tehlike);
     if (p.aranan > 0) {
         p.kaydet = true;
@@ -483,7 +489,8 @@ function yanas(su: SistemOdasi, p: Pilot): void {
         st.satilan = [];
     }
     p.tuccar = istasyonStogu(su.sistem.tohum, sv, st);
-    p.pano = hanKontratlari(su.kod, su.sistem, su.objektifler, sistemBossAdi(su.sistem.tohum), sv);
+    // Karşılaşmalar kapalıyken (ilk görev) onların sinyali de verilmez
+    p.pano = hanKontratlari(su.kod, su.sistem, su.objektifler, sistemBossAdi(su.sistem.tohum), sv).filter(k => k.hedefTur !== 'obj' || karsilasmaAcik(p, su));
 }
 
 function sistemdenCik(su: SistemOdasi, p: Pilot): void {
@@ -717,10 +724,23 @@ function dusenTopla(su: SistemOdasi, p: Pilot, g: Gemi): void {
 }
 
 function handaDog(e: Evren, p: Pilot): void {
-    const su = e.sistemler[p.sistem], g = su?.gemiler[p.id];
+    const su = e.sistemler[p.sistem], g = su?.gemiler[p.id], sahnede = p.yer === `${p.sistem}/acilis@${p.id}`;
     if (su) sistemdenCik(su, p);
     let kayip = 0, yari = 0;
-    const acilis = acilista(p.kayit.hikaye);   // açılışta ölen hiçbir şey kaybetmez, aynı yerde uyanır
+    const acilis = acilista(p.kayit.hikaye);   // açılışta ölen aynı yerde uyanır; hediyesi, bağı ve adımı kalır
+    if (acilis && !sahnede && su && g && p.yedekKayit) {
+        // Sahnenin dışında topladığı ise öldüğü yerde kalır
+        const once = new Set(p.yedekKayit.parcalar.map(q => q.id)), odul = ADIMLAR.find(a => a.odul)!.odul![0];
+        let hediye = p.kayit.hikaye > ADIMLAR.findIndex(a => a.odul);
+        const parcalar = p.kayit.parcalar.filter(q => {
+            if (once.has(q.id)) return false;
+            if (hediye && q.tur === odul) { hediye = false; return false; }
+            return true;
+        });
+        for (const q of parcalar) { kaldir(p.kayit, q.id); p.kayit.parcalar.splice(p.kayit.parcalar.indexOf(q), 1); }
+        kayip = parcalar.length;
+        if (kayip) p.kayit.dusen = { ...cismeGore(su, g.x, g.z), gemi: p.kayit.gemi, parcalar, halkalar: [] };
+    }
     if (p.yedekKayit && !acilis) {
         const olen = p.kayit, once = new Set([...p.yedekKayit.parcalar, ...p.yedekKayit.halkalar].map(q => q.id));
         const parcalar = olen.parcalar.filter(q => !once.has(q.id)), halkalar = olen.halkalar.filter(q => !once.has(q.id));
@@ -1685,7 +1705,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             su.olaylar.push(['tarama', p.id, Math.round(g.x), Math.round(g.z)]);
             const taramaR = g.gemiId === 2 ? 180_000 : 90_000;
             let acilan = 0;
-            for (const o of su.objektifler) {
+            if (karsilasmaAcik(p, su)) for (const o of su.objektifler) {
                 const d = Math.hypot(o.x - g.x, o.z - g.z);
                 if (o.gizli && d <= taramaR) {
                     o.gizli = false;

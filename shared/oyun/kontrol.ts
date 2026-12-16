@@ -14,7 +14,7 @@ import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiIns
 import { ADLI_BOSSLAR, hanKontratlari, sistemBossAdi } from './kontrat';
 import { gomuluTasZarla, zarAt } from './ganimet';
 import { BILE_ADIM, BILE_KREDI, BILE_OZ, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type TurId } from './parca';
-import { sahneAdim, sahneKur } from './sahneler';
+import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import { SISTEM_YARICAPI, generateSystem, sistemKonumlari, zarci } from './sistem';
 import { URETICILER, hanUreticisi } from './uretici';
 import { SC, kutleLimiti, mesafeYaz, scYakitYakimi, ucusAdimi } from './supercruise';
@@ -1910,6 +1910,21 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     const yg = hikayeKonumu(sh, 'Sultanhanı/yagma'), yu = hipot(yg.x - sh.hanPos!.x, yg.z - sh.hanPos!.z);
     ok(yu > 20_000 && yu < 40_000 && hipot(yg.x, yg.z) < SISTEM_YARICAPI * 1.1, `yağma yeri hanın yakınında, sistemin içinde (${Math.round(yu)} br)`);
     let takilan = '';
+    // İstasyon gezegenin çevresinde döner, yağma yeri de onunla: gezegen yolu hiç kesmez, aylar ancak arada bir önünden geçer
+    let kapali = 0, gezegen = '';
+    for (let sa = 0; sa < 48; sa += 0.25) {
+        sistemKonumlari(sh, sa * 3600);
+        const y = hikayeKonumu(sh, 'Sultanhanı/yagma'), h = sh.hanPos!, uz = hipot(y.x - h.x, y.z - h.z);
+        for (let u = SC.HAN_YANAS_R + 50; u < uz; u += 200) {
+            const k = kutleLimiti(sh, h.x + (y.x - h.x) * u / uz, h.z + (y.z - h.z) * u / uz);
+            if (!k.kutleKilit) continue;
+            if (k.yakinGovde === dis.ad) gezegen = `${sa}. saat`;
+            kapali++; break;
+        }
+    }
+    ok(hipot(yg.x - acilisNoktasi(sh, 0).x, yg.z - acilisNoktasi(sh, 0).z) > SC.SLEEP_R, 'yağma yeri açılışın görüş alanında değil');
+    ok(!gezegen && kapali < 192 * 0.1, `sunucu günlerce açık kalsa da istasyondan yağmaya yol açık (${gezegen} %${(kapali / 1.92).toFixed(0)} kapalı)`);
+    sistemKonumlari(sh, 0);
     for (let u = SC.HAN_YANAS_R + 50; u < yu && !takilan; u += 200) { const k = kutleLimiti(sh, sh.hanPos!.x + (yg.x - sh.hanPos!.x) * u / yu, sh.hanPos!.z + (yg.z - sh.hanPos!.z) * u / yu); if (k.kutleKilit) takilan = `${k.yakinGovde}, ${Math.round(u)} br`; }
     ok(!takilan, `istasyondan yağmaya düz yol bir gök cismine takılmaz (${takilan})`);
 }
@@ -1960,6 +1975,25 @@ for (const tur of ['bekci', 'boss'] as const) {
     };
     const x = birak(1 / 20), z = birak(1 / 144);
     ok(x <= 0.081 && x > 0.029 && z <= 0.081 && z > 0.072, `hedef 20 Hz'de ve 144 Hz'de aynı uzaklıkta bırakılır (${x.toFixed(3)}, ${z.toFixed(3)} sn kala)`);
+}
+
+{
+    // Açılış: ilk görev bitmeden gidilemeyen karşılaşma ne panoda ne taramada; kaçırılan hediye yanaşınca verilir
+    const e = evrenKur(43), p = giris(e, 'm', 'M', () => yeniKayit('M')), s = e.sistemler['Sultanhanı'], g = () => s.gemiler.m, olay: string[] = [];
+    const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) { evrenAdim(e, dt); for (const o of s.olaylar) if (o[0] === 's') olay.push(o[1]); s.olaylar.length = 0; } };
+    kos(0.1); Object.assign(g(), { x: s.sys.hanPos!.x + 30_000, z: s.sys.hanPos!.z }); kos(0.1);
+    evrenNiyet(e, 'm', { t: 'tarama' }); kos(0.1);
+    ok(!olay.some(o => o.includes('sinyal')), 'açılışta tarama görünmeyecek sinyali duyurmaz');
+    // Sahnenin dışında bulunan, ölünce o yerde kalır; adım ve hediye korunur
+    p.kayit.hikaye = adimNo('enkaz'); Object.assign(g(), { x: p.acilis!.x, z: p.acilis!.z }); kos(0.1);
+    const enk = aktifBolge(s, p)!.sahne!.dekor[0]; Object.assign(g(), { x: enk.x + 100, z: enk.z }); kos(0.1);
+    Object.assign(g(), { x: s.sys.hanPos!.x + 30_000, z: s.sys.hanPos!.z }); kos(0.1);
+    evrenNiyet(e, 'm', { t: 'god', k: 'parca', a: ['lazer', '3'] }); evrenNiyet(e, 'm', { t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.2);
+    ok(p.kayit.dusen?.parcalar.length === 1 && p.kayit.parcalar.filter(q => q.tur === 'coklu').length === 1 && !p.kayit.parcalar.some(q => q.n === 3) && p.kayit.hikaye === adimNo('bagla'), 'açılışta başka yerde bulunan, ölünce orada kalır; hediye ve adım korunur');
+    const q = giris(e, 'n', 'N', () => yeniKayit('N')); kos(0.1);
+    Object.assign(s.gemiler.n, { x: s.sys.hanPos!.x, z: s.sys.hanPos!.z + 500 }); kos(0.1);
+    ok(q.hanIcinde && q.kayit.parcalar.filter(r => r.tur === 'coklu').length === 1, 'açılışı atlayan pilot hediyeyi yanaşınca alır');
+    ok(!!q.pano && !q.pano.some(k => k.hedefTur === 'obj'), 'pano ilk görevden önce gidilemeyen karşılaşma vermez');
 }
 
 // ---------------------------------------------------------------- ölünce düşen ekipman son ölünen yerde durur
@@ -2147,6 +2181,8 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(sk[0].isik === 1 && sk[1].isik === 1 && !w.dusmanlar.length && w.olaylar.filter(o => o[0] === 't').map(o => o[1]).join() === 'kervan_1,kervan_2', 'ilk iki gemide kayıt çalar, düşman gelmez');
     git(sk[2], 3.3);
     ok(sk[2].isik === 1 && w.dusmanlar.length === 1 && w.dusmanlar[0].tur === 'boss', 'üçüncü ışık yanınca Özyiyen gelir');
+    const normal = objDusmanDogur(sistemKur({ tohum: 3, seviye: 5, tur: 'savas', bos: true }), 'boss', 0, 0, null).maxCan;
+    ok(w.dusmanlar[0].maxCan === normal * 2 && w.dusmanlar[0].can > normal * 1.5, 'Özyiyen de iki kat dayanır');
 
     // İlk kaçış: Topçu menzil dışından gelir ve ilk alanını hemen atar, roketle vurulmadan önce
     const wt = sistemKur({ tohum: 4, seviye: 1, tur: 'savas', bos: true }), gt = gemiEkle(wt, 'k', 'K', yapiOf(yeniKayit('K'))), st = sahneKur('acilis', wt, 0)!;

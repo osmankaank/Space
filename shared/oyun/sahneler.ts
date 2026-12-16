@@ -81,6 +81,7 @@ export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
         const boss = Object.assign(objDusmanDogur(w, 'boss', p.x, p.z), { uyuyor: true, saldirgan: false });
         boss.can = boss.maxCan *= 2;   // açılışta verilen Çoğaltıcı ateş gücünü ikiye katlar
     }
+    if (ad === 'VN-83-2/kervan') w.bossKat = 2;   // Özyiyen: aynı nedenle
     return { ad, asama: 0, t: 0, dekor, soylenen: [] };
 }
 

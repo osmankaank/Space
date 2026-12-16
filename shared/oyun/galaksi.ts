@@ -476,12 +476,12 @@ export function hikayeKonumu(sys: StarSystem, yerKod: string): V2 {
     let h = 0x811c9dc5;
     for (let i = 0; i < yerKod.length; i++) { h ^= yerKod.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     const z = zarci(h >>> 0);
-    // Hanlı sistemde hanın tarafında: istasyondan düz yol gezegenin kütle alanına takılmasın
-    const a = sys.hanOrbit ? sys.hanOrbit.phase + (z() - 0.5) * 2.4 : z() * Math.PI * 2;
     const p0 = sys.planets.find(p => p.id === sys.hanOrbit?.parent) ?? sys.planets[0];
+    // Hanlı sistemde hanın tarafında ve hanla birlikte döner: istasyondan düz yol gezegenin kütle alanına takılmasın
+    const a = sys.hanOrbit && sys.hanPos && p0 ? Math.atan2(sys.hanPos.z - p0.pos.z, sys.hanPos.x - p0.pos.x) + (z() - 0.5) * 0.6 : z() * Math.PI * 2;
     if (p0) {
         // Hanın (yoksa 1.) gezegeninden ~24.000–36.000 br uzakta: Supercruise ile 5–8 sn'lik net bir rota
-        const r = 24_000 + z() * 12_000;
+        const r = (sys.hanOrbit ? 30_000 : 24_000) + z() * 12_000;
         return { x: Math.round(p0.pos.x + Math.cos(a) * r), z: Math.round(p0.pos.z + Math.sin(a) * r) };
     }
     const r = Math.min(SISTEM_YARICAPI * 0.42, Math.max(sys.star.kutleR + 14_000, 40_000 + z() * 35_000));

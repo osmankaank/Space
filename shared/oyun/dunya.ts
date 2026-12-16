@@ -268,6 +268,8 @@ export interface Dunya {
     gereken: number;
     /** Boss'a kalan sn; -1 = uyarı yok. */
     bossUyari: number;
+    /** Çağrılan boss'un can çarpanı (hikâye sahnesi koyar). */
+    bossKat?: number;
     /** Hikâye boss'unun adı (H3); null: "Boss". Hikâye boss'u parçayı kesin düşürür. */
     bossAd: string | null;
     gemiler: Record<string, Gemi>;
@@ -735,7 +737,8 @@ function bossDogur(w: Dunya): void {
     const m = gs.length ? gs[0] : null;
     const a = w.zar() * PI2;
     const p = m ? { x: m.x + Math.sin(a) * 650, z: m.z + Math.cos(a) * 650 } : { x: w.merkezX, z: w.merkezZ };
-    dusmanYap(w, 'boss', p.x, p.z, { saldirgan: true, inatci: true, ofke: m?.id ?? null });
+    const b = dusmanYap(w, 'boss', p.x, p.z, { saldirgan: true, inatci: true, ofke: m?.id ?? null });
+    b.can = b.maxCan *= w.bossKat ?? 1;
     w.faz = 'boss';
     w.fazT = 0;
     w.olaylar.push(['s', `${w.bossAd ?? 'Boss'} geldi!`]);

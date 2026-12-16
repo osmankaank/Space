@@ -540,9 +540,10 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
   telsiz şeridinden gelir (`arayuz/telsiz.ts`, metinler `hikaye.ts` TELSIZ). Tam ekran an telsiz susunca, kavga bitince açılır.
 - **Oynanan sahneler** (`shared/oyun/sahneler.ts`): açılış (pilota özel), yağma, Sessiz Kervan. Ölü gemiye yaklaşınca ışığı
   yanar, kaydı çalar; üçüncü ışık boss'u uyandırır. Adım, yerdeki ganimet toplanınca geçer (giden ya da oyalanan takılmaz).
-- Açılışta ölen hiçbir şey kaybetmez, aynı yerde uyanır. Doğrudan hana uçan açılışı atlar. GOD: `adim uyanis` baştan oynatır.
+- Açılışta ölen aynı yerde uyanır; hediyesi ve bağı kalır, sahnenin dışında topladığı öldüğü yerde kalır. Doğrudan hana
+  uçan açılışı atlar, hediyeyi yanaşınca alır. GOD: `adim uyanis` baştan oynatır.
 - Sultanhanı'nda karşılaşmalar (Bölüm 4) ilk görev bitince başlar.
-- Hikâye adımı pilot başınadır; hikâye yerleri tayfaya özel dünyalardır. Haritadaki Çöküş katmanı
+- Hikâye adımı pilot başınadır; hikâye yerleri ortaktır, sonradan gelen için sahne boss'uyla yeniden kurulur. Haritadaki Çöküş katmanı
   hikâye ilerledikçe açılır. Ortak Çöküş cephesi (herkesin birlikte geri aldığı hanlar) oyun sonuna kalır.
 - Sonra: yan görevler, kişiler, gelişim sistemleri.
 

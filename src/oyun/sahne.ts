@@ -261,6 +261,7 @@ export class Sahne {
         if (d.w.sis && d.w.sis !== this.kurulanSis && d.gx.yd <= 0) this.sistemKur(d);
         this.kivilcim = Math.min(this.kivilcim + 12, 40);
         this.suruPatlama = 30;
+        if (document.hidden) return;   // kare çizilmezken biriken mermi ve patlama dönünce hep birden parlamasın
         for (const o of d.ol) this.olay(o, d, benId);
     }
 
@@ -336,7 +337,7 @@ export class Sahne {
                     if (Math.hypot(x - this.ox, z - this.oz) < 60) this.onEtki(x, z, 0.25, 0.35);
                 } else {
                     // Bana isabet eden büyük alan ekranı sarsar
-                    if (kod === ALAN_KODU.boss && Math.hypot(x - this.ox, z - this.oz) < r + 20) this.onEtki(this.ox, this.oz, 0.6, 0.3);
+                    if (kod === ALAN_KODU.boss && d.ol.some(q => q[0] === 'v' && q[1] === benId && q[5] === -1)) this.onEtki(this.ox, this.oz, 0.6, 0.3);
                     this.patlama.dalga(x, z, r, kod === ALAN_KODU.sok ? 0x6fe8ff : kod === ALAN_KODU.enkaz ? 0xffd24a : sicrama ? 0x8fd8ff : ALAN_RENK.tehlike,
                         kod === ALAN_KODU.sok ? 0.45 : sicrama ? 0.6 : 0.35);
                 }

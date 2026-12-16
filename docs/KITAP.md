@@ -102,9 +102,9 @@ Yeni pilot sistemin en dış ucunda, güçsüz gemisi **Saka**'da uyanır; ilk �
 | 5 | Üç gemi de hasarsız ama tamamen karanlık, yakıtları çekilmiş. Ilgaz'ın astral kayıt levhası: "Yük: saf Öz. Ulu Han'dan. Mühürlü." Levha Alay Han'a götürülmeli. | Alay Han'a yanaş | yanaşma | Gövde Plakası |
 | son | **Selime** (Alay hancısı): hanların özü Ulu Han'dan gelirmiş, kimse bilmezdi. Ilgaz içeri, Çöküş'e doğru gitti. | — (2. perde yazılıyor) | — | — |
 
-**Hikâye yerleri** (tayfaya özel dünyalar):
-- **Yağmalanmış kervan** (`Sultanhanı/yagma`): Sultanhanı'ndan ~22.000 br, seviye 1. Boss: **Yağmacı** (açılışta verilen Çoğaltıcı'ya göre iki kat can).
-- **Sessiz Kervan** (`VN-83-2/kervan`): Ağzıkara ile Alay arasında, yoldan ~2.000 ışık yılı uzakta. Turuncu cüce, tehlike 1,7 (seviye 5), ganimet ●●. Boss: **Özyiyen**.
+**Hikâye yerleri** (ortak; açılış pilota özel):
+- **Yağmalanmış kervan** (`Sultanhanı/yagma`): Sultanhanı'ndan ~18.000–30.000 br, seviye 1. Boss: **Yağmacı** (açılışta verilen Çoğaltıcı'ya göre iki kat can).
+- **Sessiz Kervan** (`VN-83-2/kervan`): Ağzıkara ile Alay arasında, yoldan ~2.000 ışık yılı uzakta. Turuncu cüce, tehlike 1,7 (seviye 5), ganimet ●●. Boss: **Özyiyen** (o da iki kat can).
 
 **Yakıt hesabı (ölçüldü):** Sultanhanı → Ağzıkara 6 sıçrama, 53 yakıt (bir depo yeter). Ağzıkara → VN-83-2 6 sıçrama, 48 yakıt; VN-83-2 → Alay 8 sıçrama, 73 yakıt. Toplam 121: depo yetmez, yolda en az bir kez yıldızdan dolmak gerekir.
 
@@ -130,7 +130,7 @@ Az kişi, kısa söz. Her hanın bir hancısı var; çoğunun adı yok, bir sat�
 - **Adım pilot başınadır.** Kayıtta tek sayı: hangi adımdasın. Adımlar sırayla geçilir; merkeze erken varmak hikâyeyi atlatmaz.
 - **Her yere gidilir (Breath of the Wild).** Hikâye hiçbir yeri kapatmaz. Yolu zor yapan doğal sınırlar: yakıt, tehlike, mesafe.
 - **Tetikler:** bir hana yanaş · bir hikâye yerinin boss'unu yen · açılışta: yol al, yaklaş, bağla, temizle.
-- **Hikâye yerleri tayfaya özeldir.** Bir hikâye yerine giren pilot ve onu Takip edenler aynı dünyaya düşer; başka tayfa kendi kopyasına girer.
+- **Hikâye yerleri ortaktır.** Aynı anda orada olan herkes aynı sahnededir ve adımı birlikte geçer. Boss öldükten sonra gelen için sahne yeniden kurulur. Yalnız açılış pilota özeldir.
 - **Ölünce hikâye adımı geri gitmez.** Yenilen boss yenilmiş sayılır. Ama bulunanlar yanaşana kadar risktedir.
 - **Ödüller:** hikâye boss'u mutlaka bir parça düşürür (normal boss %25). Perde sonu (bir hana yanaşma adımı) bir Gövde Plakası verir.
 - **Telsiz:** anlatımın çoğu oynarken üst ortadaki ince şeritten akar: konuşanın küçük resmi ve tek satır söz. Tıklamayı ve tuşu yutmaz. K son satırları yineler.
