@@ -132,8 +132,9 @@ interface GemiCizim {
     /** Ateşte geri tepme (br), 90 ms'de söner. */
     tepme: number;
     rec: Gemi3DKaydi;
-    /** Son görülen kalkan: sıfıra düştüğü an kırılma oynar. */
+    /** Son görülen kalkan ve can oranı: sıfıra düştüğü an kırılma, dörtte birin altına indiği an uyarı oynar. */
     kal: number;
+    canOran: number;
     yon: number;
     x: number; z: number;
 }
@@ -156,7 +157,7 @@ function doKlon(yol: string, boy: number): THREE.Group {
 
 function gemiKur(benim: boolean, gemiId = 1, halkaTur: HalkaTur = 'kervan', halka2Tur: HalkaTur | null = null): GemiCizim {
     const rec = buildGemi3D(gemiId, halkaTur, halka2Tur, benim);
-    return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, tepme: 0, rec, kal: 0, yon: 0, x: 0, z: 0 };
+    return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, tepme: 0, rec, kal: 0, canOran: 0, yon: 0, x: 0, z: 0 };
 }
 
 const fark = (a: number, b: number) => {
@@ -179,6 +180,8 @@ export class Sahne {
     private kalkan = new KalkanVfx();
     private enkazlar = new Map<string, { g: THREE.Group; wx: number; wz: number }>();
     private alan!: AlanVfx;
+    /** Önceki karede duran alanlar: yenisi belirince uyarı sesi. */
+    private alanlar = new Set<number>();
     private havuz!: KivilcimHavuzu;
     /** Parçacıkların saati: sunucu saati düzeltilirken geri sıçrayabilir. */
     private saat = 0;
@@ -235,6 +238,7 @@ export class Sahne {
         this.patlama.onEtki = (...a) => this.onEtki(...a);
         this.mermiler = new MermiCizim(this.sahne, this.havuz);
         this.mermiler.onIsabet = m => this.isabet(m);
+        this.mermiler.onSiyirma = (x, z) => ses.cal('siyirma', { x, z });
         this.sahne.add(this.gok.uzay.toz);
         this.scVfx = new SupercruiseVfx(this.sahne, atlas);
         this.isaretler = new IsaretVfx(this.sahne, this.gok.sahne);
@@ -354,12 +358,17 @@ export class Sahne {
                 if (kaynak === benId) {
                     if (kod === SILAH_KODU.roket) ses.roket();
                     else if (kod === SILAH_KODU.lazer && ek === 0) ses.lazer();
+                } else if (ek === 0) {
+                    if (kod === SILAH_KODU.roket) ses.roket(k);
+                    else if (kod === SILAH_KODU.lazer) ses.lazer(k);
+                    else if (kod === SILAH_KODU.dusman) ses.cal('dusman_ates', k);
                 }
                 break;
             }
             case 'z': {
                 const [, id, x, z, vx, vz, omur, tur] = o, v = Math.hypot(vx, vz) || 1;
                 this.mermiler.duz(id, x, z, vx, vz, omur, tur);
+                ses.cal('dusman_ates', { x, z }, tur === 2 ? 1.5 : 1);
                 this.namlu(x + vx / v * [12, 34, 70][tur], z + vz / v * [12, 34, 70][tur], vx / v, vz / v, tur === 2 ? 0x7affcf : 0xc890ff, [8, 12, 20][tur]);
                 break;
             }
@@ -375,13 +384,17 @@ export class Sahne {
             case 'b': {
                 const [, x, z, r, kod] = o;
                 const sicrama = kod === ALAN_KODU.sicrama;
-                if (kod === ALAN_KODU.sok) ses.sok();
+                const yer = { x, z };
+                if (kod === ALAN_KODU.sok) ses.sok(yer);
+                else if (kod === ALAN_KODU.boss) ses.cal('alan_patla', yer);
+                else if (kod === ALAN_KODU.savusturma) { ses.cal('isabet_kalkan', yer, 1.3); ses.kritik(yer); }
+                else if (kod === ALAN_KODU.iptal) ses.cal('isabet_kalkan', yer);
                 if (kod === ALAN_KODU.patlama) {
                     this.patlama.patlatici(x, z, r);
-                    ses.patlama('kucuk');
+                    ses.patlama('kucuk', yer);
                 } else if (kod === ALAN_KODU.roket || kod === ALAN_KODU.mayin) {
                     this.patlama.dalga(x, z, Math.max(46, r), kod === ALAN_KODU.roket ? 0x6fe8ff : 0xffb84d);
-                    ses.patlama('kucuk');
+                    ses.patlama('kucuk', yer);
                 } else if (kod === ALAN_KODU.iptal) this.patlama.dalga(x, z, r, 0x9fd8ff, 0.32, true);   // bozulan alan içine çöker
                 else if (kod === ALAN_KODU.savusturma) {
                     this.patlama.dalga(x, z, r, 0xffffff, 0.4);
@@ -396,7 +409,7 @@ export class Sahne {
                 }
                 break;
             }
-            case 'y': this.mermiler.simsek(o[1]); ses.yildirim(); break;
+            case 'y': this.mermiler.simsek(o[1]); ses.yildirim({ x: o[1][0], z: o[1][1] }); break;
             case 'v': if (o[6]) this.kritik.set(o[1], { t: performance.now(), arkadan: o[6] === 2 }); break;
             case 'o': {
                 const [, id, x, z, kod] = o;
@@ -405,7 +418,7 @@ export class Sahne {
                 const boss = kod === OLUM_KODU.boss;
                 if (this.buyukler.has(id)) this.olenler.set(id, { bas: performance.now(), sure: (boss ? OLUM_BEKLE.boss : OLUM_BEKLE.agir) * 1000 });
                 this.patlama.olum(x, z, kucuk ? 'kucuk' : boss ? 'boss' : 'agir', kucuk ? (kod === OLUM_KODU.avci ? 46 : 36) : kod === OLUM_KODU.elit ? 130 : boss ? 300 : 100);
-                ses.patlama(kod === OLUM_KODU.boss ? 'boss' : kod === OLUM_KODU.elit ? 'elit' : 'kucuk');
+                ses.patlama(boss ? 'boss' : kucuk ? 'kucuk' : 'elit', { x, z });
                 break;
             }
             case 'K': {
@@ -443,9 +456,11 @@ export class Sahne {
     private isabet(m: Gudumlu): void {
         const yon = Math.atan2(m.tx - m.x, m.tz - m.z), simdi = performance.now();
         const g = typeof m.hedef === 'string' ? this.gemiler.get(m.hedef) : undefined, b = typeof m.hedef === 'number' ? this.buyukler.get(m.hedef) : undefined;
-        if (g && g.kal > 0) { this.kalkan.darbe(g.g, yon + Math.PI, 44); return; }
-        if (b && Math.abs(fark(b.yon, yon + Math.PI)) < b.onAci) { this.kalkan.darbe(b.g, yon + Math.PI, 52); return; }
+        const yer = { x: m.tx, z: m.tz };
+        if (g && g.kal > 0) { this.kalkan.darbe(g.g, yon + Math.PI, 44); ses.cal('isabet_kalkan', yer); return; }
+        if (b && Math.abs(fark(b.yon, yon + Math.PI)) < b.onAci) { this.kalkan.darbe(b.g, yon + Math.PI, 52); ses.cal('isabet_kalkan', yer); return; }
         this.vurus.vur(m.hedef, simdi);
+        ses.cal('isabet_govde', yer, m.hedef === '' ? 0.5 : 1);
         if (m.kod === SILAH_KODU.roket) this.patlama.dalga(m.tx, m.tz, 48, 0xffb070);
         if (this.kivilcim < 1) return;
         this.kivilcim--;
@@ -497,7 +512,14 @@ export class Sahne {
         }
 
         this.havuz.guncelle(this.ox, this.oz, this.saat += dt);
+        ses.dinleyici(this.ox, this.oz);
         this.alan.basla();
+        const gorulenAlan = new Set<number>();
+        for (const a of d.al) {
+            gorulenAlan.add(a[0]);
+            if (!this.alanlar.has(a[0])) ses.cal('alan_uyari', { x: a[2], z: a[3] });
+        }
+        this.alanlar = gorulenAlan;
         for (const a of d.al) this.alan.ekle(alanIstegi(a));   // tehlike önce: yer biterse süs düşer
         const k = 1 - Math.exp(-12 * dt);
         this.gemilerCiz(d, benId, ben, dt, k, tSunucu);
@@ -591,10 +613,14 @@ export class Sahne {
             c.tepme = Math.max(0, c.tepme - dt * 22);
             c.rec.vurus.value = this.vurus.deger(s.id, simdi);
             c.rec.alev.guncelle(dt, t, Math.min(1, hiz / Math.max(60, s.hz)) + (benim && ben ? ben.gaz : s.gaz) * 0.6);
+            if (benim && Math.max(...tepki.rcs) > 0.5) ses.cal('rcs');
             if (ftlO < 0.02) this.egzoz(c, tepki.rcs, dt, hiz / Math.max(60, s.hz));
             if (s.gid === 4) this.kalkan.kubbe(c.g, 220, s.va === 1);
-            if (c.kal > 0 && s.kal <= 0) this.kalkan.kirilma(c.g, 44);
+            if (c.kal > 0 && s.kal <= 0) { this.kalkan.kirilma(c.g, 44); ses.cal('kalkan_kir', c); }
             c.kal = s.kal;
+            const oran = s.can / Math.max(1, s.mc);
+            if (benim && oran < 0.25 && c.canOran >= 0.25) ses.cal('can_kritik');
+            c.canOran = oran;
             if (benim) this.gorunenBen.set(c.x, 0, c.z);
             this.dronlar(c, s, t);
         }
@@ -774,7 +800,7 @@ export class Sahne {
                 rec = doKlon(DO_GEMI.ganimet, nadir ? 28 : 24);
                 this.sahne.add(rec);
                 this.parcalar.set(id, rec);
-                if (nadir) ses.ganimet(p.n, p.bayrak ?? 0);
+                if (nadir) ses.ganimet(p.n, p.bayrak ?? 0, p);
             }
             rec.position.set(p.x - this.ox, 12, p.z - this.oz);
             rec.rotation.y = t * 1.5;

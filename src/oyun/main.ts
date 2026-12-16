@@ -152,6 +152,7 @@ class Oyun {
         const sesAc = () => ses.ac();
         window.addEventListener('pointerdown', sesAc, { passive: true });
         window.addEventListener('keydown', sesAc, { passive: true });
+        document.addEventListener('click', e => { if ((e.target as HTMLElement).closest('button, .dugme')) ses.cal('tik'); });
         inputManager.setCursorCheckCallback((p) => {
             if (this.tahmin.ftlOran > 0.1) return null;
             const wx = p.x + this.sahne.ox, wz = p.z + this.sahne.oz;
@@ -268,6 +269,7 @@ class Oyun {
                 if (dusman !== null) {
                     this.secimTiki = true;
                     this.niyet({ t: 'kilit', id: dusman });
+                    ses.cal('kilit');
                     if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
                     return;
                 }
@@ -470,7 +472,7 @@ class Oyun {
         if (!this.wasFtl && nowFtl) {
             this.vfx.triggerShockwave(0.5, 0.5, 0.42, 0.34);
             ses.ftlGiris();
-        }
+        } else if (this.wasFtl && !nowFtl && !this.sicrama.ortuyor) ses.ftlCikis();
         this.wasFtl = nowFtl;
 
         sceneManager.setEffects(etki.fovEk + ftlOran * 3.8, etki.sarsinti + ftlOran * 0.035);

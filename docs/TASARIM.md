@@ -2,7 +2,7 @@
 
 > **Act 1 dönüşümü sürüyor (2026-12-16):** görünüş, savaş hissi, ses ve açılış `docs/CLAUDE_ACT1_PLAN.md`
 > brifine göre yenileniyor; brif bu belgeyle çelişirse brif geçerli. Biten: gök, ışık, görüntü zinciri; zemin
-> halkaları yerine plazma alanlar ve ışık işaretleri (Bölüm 12); uçuş ağırlığı ve savaş hissi (Bölüm 4).
+> halkaları yerine plazma alanlar ve ışık işaretleri (Bölüm 12); uçuş ağırlığı ve savaş hissi (Bölüm 4); sesler (Bölüm 12).
 >
 > **Durum (2026-12-13):** Hedef **Arkadaş Sürümü**: arkadaşlarla oynanacak ilk sürüm, sıra
 > Faz 0 → A → B → C → D (Bölüm 13). Konsey kararları onaylandı: tek kesintisiz yıldız sistemi,
@@ -543,6 +543,11 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
     sütunu, gövdesi olmayan uzak yerde küçük yıldız, ekran dışındaki hedefte kenar oku. Yörüngeler yalnız hızlı uçuşta,
     hedef seçiliyken ya da L ile görünür.
   - Kalkan (`src/oyun/kalkanVfx.ts`): duruşta görünmez; vurulduğu yerde altıgen örgü belirir, bitince parçalanır.
+- **Ses** (`src/ses/`): tablo (`tablo.ts`) hangi olayın hangi katmanlardan oluştuğunu, motor (`motor.ts`) hatları, uzaklığı
+  ve yankıyı bilir. Bip ve sürekli uğultu yok; her vuruşun tokluğu motorun ürettiği derin katmandan gelir. Uzaktaki ses
+  kısılır, yana kayar ve boğulur. Ayarlarda beş sürgü var: Ana, Savaş, Arayüz, Uzay ve uçuş, Telsiz. Yeni ses: ham dosyayı
+  `<ad>_<n>` adıyla koy, tabloya satır ekle, `python tools/ses_hazirla.py <klasör>` çalıştır; betik bip gibi duyulacak
+  sesi kendisi reddeder.
 - **Bugün var olanlar:**
   - Gezegen ve aylar: `public/assets/gezegen/` (25 takım doku). `tools/gezegen_pisir.py` bunları Blender'da, kullanıcının
     eklentisiyle pişirir; eklenti GPL olduğu için kodu oyuna girmez, yalnız ürettiği görseller girer. Atmosfer, halka ve

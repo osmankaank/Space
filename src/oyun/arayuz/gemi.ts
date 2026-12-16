@@ -6,6 +6,7 @@
 // değiştirir ve o parça ele geçer (sonraki tıkla yerleşir).
 // Işıklar sunucunun `yapi.baglar`ından: yanıyorsa destek gerçekten bir şey yapıyordur.
 
+import { ses } from '../ses';
 import type { BenPaketi } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
 import { HALKALAR, type HalkaTur } from '../../../shared/oyun/halka';
@@ -741,6 +742,7 @@ export class GemiPenceresi {
     }
 
     private basla(pid: string, r: number, tutulan: Hucre, takili: boolean, elde: boolean, e: { clientX: number; clientY: number }): void {
+        ses.cal('parca_al');
         const hayalet = document.createElement('div');
         hayalet.className = 'gp-hayalet';
         document.body.appendChild(hayalet);
@@ -761,6 +763,7 @@ export class GemiPenceresi {
         const i = once.findIndex(h => h[0] === t.tutulan[0] && h[1] === t.tutulan[1]);
         t.r = (t.r + 1) % 4;
         t.tutulan = dondur(parcaSekli(p), t.r)[Math.max(0, i)];
+        ses.cal('parca_don');
         this.hayaletCiz();
         this.hareket(this.sonFare);
     }
@@ -875,9 +878,10 @@ export class GemiPenceresi {
         }
         const yeni = { p: p.id, ...this.capa(t, c), r: t.r };
         const cak = cakisanlar(kayit.gemi, kayit.parcalar, kayit.izgara, yeni, acilan);
-        if (!cak || cak.length > 1) { this.ciz(); return; }   // sığmıyor: yerine döner
+        if (!cak || cak.length > 1) { ses.cal('parca_uymaz'); this.ciz(); return; }   // sığmıyor: yerine döner
         const eski = cak.length === 1 ? kayit.izgara.find(z => z.p === cak[0]) : undefined;
         this.yerlestirYerel(yeni);
+        ses.cal('parca_tak');
         // Yer değiştirme: üstüne bırakılan parça ambara indi; ele al, sonraki tıkla yerleşsin.
         const q = eski && this.parca(eski.p);
         if (eski && q) {
