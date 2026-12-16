@@ -13,9 +13,10 @@ import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareke
 import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kayitDuzelt, lazerSec, muhurle, parcaEkle, plakaAc, semaEkle, sok, yakitAyarla, yeniKayit, yerlestir, type Kayit } from './kayit';
 import { ADLI_BOSSLAR, hanKontratlari, sistemBossAdi } from './kontrat';
 import { gomuluTasZarla, zarAt } from './ganimet';
-import { BILE_ADIM, BILE_KREDI, BILE_OZ, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, type TurId } from './parca';
+import { BILE_ADIM, BILE_KREDI, BILE_OZ, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type TurId } from './parca';
 import { sahneAdim, sahneKur } from './sahneler';
 import { SISTEM_YARICAPI, generateSystem, sistemKonumlari, zarci } from './sistem';
+import { URETICILER, hanUreticisi } from './uretici';
 import { SC, kutleLimiti, mesafeYaz, scYakitYakimi, ucusAdimi } from './supercruise';
 
 let sayac = 0;
@@ -2049,6 +2050,21 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     let ilkAlan = -1;
     for (let sn = 0; sn < 5 && ilkAlan < 0; sn += 0.1) { yurut(0.1); if (wt.alanlar.some(q => q.sahip === topcu.id)) ilkAlan = sn; }
     ok(ilkAlan >= 0 && ilkAlan < 3, `ilk tehlike alanı hemen gelir (${ilkAlan.toFixed(1)} sn)`);
+}
+
+// ---------------------------------------------------------------- iki rakip üretici
+{
+    const kare = (g: number, y: 'K' | 'M', n: number) => { const l: [number, number][] = []; for (let q = 0; q < 14; q++) for (let x = 0; x < 14; x++) if (l.length < n && kareYuvasi(g, x, q) === y) l.push([x, q]); return l; };
+    const cp = (g: number, t: 'kalkan' | 'motor', y: 'K' | 'M', n: number) => yuvaCarpani(g, t, kare(g, y, n));
+    ok(cp(1, 'kalkan', 'K', 2) === 1.4 && cp(1, 'motor', 'M', 1) === 1.2 && cp(1, 'kalkan', 'M', 1) === 0.8, 'Demirkor (Saka) bugünkü gibi affedici');
+    ok(cp(2, 'motor', 'M', 2) === 1.6 && cp(2, 'kalkan', 'K', 2) === 1.6 && cp(2, 'kalkan', 'M', 1) === 0.7, 'Ayaz: doğru yuva +%30, yanlış yuva −%30');
+    ok(GEMILER.map(g => g.uretici).join() === 'demirkor,ayaz,ayaz,demirkor,demirkor' && GEMILER.every(g => URETICILER[g.uretici].ad), 'her geminin üreticisi var');
+    ok([0, 2, 8, 17].map(hanUreticisi).join() === 'demirkor,ayaz,demirkor,ayaz', 'iki rakip yol boyunca sırayla');
+    const eu = evrenKur(5), pu = giris(eu, 'z', 'Z', () => ({ ...yeniKayit('Z'), han: 'Alay Han', hikaye: adimNo('sir'), kredi: 50_000, semalar: { sema_golge: 1, sema_burc: 1 } }));
+    for (const id of [4, 2]) evrenNiyet(eu, 'z', { t: 'gemiInsa', id });
+    ok(pu.kayit.acikGemiler.join() === '1,2' && pu.kayit.semalar.sema_burc === 1, 'Alay (Ayaz) Gölge satar, Burç satmaz; şema yanmaz');
+    evrenNiyet(eu, 'z', { t: 'gemiSec', id: 2 }); evrenNiyet(eu, 'z', { t: 'gemiSec', id: 1 });
+    ok(pu.kayit.gemi === 1, 'sahip olunan gemiye her handa geçilir');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

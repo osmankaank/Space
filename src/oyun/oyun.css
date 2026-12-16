@@ -1205,6 +1205,11 @@ body.sinema .telsiz { top: calc(9vh + 18px); }
   border: 1px solid rgba(255, 210, 100, 0.32);
   color: #ffe28a;
 }
+/* Üretici rozeti ve rakibin gemisi */
+.uretici { padding: 1px 7px; border-radius: 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; }
+.uretici.demirkor { color: #ffb45c; background: rgba(255, 150, 50, 0.13); border: 1px solid rgba(255, 150, 50, 0.4); }
+.uretici.ayaz { color: #e6f4ff; background: rgba(190, 225, 255, 0.12); border: 1px solid rgba(190, 225, 255, 0.45); }
+.gp-gemi-kart.rakip { opacity: 0.55; }
 .tersane-satir { display: flex; align-items: center; gap: 10px; }
 .tersane-siluet { flex-shrink: 0; display: block; opacity: 0.95; }
 .incele-ortu {

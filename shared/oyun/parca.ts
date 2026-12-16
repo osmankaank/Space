@@ -7,10 +7,12 @@
 //   yalnızca gerçekten bir şey yapıyorsa yanar. 4. Gövde parçası sayı ekler;
 //   silah destekleri ona etki etmez, evrensel destekler eder. Motor yoksa gemi
 //   gidemez, Kalkan yoksa kalkan 0; can yenilemeyi Zırh verir.
-//   5. Yuvalar: Kalkan ve Motor kendi yuvasının her karesinde +%20; herhangi bir
-//   parça başka bir yuvanın her karesinde −%20. Silahların yuvası yok; destekler etkilenmez.
+//   5. Yuvalar: Kalkan ve Motor kendi yuvasının her karesinde +%20 (Ayaz gemilerinde %30); herhangi bir
+//   parça başka bir yuvanın her karesinde o kadar eksi. Silahların yuvası yok; destekler etkilenmez.
 //
 // Her şey veri: yeni destek çoğunlukla bu dosyaya bir satırdır.
+
+import { URETICILER, type UreticiId } from './uretici';
 
 export type Nadirlik = 0 | 1 | 2 | 3 | 4;
 
@@ -151,8 +153,6 @@ export const govdeRengi = (tur: TurId, n: number) => (tur === 'motor' ? HIZ_RENK
 /** Geminin kendi canı, parçasız. Hız ve kalkan yalnızca Motor ve Kalkan'dan gelir. */
 export const GEMI_TEMEL = { can: 2500 };
 
-/** Yuva etkisi (§3): yuva karesi başına. */
-export const YUVA_ADIM = 0.2;
 /** Kritik vuruş (§3): her silahın taban şansı ve çarpanı. */
 export const KRITIK_SANS = 0.05, KRITIK_CARPAN = 2;
 /** Tetikle çıkan atışın hasar oranı, renge göre (Gri %50 → Turuncu %100). */
@@ -363,6 +363,8 @@ export interface GemiTanim {
     aktifAciklama: string;
     aktifCd: number;
     halkaYuvasi: 1 | 2;
+    /** Görünüşü ve yuva adımı üreticiden gelir (uretici.ts). */
+    uretici: UreticiId;
     /** Hıza çıkma çevikliği (1/sn) ve burun dönüşü (rad/sn): ağır gemi geç kalkar, geç döner. */
     ivme: number;
     donus: number;
@@ -371,7 +373,7 @@ export interface GemiTanim {
     /**
      * '.' gemi dışı · 'X' düz kare · 'K' Kalkan yuvası · 'M' Motor yuvası ·
      * 'P' Altın Prizma Çekirdeği (8 komşu geçişli bağlantı, üstüne parça konmaz) ·
-     * 'H' Hangar yuvası (Dron +%30, Kalkan/Motor -%20).
+     * 'H' Hangar yuvası (Dron +%30, Kalkan/Motor eksi yuva adımı).
      * Küçük harf (x, k, m, h): kilitli; Gövde Plakası ile açılır.
      */
     maske: readonly string[];
@@ -383,7 +385,7 @@ export const GEMILER: GemiTanim[] = [
         id: 1, kod: 'saka', ad: 'Saka', rol: 'Dengeli Avcı',
         pasifAd: 'Denge', pasifAciklama: 'Farklı silah taktıkça biraz daha hızlı ateş eder ve uçar',
         aktifAd: 'Hız Atağı', aktifAciklama: 'Vuruştan hemen önce bas: hasarı yutar, kalkan verir. Üç saniye hızlı uçar',
-        aktifCd: 18, halkaYuvasi: 1, ivme: 6, donus: 8, fiyat: 0,
+        aktifCd: 18, halkaYuvasi: 1, uretici: 'demirkor', ivme: 6, donus: 8, fiyat: 0,
         maske: [
             '.xXXXXx.',
             '.XXXXXX.',
@@ -397,7 +399,7 @@ export const GEMILER: GemiTanim[] = [
         id: 2, kod: 'golge', ad: 'Gölge', rol: 'Gizli Keşif & Vur-Kaç',
         pasifAd: 'Sessiz Gövde', pasifAciklama: 'Hızlı uçuşta daha çevik, zor fark edilir, iki kat uzağı tarar',
         aktifAd: 'Ani Atılma', aktifAciklama: 'İleri atılır, peşindekiler onu kaybeder',
-        aktifCd: 14, halkaYuvasi: 1, ivme: 8, donus: 11, sema: 'sema_golge', fiyat: 3500,
+        aktifCd: 14, halkaYuvasi: 1, uretici: 'ayaz', ivme: 8, donus: 11, sema: 'sema_golge', fiyat: 3500,
         maske: [
             '..xXx..',
             '..XXX..',
@@ -413,7 +415,7 @@ export const GEMILER: GemiTanim[] = [
         id: 3, kod: 'kundekar', ad: 'Atmaca', rol: 'Prizma Topçusu',
         pasifAd: 'Prizma', pasifAciklama: 'Ortadaki P karesi çevresindeki 8 kareyi birbirine bağlar',
         aktifAd: 'Öz Yakımı', aktifAciklama: 'Açıkken Öz yakar, çok daha hızlı ve sert ateş eder',
-        aktifCd: 2, halkaYuvasi: 1, ivme: 5.5, donus: 7, sema: 'sema_kundekar', fiyat: 5500,
+        aktifCd: 2, halkaYuvasi: 1, uretici: 'ayaz', ivme: 5.5, donus: 7, sema: 'sema_kundekar', fiyat: 5500,
         maske: [
             '..xXXXx..',
             '.xXXXXXx.',
@@ -428,7 +430,7 @@ export const GEMILER: GemiTanim[] = [
         id: 4, kod: 'burc', ad: 'Burç', rol: 'Ağır Kale & Co-op Tank',
         pasifAd: 'Kale Gövdesi', pasifAciklama: 'Kalkan yuvaları geniş, gövdesi sağlam',
         aktifAd: 'Çapa', aktifAciklama: 'Açıkken yerinde durur, çevresine hasar emen bir kubbe açar',
-        aktifCd: 2, halkaYuvasi: 1, ivme: 3.5, donus: 4, sema: 'sema_burc', fiyat: 7500,
+        aktifCd: 2, halkaYuvasi: 1, uretici: 'demirkor', ivme: 3.5, donus: 4, sema: 'sema_burc', fiyat: 7500,
         maske: [
             '..xXXXXx..',
             '.kKXXXXKk.',
@@ -442,7 +444,7 @@ export const GEMILER: GemiTanim[] = [
         id: 5, kod: 'kervansaray', ad: 'Turna', rol: 'Dron Anagemisi & Lojistik',
         pasifAd: 'Çift Halka', pasifAciklama: 'İki halka taşır, dronları hep yanında uçar',
         aktifAd: 'Filo Emri', aktifAciklama: 'Dronlara saldır, onar ya da topla de',
-        aktifCd: 1, halkaYuvasi: 2, ivme: 4.2, donus: 5, sema: 'sema_kervansaray', fiyat: 10000,
+        aktifCd: 1, halkaYuvasi: 2, uretici: 'demirkor', ivme: 4.2, donus: 5, sema: 'sema_kervansaray', fiyat: 10000,
         maske: [
             '..xXXXXx..',
             '.xHXXXXHx.',
@@ -500,19 +502,22 @@ export function kareYuvasi(id: number, x: number, y: number): Yuva | null {
 /** Parçanın kendi yuvası: Kalkan (K), Motor (M), Dron (H). */
 export const kendiYuvasi = (tur: TurId): Yuva | null => (tur === 'kalkan' ? 'K' : tur === 'motor' ? 'M' : tur === 'dron' ? 'H' : null);
 
-/** Yuva çarpanı: K/M kendi yuvası +%20, başka yuva -%20; H Hangar Dron +%30, Kalkan/Motor -%20, diğerleri nötr. */
+/** Geminin yuva adımı: Demirkor %20, Ayaz %30. */
+export const yuvaAdim = (gemi: number): number => URETICILER[gemiTanim(gemi).uretici].yuvaAdim;
+
+/** Yuva çarpanı, kare başına: K/M kendi yuvasında +adım, başka yuvada −adım; H Hangar Dron +%30, Kalkan/Motor −adım, diğerleri nötr. */
 export function yuvaCarpani(gemi: number, tur: TurId, hs: readonly Hucre[]): number {
     if (TURLER[tur].sinif === 'destek') return 1;
-    const kendi = kendiYuvasi(tur);
+    const kendi = kendiYuvasi(tur), adim = yuvaAdim(gemi);
     let c = 1;
     for (const [x, y] of hs) {
         const z = kareYuvasi(gemi, x, y);
         if (!z || z === 'P') continue;
         if (z === 'H') {
             if (tur === 'dron') c += 0.3;
-            else if (tur === 'kalkan' || tur === 'motor') c -= YUVA_ADIM;
+            else if (tur === 'kalkan' || tur === 'motor') c -= adim;
         } else {
-            c += z === kendi ? YUVA_ADIM : -YUVA_ADIM;
+            c += z === kendi ? adim : -adim;
         }
     }
     return Math.max(0, Math.round(c * 100) / 100);
@@ -758,7 +763,7 @@ export function yapiHesapla(
             let c = 1;
             for (const [x, y] of hs) {
                 const z = kareYuvasi(gemi, x, y);
-                if (z && z !== 'P' && z !== 'M') c -= YUVA_ADIM;
+                if (z && z !== 'P' && z !== 'M') c -= yuvaAdim(gemi);
             }
             c = Math.max(0, Math.round(c * 100) / 100);
             if (c !== 1) yuva[p.id] = c;

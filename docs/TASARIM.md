@@ -92,7 +92,7 @@ Ayrı soketler yok: **ızgaranın kendisi soket tahtası.**
    **Motor yoksa gemi gidemez, Kalkan yoksa kalkan 0.** Zırh can ve can yenilemesi verir.
 5. **Yuvalar.** Geminin bazı kareleri Kalkan ya da Motor yuvasıdır (zemin rengi ve silik simge).
    Parçanın **kendi yuvasındaki her karesi** onu %20 güçlendirir (▲), **başka yuvadaki her karesi**
-   %20 zayıflatır (▼). Silahların ve Zırh'ın yuvası yok; desteklerin yuvası yok, yuvadan etkilenmez.
+   %20 zayıflatır (▼); Ayaz gemilerinde ikisi de %30. Silahların ve Zırh'ın yuvası yok; desteklerin yuvası yok, yuvadan etkilenmez.
 
 Asıl soru Path of Exile'ın "6 bağlantı" kovalamacasının karşılığı: **ana silahının etrafına kaç
 destek sığdırabiliyorsun, hem de Kalkan ve Motor yuvalarını boş bırakmadan?**
@@ -101,8 +101,8 @@ destek sığdırabiliyorsun, hem de Kalkan ve Motor yuvalarını boş bırakmada
 - Her geminin bir şekli, yuvaları ve **kilitli kareleri** var (kesik çizgi). **Gövde Plakası**
   (nadir düşer) kilitli bir kareyi o gemi için kalıcı açar; plaka harcanır.
 - Hangi karelerin açılabileceği gemiye göre sabit. Her gemi en çok kendi en büyük hâline büyür.
-- Şekiller `parca.ts` `GEMILER`'de. İki özel kare: **P** (Kündekâr: 8 komşusunu birbirine bağlar,
-  üstüne parça konmaz) ve **H** (Kervansaray: Hangar; Dron +%30, Kalkan/Motor −%20).
+- Şekiller `parca.ts` `GEMILER`'de. İki özel kare: **P** (Atmaca: 8 komşusunu birbirine bağlar,
+  üstüne parça konmaz) ve **H** (Turna: Hangar; Dron +%30, Kalkan/Motor −%20).
 
 **5 Gemi** (her birinin bir pasifi ve **V** tuşunda bir yeteneği var)
 
@@ -110,9 +110,17 @@ destek sığdırabiliyorsun, hem de Kalkan ve Motor yuvalarını boş bırakmada
 |---|---|---|---|---|---|
 | Saka | dengeli avcı | farklı her silah türü: +%6 doldurma, +%4 hız | 3 sn +%20 hız, kalkan beklemesi sıfırlanır (18 sn) | 1 | başlangıç |
 | Gölge | gizli keşif, vur-kaç | Hızlı Uçuşta az iz, kütleçekimden az yavaşlar, 2 kat tarama | 280 br ileri atılır, kilitleri kırar (14 sn) | 1 | şema + 3.500 Kredi |
-| Kündekâr | topçu | P karesi | Aç/Kapa: +%45 atış hızı, +%25 kritik | 1 | şema + 5.500 Kredi |
+| Atmaca | topçu | P karesi | Aç/Kapa: +%45 atış hızı, +%25 kritik | 1 | şema + 5.500 Kredi |
 | Burç | ağır kale, co-op tank | +%25 can, geniş Kalkan yuvası ağı | Aç/Kapa: sabitlenir, 220 br'lik kubbe ekibin hasarının %60'ını emer, +%40 menzil | 1 | şema + 7.500 Kredi |
-| Kervansaray | dron anagemisi, lojistik | 8 H karesi, hep açık dronlar | dron duruşu: Saldırı · Onarım · Toplama | 2 (anlık geçiş) | şema + 10.000 Kredi |
+| Turna | dron anagemisi, lojistik | 8 H karesi, hep açık dronlar | dron duruşu: Saldırı · Onarım · Toplama | 2 (anlık geçiş) | şema + 10.000 Kredi |
+
+**İki rakip üretici** (`shared/oyun/uretici.ts`): görünüşleri ve ızgara felsefeleri ayrı. Gemi yalnız üreticisinin hanında
+inşa edilir; sahip olunan gemiye her handa geçilir.
+
+| Üretici | Görünüş | Izgara | Gemiler | Hanlar (yol sırası) |
+|---|---|---|---|---|
+| **Demirkor** | siyah zırh, aralıklardan sızan kehribar kor, sekizgen halka | affeder: yuva adımı %20 | Saka, Burç, Turna | 1–2, 9–14 |
+| **Ayaz** | beyaz, tek parça, keskin gövde, yarım halka | kusursuz dizilim ister: yuva adımı %30 | Gölge, Atmaca | 3–8, 15–18 |
 
 - Şemalar Kadim Kasa, Dev Kruvazör, Ödül Avı kaptanı ve han tersanelerinden düşer. Gemi Tersane'de
   (Han Merkezi) inşa edilir ve değiştirilir; yalnız açık handa.
@@ -471,7 +479,7 @@ Kural: düşman en çok oyuncunun ~2/3'ü hızındadır; kaçmak hep mümkün (b
 | Şok Dalgası | 680, 7 sn |
 | Dron | 180/sn, 10 sn açık, 20 sn bekleme |
 | Kalkan / Motor / Zırh parçası | 500 / 60 / 180 (+15 can/sn) |
-| Yuva etkisi | kare başına +%20 / −%20 |
+| Yuva etkisi | kare başına ±%20 (Demirkor), ±%30 (Ayaz) |
 | Kritik | %5 şans, 2 kat hasar |
 
 **Düşmanlar** (seviye 1, tek oyuncu)

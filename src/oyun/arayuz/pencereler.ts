@@ -12,9 +12,10 @@ import { SISTEM_YARICAPI, YILDIZLAR } from '../../../shared/oyun/sistem';
 import { SC, mesafeYaz, scHizC } from '../../../shared/oyun/supercruise';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
-    BILE_ADIM, BILE_KREDI, BILE_OZ, BIRLESTIRME_BEDELI, CUBUK_TUSLARI, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, NADIRLIK, SOK_OZ, TURLER,
+    BILE_ADIM, BILE_KREDI, BILE_OZ, BIRLESTIRME_BEDELI, CUBUK_TUSLARI, DOV_OZ, ESSIZLER, KALITE_MAX, NADIRLIK, SOK_OZ, TURLER,
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
+import { URETICILER, tersane } from '../../../shared/oyun/uretici';
 import type { Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
 import { ses } from '../ses';
@@ -22,7 +23,7 @@ import { sceneManager } from '../../rendering/SceneManager';
 import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../../vfx/sarsinti';
 import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { GalaksiPenceresi, ganimetNokta } from './galaksi';
-import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti } from './gemi';
+import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
 import { gorunurPencereler } from './kademe';
 import { Telsiz } from './telsiz';
@@ -318,7 +319,7 @@ export class Pencereler {
         else if (d.gx.yd > 0 || ftl) this.sureSayac.yol += dtS;
         else this.sureSayac.savas += dtS;
         if (this.p.god) this.godOlcum(d);
-        this.gemi.izin(han, han);
+        this.gemi.izin(han, han, han ? tersane(d.w.sis) : null);
     }
 
     private scHudGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
@@ -1267,20 +1268,23 @@ export class Pencereler {
                 }).join('') : '<div class="kucuk soluk">Açık sinyal kaydı yok.</div>'}</div>`;
             govdeHtml = portreBaslik('Sinyal Subayı', 'Sinyal Kayıtları', 'Yüksek riskli sistem karşılaşmalarını aç · ekipçe tamamla.', 'kahya') + aktifHtml + panoHtml;
         } else {
-            govdeHtml = portreBaslik('Tersane Şefi', 'Gemi Tersanesi', 'Gövde inşa et veya açık gemiler arasında geçiş yap.', 'tersane')
-                + `<div class="gp-tersane">${GEMILER.map(gm => {
+            const u = tersane(d.w.sis) ?? 'demirkor';
+            govdeHtml = portreBaslik('Tersane Şefi', `${URETICILER[u].ad} Tersanesi`, URETICILER[u].soz, 'tersane')
+                + `<div class="gp-tersane">${ureticiSirasi(u).map(gm => {
                     const acikMi = (kayit.acikGemiler ?? [1]).includes(gm.id);
                     const aktifMi = kayit.gemi === gm.id;
                     const semaSayi = gm.sema ? (kayit.semalar?.[gm.sema] ?? 0) : 1;
-                    const bedelNot = acikMi ? '' : `<span class="kucuk soluk">${sayi(gm.fiyat)} Kr · Şema ${semaSayi}/1</span>`;
+                    const bedelNot = acikMi || gm.uretici !== u ? '' : `<span class="kucuk soluk">${sayi(gm.fiyat)} Kr · Şema ${semaSayi}/1</span>`;
                     const btn = aktifMi
                         ? '<button class="dugme kucuk-d" disabled>Aktif</button>'
                         : acikMi
                             ? `<button class="dugme kucuk-d" data-han-gemi-sec="${gm.id}">Geç</button>`
-                            : `<button class="dugme ikincil kucuk-d" data-han-gemi-insa="${gm.id}" ${semaSayi > 0 && kredi >= gm.fiyat ? '' : 'disabled'}>İnşa Et</button>`;
-                    return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}">
+                            : gm.uretici !== u
+                                ? `<span class="kucuk soluk">${URETICILER[gm.uretici].ad} tersanelerinde</span>`
+                                : `<button class="dugme ikincil kucuk-d" data-han-gemi-insa="${gm.id}" ${semaSayi > 0 && kredi >= gm.fiyat ? '' : 'disabled'}>İnşa Et</button>`;
+                    return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}${!acikMi && gm.uretici !== u ? ' rakip' : ''}">
                         <div class="tersane-satir">${gemiSiluetSvg(gm.id)}<div style="flex:1;min-width:0">
-                            <div class="satir"><b>${gm.ad}</b><span class="kucuk soluk">${gm.rol} · ${gm.halkaYuvasi} Halka</span><span class="ara"></span>${bedelNot}${btn}</div>
+                            <div class="satir"><b>${gm.ad}</b>${ureticiRozeti(gm)}<span class="kucuk soluk">${gm.rol} · ${gm.halkaYuvasi} Halka</span><span class="ara"></span>${bedelNot}${btn}</div>
                             <div class="kucuk soluk">${gm.pasifAciklama}</div>
                             <div class="kucuk" style="color:#ffd878"><b>V · ${gm.aktifAd}:</b> ${gm.aktifAciklama}</div>
                         </div></div>

@@ -38,6 +38,7 @@ import {
 } from './parca';
 import { acilisNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
+import { URETICILER, tersane } from './uretici';
 import { SC, hikayeAlani, kutleLimiti, sistemPoiListesi, ucusAdimi, type ScPoi } from './supercruise';
 
 /** Hyperspace sıçrama hazırlığı (sn). */
@@ -1732,6 +1733,8 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         }
         case 'gemiInsa': {
             if (!su || !p.hanIcinde || p.aranan > 0 || !sayi(n.id)) return;
+            const tasarim = gemiTanim(Math.floor(n.id));
+            if (tasarim.uretici !== tersane(su.kod)) { mesajSistem(su, `${tasarim.ad} ${URETICILER[tasarim.uretici].ad} tersanelerinde yapılır`); return; }
             const res = gemiInsa(p.kayit, Math.floor(n.id));
             if (res.tamam) {
                 p.degisti = true;

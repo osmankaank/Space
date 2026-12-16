@@ -13,11 +13,12 @@ import { HALKALAR, type HalkaTur } from '../../../shared/oyun/halka';
 import { acikKareler, kaldir, yerlestir } from '../../../shared/oyun/kayit';
 import type { Niyet } from '../../../shared/oyun/evren';
 import {
-    BIRLESTIRME_BEDELI, ESSIZLER, GEMILER, GOVDE, KALITE_MAX, KRITIK_SANS, NADIRLIK, SILAH, TURLER, YUVA_ADIM, ZAR_MAX, ZAR_MIN, ZIRH_YENILEME,
+    BIRLESTIRME_BEDELI, ESSIZLER, GEMILER, GOVDE, KALITE_MAX, KRITIK_SANS, NADIRLIK, SILAH, TURLER, ZAR_MAX, ZAR_MIN, ZIRH_YENILEME,
     cakisanlar, destekMetni, dondur, gemiHucreleri, gemiTanim, govdeRengi, kareYuvasi, kendiYuvasi, kilitliKareler, parcaAdi, parcaSekli,
-    satisFiyati, yapiHesapla, yerlesimHucreleri,
-    type DestekTur, type GovdeTur, type Hucre, type Parca, type SilahTur, type SilahYapi, type TurId, type Yapi, type Yerlesim, type Yuva,
+    satisFiyati, yapiHesapla, yerlesimHucreleri, yuvaAdim,
+    type DestekTur, type GemiTanim, type GovdeTur, type Hucre, type Parca, type SilahTur, type SilahYapi, type TurId, type Yapi, type Yerlesim, type Yuva,
 } from '../../../shared/oyun/parca';
+import { URETICILER, type UreticiId } from '../../../shared/oyun/uretici';
 import { ikon } from './ikonlar';
 import type { Pencere } from './pencere';
 
@@ -71,7 +72,7 @@ const simge = (ad: string, cx: number, cy: number, boy: number, col: string) =>
 const altigen = (cx: number, cy: number, r: number) =>
     [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
 
-/** Yuva çarpanının açıklaması (v6: kare başına ±%20). */
+/** Yuva çarpanının açıklaması (kare başına üreticinin yuva adımı). */
 function yuvaYazisi(tur: TurId, c: number): string {
     const kendi = kendiYuvasi(tur);
     return c > 1
@@ -96,6 +97,11 @@ export function silahOzeti(s: SilahYapi): string {
     if (s.tOto) l.push(`hazır oldukça kendiliğinden (${yuzde(s.tOto)} hasar)`);
     return l.join(' · ');
 }
+
+/** Tersane listesi: buranın üreticisi önce. */
+export const ureticiSirasi = (u: UreticiId | null): GemiTanim[] => [...GEMILER].sort((a, b) => Number(b.uretici === u) - Number(a.uretici === u) || a.id - b.id);
+/** Geminin üretici adı; üstüne gelince ızgara felsefesi. */
+export const ureticiRozeti = (g: GemiTanim): string => `<span class="uretici ${g.uretici}" title="${URETICILER[g.uretici].soz}">${URETICILER[g.uretici].ad}</span>`;
 
 /** Parça kartı: renkli ad ve çentik, Zar çubuğu, Kalite, Gömülü Taşlar, sayılar, yuva ve bağlantılar. */
 export function parcaKarti(p: Partial<Parca> & Pick<Parca, 'tur' | 'n'>, yapi: Yapi | null, adlar?: Map<string, Parca>): string {
@@ -133,7 +139,7 @@ export function parcaKarti(p: Partial<Parca> & Pick<Parca, 'tur' | 'n'>, yapi: Y
     }
     if (p.muhurlu) ek += `<div class="kucuk muhur-etiket">✦ Aşırı Yüklü · kilitli</div>`;
     if (yuva !== 1) ek += `<div>${yuvaYazisi(p.tur, yuva)}</div>`;
-    else if (kendiYuvasi(p.tur)) ek += `<div class="soluk">${YUVA_AD[kendiYuvasi(p.tur)!]} yuvasının her karesinde %${Math.round(YUVA_ADIM * 100)} güçlenir</div>`;
+    else if (kendiYuvasi(p.tur)) ek += `<div class="soluk">${YUVA_AD[kendiYuvasi(p.tur)!]} yuvasının her karesinde %${Math.round(yuvaAdim(yapi?.gemiId ?? 1) * 100)} güçlenir</div>`;
     if (n !== p.n) ek += `<div class="vurgu">Yükseltici ile ${n - p.n === 1 ? 'bir' : 'iki'} renk yukarı</div>`;
     if (p.id && yapi && adlar) {
         const ilgili = yapi.baglar.filter(([d, h]) => d === p.id || h === p.id).map(([d, h]) => (d === p.id ? h : d));
@@ -345,6 +351,8 @@ export class GemiPenceresi {
     private sonFare = { clientX: 0, clientY: 0 };
     private izgaraEl: HTMLElement | null = null;
     private izinler = { birlestir: false, sat: false };
+    /** Yanaşılan hanın tersanesi. */
+    private uretici: UreticiId | null = null;
     /** İmlecin yanındaki küçük parça kartı (#arayuz'da: aynı ölçek). */
     private ipucuEl: HTMLElement | null = null;
     private ambarAyar = { acik: true, liste: false };
@@ -380,9 +388,10 @@ export class GemiPenceresi {
     }
 
     /** Handa birleştirme ve satış açılır (§3). */
-    izin(birlestir: boolean, sat: boolean): void {
-        if (birlestir === this.izinler.birlestir && sat === this.izinler.sat) return;
+    izin(birlestir: boolean, sat: boolean, uretici: UreticiId | null): void {
+        if (birlestir === this.izinler.birlestir && sat === this.izinler.sat && uretici === this.uretici) return;
         this.izinler = { birlestir, sat };
+        this.uretici = uretici;
         this.ciz();
     }
 
@@ -568,7 +577,7 @@ export class GemiPenceresi {
             <span class="kucuk soluk">V: <b>${gemi.aktifAd}</b></span>
         </div>`;
 
-        const tersaneHtml = `<div class="gp-tersane">${GEMILER.map(gm => {
+        const tersaneHtml = `<div class="gp-tersane">${ureticiSirasi(this.uretici).map(gm => {
             const acikMi = (kayit.acikGemiler ?? [1]).includes(gm.id);
             const aktifMi = kayit.gemi === gm.id;
             const semaSayi = gm.sema ? (kayit.semalar?.[gm.sema] ?? 0) : 1;
@@ -577,10 +586,12 @@ export class GemiPenceresi {
                 ? '<button class="dugme kucuk-d" disabled>Aktif</button>'
                 : acikMi
                     ? `<button class="dugme kucuk-d" data-gemi-sec="${gm.id}" ${this.izinler.sat ? '' : 'disabled title="Gemi değişimi: açık istasyonda"'}>Geç</button>`
-                    : `<button class="dugme ikincil kucuk-d" data-gemi-insa="${gm.id}" ${this.izinler.sat && semaSayi > 0 && kayit.kredi >= gm.fiyat ? '' : 'disabled'}>İnşa Et</button>`;
-            return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}">
+                    : this.uretici && gm.uretici !== this.uretici
+                        ? `<span class="kucuk soluk">${URETICILER[gm.uretici].ad} tersanelerinde</span>`
+                        : `<button class="dugme ikincil kucuk-d" data-gemi-insa="${gm.id}" ${this.izinler.sat && semaSayi > 0 && kayit.kredi >= gm.fiyat ? '' : 'disabled'}>İnşa Et</button>`;
+            return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}${!acikMi && this.uretici && gm.uretici !== this.uretici ? ' rakip' : ''}">
                 <div class="tersane-satir">${gemiSiluetSvg(gm.id)}<div style="flex:1;min-width:0">
-                    <div class="satir"><b>${gm.ad}</b><span class="kucuk soluk">${gm.rol} · ${gm.halkaYuvasi} Halka</span><span class="ara"></span>${bedelNot}${btn}</div>
+                    <div class="satir"><b>${gm.ad}</b>${ureticiRozeti(gm)}<span class="kucuk soluk">${gm.rol} · ${gm.halkaYuvasi} Halka</span><span class="ara"></span>${bedelNot}${btn}</div>
                     <div class="kucuk soluk"><b>Pasif (${gm.pasifAd}):</b> ${gm.pasifAciklama}</div>
                     <div class="kucuk" style="color:#ffd878"><b>V (${gm.aktifAd}):</b> ${gm.aktifAciklama}</div>
                 </div></div>
