@@ -197,7 +197,8 @@ export interface StarSystem {
     hanPos: V2 | null;
 }
 
-export function generateSystem(seed: number, zorlaYildiz?: StarType, hanli = false): StarSystem {
+/** disHan: istasyon en dış gezegenin yörüngesinde durur (Sultanhanı). Galaksideki bir sistem için galaksi.ts `sistemUret`. */
+export function generateSystem(seed: number, zorlaYildiz?: StarType, hanli = false, disHan = false): StarSystem {
     const r = zarci(seed);
     const cekilen = agirlikliYildiz(r);
     const yt = zorlaYildiz ? (YILDIZLAR.find(y => y.kind === zorlaYildiz) ?? cekilen) : cekilen;
@@ -303,13 +304,14 @@ export function generateSystem(seed: number, zorlaYildiz?: StarType, hanli = fal
         });
     }
 
-    // --- Han İstasyonu Yörüngesi (1. gezegenin yakınında: çıkışta gezegen ve ayları anında görünür) ---
+    // --- Han İstasyonu Yörüngesi (bir gezegenin yakınında: çıkışta gezegen ve ayları anında görünür) ---
     let hanOrbit: Orbit | null = null;
     if (hanli) {
-        const p0 = planets[0];
-        if (p0) {
-            const hr = Math.round(Math.max(6_800, p0.radius * 2.8));
-            hanOrbit = { parent: p0.id, radius: hr, speed: orbitSpeed(hr, 1, 0.9), phase: 0.7 };
+        const ana = planets[disHan ? planets.length - 1 : 0];
+        if (ana) {
+            const hr = Math.round(Math.max(6_800, ana.radius * 2.8));
+            // Dış han gezegenin yıldıza bakan yanında: dışarıdan gelen, gezegenin yanından geçip bulur
+            hanOrbit = { parent: ana.id, radius: hr, speed: orbitSpeed(hr, 1, 0.9), phase: disHan ? 3.0 : 0.7 };
         } else {
             hanOrbit = { parent: 'star', radius: 26_000, speed: orbitSpeed(26_000, 1, 1.1), phase: 0.7 };
         }

@@ -3,7 +3,7 @@
 //   - Hem alt-ışık DarkOrbit tıkla-uç hem kesintisiz Shift/S/C/X Supercruise 60–144 FPS akıcı çalışır.
 
 import type { DurumPaketi, OyuncuSatiri } from '../../shared/oyun/ag';
-import { sistemBul } from '../../shared/oyun/galaksi';
+import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { generateSystem, sistemKonumlari, type StarSystem } from '../../shared/oyun/sistem';
 import { SC, kutleLimiti, ucusAdimi, type UcusGemi } from '../../shared/oyun/supercruise';
@@ -58,7 +58,7 @@ export class Tahmin {
         }
         if (this.sisKod !== d.w.sis || !this.sys) {
             const sis = sistemBul(d.w.sis);
-            this.sys = generateSystem(sis?.tohum ?? d.w.tohum, sis?.yildiz, !!sis?.han);
+            this.sys = sis ? sistemUret(sis) : generateSystem(d.w.tohum);
             this.sisKod = d.w.sis;
             this.g = null;
         }

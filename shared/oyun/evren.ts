@@ -16,7 +16,7 @@ import {
     type Dunya, type Gemi, type Olay,
 } from './dunya';
 import {
-    GK, acikHan, hikayeKonumu, karis, sistemBul, sistemKodu, uzaklik, yakitBedeli, yerCoz, zenginlik,
+    GK, acikHan, hikayeKonumu, karis, sistemBul, sistemKodu, sistemUret, uzaklik, yakitBedeli, yerCoz, zenginlik,
     type Sistem, type YerTanim,
 } from './galaksi';
 import { parcaZarla } from './ganimet';
@@ -36,7 +36,7 @@ import {
     CUBUK_BOYU, ESSIZLER, GEMILER, essizVarMi, gemiTanim, parcaAdi, parcaFiyati, satisFiyati, turVarMi, yapiHesapla,
     type Nadirlik, type Parca, type TurId, type Yapi,
 } from './parca';
-import { generateSystem, sistemKonumlari, zarci, type StarSystem } from './sistem';
+import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { SC, kutleLimiti, sistemPoiListesi, ucusAdimi, type ScPoi } from './supercruise';
 
 /** Hyperspace sıçrama hazırlığı (sn). */
@@ -222,7 +222,7 @@ function sistemAc(e: Evren, sis: Sistem): SistemOdasi {
     const mevcut = e.sistemler[sis.kod];
     if (mevcut) return mevcut;
     const no = e.sonrakiSistem++;
-    const sys = generateSystem(sis.tohum, sis.yildiz, !!sis.han);
+    const sys = sistemUret(sis);
     sistemKonumlari(sys, 0);
     const odaZar = zarci((e.tohum ^ karis(sis.tohum, no, 77)) >>> 0);
     const su: SistemOdasi = {

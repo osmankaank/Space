@@ -21,7 +21,7 @@ import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '.
 import { D } from '../../shared/oyun/denge';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
 import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
-import { sistemBul } from '../../shared/oyun/galaksi';
+import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
 import { SC } from '../../shared/oyun/supercruise';
 import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
 import type { VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
@@ -289,7 +289,7 @@ export class Sahne {
         if (!d.w.sis) return;
         this.kurulanSis = d.w.sis;
         const sis = sistemBul(d.w.sis);
-        const s = generateSystem(sis?.tohum ?? d.w.tohum, sis?.yildiz, !!sis?.han);
+        const s = sis ? sistemUret(sis) : generateSystem(d.w.tohum);
         sistemKonumlari(s, d.w.t);
         this.sys = s;
         this.gokDunya = {

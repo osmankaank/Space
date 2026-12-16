@@ -431,9 +431,12 @@ export interface YerTanim {
     tur: 'han' | 'yildiz' | 'gezegen' | 'ay' | 'kusak' | 'hikaye' | 'acil';
 }
 
+/** Galaksideki bir sistemin içi: sunucu, gök ve haritalar hep buradan üretir. */
+export const sistemUret = (s: Sistem): StarSystem => generateSystem(s.tohum, s.yildiz, !!s.han, s.kod === HANLAR[0].kod);
+
 /** Sistemin yerleri: han/yıldız, gezegenler, aylar ve asteroit kuşakları. Gökle aynı tohumdan. */
 export function sistemYerleri(s: Sistem): YerTanim[] {
-    const g = generateSystem(s.tohum, s.yildiz, !!s.han);
+    const g = sistemUret(s);
     const out: YerTanim[] = [
         { kod: s.kod, sira: 0, ad: s.han ? s.ad : `${g.star.ad} koronası`, tur: s.han ? 'han' : 'yildiz' },
     ];
@@ -474,9 +477,9 @@ export function hikayeKonumu(sys: StarSystem, yerKod: string): V2 {
     for (let i = 0; i < yerKod.length; i++) { h ^= yerKod.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     const z = zarci(h >>> 0);
     const a = z() * Math.PI * 2;
-    const p0 = sys.planets[0];
+    const p0 = sys.planets.find(p => p.id === sys.hanOrbit?.parent) ?? sys.planets[0];
     if (p0) {
-        // 1. gezegenin dış tarafında (~24.000–36.000 br uzakta): Supercruise ile 5–8 sn'lik net bir rota
+        // Hanın (yoksa 1.) gezegeninden ~24.000–36.000 br uzakta: Supercruise ile 5–8 sn'lik net bir rota
         const r = 24_000 + z() * 12_000;
         return { x: Math.round(p0.pos.x + Math.cos(a) * r), z: Math.round(p0.pos.z + Math.sin(a) * r) };
     }

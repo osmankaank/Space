@@ -5,10 +5,10 @@
 import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
-import { GK, sistemBul, sistemKodu, sistemYerleri, uzaklik, yakitBedeli, yerCoz, type YerTanim } from '../../../shared/oyun/galaksi';
+import { GK, sistemBul, sistemKodu, sistemUret, sistemYerleri, uzaklik, yakitBedeli, yerCoz, type YerTanim } from '../../../shared/oyun/galaksi';
 import { ACILIS_ADIM, PERDE_ADI, adimBul, hikayeYeri } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
-import { SISTEM_YARICAPI, YILDIZLAR, generateSystem } from '../../../shared/oyun/sistem';
+import { SISTEM_YARICAPI, YILDIZLAR } from '../../../shared/oyun/sistem';
 import { SC, mesafeYaz, scHizC } from '../../../shared/oyun/supercruise';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
@@ -380,7 +380,7 @@ export class Pencereler {
         const acikF = Math.max(0, Math.min(1, (enYakinD - 6_500) / 35_000));
         const oran = Math.max(ftlF, gaz * 0.65, acikF * 0.85);
         // Logaritmik ölçekleme: yakında detaylı taktik görünüm, hızlandıkça akıcı genişleme
-        const minR = 5_200, maxR = SISTEM_YARICAPI * 1.06;
+        const minR = 5_200, maxR = SISTEM_YARICAPI * 1.12;
         const hedefR = kilit
             ? Math.max(4_800, kilit.localR * 1.15)
             : minR * Math.pow(maxR / minR, Math.pow(oran, 0.72));
@@ -892,18 +892,21 @@ export class Pencereler {
         const hy = this.hikayeHedefi(), hyer = hy && hikayeYeri(hy) && sistemKodu(hy) === s.kod ? yerCoz(hy)?.yer : null;
         const tumYerler: YerTanim[] = [...sistemYerleri(s), ...(hyer ? [hyer] : [])];
         const anaYerler = tumYerler.filter(y => y.tur !== 'ay');
-        const gs = generateSystem(s.tohum, s.yildiz, !!s.han);
+        const gs = sistemUret(s);
         const yt = YILDIZLAR.find(y => y.kind === s.yildiz) ?? YILDIZLAR[0];
         const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
         const pl = this.b.bag.pilotlar.filter(r => r[0] !== this.b.bag.id && sistemKodu(r[2]) === s.kod);
         const me = d.g.find(x => x.id === this.b.bag.id);
         const seciliKod = me?.hp ?? this.yerHedef;
-        const W = 520, H = 215, cy = 76, x0 = 138, sag = W - 40;
-        const diger = anaYerler.filter(y => y.tur !== 'yildiz' && y.tur !== 'han');
+        // Han gezegeninin yanında: 1. gezegendeyse yıldızın hemen ardında, dıştaysa gezegeninin sırasında
+        const ana = gs.hanOrbit ? Number(gs.hanOrbit.parent.slice(1)) : 1, disHan = ana > 1;
+        if (disHan) anaYerler.splice(anaYerler.findIndex(y => y.sira === ana), 0, ...anaYerler.splice(anaYerler.findIndex(y => y.tur === 'han'), 1));
+        const W = 520, H = 215, cy = 76, x0 = disHan ? 92 : 138, sag = W - 40;
+        const diger = anaYerler.filter(y => y.tur !== 'yildiz' && (disHan || y.tur !== 'han'));
         let di = 0;
         const xs = anaYerler.map((y) => (
             y.tur === 'yildiz' ? 42
-            : y.tur === 'han' ? 92
+            : y.tur === 'han' && !disHan ? 92
             : x0 + (di++) * ((sag - x0) / Math.max(1, diger.length - 1))
         ));
         let svg = `<line class="yorunge" x1="42" y1="${cy}" x2="${W - 22}" y2="${cy}"/>`;

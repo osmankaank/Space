@@ -7,7 +7,7 @@ import { biyomKur, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from '.
 import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
-import { GK, HANLAR, HUCRE_SAYISI, acikHan, galaksi, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
+import { GK, HANLAR, HUCRE_SAYISI, acikHan, galaksi, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, tehlikeSeviyesi, type Evren } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kayitDuzelt, lazerSec, muhurle, parcaEkle, plakaAc, semaEkle, sok, yakitAyarla, yeniKayit, yerlestir, type Kayit } from './kayit';
@@ -864,8 +864,8 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     // Han yakınında Kütle Kilidi: Supercruise açılamaz; dışarı çıkınca FTL + risk, Öz yanmaz.
     const yk0 = p.kayit.yakit;
     const hanX = suH.sys.hanPos!.x, hanZ = suH.sys.hanPos!.z;
-    const p0H = suH.sys.planets[0];
-    const kacisYon = Math.atan2(hanX - p0H.pos.x, hanZ - p0H.pos.z); // Han ve 1. gezegenden dışa doğru açık uzaya
+    const p0H = suH.sys.planets.find(q => q.id === suH.sys.hanOrbit!.parent)!;
+    const kacisYon = Math.atan2(hanX - p0H.pos.x, hanZ - p0H.pos.z); // Han ve gezegeninden dışa doğru açık uzaya
     evrenNiyet(e, 'ali', { t: 'gaz', gaz: 1, yon: kacisYon });
     ok(gAli.scGaz === 0, 'Han/gök cismi yanında Supercruise Kütle Kilidi ile engellenir');
     // Normal uçuşla Han kütle kilidinin dışına çık (> HAN_YANAS_R)
@@ -1876,6 +1876,21 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     const ea = evrenKur(40), p = giris(ea, 'g', 'G', () => deneyimli('G'));
     evrenNiyet(ea, 'g', { t: 'god', k: 'adim', a: ['iz'] });
     ok(ADIMLAR[p.kayit.hikaye].kod === 'iz', 'GOD adım atlatır');
+}
+
+// ---------------------------------------------------------------- Sultanhanı dış bölgede
+{
+    const sh = sistemUret(HANLAR[0]), dis = sh.planets[sh.planets.length - 1];
+    ok(sh.hanOrbit!.parent === dis.id && hipot(sh.hanPos!.x, sh.hanPos!.z) > 200_000, 'Sultanhanı sistemin dış bölgesinde');
+    for (const t of [0, 3_600, 14_400, 28_800]) {
+        sistemKonumlari(sh, t);
+        for (const m of dis.moons) ok(hipot(m.pos.x - sh.hanPos!.x, m.pos.z - sh.hanPos!.z) > 6_000, 'han aylarla çakışmaz');
+    }
+    sistemKonumlari(sh, 0);
+    ok(sistemUret(HANLAR[1]).hanOrbit!.parent === 'p1', 'öteki hanlar yerinde');
+    ok(JSON.stringify(sh.planets) === JSON.stringify(generateSystem(HANLAR[0].tohum, HANLAR[0].yildiz, true).planets), 'gezegenler değişmez');
+    const yg = hikayeKonumu(sh, 'Sultanhanı/yagma'), yu = hipot(yg.x - sh.hanPos!.x, yg.z - sh.hanPos!.z);
+    ok(yu > 20_000 && yu < 40_000 && hipot(yg.x, yg.z) < SISTEM_YARICAPI * 1.1, `yağma yeri hanın yakınında, sistemin içinde (${Math.round(yu)} br)`);
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);
