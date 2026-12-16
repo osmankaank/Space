@@ -71,7 +71,8 @@ void mainImage(const in vec4 giris, const in vec2 uv, out vec4 cikis) {
     // Flaş merkezden doğar; doğrusal ışıkta düz bir katman griye boğar, bu yüzden kare ve dar.
     c += vec3(1.0, 0.94, 0.80) * (exp(-merkez * merkez * 34.0) * 9.0 + exp(-merkez * merkez * 5.0) * 1.1) * uFlash * uFlash;
     float kenar = smoothstep(0.32, 0.72, length(vec2(m.x * aspect * 0.65, m.y)));
-    c += mix(vec3(0.10, 0.34, 0.62), vec3(0.75, 0.62, 0.42), 0.30 + 0.20 * sin(uZaman * 1.8)) * kenar * uKenar * 0.10;
+    // Hızlı uçuş: kenarlar kararır, dibinde ince bir mavi kalır. Açık renk eklemek uzayı sise çeviriyor.
+    c = c * (1.0 - 0.45 * kenar * uKenar) + vec3(0.002, 0.007, 0.016) * kenar * uKenar * (1.0 + 0.3 * sin(uZaman * 1.8));
     c *= 1.0 - smoothstep(0.28, 0.85, length(vec2(m.x * aspect * 0.62, m.y))) * clamp(uKaranlik, 0.0, 1.0) * 0.72;
     cikis = vec4(c, giris.a);
 }`;

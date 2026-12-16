@@ -420,6 +420,7 @@ export class Sahne {
         this.suru = new SuruCizim(this.sahne);
         this.patlama = new PatlamaVfx(this.sahne);
         this.izler = new Izler(this.sahne);
+        this.sahne.add(this.gok.uzay.toz);
         this.scVfx = new SupercruiseVfx(this.sahne, this.gok.sahne, atlas);
         this.objCiz = new ObjektifCizim(this.sahne, atlas);
 
@@ -491,6 +492,7 @@ export class Sahne {
         this.sys = s;
         this.gokDunya = {
             seed: sis?.tohum ?? d.w.tohum,
+            bolge: sis?.bolge ?? 'yol',
             star: s.star,
             planets: s.planets,
             moons: s.moons,
@@ -1105,7 +1107,7 @@ export class Sahne {
     ciz(r: THREE.WebGLRenderer, kamera: THREE.PerspectiveCamera): void {
         r.autoClear = false;
         r.clear();
-        if (this.gokDunya) this.gok.ciz(r, kamera, this.ox, this.oz);
+        if (this.gokDunya) this.gok.ciz(r, kamera);
         r.clearDepth();
         r.render(this.sahne, kamera);
     }

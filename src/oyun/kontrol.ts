@@ -1,9 +1,12 @@
 // İstemcinin saf mantık denetimi (shared/oyun/kontrol.ts biçeminde). Tarayıcı gerektiren hiçbir şey burada çalışmaz.
 // Çalıştır: cd server && npx tsx ../src/oyun/kontrol.ts
 
+import { BOLGE_ADI, type Bolge } from '../../shared/oyun/galaksi';
+import { YILDIZLAR } from '../../shared/oyun/sistem';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
 import { aydinlikPay, gunesYonu } from './gezegenCizim';
 import { parlaklikOzeti } from '../vfx/kareOlcer';
+import { uzayPaleti } from './uzayArka';
 
 let sayac = 0;
 function ok(kosul: unknown, mesaj: string): void {
@@ -41,6 +44,15 @@ function ok(kosul: unknown, mesaj: string): void {
     }
     ok(enAz >= 0.25 && enCok <= 0.60, `gezegen hep hilal–yarım arası (${enAz.toFixed(2)}–${enCok.toFixed(2)})`);
     ok(Number.isFinite(gunesYonu({ x: 5, z: 5 }, { x: 5, z: 5 }).x), 'yıldızla aynı noktada NaN yok');
+}
+
+// ---------------------------------------------------------------- uzay: karanlık ama zifiri duvar değil
+{
+    const parlak = (c: readonly number[]) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+    for (const y of YILDIZLAR) for (const b of Object.keys(BOLGE_ADI) as Bolge[]) {
+        const p = uzayPaleti(y.kind, b);
+        ok(parlak(p.taban) > 0.001 && [p.ana, p.ikinci, p.toz].every(c => parlak(c) * p.yogunluk <= 0.06), `${y.kind}/${b}: uzay karanlık ama zifiri duvar değil`);
+    }
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);
