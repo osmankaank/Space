@@ -126,13 +126,6 @@ export async function doYukle(): Promise<void> {
     await Promise.all(adlar.map(async a => { DOKU[a] = await doDoku(`${a}.png`); }));
 }
 
-/** aci: görsele gömülü ışığın yönü (rad), disk: diskin görsel genişliğine oranı. */
-export interface GezegenGorseli { ad: string; aci: number; disk: number }
-
-/** Tür → DarkOrbit'in boyanmış gezegenleri (ışık açısıyla). Yoksa null. */
-export const gezegenManifest: Promise<Record<string, GezegenGorseli[]> | null> =
-    fetch(`${KOK}gezegen/gezegen.json`).then(r => r.json()).catch(() => null);
-
 // ---------------------------------------------------------------- efektler
 
 interface Efekt { o: THREE.Object3D; t: number; omur: number; adim: (k: number) => void }

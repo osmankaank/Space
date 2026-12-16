@@ -2,6 +2,7 @@
 // Çalıştır: cd server && npx tsx ../src/oyun/kontrol.ts
 
 import { SokDalgalari } from '../vfx/BozulmaEffect';
+import { aydinlikPay, gunesYonu } from './gezegenCizim';
 import { parlaklikOzeti } from '../vfx/kareOlcer';
 
 let sayac = 0;
@@ -28,6 +29,18 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(sd.etkin, 'süresi dolmayan dalga sürer');
     sd.adim(5);
     ok(!sd.etkin, 'sekme gizliyken biriken dt şok dalgasını takılı bırakmaz');
+}
+
+// ---------------------------------------------------------------- gezegen ışığı: ne zifiri ne düz
+{
+    let enAz = 1, enCok = 0;
+    for (let i = 0; i < 72; i++) {
+        const a = i * Math.PI / 36, s = { x: Math.cos(a) * 9e4, z: Math.sin(a) * 9e4 }, g = gunesYonu({ x: 0, z: 0 }, s);
+        const p = aydinlikPay(g); enAz = Math.min(enAz, p); enCok = Math.max(enCok, p);
+        ok(Math.abs(g.length() - 1) < 1e-6 && Math.abs(g.x * s.z - g.z * s.x) < 1e-3 && g.x * s.x + g.z * s.z > 0, 'ışık yıldızın gerçek yönünden gelir');
+    }
+    ok(enAz >= 0.25 && enCok <= 0.60, `gezegen hep hilal–yarım arası (${enAz.toFixed(2)}–${enCok.toFixed(2)})`);
+    ok(Number.isFinite(gunesYonu({ x: 5, z: 5 }, { x: 5, z: 5 }).x), 'yıldızla aynı noktada NaN yok');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

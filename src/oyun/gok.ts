@@ -5,8 +5,9 @@
 //   - Yıldız tozu vertex shader'da sonsuz modüler döşeme (TILE = 60.000) ile akar.
 
 import * as THREE from 'three';
-import { GOK_ILERI, buildBelt, buildMoon, buildPlanet, buildStar, gezegenMalzemesi, kenarRengi, orbitRing } from './cisimler';
-import { doDoku, gezegenManifest, type GezegenGorseli } from './do';
+import { GOK_ILERI, buildBelt, buildStar, orbitRing } from './cisimler';
+import { doDoku } from './do';
+import { GovdeCizim, gunesYonu } from './gezegenCizim';
 import { SISTEM_YARICAPI, type Belt, type Moon, type Planet, type Star } from '../../shared/oyun/sistem';
 
 export interface GokDunya {
@@ -29,20 +30,6 @@ const KAMERA_UZAKLIK = 100000;
 const NEBULA_GORUNEN = 0.8, NEBULA_KAYMA = 0.5;
 const TOZ_KARO = 60_000;
 
-function model(_ad: string): Promise<THREE.Object3D | null> {
-    // Gezegenler public/assets/do/gezegen/*.webp ve prosedürel gölgelendiricilerle çizilir (gereksiz 404 HEAD yok).
-    return Promise.resolve(null);
-}
-
-function sigdir(m: THREE.Object3D, r: number): THREE.Group {
-    const kure = new THREE.Box3().setFromObject(m).getBoundingSphere(new THREE.Sphere());
-    m.position.sub(kure.center);
-    const kap = new THREE.Group();
-    kap.add(m);
-    kap.scale.setScalar(r / Math.max(1e-6, kure.radius));
-    return kap;
-}
-
 function sok(o: THREE.Object3D): void {
     o.parent?.remove(o);
     o.traverse(x => {
@@ -53,15 +40,6 @@ function sok(o: THREE.Object3D): void {
         else (mat as THREE.Material | undefined)?.dispose();
     });
 }
-
-const gezegenMalzemeleri = (g: THREE.Object3D): THREE.ShaderMaterial[] => {
-    const out: THREE.ShaderMaterial[] = [];
-    g.traverse(x => {
-        const m = (x as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
-        if (m?.uniforms?.sunDir) out.push(m);
-    });
-    return out;
-};
 
 // Floating-Origin sonsuz modüler yıldız tozu shader'ı (FTL'de hız yönünde uzar)
 const TOZ_VS = /* glsl */ `
@@ -103,14 +81,7 @@ void main() {
     gl_FragColor = vec4(col * (1.0 + vOran * 0.65), a);
 }`;
 
-interface GezegenKaydi {
-    g: THREE.Group;
-    derin: number;
-    mat: THREE.ShaderMaterial[];
-    kure?: THREE.Object3D | null;
-    sprite?: THREE.Sprite;
-    isikAci?: number;
-}
+interface GovdeKaydi { c: GovdeCizim; derin: number }
 
 export class GokKatmani {
     readonly sahne = new THREE.Scene();
@@ -123,12 +94,13 @@ export class GokKatmani {
     private yildizDisks: THREE.Object3D[] = [];
     private gezegenYorungeleri: THREE.Mesh[] = [];
     private kusaklar: THREE.Object3D[] = [];
-    private gezegenler = new Map<string, GezegenKaydi>();
-    private aylar = new Map<string, GezegenKaydi>();
+    private gezegenler = new Map<string, GovdeKaydi>();
+    private aylar = new Map<string, GovdeKaydi>();
     private ayYorungeleri = new Map<string, THREE.Mesh>();
     private pMap = new Map<string, Planet>();
     private tozMatlar: THREE.ShaderMaterial[] = [];
-    private gunesYonu = new THREE.Vector3();
+    private gunes = new THREE.Vector3();
+    private konum = new THREE.Vector3();
     private nebula: THREE.Texture | null = null;
     private hdri: THREE.Texture | null = null;
     private sifir = new THREE.Vector3(0, 0, 0);
@@ -192,6 +164,7 @@ export class GokKatmani {
 
     private kur(w: GokDunya): void {
         for (const o of this.nesneler) sok(o);
+        for (const k of [...this.gezegenler.values(), ...this.aylar.values()]) k.c.sok();
         this.nesneler = [];
         this.gezegenYorungeleri = [];
         this.kusaklar = [];
@@ -203,25 +176,7 @@ export class GokKatmani {
         const yildiz = this.yildiz = this.ekle(buildStar(w.star));
         this.yildizKure = yildiz.getObjectByName('kure') ?? null;
         this.yildizDisks = [];
-        yildiz.traverse(x => { if (x.name === 'disk') this.yildizDisks.push(x); });
-        model(`star_${w.star.kind}`).then(m => {
-            if (!m || this.tohum !== tohum) return;
-            const eski = yildiz.getObjectByName('kure');
-            if (eski) sok(eski);
-            const yeni = sigdir(m.clone(true), w.star.radius);
-            yeni.traverse(x => {
-                const mesh = x as THREE.Mesh;
-                if (!mesh.isMesh) return;
-                const eskiM = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-                const doku = eskiM?.emissiveMap ?? eskiM?.map ?? null;
-                mesh.material = new THREE.MeshBasicMaterial({
-                    map: doku, color: doku ? 0xffffff : (eskiM?.color?.getHex() ?? w.star.kor), toneMapped: false,
-                });
-            });
-            yeni.name = 'kure';
-            yildiz.add(yeni);
-            this.yildizKure = yeni;
-        });
+        yildiz.traverse(x => { x.renderOrder = -5; if (x.name === 'disk') this.yildizDisks.push(x); });
 
         for (const p of w.planets) {
             const halka = orbitRing(p.orbit.radius, 0x7f9ac0, 0.14);
@@ -234,24 +189,17 @@ export class GokKatmani {
             this.kusaklar.push(im);
         }
 
-        w.planets.forEach((p, i) => {
-            const g = this.ekle(buildPlanet(p, w.star.isik));
-            const derin = DERIN.GEZEGEN_ILK - i * DERIN.GEZEGEN_ADIM;
-            const kayit: GezegenKaydi = { g, derin, mat: gezegenMalzemeleri(g), kure: g.getObjectByName('kure') };
-            this.gezegenler.set(p.id, kayit);
-            model(`planet_${p.kind}`).then(async m => {
-                if (this.tohum !== tohum) return;
-                if (m) { this.modeleGec(kayit, m, p, w.star.isik); return; }
-                const liste = (await gezegenManifest)?.[p.kind === 'gaz' && p.halka > 0 ? 'gaz_halkali' : p.kind];
-                if (liste?.length) this.doGezegen(kayit, p, liste[p.tohum % liste.length], tohum);
-            });
-        });
-
+        // Gövdeler derinlik sınamasız çizilir: uzaktaki önce, aylar gezegeninin hemen önünde.
+        const govde = (b: Planet | Moon, derin: number, sira: number): GovdeKaydi => {
+            const c = new GovdeCizim(b, w.star);
+            c.mesh.renderOrder = sira;
+            this.sahne.add(c.mesh);
+            return { c, derin };
+        };
+        w.planets.forEach((p, i) => this.gezegenler.set(p.id, govde(p, DERIN.GEZEGEN_ILK - i * DERIN.GEZEGEN_ADIM, 10 + i * 2)));
         for (const m of w.moons) {
-            const g = this.ekle(buildMoon(m, w.star.isik));
-            const parentKayit = this.gezegenler.get(m.parentId);
-            const derin = (parentKayit?.derin ?? DERIN.GEZEGEN_ILK) - DERIN.AY_OFSET;
-            this.aylar.set(m.id, { g, derin, mat: gezegenMalzemeleri(g), kure: g.getObjectByName('kure') });
+            const ana = this.gezegenler.get(m.parentId);
+            this.aylar.set(m.id, govde(m, (ana?.derin ?? DERIN.GEZEGEN_ILK) - DERIN.AY_OFSET, (ana?.c.mesh.renderOrder ?? 10) + 1));
             const ayHalka = orbitRing(m.orbit.radius, 0x6ba6c8, 0.16);
             this.ekle(ayHalka);
             this.ayYorungeleri.set(m.id, ayHalka);
@@ -269,41 +217,6 @@ export class GokKatmani {
             this.arka.background = tex;
             this.arka.backgroundIntensity = 0.74;
         });
-    }
-
-    private async doGezegen(k: GezegenKaydi, p: Planet, secim: GezegenGorseli, tohum: number): Promise<void> {
-        const tex = await doDoku(`gezegen/${secim.ad}.webp`);
-        if (!tex || this.tohum !== tohum) return;
-        for (const ad of ['kure', 'halka']) {
-            const eski = k.g.getObjectByName(ad);
-            if (eski) sok(eski);
-        }
-        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-        s.scale.setScalar((p.radius * 2) / (secim.disk || 0.7));
-        s.name = 'kure';
-        k.g.add(s);
-        k.mat = [];
-        k.kure = s;
-        k.sprite = s;
-        k.isikAci = secim.aci;
-    }
-
-    private modeleGec(k: GezegenKaydi, m: THREE.Object3D, p: Planet, gunes: number): void {
-        for (const ad of ['kure', 'halka']) {
-            const eski = k.g.getObjectByName(ad);
-            if (eski) sok(eski);
-        }
-        const yeni = sigdir(m.clone(true), p.radius);
-        yeni.traverse(x => {
-            const mesh = x as THREE.Mesh;
-            if (!mesh.isMesh) return;
-            const e = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-            mesh.material = gezegenMalzemesi(e?.map ?? null, e?.color?.getHex() ?? 0xffffff, kenarRengi(p.kind), gunes);
-        });
-        yeni.name = 'kure';
-        k.g.add(yeni);
-        k.kure = yeni;
-        k.mat = gezegenMalzemeleri(k.g);
     }
 
     /** Floating-origin güncellemesi: tüm gök cisimleri (world - ox, oz) ofsetine yerleştirilir. */
@@ -346,29 +259,15 @@ export class GokKatmani {
             pMap.set(p.id, p);
             const k = this.gezegenler.get(p.id);
             if (!k) continue;
-            k.g.position.set(p.pos.x - ox, 0, p.pos.z - oz).addScaledVector(GOK_ILERI, k.derin);
-            if (k.sprite) {
-                k.sprite.material.rotation = Math.atan2(-(s.z - p.pos.z), s.x - p.pos.x) + (k.isikAci ?? 0);
-                continue;
-            }
-            if (k.kure) k.kure.rotation.y += dt * 0.012;
-            this.gunesYonu.set(s.x - p.pos.x, 0, s.z - p.pos.z).normalize();
-            for (const m of k.mat) {
-                m.uniforms.sunDir.value.copy(this.gunesYonu);
-                if (m.uniforms.zaman) m.uniforms.zaman.value = w.t;
-            }
+            this.konum.set(p.pos.x - ox, 0, p.pos.z - oz).addScaledVector(GOK_ILERI, k.derin);
+            k.c.guncelle(this.konum, gunesYonu(p.pos, s, this.gunes), w.t);
         }
 
         for (const m of w.moons) {
             const k = this.aylar.get(m.id);
             if (!k) continue;
-            k.g.position.set(m.pos.x - ox, 0, m.pos.z - oz).addScaledVector(GOK_ILERI, k.derin);
-            if (k.kure) k.kure.rotation.y += dt * 0.025;
-            this.gunesYonu.set(s.x - m.pos.x, 0, s.z - m.pos.z).normalize();
-            for (const mat of k.mat) {
-                mat.uniforms.sunDir.value.copy(this.gunesYonu);
-                if (mat.uniforms.zaman) mat.uniforms.zaman.value = w.t;
-            }
+            this.konum.set(m.pos.x - ox, 0, m.pos.z - oz).addScaledVector(GOK_ILERI, k.derin);
+            k.c.guncelle(this.konum, gunesYonu(m.pos, s, this.gunes), w.t);
             const ringM = this.ayYorungeleri.get(m.id);
             const parent = pMap.get(m.parentId);
             if (ringM && parent) {

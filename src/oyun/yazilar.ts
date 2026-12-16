@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { DUSMAN_BAYRAK, type DurumPaketi } from '../../shared/oyun/ag';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
+import { GEZEGEN_BUYUTME } from './gezegenCizim';
 import type { Istemci, SuruG } from './istemci';
 import type { Sahne } from './sahne';
 import { ses } from './ses';
@@ -169,7 +170,9 @@ export class Yazilar {
             const kilit = p.kod === hedefPoi;
             const mesafe = mesafeYaz(dist);
             const html = kilit ? `<div>◆ ${esc(p.ad)} · ${mesafe}</div>` : `<div>${esc(p.ad)} · ${mesafe}</div>`;
-            this.etiketKoy(`poi_${p.kod}`, kilit ? 'gemi-etiket kritik' : 'gemi-etiket pasif ufak', html, sx, sy + 34);
+            // Ad, gövdenin üstüne değil altına
+            const yari = p.tur === 'gezegen' || p.tur === 'ay' ? p.r * GEZEGEN_BUYUTME * window.innerHeight / (gokKam.top * 2) : 20;
+            this.etiketKoy(`poi_${p.kod}`, kilit ? 'gemi-etiket kritik' : 'gemi-etiket pasif ufak', html, sx, sy + yari + 14);
         }
 
         const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');
