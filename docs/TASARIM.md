@@ -128,7 +128,7 @@ inşa edilir; sahip olunan gemiye her handa geçilir.
 
 **Halka: gemide fiziksel, sabit, mekanik parça**
 - Izgaranın dışında kendi yuvasına takılır. **Öz'ü taşır**; Öz kapasitesi ve tek sıçrama menzili Halka'dan gelir.
-- Görünüş: koyu titanyum-bronz, sabit mekanik bir halka. Büyüyüp küçülmez, sarı büyü enerjisi yoktur.
+- Görünüş: gövdeyle bir, dönmeyen sabit bir halka; büyüyüp küçülmez. Işık panelinin rengi takılı Halka'nın türünden gelir.
   Yalnız Öz akarken (dolum, Ocak) ve sıçramada ince kanalları ısınıp parlar.
 - 4 tür (`halka.ts`): Kervan (100 Öz, 1.000 ışık yılı) · Derin Keşif (170, 1.350; ağır) · Sessiz Kaçakçı
   (75, 850; kütleçekimden az yavaşlar, zor fark edilir) · Aşırı Yük (110, 1.150; en hızlı Hızlı Uçuş, tam gazda ısınır).
