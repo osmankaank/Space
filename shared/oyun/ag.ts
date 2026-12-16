@@ -6,7 +6,7 @@ import { biyomPaketle, type BiyomPaket } from './biyom';
 import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
 import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
 import type { HalkaTur } from './halka';
-import type { Kayit } from './kayit';
+import type { Kayit, PilotOzeti } from './kayit';
 import type { Kontrat } from './kontrat';
 import { objPaketle, type ObjPaket } from './objektif';
 import type { Parca, Yapi, Yerlesim } from './parca';
@@ -176,10 +176,16 @@ export type SunucuMesaji =
     | { t: 'pl'; p: PilotSatiri[] }
     | DurumPaketi
     | { t: 'pong'; c: number }
+    /** Sorulan adların kayıtları, aynı sırayla; kaydı olmayan null. */
+    | { t: 'pilotlar'; p: (PilotOzeti | null)[] }
     | { t: 'red'; neden: string };
+
+/** Ad başka oyunculara HTML içinde gösterilir: işaret karakterleri atılır. */
+export const adTemizle = (ad: string): string => ad.replace(/[<>&"'`]/g, '').trim().slice(0, 16).trim();
 
 export type IstemciMesaji =
     | { t: 'ad'; ad: string }
+    | { t: 'pilotlar'; adlar: string[] }
     | { t: 'n'; n: Niyet }
     | { t: 'ping'; c: number };
 

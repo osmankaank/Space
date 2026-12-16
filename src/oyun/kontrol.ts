@@ -18,6 +18,7 @@ import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
+import { adEkle, adOku } from './arayuz/pilotSec';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { titrek } from './dekorCizim';
 import { BUYUK, catlakGucu } from './dusmanCizim';
@@ -164,7 +165,7 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(Math.abs(ea.ana - 0.7) < 1e-9 && ea.sessiz && ea.savas === 1 && ea.telsiz === 1, 'eski ses ayarı aynı yükseklikte taşınır');
     ok(ayarOku('{bozuk').ana === 0.7 && ayarOku(null).ana === 0.7, 'bozuk ya da boş ayar varsayılana döner');
     ok(ayarOku('{"ana":5,"savas":"x","ortam":-1}').ana === 1 && ayarOku('{"ana":5,"savas":"x","ortam":-1}').savas === 1 && ayarOku('{"ortam":-1}').ortam === 0, 'aralık dışı ayar kırpılır');
-    const sn = new SesSinir(), tn = { hat: 'savas', katman: [], enAzAra: 60, enCok: 5, yanki: 0, perdeOyna: 0 } as SesTanim;
+    const sn = new SesSinir(), tn = { hat: 'savas', katman: [], enAzAra: 60, enCok: 5, perdeOyna: 0 } as SesTanim;
     let gecen = 0;
     for (let i = 0; i < 300; i++) if (sn.izin('x', tn, 0)) gecen++;
     ok(gecen === 1, 'aynı andaki 300 patlama tek ses');
@@ -178,6 +179,7 @@ function ok(kosul: unknown, mesaj: string): void {
     ok([0, 0.1, 0.4, 1].every((f, i, a) => !i || top(m({ hiz: 1, ftl: f })) > top(m({ hiz: 1, ftl: a[i - 1] }))) && m({ ftl: 1 }).yol > 0.5, 'hızlı uçuşta artar, yolculuk sesi eklenir');
     ok([0, 0.3, 0.7, 1].every((s, i, a) => !i || (top(m({ sarj: s })) > top(m({ sarj: a[i - 1] })) && m({ sarj: s }).perde > m({ sarj: a[i - 1] }).perde)) && top(m({ tunel: true })) > top(m({ sarj: 1 })), 'sıçrama dolarken yükselir, tünelde en üstte');
     ok(top(m({ sonuk: true, ftl: 1 })) === 0, 'güçsüz gemide motor susar');
+    ok(Object.values(SESLER).every(t => !('yanki' in t)), 'hiçbir ses yankılanmaz');
     for (const [ad, t] of Object.entries(SESLER)) ok(t.katman.length > 0 && t.katman.every(k => !!k.dosya !== !!k.sentez && k.kazanc > 0 && k.kazanc <= 1.2) && t.enCok > 0, `${ad}: ses tanımı tutarlı`);
 }
 
@@ -236,6 +238,14 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     const g0 = (ofkeli: boolean, can: number) => { let en = 9, cok = 0; for (let t = 0; t < 20; t += 0.05) { const v = catlakGucu(ofkeli, can, t, 3, false); en = Math.min(en, v); cok = Math.max(cok, v); } return [en, cok]; };
     ok(g0(false, 1)[1] < g0(true, 1)[0] && g0(true, 1)[0] === g0(true, 1)[1] && g0(true, 0.1)[0] < 0.6 && g0(true, 0.1)[1] > 1, 'öfkeli parlar; canı azalan titrer, sağlam olan titremez');
     ok((Object.keys(MODEL) as ModelAd[]).length === new Set(Object.values(MODEL).map(m => m.yol)).size, 'her model ayrı dosya');
+}
+
+// ---------------------------------------------------------------- pilot seçme ekranı
+{
+    ok(adEkle(['a', 'b'], 'c').join() === 'c,a,b' && adEkle(['a', 'b'], 'b').join() === 'b,a', 'son oynanan pilot başa gelir');
+    ok(adEkle(['IŞIK', 'b'], 'ışık').join() === 'ışık,b', 'aynı kayda giden ad iki kez yazılmaz');
+    ok(adOku('["a","b"]', null).join() === 'a,b' && adOku(null, 'osman').join() === 'osman' && adOku('["a"]', 'osman').join() === 'osman,a' && adOku('["osman"]', 'osman').join() === 'osman', 'eski tek ad listeye girer');
+    ok(adOku('bozuk', null).length === 0 && adOku('{"a":1}', null).length === 0 && adOku('["a",3,null]', null).join() === 'a', 'bozuk liste ekranı düşürmez');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

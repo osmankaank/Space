@@ -894,6 +894,36 @@ body.sinema .telsiz { top: calc(9vh + 18px); }
   text-align: center;
 }
 #boot .dugme { font-size: 13px; }
+#boot form { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.pilot-dugmeler { display: flex; gap: 10px; }
+.pilot-uyari { min-height: 24px; font-size: 13px; letter-spacing: 0.02em; color: var(--soluk); }
+.pilot-uyari .dugme { margin-left: 8px; }
+.pilot-liste {
+  display: grid;
+  gap: 8px;
+  width: min(460px, 92vw);
+  max-height: 46vh;
+  padding: 3px;
+  overflow-y: auto;
+}
+.pilot-kart {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--kenar);
+  border-radius: var(--kose);
+  background: var(--cam);
+  color: var(--soluk);
+  font: 13px var(--yazi-tipi);
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+}
+.pilot-kart b { font-size: 18px; color: var(--yazi); }
+.pilot-kart > :nth-child(even) { text-align: right; }
+.pilot-kart em { font-style: normal; }
+.pilot-kart:hover, .pilot-kart:focus-visible { border-color: var(--vurgu); background: rgba(79, 214, 255, 0.12); outline: none; }
 
 
 /* ---------------------------------------------------------------- Supercruise HUD (Faz 1) */

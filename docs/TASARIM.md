@@ -435,7 +435,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 | Yıldız haritası | bulunduğun sistem: yıldız, han, gezegenler, kim nerede; hedef seç | kapalı |
 | Galaksi haritası | galaksi, rota, pilotlar; Sıçra (J) | kapalı |
 | İstasyon Merkezi | İkmal · Laboratuvar · Birleştir · Sinyal · Tersane, Ekip İncele | handa F ile |
-| Ayarlar | arayüz büyüklüğü, pilot adı, tuşlar | kapalı |
+| Ayarlar | arayüz büyüklüğü, pilot değiştir, tuşlar | kapalı |
 | GOD | geliştirici test paneli | sadece geliştirmede |
 
 **Gemi penceresi**
@@ -456,6 +456,9 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
   açık lisanslı bir yazı tipi projeye konunca (`@font-face`) değişir.
 - Simgeler tek çizgi kalınlığında; bir parçanın simgesi her yerde aynı. Nadirlik ayrıca çentikle görünür.
 - Hareketler kısa (~150 ms). Savaşta yanıp sönen tek şey tehlikedir.
+
+**Pilot seçme** (`src/oyun/arayuz/pilotSec.ts`): oyun pilot listesiyle açılır; her pilotun kaydı ayrıdır. Dolu ad yeni
+pilota verilmez. Sayfa yenilenince aynı pilotla sürer; başkasına Ayarlar'daki Değiştir ile geçilir. Parola yok.
 
 **Teknik:** çerçeve (framework) yok; düz TypeScript + DOM. Tek pencere sınıfı sürüklemeyi, yapışmayı,
 küçültmeyi, sabitlemeyi ve kaydetmeyi yapar. Yerleşim localStorage'da. Göstergeler saniyede en çok ~15 kez yenilenir.
@@ -579,8 +582,8 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
   namlu, Yuva yumurta keseli böcek, Mayıncı ve Kapan (kızıl) altı bacaklı kapan, Bağlayıcı kuyruklu çan, Boss dev vatoz.
   Kadim Bekçi Çöküş'ten değildir: sekiz köşeli taş yıldız. Çatlak ışığı ruh hâlidir: uyuyan sönük, öfkeli parlak, canı
   azalan titrer.
-- **Ses** (`src/ses/`): tablo (`tablo.ts`) hangi olayın hangi katmanlardan oluştuğunu, motor (`motor.ts`) hatları, uzaklığı
-  ve yankıyı bilir. Bip yok; her vuruşun tokluğu ses motorunun ürettiği derin katmandan gelir. Geminin motoru
+- **Ses** (`src/ses/`): tablo (`tablo.ts`) hangi olayın hangi katmanlardan oluştuğunu, motor (`motor.ts`) hatları ve uzaklığı
+  bilir. Yankı (reverb) hiçbir seste yok; savaş ve uzay sesleri kokpitin içinden duyulur (`KOKPIT` süzgeci). Bip yok; her vuruşun tokluğu ses motorunun ürettiği derin katmandan gelir. Geminin motoru
   kesintisiz duyulur ama dururken yok denecek kadar azdır; hızlı uçuşta yolculuk sesi eklenir, sıçrama dolarken yükselir,
   tünelde en üsttedir (`motorSesi`). Uzaktaki ses
   kısılır, yana kayar ve boğulur. Ayarlarda beş sürgü var: Ana, Savaş, Arayüz, Uzay ve uçuş, Telsiz. Yeni ses: ham dosyayı

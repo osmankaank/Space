@@ -7,16 +7,16 @@
 // ================================================
 
 import { WebSocketServer, WebSocket } from 'ws';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { D } from '../../shared/oyun/denge.js';
-import { kayitDuzelt, type Kayit } from '../../shared/oyun/kayit.js';
+import { kayitDuzelt, pilotOzeti, type Kayit, type PilotOzeti } from '../../shared/oyun/kayit.js';
 import {
     aktifBolge, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, type Pilot,
 } from '../../shared/oyun/evren.js';
 import {
-    LISTE_ARALIK, SURU_ARALIK, benPaketi, bosSuruKaresi, sistemDurumPaketi, sistemGemileri, suruKodla,
+    LISTE_ARALIK, SURU_ARALIK, adTemizle, benPaketi, bosSuruKaresi, sistemDurumPaketi, sistemGemileri, suruKodla,
     type DurumPaketi, type IstemciMesaji, type SunucuMesaji,
 } from '../../shared/oyun/ag.js';
 
@@ -97,6 +97,9 @@ export class OyunServer {
             try { m = JSON.parse(veri.toString()); } catch { return; }
             if (!m || typeof m !== 'object') return;
             if (m.t === 'ad' && typeof m.ad === 'string' && !b.id) this.giris(b, m.ad);
+            else if (m.t === 'pilotlar' && Array.isArray(m.adlar) && !b.id) {
+                this.gonder(b, { t: 'pilotlar', p: m.adlar.slice(0, 50).map(a => typeof a === 'string' ? this.ozet(a) : null) });
+            }
             else if (m.t === 'n' && b.id) evrenNiyet(this.evren, b.id, m.n);
             else if (m.t === 'ping' && typeof m.c === 'number') this.gonder(b, { t: 'pong', c: m.c });
         });
@@ -112,8 +115,7 @@ export class OyunServer {
     }
 
     private giris(b: Baglanti, hamAd: string): void {
-        // Ad başka oyunculara HTML içinde gösterilir: işaret karakterleri atılır.
-        const ad = hamAd.replace(/[<>&"'`]/g, '').trim().slice(0, 16) || 'Pilot';
+        const ad = adTemizle(hamAd) || 'Pilot';
         const id = kimlik(ad);
         const eski = this.aktif.get(id);
         if (eski) {
@@ -125,6 +127,8 @@ export class OyunServer {
         b.id = id;
         this.aktif.set(id, b);
         const p = giris(this.evren, id, ad, () => this.kayitOku(id, ad));
+        // Yeni pilot açılışta riskte sayılır ve yazılmazdı: sunucu kapanınca listeden kaybolmasın.
+        if (!existsSync(this.dosya(id))) this.yaz(id, p.yedekKayit ?? p.kayit);
         this.gonder(b, { t: 'hos', id, ad, god: this.evren.god });
         console.log(`[Oyun]   ${ad}: ${p.yer}${p.yedekKayit ? ' (riskte)' : ''}`);
         console.log(`[Oyun] + ${ad} (${this.aktif.size} çevrimiçi)`);
@@ -139,6 +143,14 @@ export class OyunServer {
 
     private dosya = (id: string) => join(KLASOR, `${id}.json`);
 
+    private ozet(hamAd: string): PilotOzeti | null {
+        const ad = adTemizle(hamAd), id = kimlik(ad);
+        if (!ad) return null;
+        const p = this.evren.pilotlar[id];
+        if (p) return pilotOzeti(p.kayit);
+        return this.yazilan.has(id) || existsSync(this.dosya(id)) ? pilotOzeti(this.kayitOku(id, ad)) : null;
+    }
+
     private kayitOku(id: string, ad: string): Kayit {
         try {
             return kayitDuzelt(JSON.parse(this.yazilan.get(id) ?? readFileSync(this.dosya(id), 'utf8')), ad);
@@ -149,18 +161,22 @@ export class OyunServer {
 
     /** Önce geçici dosya, sonra yeniden adlandırma: yazarken çökerse eski kayıt sağlam kalır. */
     private kaydet(k: Pilot): void {
-        const j = JSON.stringify(k.kayit);
-        k.kaydet = false;
-        if (this.yazilan.get(k.id) === j) return;
+        k.kaydet = !this.yaz(k.id, k.kayit);   // yazılamadıysa sonra yeniden dener
+    }
+
+    private yaz(id: string, kayit: Kayit): boolean {
+        const j = JSON.stringify(kayit);
+        if (this.yazilan.get(id) === j) return true;
         try {
             mkdirSync(KLASOR, { recursive: true });
-            const d = this.dosya(k.id);
+            const d = this.dosya(id);
             writeFileSync(d + '.tmp', j);
             renameSync(d + '.tmp', d);
-            this.yazilan.set(k.id, j);
+            this.yazilan.set(id, j);
+            return true;
         } catch (e) {
-            k.kaydet = true;   // sonra yeniden dener
             console.error('[Oyun] Kayıt yazılamadı:', (e as Error).message);
+            return false;
         }
     }
 

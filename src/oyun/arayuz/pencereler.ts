@@ -26,6 +26,7 @@ import { GalaksiPenceresi, ganimetNokta } from './galaksi';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
 import { gorunurPencereler } from './kademe';
+import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
 import type { Pencere, PencereYoneticisi } from './pencere';
@@ -1503,7 +1504,7 @@ export class Pencereler {
             <div class="satir"><span class="etiket-k" style="width:110px">Parlamaları azalt</span>
                 <button class="dugme ikincil kucuk-d" data-parlama>${parlamaAz() ? 'Açık' : 'Kapalı'}</button></div>
             <div class="satir"><button class="dugme ikincil" data-sifirla>Yerleşimi sıfırla</button></div>
-            <div class="satir"><span class="etiket-k" style="width:110px">Pilot adı</span><span data-ad>${this.b.bag.ad}</span><span class="ara"></span>
+            <div class="satir"><span class="etiket-k" style="width:110px">Pilot</span><span data-ad>${this.b.bag.ad}</span><span class="ara"></span>
                 <button class="dugme ikincil kucuk-d" data-adi>Değiştir</button></div>
             <div class="etiket-k" style="margin-top:10px">Tuşlar</div>
             <div class="kucuk soluk" style="line-height:1.6">Sol tık: uç / düşman seç · Basılı tut: sürükleyerek uç<br>
@@ -1546,12 +1547,7 @@ export class Pencereler {
         const pr = g.querySelector<HTMLElement>('[data-parlama]')!;
         pr.onclick = () => { parlamaAzAyarla(!parlamaAz()); pr.textContent = parlamaAz() ? 'Açık' : 'Kapalı'; };
         g.querySelector<HTMLElement>('[data-sifirla]')!.onclick = () => this.b.yon.sifirla();
-        g.querySelector<HTMLElement>('[data-adi]')!.onclick = () => {
-            const yeni = prompt('Pilot adı (kayıt bu ada bağlı):', this.b.bag.ad)?.trim();
-            if (!yeni) return;
-            localStorage.setItem('oyun.ad', yeni.slice(0, 16));
-            location.reload();
-        };
+        g.querySelector<HTMLElement>('[data-adi]')!.onclick = pilotDegistir;
     }
 
     // ---------------------------------------------------------------- GOD

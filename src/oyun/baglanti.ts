@@ -4,12 +4,14 @@ import {
     OYUN_PORT, suruCoz,
     type BenPaketi, type DurumPaketi, type IncelePaketi, type IstemciMesaji, type Niyet, type PilotSatiri, type SunucuMesaji, type SuruKaresi,
 } from '../../shared/oyun/ag';
+import type { PilotOzeti } from '../../shared/oyun/kayit';
 
 export type BagDurum = 'baglaniyor' | 'acik' | 'kapali' | 'reddedildi';
 
 export class Baglanti {
     durum: BagDurum = 'baglaniyor';
     id: string | null = null;
+    /** Seçilen pilot; boşken bağlantı yalnız pilot listesini sorar. */
     ad = '';
     god = false;
     d: DurumPaketi | null = null;
@@ -26,18 +28,18 @@ export class Baglanti {
     onSuru: (k: SuruKaresi) => void = () => {};
     onBag: () => void = () => {};
 
+    private ozetGeldi: (p: (PilotOzeti | null)[]) => void = () => {};
     private ws: WebSocket | null = null;
     private bayt = 0;
     private olcum = performance.now();
 
-    baglan(ad: string): void {
-        this.ad = ad;
+    baglan(): void {
         this.durum = 'baglaniyor';
         const port = Number(new URLSearchParams(location.search).get('oyunport')) || OYUN_PORT;
         const ws = this.ws = new WebSocket(`ws://${location.hostname}:${port}`);
         ws.binaryType = 'arraybuffer';
         ws.onopen = () => {
-            this.gonder({ t: 'ad', ad });
+            if (this.ad) this.gonder({ t: 'ad', ad: this.ad });
             this.durum = 'acik';
             this.onBag();
         };
@@ -47,9 +49,20 @@ export class Baglanti {
             if (this.durum === 'reddedildi') { this.onBag(); return; }
             this.durum = 'kapali';
             this.onBag();
-            setTimeout(() => this.baglan(this.ad), 2000);
+            setTimeout(() => { if (!this.ws) this.baglan(); }, 2000);
         };
         ws.onmessage = (e) => this.mesaj(e.data);
+    }
+
+    /** Pilotu seçer ve oyuna girer. */
+    sec(ad: string): void {
+        this.ad = ad;
+        if (!this.ws) this.baglan();
+        else this.gonder({ t: 'ad', ad });   // henüz açılmadıysa gitmez, açılınca onopen yollar
+    }
+
+    pilotSor(adlar: string[]): Promise<(PilotOzeti | null)[]> {
+        return new Promise(r => { this.ozetGeldi = r; this.gonder({ t: 'pilotlar', adlar }); });
     }
 
     niyet(n: Niyet): void {
@@ -96,6 +109,7 @@ export class Baglanti {
             case 'd': this.d = m; this.onDurum(m); break;
             case 'ben': this.ben = m; this.onBen(m); break;
             case 'incele': this.onIncele(m); break;
+            case 'pilotlar': this.ozetGeldi(m.p); break;
             case 'pl': this.pilotlar = m.p; break;
             case 'pong': this.ping = Math.round(performance.now() - m.c); break;
             case 'red':

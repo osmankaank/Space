@@ -2,7 +2,7 @@
 //   cd server && npx tsx ../shared/oyun/kontrol.ts
 // Hata varsa atar; sonda süre ölçümleri yazar.
 
-import { DUSMAN_BAYRAK, suruCoz, suruKodla, sistemDurumPaketi, sistemGemileri } from './ag';
+import { adTemizle, DUSMAN_BAYRAK, suruCoz, suruKodla, sistemDurumPaketi, sistemGemileri } from './ag';
 import { biyomKur, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from './biyom';
 import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
@@ -10,7 +10,7 @@ import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { GK, HANLAR, HUCRE_SAYISI, acikHan, galaksi, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, tehlikeSeviyesi, type Evren } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
-import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kayitDuzelt, lazerSec, muhurle, parcaEkle, plakaAc, semaEkle, sok, yakitAyarla, yeniKayit, yerlestir, type Kayit } from './kayit';
+import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, semaEkle, sok, yakitAyarla, yeniKayit, yerlestir, type Kayit } from './kayit';
 import { ADLI_BOSSLAR, hanKontratlari, sistemBossAdi } from './kontrat';
 import { gomuluTasZarla, zarAt } from './ganimet';
 import { BILE_ADIM, BILE_KREDI, BILE_OZ, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type TurId } from './parca';
@@ -2209,6 +2209,13 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(pu.kayit.acikGemiler.join() === '1,2' && pu.kayit.semalar.sema_burc === 1, 'Alay (Ayaz) Gölge satar, Burç satmaz; şema yanmaz');
     evrenNiyet(eu, 'z', { t: 'gemiSec', id: 2 }); evrenNiyet(eu, 'z', { t: 'gemiSec', id: 1 });
     ok(pu.kayit.gemi === 1, 'sahip olunan gemiye her handa geçilir');
+}
+
+// ---------------------------------------------------------------- pilot seçme ekranı
+{
+    const k = { ...yeniKayit('Özüm'), gemi: 2, han: 'Alay Han', hikaye: adimNo('sir'), kredi: 1234 };
+    ok(JSON.stringify(pilotOzeti(k)) === JSON.stringify({ ad: 'Özüm', gemi: 2, han: 'Alay Han', hikaye: adimNo('sir'), kredi: 1234 }), 'özet yalnız ekranda görüneni taşır');
+    ok(adTemizle('  <b>Ali "Veli"</b> ') === 'bAli Veli/b' && adTemizle('a'.repeat(30)).length === 16 && adTemizle(' <> ') === '', 'addan işaret karakterleri ve fazlası atılır');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

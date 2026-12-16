@@ -80,6 +80,10 @@ export interface Kayit {
     istatistik: { kesilen: number };
 }
 
+/** Pilot seçme ekranında görünen. */
+export type PilotOzeti = Pick<Kayit, 'ad' | 'gemi' | 'han' | 'hikaye' | 'kredi'>;
+export const pilotOzeti = ({ ad, gemi, han, hikaye, kredi }: Kayit): PilotOzeti => ({ ad, gemi, han, hikaye, kredi });
+
 const IKINCI_KALKAN: [TurId, number, number, number] = ['kalkan', 6, 3, 0];
 const BASLANGIC: [TurId, number, number, number][] = [
     ['lazer', 2, 0, 0],

@@ -19,6 +19,7 @@ import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { AcilisSinema } from './acilisSinema';
 import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
+import { oynanan, oynananYaz, pilotDegistir, pilotSecKur } from './arayuz/pilotSec';
 import { Baglanti } from './baglanti';
 import { DO_PRELOAD } from './do';
 import { CIZGI } from './cisimler';
@@ -33,7 +34,6 @@ import { Tahmin } from './tahmin';
 import { Yazilar } from './yazilar';
 import './oyun.css';
 
-const AD = 'oyun.ad';
 const SECIM = 44;
 const BECERI_TUSU: Record<string, number> = { q: 1, w: 2, e: 3, r: 4 };
 const BECERI_TEKRAR = 150;
@@ -54,6 +54,8 @@ class Oyun {
     private boot!: HTMLElement;
 
     private hazir = false;
+    private pilot = oynanan();
+    private secimAcik = false;
     private son = 0;
     private tSunucu = 0;
     private sonArayuz = 0;
@@ -86,7 +88,8 @@ class Oyun {
 
     async init(): Promise<void> {
         this.boot = document.getElementById('boot')!;
-        this.adSor();
+        this.bag.onBag = () => this.bootCiz();
+        if (!this.pilot) this.bag.baglan();   // modeller yüklenirken pilot seçilebilsin
 
         const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
         sceneManager.setPixelRatioCap(1.25);
@@ -173,8 +176,7 @@ class Oyun {
 
         this.hazir = true;
         (window as unknown as { __THREE_GAME_DIAGNOSTICS__: Oyun['diag'] }).__THREE_GAME_DIAGNOSTICS__ = this.diag;
-        const ad = localStorage.getItem(AD);
-        if (ad) this.bag.baglan(ad);
+        if (this.pilot) this.bag.sec(this.pilot);
         this.bootCiz();
         this.son = performance.now();
         requestAnimationFrame(this.dongu);
@@ -182,32 +184,29 @@ class Oyun {
 
     // ---------------------------------------------------------------- açılış
 
-    private adSor(): void {
-        if (localStorage.getItem(AD)) return;
-        this.boot.innerHTML = `ÇÖKÜŞ<small>PİLOT ADIN</small>
-            <input maxlength="16" placeholder="ad" autofocus>
-            <button class="dugme">Başla</button>`;
-        const input = this.boot.querySelector('input')!;
-        const basla = () => {
-            const ad = input.value.trim();
-            if (!ad) { input.focus(); return; }
-            localStorage.setItem(AD, ad);
-            if (this.hazir) this.bag.baglan(ad);
-            this.bootCiz();
-        };
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') basla(); });
-        this.boot.querySelector('button')!.addEventListener('click', basla);
+    private basla(ad: string): void {
+        oynananYaz(ad);
+        this.pilot = ad;
+        this.secimAcik = false;
+        if (this.hazir) this.bag.sec(ad);
+        this.bootCiz();
     }
 
     private bootCiz(): void {
         const b = this.bag;
-        if (!localStorage.getItem(AD)) return;
+        if (!this.pilot && b.durum === 'acik') {
+            if (!this.secimAcik) { this.secimAcik = true; void pilotSecKur(this.boot, b, ad => this.basla(ad)); }
+            return;
+        }
+        this.secimAcik = false;
         if (b.durum === 'acik' && b.d) { this.boot.classList.add('hidden'); return; }
         this.boot.classList.remove('hidden');
-        if (!this.hazir) { this.boot.innerHTML = 'ÇÖKÜŞ<small>SİSTEM YÜKLENİYOR</small>'; return; }
+        if (!this.hazir && b.durum !== 'kapali') { this.boot.innerHTML = 'ÇÖKÜŞ<small>SİSTEM YÜKLENİYOR</small>'; return; }
         if (b.durum === 'reddedildi') {
-            this.boot.innerHTML = `ÇÖKÜŞ<small>${b.red}</small><button class="dugme">Yeniden bağlan</button>`;
-            this.boot.querySelector('button')!.addEventListener('click', () => b.baglan(b.ad));
+            this.boot.innerHTML = `ÇÖKÜŞ<small>${b.red}</small><button class="dugme">Yeniden bağlan</button><button class="dugme ikincil">Pilot değiştir</button>`;
+            const [yeniden, degistir] = this.boot.querySelectorAll('button');
+            yeniden.onclick = () => b.baglan();
+            degistir.onclick = pilotDegistir;
             return;
         }
         this.boot.innerHTML = b.durum === 'kapali'
