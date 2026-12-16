@@ -22,6 +22,7 @@ import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { titrek } from './dekorCizim';
 import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
+import { MODEL, modelKur, type ModelAd } from './modeller';
 import { uzayPaleti } from './uzayArka';
 
 let sayac = 0;
@@ -214,6 +215,14 @@ function ok(kosul: unknown, mesaj: string): void {
     let ust = 0;
     for (let t = 0; t < 60; t += 0.1) ust = Math.max(ust, Math.abs(titrek(t + 0.1, 0, true) - titrek(t, 0, true)));
     ok(ust < 0.03, 'parlamaları azalt: çakma yerine yavaş nefes');
+}
+
+// ---------------------------------------------------------------- oyunun kendi modelleri
+for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/assets\/model\/\w+\.glb$/.test(m.yol), `model kaydı: ${ad}`);
+{
+    const k = modelKur('demirkor');
+    ok(k.g.children.length === 0 && k.soket.motor.length > 0 && k.soket.namlu.length > 0 && k.isik === null, 'model dosyası gelmeyince istisna yok, oyun sürer');
+    ok((Object.keys(MODEL) as ModelAd[]).length === new Set(Object.values(MODEL).map(m => m.yol)).size, 'her model ayrı dosya');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

@@ -23,6 +23,7 @@ import { Baglanti } from './baglanti';
 import { DO_PRELOAD } from './do';
 import { CIZGI } from './cisimler';
 import { Istemci } from './istemci';
+import { MODEL_YOLLARI } from './modeller';
 import { Sahne, Y } from './sahne';
 import { ses } from './ses';
 import { Sicrama } from './sicrama';
@@ -70,6 +71,7 @@ class Oyun {
     private secimTiki = false;
     private takilma = new Takilma();
     private sinema = new AcilisSinema();
+    private vitrin: ((t: number) => void) | null = null;
     private fps = 60;
     /** L: yörünge çizgileri hep açık. */
     private yorungeler = false;
@@ -109,8 +111,10 @@ class Oyun {
         this.yazilar = new Yazilar();
 
         const yon = new PencereYoneticisi();
-        await modelLibrary.preloadModels(DO_PRELOAD);
+        await modelLibrary.preloadModels([...DO_PRELOAD, ...MODEL_YOLLARI]);
         this.sahne.init(this.atlas);
+        const vt = new URLSearchParams(location.search).get('vitrin');
+        if (vt) this.vitrin = (await import('./vitrin')).vitrinKur(sceneManager.scene, vt.split(','), Y);
 
         this.pen = new Pencereler({
             bag: this.bag, ist: this.ist, yon,
@@ -383,6 +387,7 @@ class Oyun {
             const ben = this.tahmin.durum();
             if (this.sinema.atesle((ben?.hiz ?? 0) > 12)) { ses.cal('ftl_giris', undefined, 0.6); sceneManager.sarsinti.ekle(0.25); }
             this.sahne.motorSonuk = this.sinema.sonuk;
+            this.vitrin?.(simdi / 1000);
             this.sahne.guncelle(d, benId, ben, dt, this.tSunucu);
 
             // Hıza göre kesintisiz kamera yakınlaştırması & Supercruise kenar ışıması
