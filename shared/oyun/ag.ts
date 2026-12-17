@@ -5,7 +5,7 @@
 import { biyomPaketle, type BiyomPaket } from './biyom';
 import type { Damar } from './damar';
 import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
-import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
+import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type IstekTur, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
 import { ekMaskesi } from './ekler';
 import type { HalkaTur } from './halka';
 import type { Kayit, PilotOzeti } from './kayit';
@@ -15,6 +15,7 @@ import { objPaketle, type ObjPaket } from './objektif';
 import type { Parca, Yapi, Yerlesim } from './parca';
 import type { DekorTur } from './sahneler';
 import type { ScPoi } from './supercruise';
+import type { TakasPaketi } from './takas';
 
 export const OYUN_PORT = 3003;
 export const SURU_ARALIK = 2;          // her 2 tick'te bir (10 Hz)
@@ -50,6 +51,8 @@ export interface OyuncuSatiri {
     kr: number;
     cd: Record<string, number>;
     dr: number;
+    /** Düşmüşken kurtarılma ilerlemesi (0-1). */
+    kt?: number;
     gm: 0 | 1;
     /** Hyperspace hazırlığına kalan sn. */
     sj: number;
@@ -92,10 +95,12 @@ export interface Gx {
     ar?: number;
     /** 1: Nötron jeti 2× Hyperspace aşırı yüklemesi hazır. */
     ss?: 0 | 1;
+    /** Benden takas ya da düello isteyenler. */
+    ist?: Partial<Record<IstekTur, string[]>>;
 }
 
-/** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, takip ettiği]. */
-export type PilotSatiri = [string, string, string, 0 | 1, string | null];
+/** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, takip ettiği, haritada işaretlediği sistem]. */
+export type PilotSatiri = [string, string, string, 0 | 1, string | null, (string | null)?];
 
 /** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı, 12 damar kristali, 13 ekli Gezgin, 14 ekli Avcı), x, z, yön, can, maxCan, bayrak, lider rengi?, ek maskesi?, kabuk 0-1?]. */
 export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14, number, number, number, number, number, number, (0 | 1 | 2)?, number?, number?];
@@ -183,6 +188,7 @@ export type SunucuMesaji =
     | { t: 'pl'; p: PilotSatiri[]; z: number; b: string[] }
     /** Keşif: sistem ve onu tarayanlar. Girişte hepsi, sonra yalnız yeni eklenenler. */
     | { t: 'kesif'; k: [string, string[]][] }
+    | TakasPaketi
     | DurumPaketi
     | { t: 'pong'; c: number }
     /** Sorulan adların kayıtları, aynı sırayla; kaydı olmayan null. */
@@ -239,6 +245,7 @@ export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
             k: x.kilit, s: x.saldiri ? 1 : 0, olu: x.olu ? 1 : 0,
             kr: k.kayit.kredi, cd,
             dr: dronSayisi(x),
+            kt: k.kurtar > 0 ? r2(k.kurtar) : undefined,
             gm: x.olumsuz ? 1 : 0, sj: r1(x.sarj), isi: Math.round(x.isi),
             gid: x.gemiId, ht: x.halkaTur, h2t: x.halka2Tur,
             oz: r2(x.ozOran), vc: r1(x.vCd), va: x.vAktif ? 1 : 0, vd: x.vDurus,

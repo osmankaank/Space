@@ -28,6 +28,8 @@ import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../../vfx/sarsinti';
 import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { Harita } from '../harita/harita';
 import { Laboratuvar } from './laboratuvar';
+import { TakasPenceresi } from './takasPen';
+import { HALKALAR } from '../../../shared/oyun/halka';
 import { VarisKarti, varisSatirlari } from './varis';
 import { GOREVLER, type Gorev } from '../../../shared/oyun/gorev';
 import { SINYALLER, sistemSinyali } from '../../../shared/oyun/sinyal';
@@ -102,6 +104,7 @@ export class Pencereler {
     private gorulenParca: Set<string> | null = null;
     private sonKredi: number | null = null;
     private sonMaden: MadenKesesi | null = null;
+    private gorulenHalka: Set<string> | null = null;
     private krediBirikim = 0;
     private krediSatiri: HTMLElement | null = null;
     private krediZaman = 0;
@@ -133,6 +136,7 @@ export class Pencereler {
     private sureSayac = { savas: 0, yol: 0, han: 0, ocak: 0, sonT: performance.now() };
     private hanSekme: 'tuccar' | 'ocak' | 'birlestir' | 'kontrat' | 'tersane' = 'tuccar';
     private lab: Laboratuvar;
+    readonly takas: TakasPenceresi;
     private varis = new VarisKarti();
     private birlestirYuva: (string | null)[] = [null, null, null];
     private birlestirAnim = false;
@@ -168,12 +172,15 @@ export class Pencereler {
             gorevler: () => { const h = this.hikayeHedefi(); return [...(h ? [sistemKodu(h)] : []), ...this.acikGorevler().map(q => q.sistem)]; },
             gorev: kod => this.acikGorevler().find(q => q.sistem === kod) ?? null,
             atlas: () => b.bag.ben?.kayit.atlas ?? [],
+            isaretim: () => b.bag.pilotlar.find(r => r[0] === b.bag.id)?.[5] ?? null,
+            isaretle: kod => b.niyet({ t: 'isaret', kod }),
             sicra: kod => b.niyet({ t: 'sicra', kod }),
             ucusHedefi: kod => this.ucusHedefi(kod),
             uc: kod => { const p = b.bag.d?.poi.find(q => q.kod === kod); if (p) { b.git(p.x, p.z); b.scGazAyarla(0.75); } },
             galaksiVar: () => !this.acilista(),
         });
         b.yon.kok.appendChild(this.varis.el);
+        this.takas = new TakasPenceresi({ kok: () => b.yon.kok, kayit: () => b.bag.ben?.kayit ?? null, niyet: n => b.niyet(n) });
         this.lab = new Laboratuvar({
             niyet: n => b.niyet(n), bul: m => this.harita.madenAra(m),
             yenile: () => { if (b.bag.d) this.tuccar(b.bag.d, b.bag.ben); },
@@ -250,6 +257,7 @@ export class Pencereler {
             }
             const rota = el.closest<HTMLElement>('[data-rota]');
             if (rota) { this.haritadaHedef(sistemBul(rota.dataset.rota!)); return; }
+            if (el.closest('[data-vazgec]')) this.b.niyet({ t: 'vazgec' });
             if (el.closest('[data-kefaret]')) this.b.niyet({ t: 'kefaret' });
         });
 
@@ -781,7 +789,8 @@ export class Pencereler {
         let satir = '';
         let bar: [string, number, number, boolean] | null = null;
         if (gx.yd > 0) satir = `Sıçrama: <b>${yerAdi(w.sis)}</b>`;
-        else if (me?.olu) satir = `<span class="tehlike">Gemin düştü</span> · doğuş ${gx.dg > 0 ? `<b>${Math.ceil(gx.dg)}</b>` : ''}`;
+        else if (me?.olu && me.kt) { satir = 'Arkadaşın kaldırıyor'; bar = ['can', me.kt * 100, 100, false]; }
+        else if (me?.olu) satir = `<span class="tehlike">Gemin düştü</span> · doğuş ${gx.dg > 0 ? `<b>${Math.ceil(gx.dg)}</b>` : ''}${gx.dg > D.DOGUS_SURESI ? ' · arkadaşın kaldırabilir' : ''} <button class="dugme ikincil kucuk-d" data-vazgec>Vazgeç</button>`;
         else if (gx.hd && me) {
             satir = `Sıçrama hazırlanıyor: <b>${yerAdi(gx.hd)}</b>`;
             bar = ['sicrama', SICRAMA_HAZIRLIK - me.sj, SICRAMA_HAZIRLIK, false];
@@ -879,6 +888,10 @@ export class Pencereler {
         const g = this.p.ekip.govde;
         const takipD = (id: string) => `<button class="dugme kucuk-d ${tk === id ? 'secili' : 'ikincil'}" data-takip="${id}">${tk === id ? 'Takipte' : 'Takip et'}</button>`;
         const inceleD = (id: string) => `<button class="dugme ikincil kucuk-d" data-incele="${id}" title="Arkadaşının gemi ızgarasını ve parçalarını incele">İncele</button>`;
+        // Takas: ikisi de istasyonda yanaşıkken. İsteyen varsa düğmesi parlar
+        const benHan = d.gx.hn === 1, istT = d.gx.ist?.takas ?? [];
+        const takasD = (o: OyuncuSatiri) => (benHan && o.hn === 1 ? `<button class="dugme kucuk-d ${istT.includes(o.id) ? 'istek' : 'ikincil'}" data-takas="${o.id}">${istT.includes(o.id) ? 'Takası kabul et' : 'Takas'}</button>` : '');
+        const isaretHtml = pl.filter(r => r[0] !== benId && r[5]).map(r => `<div class="satir kucuk" style="margin-bottom:6px"><span>⚑ <b>${r[1]}</b> gösteriyor: ${sistemBul(r[5]!)?.ad ?? r[5]}</span><span class="ara"></span><button class="dugme kucuk-d" data-katil="${r[5]}">Katıl</button></div>`).join('');
         const beni = pl.filter(r => r[4] === benId).map(r => r[1]);
         const benKayit = this.b.bag.ben?.kayit;
         const yedekH = benKayit?.halkalar?.find(h => !(benKayit.takiliHalkalar ?? []).includes(h.id)) ?? null;
@@ -889,8 +902,8 @@ export class Pencereler {
         const davet = ['localhost', '127.0.0.1'].includes(location.hostname) || !this.b.bag.davet.length ? this.b.bag.davet : [{ ad: 'Bu adres', url: location.origin }];
         const davetHtml = davet.length ? `<div class="satir" style="margin-bottom:8px"><button class="dugme kucuk-d" data-davet="${davet[0].url}">Davet et</button>
             <span class="kucuk soluk" style="user-select:text">${davet.map(q => `${q.ad}: ${q.url}`).join('<br>')}</span></div>` : '';
-        const html = davetHtml + (beni.length ? `<div class="kucuk soluk" style="margin-bottom:6px">Seni takip ediyor: <b>${beni.join(', ')}</b></div>` : '')
-            + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span>${inceleD(o.id)}${halkaAktarD(o.id)}${takipD(o.id)}</div>
+        const html = davetHtml + isaretHtml + (beni.length ? `<div class="kucuk soluk" style="margin-bottom:6px">Seni takip ediyor: <b>${beni.join(', ')}</b></div>` : '')
+            + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span>${takasD(o)}${inceleD(o.id)}${halkaAktarD(o.id)}${takipD(o.id)}</div>
             <div class="satir">${cubuk('can ince', `c-${o.id}`)}</div><div class="satir">${cubuk('kalkan ince', `k-${o.id}`)}</div></div>`).join('')
             + uzakta.map(([id, ad, yer, yolda]) => `<div class="satir" style="margin-bottom:6px"><span>${ad}</span><span class="ara"></span>
                 <button class="dugme ikincil kucuk-d" data-git="${yer}" title="Haritada göster">${yolda ? '→ ' : ''}${yerAdi(yer)}</button>${inceleD(id)}${takipD(id)}</div>`).join('')
@@ -902,6 +915,8 @@ export class Pencereler {
                 await navigator.clipboard?.writeText(d.dataset.davet!).then(() => { d.textContent = 'Kopyalandı'; }, () => {});
             });
             g.querySelectorAll<HTMLElement>('[data-takip]').forEach(x => { x.onclick = () => this.b.niyet({ t: 'takip', id: x.dataset.takip === tk ? null : x.dataset.takip! }); });
+            g.querySelectorAll<HTMLElement>('[data-takas]').forEach(x => { x.onclick = () => { this.b.niyet({ t: 'takas', is: 'iste', id: x.dataset.takas! }); x.textContent = 'İstendi'; }; });
+            g.querySelectorAll<HTMLElement>('[data-katil]').forEach(x => { x.onclick = () => this.haritadaHedef(sistemBul(x.dataset.katil!)); });
             g.querySelectorAll<HTMLElement>('[data-incele]').forEach(x => { x.onclick = () => this.b.niyet({ t: 'incele', hedefId: x.dataset.incele! }); });
             g.querySelectorAll<HTMLElement>('[data-halka-aktar]').forEach(x => {
                 x.onclick = () => this.b.niyet({ t: 'halkaAktar', hedefId: x.dataset.halkaAktar!, halkaId: x.dataset.hid! });
@@ -1322,7 +1337,10 @@ export class Pencereler {
         if (this.sonMaden) for (const m of MADEN_TURLERI) if (maden[m] > this.sonMaden[m]) this.ganimetSatiri(`${tas(m)}<span>+${sayi(maden[m] - this.sonMaden[m])} ${MADENLER[m].ad}</span>`, -1);
         this.sonMaden = maden;
         this.p.durum.govde.querySelector('[data-maden]')!.innerHTML = MADEN_TURLERI.filter(m => maden[m]).map(m => `<span title="${MADENLER[m].ad}">${tas(m, 13)}${sayi(maden[m])}</span>`).join('');
+        for (const h of ben.kayit.halkalar) if (this.gorulenHalka && !this.gorulenHalka.has(h.id)) this.ganimetSatiri(`${ikon('halka', 14)}<span>${HALKALAR[h.tur].ad}</span>`, -1);
+        this.gorulenHalka = new Set(ben.kayit.halkalar.map(h => h.id));
         this.gorulenParca = idler;
+        this.takas.tazele();
         this.gemi.guncelle(ben);
     }
 

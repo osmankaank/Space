@@ -129,3 +129,6 @@
 .hr-atlas { color: #9fe8ff; font-size: 12px; margin: -2px 0 9px; }
 /* Daha taranmamış sınıfın madeni hafifçe yanar */
 .hr-ray button.yeni { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent), 0 0 9px color-mix(in srgb, var(--c) 35%, transparent); }
+.hr-im.bayrak { color: #7fe0ff; font-size: 17px; line-height: 0; text-indent: -4px; text-shadow: 0 0 10px #7fe0ff; }
+.hr-im.bayrak::before { display: none; }
+.hr-et.bayrak { color: #9fe8ff; font-weight: 600; }

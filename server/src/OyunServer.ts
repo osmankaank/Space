@@ -264,6 +264,8 @@ export class OyunServer {
         while (this.birikim >= DT - 0.004) { evrenAdim(e, DT); this.birikim -= DT; }
         this.tickNo++;
         this.cikanlariYaz();
+        // shortcut: iki dosya arka arkaya yazılır; tam arada elektrik giderse takas tek tarafta kalabilir. Sık olursa tek dosyalı günlük eklenir.
+        for (const p of e.hemenYaz.splice(0)) this.kaydet(p);
         if (this.tickNo % D.TICK_HZ === 0) {
             for (const k of Object.values(e.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
         }
@@ -279,6 +281,7 @@ export class OyunServer {
                 if (!b || !p.cevrimici || p.yolda > 0 || b.ws.bufferedAmount > TAMPON_SINIRI) continue;
                 if (p.degisti) { this.gonder(b, benPaketi(p)); p.degisti = false; }
                 if (p.incele) { this.gonder(b, p.incele); p.incele = null; }
+                if (p.takasPaketi) { this.gonder(b, p.takasPaketi); p.takasPaketi = null; }
                 const bolge = aktifBolge(su, p);
                 const bolgeKod = bolge?.kod ?? null;
                 const tamListe = liste || b.sistemNo !== su.sistemNo || b.bolgeKod !== bolgeKod;

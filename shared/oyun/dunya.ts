@@ -268,6 +268,8 @@ export type Olay =
     | ['s', string]
     /** Telsiz: hikaye.ts TELSIZ kodu. */
     | ['t', string, string?]
+    /** Dikkat işareti: pilot, x, z. */
+    | ['i', string, number, number]
     | ['tarama', string, number, number];
 
 export interface Dunya {

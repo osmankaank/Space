@@ -37,6 +37,9 @@ export interface HaritaBag {
     sinyal(s: Sistem): { ad: string; soz: string; dk: number } | null;
     /** Sistemdeki açık ara görev: adı ve ne yapılacağı. */
     gorev(kod: string): { ad: string; hedef: string } | null;
+    /** Arkadaşlara gösterdiğim sistem ve değiştirme (null: kaldır). */
+    isaretim(): string | null;
+    isaretle(kod: string | null): void;
     /** İlk kez taranmış yıldız sınıfları. */
     atlas(): readonly StarType[];
     /** null: hazırlığı kes. */
@@ -290,6 +293,7 @@ export class Harita {
             case 'kapat': this.kapat(); break;
             case 'imi': if (this.secili) { yerImiDegistir(localStorage, this.bag.ad(), this.secili.kod); this.arayuz(); this.galaksi.kirle(); } break;
             case 'rota': this.hedefSec(this.secili); break;
+            case 'isaretle': if (this.secili) this.bag.isaretle(this.bag.isaretim() === this.secili.kod ? null : this.secili.kod); break;
             case 'birak': this.hedefSec(null); break;
             case 'duzey': this.gec(this.duzey === 'galaksi' ? 'sistem' : 'galaksi'); break;
             case 'sicra': this.bag.sicra(this.bag.d()?.gx.hd ? null : this.rota.siradaki()?.kod ?? null); break;
@@ -369,7 +373,7 @@ export class Harita {
             if (f !== 'tehlike' && f.tur === 'kesif') (x as HTMLElement).title = KESIF_ADI[this.suz?.tur === 'kesif' ? this.suz.kim : 'ben'];
         });
         if (s) this.yaz(this.el.panel, panelHtml(s, panelVerisi(s, b, bilgi.pilotlar, this.bag.biten()), {
-            buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, sinyal: this.bag.sinyal(s), gorev: this.bag.gorev(s.kod), atlas: this.bag.atlas().includes(s.yildiz), duzey: this.duzey,
+            buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, sinyal: this.bag.sinyal(s), gorev: this.bag.gorev(s.kod), atlas: this.bag.atlas().includes(s.yildiz), isaretli: this.bag.isaretim() === s.kod, duzey: this.duzey,
             rotaYazi: hedef?.kod === s.kod && r ? `Rota çizili · ${r.length - 1} sıçrama` : 'Rota çiz',
         }));
         if (this.duzey === 'sistem') {

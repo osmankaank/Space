@@ -102,6 +102,9 @@ export class InputManager {
             }
             // main.ts decides whether the held button moves the ship.
             this.startHoldToMove();
+        } else if (event.button === 1) {
+            event.preventDefault();   // tarayıcının kaydırma imleci çıkmasın
+            eventBus.emit(GameEvents.INPUT_MIDDLE_CLICK, { worldPosition: worldPos });
         } else if (event.button === 2) {
             this.isRightMouseDown = true;
             eventBus.emit(GameEvents.INPUT_RIGHT_CLICK, { screenPosition: { ...this.mousePosition }, worldPosition: worldPos });

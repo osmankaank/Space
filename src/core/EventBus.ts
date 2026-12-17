@@ -28,6 +28,7 @@ export const eventBus = new EventBus();
 export const GameEvents = {
     INPUT_CLICK: 'input:click',
     INPUT_RIGHT_CLICK: 'input:rightClick',
+    INPUT_MIDDLE_CLICK: 'input:middleClick',
     INPUT_KEY_DOWN: 'input:keyDown',
     PLAYER_MOVE: 'player:move',
 } as const;

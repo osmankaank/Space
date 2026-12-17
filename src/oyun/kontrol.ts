@@ -27,6 +27,8 @@ import { adEkle, adOku } from './arayuz/pilotSec';
 import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { varisSatirlari } from './arayuz/varis';
+import { teklifFarki } from './arayuz/takasPen';
+import type { TakasYani } from '../../shared/oyun/takas';
 import { galaksi } from '../../shared/oyun/galaksi';
 import { sistemSinyali } from '../../shared/oyun/sinyal';
 import { KIMLIK, sistemMadeni } from '../../shared/oyun/yildiz';
@@ -264,6 +266,14 @@ function ok(kosul: unknown, mesaj: string): void {
     for (let i = 0; i < 600 && k.dolu; i++) { const s = k.adim(0.1); if (s && soz[soz.length - 1] !== s.soz) soz.push(s.soz); }
     const sira = [TELSIZ.temas, TELSIZ.muhur, TELSIZ.g_fener, TELSIZ.g_kor].flat().map(s => s.soz);
     ok(soz.join('|') === sira.join('|'), 'önce söylenen biter, sonra hikâye, sonra görevler');
+}
+
+// ---------------------------------------------------------------- takas: neyin değiştiği seçilir
+{
+    const k = yeniKayit(), [p1, p2] = k.parcalar, y = (o: Partial<TakasYani>): TakasYani => ({ id: 'a', ad: 'A', parcalar: [p1], halkalar: [], maden: { yakut: 3 }, kredi: 10, onay: false, ...o });
+    ok(teklifFarki(y({}), y({})).length === 0 && teklifFarki(y({}), y({ onay: true })).length === 0, 'aynı teklifte fark yok');
+    ok(teklifFarki(y({}), y({ parcalar: [p2], halkalar: k.halkalar, maden: { yakut: 2, elmas: 1 }, kredi: 11 })).join() === `p:${p1.id},p:${p2.id},h:${k.halkalar[0].id},m:yakut,m:elmas,kredi`, 'eklenen, çıkan ve sayısı değişen satırlar');
+    ok(teklifFarki(y({ maden: {} }), y({ maden: { yakut: 0 } })).length === 0, 'sıfır ile yok aynı');
 }
 
 // ---------------------------------------------------------------- varış kartı

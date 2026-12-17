@@ -164,6 +164,7 @@ class Oyun {
         this.bag.onSuru = (k) => this.ist.suruKaresi(k);
         this.bag.onBen = (b) => { this.sahne.dusen = b.kayit.dusen ?? null; this.sinema.adim(adimBul(b.kayit.hikaye).kod); this.pen.benDegisti(b); };
         this.bag.onIncele = (p) => this.pen.inceleGoster(p);
+        this.bag.onTakas = (p) => this.pen.takas.paket(p);
 
         inputManager.init(canvas, sceneManager.camera, Y);
         const sesAc = () => ses.ac();
@@ -287,6 +288,11 @@ class Oyun {
     }
 
     private girdi(yon: PencereYoneticisi): void {
+        // Orta tık: arkadaşlara "buraya bak"
+        eventBus.on<{ worldPosition: Vector3D }>(GameEvents.INPUT_MIDDLE_CLICK, (e) => {
+            if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
+            this.niyet({ t: 'dikkat', x: e.worldPosition.x + this.sahne.ox, z: e.worldPosition.z + this.sahne.oz });
+        });
         eventBus.on<{ screenPosition?: { x: number; y: number }; worldPosition: Vector3D; ctrlKey: boolean }>(GameEvents.INPUT_CLICK, (e) => {
             if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
             const wx = e.worldPosition.x + this.sahne.ox;

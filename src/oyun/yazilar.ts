@@ -30,6 +30,7 @@ export class Yazilar {
     readonly kok: HTMLElement;
     /** Kuşağın kristali kaldı mı (Baglanti.damarVar). */
     damarVar: (kod: string) => boolean = () => false;
+    private dikkatler: { kim: string; x: number; z: number; bitis: number }[] = [];
     private akis: HTMLElement;
     private sayilar: Sayi[] = [];
     private sira = 0;
@@ -64,6 +65,7 @@ export class Yazilar {
     olaylar(d: DurumPaketi, benId: string | null): void {
         const toplam = new Map<string | number, { x: number; z: number; n: number; kritik: boolean; arkadan: boolean }>();
         for (const o of d.ol) {
+            if (o[0] === 'i') this.dikkatler = [...this.dikkatler.filter(q => q.kim !== o[1]), { kim: o[1], x: o[2], z: o[3], bitis: performance.now() + 6000 }];
             if (o[0] === 's') {
                 this.mesaj(o[1]);
                 const m = o[1];
@@ -175,6 +177,12 @@ export class Yazilar {
         const kilitId = me?.k ?? null;
 
         for (const g of d.g) {
+            if (g.olu && g.id !== benId) {
+                const uzak = Math.hypot(g.x - ox, g.z - oz), [sx, sy] = this.ekran(kamera, g.x, g.z, ox, oz);
+                if (uzak < 6_000) yerlestir(`g${g.id}`, 'gemi-etiket kritik', `<div>${esc(g.ad)} düştü${uzak < 600 ? ' · Yanında dur' : ''}</div>${cubuk('can', g.kt ?? 0)}`, g.x, g.z, 34);
+                this.kenarOk(`d${g.id}`, { ad: `${g.ad} düştü` }, sx, sy, uzak);
+                continue;
+            }
             if (g.olu || (g.id === benId && !this.benEtiketi)) continue;
             const p = sahne.konum(g.id, d, benId);
             if (!p) continue;
@@ -183,6 +191,14 @@ export class Yazilar {
             const ftlTag = g.v > SC.FTL_ESIK && g.id !== benId ? ' · FTL' : '';
             const html = `<div>${esc(g.ad)}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
             yerlestir(`g${g.id}`, 'gemi-etiket', html, p.x, p.z, 26);
+        }
+
+        // Arkadaşların dikkat işaretleri
+        this.dikkatler = this.dikkatler.filter(q => q.bitis > performance.now());
+        for (const q of this.dikkatler) {
+            const ad = d.g.find(g => g.id === q.kim)?.ad ?? '', [sx, sy] = this.ekran(kamera, q.x, q.z, ox, oz);
+            yerlestir(`dk${q.kim}`, 'gemi-etiket', `<div style="color:#9fe8ff">${esc(ad)} ◎</div>`, q.x, q.z, 20);
+            this.kenarOk(`dko${q.kim}`, { ad }, sx, sy, Math.hypot(q.x - ox, q.z - oz));
         }
 
         // Görünür POI etiketleri (gök kamerası üzerinden)

@@ -122,6 +122,7 @@ export class Sahne {
     private mayinlar = new Map<number, { m: THREE.Group; matlar: THREE.MeshStandardMaterial[]; wx: number; wz: number }>();
     private kredi!: THREE.InstancedMesh;
     private sonZincir = 0;
+    private dikkatler: { x: number; z: number; bitis: number }[] = [];
     private ekler!: EkVfx;
     private ucanKredi: { x: number; z: number; kim: string; t: number; m?: MadenTur }[] = [];
     private mermiler!: MermiCizim;
@@ -374,6 +375,7 @@ export class Sahne {
                 ses.patlama(boss ? 'boss' : kucuk ? 'kucuk' : 'elit', { x, z });
                 break;
             }
+            case 'i': this.dikkatler.push({ x: o[2], z: o[3], bitis: performance.now() + 6000 }); ses.cal('tarama', { x: o[2], z: o[3] }, 0.5); break;
             case 'K': {
                 const k = this.ist.krediler.get(o[1]);
                 if (k && this.ucanKredi.length < 200) this.ucanKredi.push({ x: k.x, z: k.z, kim: o[2], t: 0, m: k.m });
@@ -543,8 +545,17 @@ export class Sahne {
                 this.gemiler.set(s.id, c);
                 yeniKuruldu = true;
             }
-            c.g.visible = !s.olu;
-            if (s.olu) continue;
+            c.g.visible = true;
+            if (s.olu) {
+                // Düşen gemi yatık ve ışıksız kalır: arkadaşı yanına gelip kaldırabilir
+                c.g.position.set(s.x - this.ox, Y - 4, s.z - this.oz);
+                c.x = s.x; c.z = s.z;
+                c.model.rotation.set(0.32, 0, 0.55 + Math.sin(t * 0.4) * 0.05);
+                c.rec.alev.mesh.visible = false;
+                while (c.dronlar.length) this.sahne.remove(c.dronlar.pop()!);
+                if (s.kt) this.isaretler.ganimet(s.x - this.ox, s.z - this.oz, 60 + 220 * s.kt, 26, 0.5 + s.kt, 0x7dffb0);
+                continue;
+            }
             let yon = s.yon;
             if (benim && ben) { c.x = ben.x; c.z = ben.z; c.vx = ben.vx; c.vz = ben.vz; yon = ben.yon; }
             else {
@@ -707,6 +718,8 @@ export class Sahne {
     }
 
     private yerdekiler(dt: number, t: number): void {
+        this.dikkatler = this.dikkatler.filter(q => q.bitis > performance.now());
+        for (const q of this.dikkatler) this.isaretler.ganimet(q.x - this.ox, q.z - this.oz, 420, 34, 0.9 + 0.3 * Math.sin(t * 5), 0x7fe0ff);
         let i = 0;
         const sallan = (x: number, z: number, faz: number, olcek = 1, m?: MadenTur) => {
             this.v.set(x - this.ox, 6 + Math.sin(t * 3 + faz) * 2, z - this.oz);

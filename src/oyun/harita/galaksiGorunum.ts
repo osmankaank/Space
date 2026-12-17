@@ -254,6 +254,12 @@ export class GalaksiGorunum {
             isaret(`p${kod}`, s, sinif);
             yazi(`p${kod}-y`, s, sinif, esc(ad), ad.length * 1.1, -90);
         }
+        for (const r of bilgi.pilotlar) {
+            const s = r[5] ? sistemBul(r[5]) : null;
+            if (!s) continue;
+            isaret(`b${r[0]}`, s, 'bayrak', '⚑');
+            yazi(`b${r[0]}-y`, s, 'bayrak', `${esc(r[1])} gösteriyor`, r[1].length + 11, -88);
+        }
         if (uzak < 13) {
             const er = new Set(burada ? komsular(burada, menzil).map(s => s.kod) : []), k = this.kamera.position, h = this.kontrol.target;
             for (const s of komsular({ x: h.x / OLCEK, y: h.y / OLCEK, z: h.z / OLCEK } as Sistem, YAKIN_ALAN)) {

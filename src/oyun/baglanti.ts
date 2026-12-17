@@ -5,6 +5,7 @@ import {
     type BenPaketi, type DurumPaketi, type IncelePaketi, type IstemciMesaji, type Niyet, type PilotSatiri, type SunucuMesaji, type SuruKaresi,
 } from '../../shared/oyun/ag';
 import type { PilotOzeti } from '../../shared/oyun/kayit';
+import type { TakasPaketi } from '../../shared/oyun/takas';
 
 export type BagDurum = 'baglaniyor' | 'acik' | 'kapali' | 'reddedildi';
 
@@ -65,6 +66,7 @@ export class Baglanti {
     onDurum: (d: DurumPaketi) => void = () => {};
     onBen: (b: BenPaketi) => void = () => {};
     onIncele: (p: IncelePaketi) => void = () => {};
+    onTakas: (p: TakasPaketi) => void = () => {};
     onSuru: (k: SuruKaresi) => void = () => {};
     onBag: () => void = () => {};
 
@@ -157,6 +159,7 @@ export class Baglanti {
             case 'd': this.d = m; this.onDurum(m); break;
             case 'ben': this.ben = m; this.onBen(m); break;
             case 'incele': this.onIncele(m); break;
+            case 'takas': this.onTakas(m); break;
             case 'pilotlar': this.ozetGeldi(m.p); break;
             case 'pl': this.pilotlar = m.p; this.biten = new Set(m.b); this.saatFarki = m.z - performance.now() / 1000; break;
             case 'kesif': for (const [k, l] of m.k) this.kesif.set(k, [...new Set([...(this.kesif.get(k) ?? []), ...l])]); break;

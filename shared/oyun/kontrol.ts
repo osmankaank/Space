@@ -8,7 +8,7 @@ import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
-import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type SistemOdasi } from './evren';
+import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
 import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
@@ -19,6 +19,7 @@ import { damarKur, damarMaskesi } from './damar';
 import { EK_SIRA, ekCoz, ekHasar, ekMaskesi, ekZarla, nadirYap, nadirZarla, type EkId } from './ekler';
 import { MADEN_TURLERI, type MadenTur } from './maden';
 import { DILIM_SN, sistemDilimi, sistemSinyali } from './sinyal';
+import { bosTeklif, takasUygula, teklifGecerli, type Teklif } from './takas';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type SilahYapi, type TurId } from './parca';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
@@ -1015,7 +1016,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         kosH(0.1);
         ok(h.kayit.hikaye === adimNo('sonmus') && f.kayit.hikaye === adimNo('muhur') && h.yedekKayit, 'boss yenilince adım geçer, yalnız o adımdakine');
         evrenNiyet(eh, 'h', { t: 'god', k: 'kaybet' });
-        kosH(D.DOGUS_SURESI + 0.2);
+        kosH(0.1); evrenNiyet(eh, 'h', { t: 'vazgec' }); kosH(0.2);   // arkadaşı yanında: beklemeden hana
         ok(h.sistem === 'Sultanhanı' && h.hanIcinde && h.kayit.hikaye === adimNo('muhur') && !h.yedekKayit, 'ölünce hikâye adımı geri gitmez');
         evrenNiyet(eh, 'f', { t: 'god', k: 'sifirla' });
         ok(f.sistem === 'Sultanhanı' && !f.hanIcinde && f.kayit.kredi === 0 && f.kayit.hikaye === 0, 'kayıt sıfırla: yeni pilot açılışta uyanır');
@@ -2479,6 +2480,117 @@ const Z0 = 1_797_000_000;
     evrenNiyet(e, 'b', { t: 'god', k: 'kaybet' });
     for (let i = 0; i < (D.DOGUS_SURESI + 0.3) * D.TICK_HZ; i++) evrenAdim(e, dt);
     ok(b.hanIcinde && b.kayit.gorev.fener === 2 && b.kayit.atlas.length === 1 && b.kayit.maden.elmas === 0 && b.kayit.dusen?.maden?.elmas === 20, 'ölünce görev ve atlas kalır, ödülü enkazda');
+}
+
+// ---------------------------------------------------------------- ortak işaret, dikkat çekme, düşeni kurtarma
+{
+    const e = evrenKur(5, true, Z0), a = giris(e, 'a', 'A', () => deneyimli('A')), b = giris(e, 'b', 'B', () => deneyimli('B')), su = e.sistemler['Sultanhanı'];
+    const isaret = () => pilotListesi(e).find(r => r[0] === 'a')![5];
+    evrenNiyet(e, 'a', { t: 'isaret', kod: 'YL-25-3' });
+    ok(isaret() === 'YL-25-3', 'işaret herkesin listesinde');
+    for (const kod of ['ZZ-99-9', 'x'.repeat(80), 5 as unknown as string]) evrenNiyet(e, 'a', { t: 'isaret', kod });
+    ok(isaret() === 'YL-25-3', 'olmayan yer işaretlenmez');
+    evrenNiyet(e, 'a', { t: 'isaret', kod: null });
+    ok(isaret() === null, 'işaret kaldırılır');
+    giris(e, 'c', 'C', () => deneyimli('C')); evrenNiyet(e, 'c', { t: 'isaret', kod: 'YL-25-3' }); cikis(e, 'c'); giris(e, 'c', 'C', () => deneyimli('C'));
+    ok(pilotListesi(e).find(r => r[0] === 'c')![5] === null, 'çıkan pilotun işareti silinir');
+    cikis(e, 'c');
+
+    const ga = su.gemiler.a, gb = su.gemiler.b, say = () => su.olaylar.filter(o => o[0] === 'i').length;
+    su.olaylar.length = 0;
+    for (let i = 0; i < 5; i++) evrenNiyet(e, 'a', { t: 'dikkat', x: ga.x + 100 + i, z: ga.z });
+    ok(say() === 2, 'saniyede en çok iki dikkat işareti');
+    e.zaman += 2; su.olaylar.length = 0;
+    evrenNiyet(e, 'a', { t: 'dikkat', x: ga.x + 5_000, z: ga.z }); evrenNiyet(e, 'a', { t: 'dikkat', x: NaN, z: 0 });
+    ok(say() === 0, '4.000 br\'den uzağı ve bozuk konum reddedilir');
+
+    // Kurtarma: ikisi aynı yerde
+    const kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); };
+    const poi = odaPoiListesi(su).find(q => q.tur === 'kusak')!, yer = { x: poi.x + 3_000, z: poi.z + 1_000 };
+    const koy2 = (g: Gemi, x: number, z: number) => Object.assign(g, { x, z, hiz: 0, vx: 0, vz: 0, hedef: null, scGaz: 0 });
+    koy2(ga, yer.x, yer.z); koy2(gb, yer.x + 900, yer.z); kos(0.2);
+    for (const b2 of su.bolgeler.values()) hepsiniOldur(b2.dunya);
+    gb.olumsuz = true;
+    const dusur = (id: 'a' | 'b') => { evrenNiyet(e, id, { t: 'god', k: 'kaybet' }); kos(0.05); };
+    const yanina = (uzak: number) => koy2(gb, ga.x + uzak, ga.z);
+    a.kayit.maden.yakut = 7;
+    dusur('a');
+    ok(Math.abs(a.olum - D.KURTARMA_SN) < 0.2 && ga.olu, 'yanında arkadaşı olan 20 sn bekler');
+    yanina(100); kos(2);
+    ok(sistemGemileri(su).find(q => q.id === 'a')!.kt! > 0.4, 'kurtarma ilerlemesi istemciye gider');
+    kos(1.8);
+    ok(!ga.olu && a.olum < 0 && Math.abs(ga.can / ga.yapi.maxCan - 0.35) < 0.05 && ga.kalkan < ga.yapi.maxKalkan * 0.2 && a.yedekKayit && a.kayit.maden.yakut === 7 && !a.kayit.dusen, 'arkadaşı kaldırır; bulduğu yerinde, yine riskte, enkaz yok');
+    dusur('a'); yanina(100); kos(2); const k1 = a.kurtar; yanina(900); kos(1);
+    ok(k1 > 0.5 && a.kurtar < k1 && a.kurtar > 0, 'uzaklaşınca sayaç yarı hızla iner');
+    kos(4); ok(a.kurtar === 0 && ga.olu, 'sonunda sıfırlanır');
+    evrenNiyet(e, 'a', { t: 'vazgec' }); kos(0.2);
+    ok(a.hanIcinde && a.olum < 0, 'vazgeçen hemen hana döner');
+    koy2(su.gemiler.a, yer.x, yer.z); yanina(900); koy2(gb, yer.x + 900, yer.z); kos(0.2);
+    dusur('a'); gb.olumsuz = false; dusur('b');
+    ok(a.olum <= D.DOGUS_SURESI && b.olum <= D.DOGUS_SURESI, 'herkes düştüyse beklenmez');
+    kos(D.DOGUS_SURESI + 0.3);
+    koy2(su.gemiler.a, yer.x, yer.z); kos(0.2); dusur('a');
+    ok(Math.abs(a.olum - D.DOGUS_SURESI) < 0.2, 'yanında kimse yoksa bugünkü gibi 5 sn');
+    cikis(e, 'a'); ok(a.kayit.han === 'Sultanhanı' && a.olum < 0 && a.yedekKayit === null, 'beklerken çıkan hana doğar');
+}
+
+// ---------------------------------------------------------------- takas
+{
+    const a = yeniKayit('a'), b = yeniKayit('b');
+    a.kredi = 100; a.maden.yakut = 20;
+    const p = parcaEkle(a, 'nisangah', 3), h = halkaEkle(b, 'derin', 90), ta = { ...bosTeklif(), parcalar: [p.id], maden: { yakut: 12 } }, tb = { ...bosTeklif(), halkalar: [h.id] };
+    const top = () => JSON.stringify([a.parcalar.length + b.parcalar.length, a.halkalar.length + b.halkalar.length, a.maden.yakut + b.maden.yakut, a.kredi + b.kredi]), t0 = top();
+    ok(takasUygula(a, b, ta, tb) && top() === t0 && b.maden.yakut === 12 && b.parcalar.some(q => q.tur === 'nisangah' && q.n === 3) && a.halkalar.some(q => q.tur === 'derin' && q.dolu === 90), 'takas işler, toplam değişmez');
+    ok(!takasUygula(a, b, ta, tb) && top() === t0, 'aynı takas ikinci kez işlemez, hiçbir şeye dokunmaz');
+    const lz = a.parcalar.find(q => q.tur === 'lazer')!.id;
+    for (const kotu of [{ parcalar: [lz] }, { parcalar: ['p999'] }, { kredi: 101 }, { kredi: -5 }, { kredi: 1.5 }, { maden: { yakut: NaN } }, { maden: { altin: 1 } }, { halkalar: [a.takiliHalkalar[0]!] }, { parcalar: 'x' }, { maden: null }]) ok(!teklifGecerli(a, { ...bosTeklif(), ...kotu } as unknown as Teklif), `kötü teklif: ${JSON.stringify(kotu)}`);
+}
+{
+    const kur = () => {
+        const e = evrenKur(5, true, Z0), a = giris(e, 'a', 'A', () => ({ ...deneyimli('A'), kredi: 500 })), b = giris(e, 'b', 'B', () => ({ ...deneyimli('B'), kredi: 500 }));
+        const n = (id: string, x: object) => evrenNiyet(e, id, { t: 'takas', ...x } as Niyet), kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); };
+        return { e, a, b, n, kos, ac: () => { n('a', { is: 'iste', id: 'b' }); n('b', { is: 'iste', id: 'a' }); }, t: () => e.takaslar[0] };
+    };
+    {
+        const { e, a, b, n, kos, t } = kur();
+        n('a', { is: 'iste', id: 'b' });
+        ok(!t() && galaksiDurumu(e, b).ist?.takas?.join() === 'a', 'istek karşı tarafta görünür, tek taraflı açılmaz');
+        n('b', { is: 'iste', id: 'a' });
+        ok(t() && a.takasPaketi?.k?.[0].id === 'a' && b.takasPaketi?.k?.[0].id === 'b', 'karşılıklı istek açar; herkes kendini solda görür');
+        n('a', { is: 'teklif', teklif: { ...bosTeklif(), kredi: 200 } });
+        const s1 = t().surum;
+        n('a', { is: 'onay', surum: s1 }); n('b', { is: 'onay', surum: s1 });
+        ok(!t().onay[0] && !t().onay[1], 'teklif değişince iki saniye onay alınmaz');
+        kos(2.1); n('a', { is: 'onay', surum: s1 });
+        ok(t().onay[0], 'sonra onaylanır');
+        n('b', { is: 'teklif', teklif: { ...bosTeklif(), kredi: 50 } });
+        ok(!t().onay[0] && t().surum > s1, 'karşı taraf değiştirince onay düşer');
+        kos(2.1); n('a', { is: 'onay', surum: s1 });
+        ok(!t().onay[0], 'eski teklifin onayı sayılmaz');
+        n('b', { is: 'teklif', teklif: { ...bosTeklif(), kredi: 9_999 } });
+        ok(t().teklif[1].kredi === 50, 'geçersiz teklif eskisini bozmaz');
+        const s2 = t().surum; n('a', { is: 'onay', surum: s2 }); n('b', { is: 'onay', surum: s2 });
+        ok(!t() && a.kayit.kredi === 350 && b.kayit.kredi === 650 && e.hemenYaz.length === 2 && a.takasPaketi?.k === null, 'iki onayla işler, ikisi de hemen yazılır, pencere kapanır');
+        n('a', { is: 'onay', surum: s2 }); n('b', { is: 'onay', surum: s2 });
+        ok(a.kayit.kredi === 350 && b.kayit.kredi === 650, 'kapanan takas yeniden onaylanamaz');
+    }
+    // Her ayrılış takası kapatır, hiçbir şey el değiştirmez
+    for (const [ad, ayril] of Object.entries({
+        uzaklaşma: ({ e, kos }: ReturnType<typeof kur>) => { const su = e.sistemler['Sultanhanı']; su.gemiler.b.x += 14_000; su.gemiler.b.hiz = 0; kos(0.2); },
+        sıçrama: ({ e, kos }: ReturnType<typeof kur>) => { evrenNiyet(e, 'b', { t: 'sicra', kod: 'YL-18-3' }); kos(0.1); },
+        çıkış: ({ e }: ReturnType<typeof kur>) => cikis(e, 'b'),
+        'ikinci sekme': ({ e, b }: ReturnType<typeof kur>) => { giris(e, 'b', 'B', () => b.kayit); },
+        iptal: ({ n }: ReturnType<typeof kur>) => n('b', { is: 'iptal' }),
+    })) {
+        const d = kur(); d.ac(); d.n('a', { is: 'teklif', teklif: { ...bosTeklif(), kredi: 200 } }); d.kos(2.1);
+        const s = d.t().surum; d.n('a', { is: 'onay', surum: s });
+        ayril(d); d.n('b', { is: 'onay', surum: s });
+        ok(!d.t() && d.a.kayit.kredi === 500 && d.b.kayit.kredi === 500 && d.a.takasPaketi?.k === null, `${ad} takası kapatır`);
+    }
+    // Uygun olmayan başlayamaz
+    { const d = kur(); d.a.aranan = 60; d.ac(); ok(!d.t(), 'Aranan takas yapamaz'); }
+    { const d = kur(); d.a.yedekKayit = JSON.parse(JSON.stringify(d.a.kayit)); d.ac(); ok(!d.t(), 'bulduğu riskte olan takas yapamaz'); }
+    { const d = kur(); d.n('a', { is: 'iste', id: 'b' }); d.kos(15.5); d.n('b', { is: 'iste', id: 'a' }); ok(!d.t(), 'istek on beş saniyede düşer'); }
 }
 
 // ---------------------------------------------------------------- keşif: kim nereyi taradı

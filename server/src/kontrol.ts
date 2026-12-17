@@ -85,6 +85,34 @@ try {
     s.stop();
 }
 
+// ---------------------------------------------------------------- takas: sunucu o an düşse de iki kayıt takas sonrasını gösterir
+{
+    const s = new OyunServer({ port: 4014, kayitlar: KAYIT }), oku = (ad: string) => JSON.parse(readFileSync(join(KAYIT, `${ad}.json`), 'utf8')) as { kredi: number };
+    for (const ad of ['alan', 'veren']) writeFileSync(join(KAYIT, `${ad}.json`), JSON.stringify({ ...yeniKayit(ad), hikaye: 6, kredi: 1_000 }));
+    await s.start();
+    const bagla = (ad: string) => new Promise<{ yolla: (n: object) => void; paket: () => Extract<SunucuMesaji, { t: 'takas' }> | null; id: string }>((coz, hata) => {
+        const ws = new WebSocket('ws://127.0.0.1:4014', { headers: { host: 'localhost' } });
+        let son: Extract<SunucuMesaji, { t: 'takas' }> | null = null;
+        ws.on('open', () => ws.send(JSON.stringify({ t: 'ad', ad })));
+        ws.on('error', hata);
+        ws.on('message', (v, ikili) => {
+            if (ikili) return;
+            const m = JSON.parse(v.toString()) as SunucuMesaji;
+            if (m.t === 'takas') son = m;
+            if (m.t === 'hos') coz({ yolla: n => ws.send(JSON.stringify({ t: 'n', n: { t: 'takas', ...n } })), paket: () => son, id: m.id });
+        });
+    });
+    const bekle = (ms: number) => new Promise(r => setTimeout(r, ms)), a = await bagla('alan'), b = await bagla('veren');
+    await bekle(300);
+    a.yolla({ is: 'iste', id: b.id }); await bekle(100); b.yolla({ is: 'iste', id: a.id }); await bekle(200);
+    ok(a.paket()?.k?.[0].ad === 'alan' && b.paket()?.k?.[0].ad === 'veren', 'takas penceresi iki tarafta açılır');
+    b.yolla({ is: 'teklif', teklif: { parcalar: [], halkalar: [], maden: {}, kredi: 400 } }); await bekle(2_300);
+    const surum = a.paket()!.surum;
+    a.yolla({ is: 'onay', surum }); b.yolla({ is: 'onay', surum }); await bekle(150);
+    ok(oku('alan').kredi === 1_400 && oku('veren').kredi === 600, 'takas biter bitmez iki kayıt da diskte');
+    s.stop();
+}
+
 // ---------------------------------------------------------------- pilot anahtarı, GOD, mesaj sınırı (arkadaş sunucusu)
 const arkadas = new OyunServer({ port: 4012, kayitlar: KAYIT, statik: KOK, god: false });
 try {
