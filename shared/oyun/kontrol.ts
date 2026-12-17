@@ -10,7 +10,7 @@ import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, tehlikeSeviyesi, type Evren, type SistemOdasi } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
-import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, semaEkle, sok, yakitAyarla, yeniKayit, yerlestir, type Kayit } from './kayit';
+import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
 import { ADLI_BOSSLAR, hanKontratlari, sinyalKaydiDusur, sistemBossAdi } from './kontrat';
 import { OBJ_TURLERI, sistemObjektifleriKur } from './objektif';
 import { gomuluTasZarla, parcaZarla, zarAt } from './ganimet';
@@ -18,7 +18,7 @@ import { damarKur, damarMaskesi } from './damar';
 import { MADEN_TURLERI, type MadenTur } from './maden';
 import { DILIM_SN } from './sinyal';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
-import { BILE_ADIM, BILE_KREDI, BILE_OZ, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type TurId } from './parca';
+import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type TurId } from './parca';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { URETICILER, hanUreticisi } from './uretici';
@@ -33,6 +33,11 @@ const yapiOf = (k: Kayit) => yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKarel
 /** Açılışı geçmiş pilot: handa başlar. */
 const deneyimli = (ad?: string): Kayit => ({ ...yeniKayit(ad), hikaye: adimNo('sonmus') });
 const hipot = Math.hypot;
+const cakismaVar = (k: Kayit, pid: string): boolean => {
+    const y = k.izgara.find(z => z.p === pid)!, hucre = (z: typeof y) => yerlesimHucreleri(k.parcalar.find(p => p.id === z.p)!, z).map(String);
+    const benim = new Set(hucre(y));
+    return k.izgara.some(z => z.p !== pid && hucre(z).some(h => benim.has(h)));
+};
 /** Denetim için: sistemde on bir karşılaşmanın hepsi. */
 const hepsiKur = (su: SistemOdasi): void => { su.objektifler = sistemObjektifleriKur(su.sys, su.sistem, OBJ_TURLERI); };
 const TURLER_GOVDE: TurId[] = ['kalkan', 'motor', 'zirh'];
@@ -235,18 +240,19 @@ const dt = 1 / D.TICK_HZ;
     lazer.kalite = 20;
     ok(yapiOf(k).silahlar.find(s => s.tur === 'lazer')!.hasar === Math.round(h100 * 1.2), 'kalite 20: hasar %120');
 
-    // Bile: Öz + Kredi düşer, +2, en çok 20; takılı parça ayrıştırılamaz ama kalibre edilebilir, mühürlü reddedilir.
+    // Kalibre: Kükürt + Kredi düşer, +2, en çok 20; takılı parça ayrıştırılamaz ama kalibre edilebilir, mühürlü reddedilir.
     const kb = yeniKayit();
-    kb.kredi = 1000;
+    kb.kredi = 1000; kb.maden.kukurt = 60;
     const oz0 = kb.yakit;
     const bl = parcaEkle(kb, 'zirh', 1);
     ok(!sok(kb, kb.izgara[0].p).tamam, 'takılı parça ayrıştırılamaz');
-    for (let i = 0; i < 10; i++) ok(bile(kb, bl.id).tamam, `bile ${i + 1}`);
-    ok(bl.kalite === KALITE_MAX && !bile(kb, bl.id).tamam, 'kalite 20\'de durur');
-    ok(kb.kredi === 1000 - 10 * BILE_KREDI && Math.abs(kb.yakit - (oz0 - 10 * BILE_OZ)) < 1e-9, 'bile Öz ve Kredi düşer');
+    for (let i = 0; i < 10; i++) ok(kalibreEt(kb, bl.id).tamam, `kalibre ${i + 1}`);
+    ok(bl.kalite === KALITE_MAX && !kalibreEt(kb, bl.id).tamam, 'kalite 20\'de durur');
+    ok(kb.kredi === 1000 - 10 * BILE_KREDI && kb.maden.kukurt === 5 && kb.yakit === oz0, 'sıfırdan tavana 55 Kükürt; Öz gitmez');
     const mh = parcaEkle(kb, 'lazer', 0);
     mh.muhurlu = 1;
-    ok(!bile(kb, mh.id).tamam && !dov(kb, mh.id).tamam, 'mühürlü parça bilenmez, dövülmez');
+    for (const t of MADEN_TURLERI) kb.maden[t] = 500;
+    ok([kalibreEt(kb, mh.id), verimle(kb, mh.id, zarci(1)), dahiliYenile(kb, mh.id, zarci(1)), yukselt(kb, mh.id, zarci(1)), donustur(kb, mh.id, 1, zarci(1)), sekilTasi(kb, mh.id, [0, 0], [1, 1])].every(r => !r.tamam) && MADEN_TURLERI.every(t => kb.maden[t] === 500), 'aşırı yüklü parça işlenmez, maden gitmez');
 
     // Sök: Öz depoya; taşan her Öz 15 Kredi.
     const ks = yeniKayit();
@@ -260,18 +266,19 @@ const dt = 1 / D.TICK_HZ;
     const sd = parcaEkle(ks, 'coklu', 0);
     ok(sok(ks, sd.id).kredi === 0 && ks.yakit === SOK_OZ[0], 'boş depoya tam Öz');
 
-    // Döv: Öz düşer, zar ya da taşlar değişir.
+    // Verim yalnız zarı, dahili yalnız taşları yeniler; ikisi de her seferinde bir şey değiştirir.
     const kd = yeniKayit();
+    kd.maden.elmas = kd.maden.kobalt = 1000;
     const dw = parcaEkle(kd, 'lazer', 3, { zar: zarci(5) });
     const dz = zarci(77);
     for (let i = 0; i < 20; i++) {
-        const once = `${dw.zar}|${dw.taslar!.join()}`, oz = kd.yakit;
-        if (oz < DOV_OZ[3]) yakitAyarla(kd, HALKALAR.kervan.kap);
-        const y0 = kd.yakit;
-        ok(dov(kd, dw.id, dz).tamam && `${dw.zar}|${dw.taslar!.join()}` !== once, 'döv bir şeyi değiştirdi');
-        ok(dw.zar! >= 85 && dw.zar! <= 115 && dw.taslar!.length === 2 && Math.abs(kd.yakit - (y0 - DOV_OZ[3])) < 1e-9, 'döv: aralıkta, 2 taş, Öz düştü');
+        const z0 = dw.zar, t0 = dw.taslar!.join();
+        ok(verimle(kd, dw.id, dz).tamam && dw.zar !== z0 && dw.zar! >= 85 && dw.zar! <= 115 && dw.taslar!.join() === t0, 'Elmas yalnız verimi değiştirir');
+        const z1 = dw.zar;
+        ok(dahiliYenile(kd, dw.id, dz).tamam && dw.zar === z1 && dw.taslar!.join() !== t0 && dw.taslar!.length === 2, 'Kobalt yalnız dahili modülleri değiştirir');
     }
-    ok(!dov(kd, parcaEkle(kd, 'coklu', 0).id).tamam, 'destek dövülmez (zarı yok)');
+    ok(kd.maden.elmas === 1000 - 20 * 16 && kd.maden.kobalt === 1000 - 20 * 20, 'bedel renge göre');
+    ok(!verimle(kd, parcaEkle(kd, 'coklu', 0).id, dz).tamam && !dahiliYenile(kd, parcaEkle(kd, 'zirh', 3).id, dz).tamam && !dahiliYenile(kd, parcaEkle(kd, 'lazer', 0).id, dz).tamam, 'desteğin verimi, gövdenin ve gri silahın dahilisi yok');
 
     // Birleştirme: üçünün en iyi zarı ve kalitesi, yeni renge göre taş; mühürlü birleşmez.
     const km = yeniKayit();
@@ -1676,8 +1683,9 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         kl.halkalar[0].dolu = 100;
         kl.maden.oniks = 20;
         const takiliLazer = kl.parcalar.find(p => kl.izgara.some(z => z.p === p.id) && p.tur === 'lazer')!;
-        ok(bile(kl, takiliLazer.id).tamam && (takiliLazer.kalite ?? 0) === BILE_ADIM, 'Laboratuvar takılı modülü kalibre edebilir');
-        ok(dov(kl, takiliLazer.id, zarci(77)).tamam, 'Laboratuvar takılı modülü rezonanslayabilir');
+        kl.maden.kukurt = kl.maden.elmas = 100;
+        ok(kalibreEt(kl, takiliLazer.id).tamam && (takiliLazer.kalite ?? 0) === BILE_ADIM, 'Laboratuvar takılı modülü kalibre edebilir');
+        ok(verimle(kl, takiliLazer.id, zarci(77)).tamam, 'Laboratuvar takılı modülün verimini yeniler');
         ok(!sok(kl, takiliLazer.id).tamam, 'takılı modül ayrıştırılamaz (önce çıkarılmalı)');
         // Aşırı Yük risk büyümesi sığmazsa otomatik sökülür
         const rM = muhurle(kl, takiliLazer.id, () => 0.1, 'risk');
@@ -2092,6 +2100,43 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(satir?.[3] === 5 && satir[4] === MADEN_TURLERI.indexOf('yakut') + 1, 'yerdeki madenin türü ve adedi istemciye gider');
     evrenAdim(e, dt);
     ok(p.kayit.maden.yakut === 5 && q.kayit.maden.yakut === 5 && p.kayit.kredi === kr, 'maden keseye girer, yanındakine de aynı kadar; Kredi sayılmaz');
+}
+
+// ---------------------------------------------------------------- Laboratuvar: her maden kartın tek satırını değiştirir
+{
+    const k = yeniKayit(), z = zarci(9), lz = k.parcalar.find(q => q.tur === 'lazer')!, doldur = (n: number) => { for (const t of MADEN_TURLERI) k.maden[t] = n; };
+    doldur(500);
+    k.kredi = 50_000;
+    const kr0 = k.kredi;
+    for (let i = 0; i < 4; i++) yukselt(k, lz.id, z);
+    ok(lz.n === 4 && k.maden.yakut === 320 && kr0 - k.kredi === BIRLESTIRME_BEDELI.reduce((a, b) => a + b, 0) && lz.taslar!.length === 2 && !yukselt(k, lz.id, z).tamam, 'griden turuncuya 180 Yakut, dahili yuvaları dolar');
+    const c = parcaEkle(k, 'coklu', 2);
+    ok(donustur(k, c.id, 1, z).tamam && String(c.tur) !== 'coklu' && TURLER[c.tur].sinif === 'destek' && !TURLER[c.tur].evrensel && c.n === 2 && k.maden.bakir === 488, 'destek başka bir desteğe döner, rengi kalır');
+    const ez = parcaEkle(k, 'lazer', 4, { essiz: 'prizma_lazer' });
+    ok(!donustur(k, ez.id, 1, z).tamam && !donustur(k, parcaEkle(k, 'plaka', 0).id, 1, z).tamam && k.maden.bakir === 488, 'Eşsiz ve plaka dönüşmez');
+    ok(sekilTasi(k, lz.id, [1, 2], [1, 0]).tamam && JSON.stringify(parcaSekli(lz)) === '[[0,0],[1,0],[0,1],[0,2]]', 'L\'nin ayağı öbür uca taşınır');
+    const ir = k.maden.iridyum;
+    ok(!sekilTasi(k, lz.id, [0, 1], [2, 0]).tamam && !sekilTasi(k, lz.id, [5, 5], [0, 3]).tamam && !sekilTasi(k, lz.id, [0, 0], [0, 1]).tamam && k.maden.iridyum === ir && ir === 476, 'şekli bölen ya da boş kareden taşıma reddedilir, maden gitmez');
+    ok(kayitDuzelt(JSON.parse(JSON.stringify(k))).parcalar.find(q => q.id === lz.id)!.ozelSekil!.length === 4, 'yeni şekil kayıtta kalır');
+    ok(plakaUret(k).parca!.tur === 'plaka' && (k.maden.elmas = 0, !plakaUret(k).tamam) && k.maden.oniks === 500, 'Oniks dışındaki altı madenden bir plaka; biri eksikse olmaz');
+    // Takılı parçanın şekli yerine sığmayınca ambara iner, gemide üst üste binmez
+    doldur(500);
+    const t = k.parcalar.find(q => q.tur === 'kalkan' && k.izgara.some(y => y.p === q.id))!;
+    while (k.izgara.some(y => y.p === t.id) && k.maden.bakir > 100) donustur(k, t.id, 5, z);
+    ok(k.izgara.every(y => !cakismaVar(k, y.p)), 'dönüşen parça başka parçanın üstüne binmez');
+
+    // Niyet: yalnız istasyonda, tanımadığı işi ve bozuk kareyi yok sayar
+    const e = evrenKur(3), p = giris(e, 'l', 'L', () => ({ ...deneyimli('L'), kredi: 5_000 })), q = p.kayit.parcalar.find(x => x.tur === 'lazer')!;
+    for (const m of MADEN_TURLERI) p.kayit.maden[m] = 50;
+    evrenNiyet(e, 'l', { t: 'lab', is: 'yukselt', p: q.id });
+    ok(q.n === 1 && p.kayit.maden.yakut === 45, 'istasyonda işlenir');
+    evrenNiyet(e, 'l', { t: 'lab', is: 'toString' as 'sekil', p: q.id });
+    evrenNiyet(e, 'l', { t: 'lab', is: 'sekil', p: q.id, al: [0.5, 1], koy: ['a', 0] as unknown as [number, number] });
+    evrenNiyet(e, 'l', { t: 'lab', is: 'sekil', p: q.id });
+    ok(p.kayit.maden.iridyum === 50 && !q.ozelSekil, 'bozuk niyet bir şey harcamaz');
+    p.hanIcinde = false;
+    evrenNiyet(e, 'l', { t: 'lab', is: 'yukselt', p: q.id });
+    ok(q.n === 1, 'uzayda işlenmez');
 }
 
 // ---------------------------------------------------------------- kristal damarı ve zincir

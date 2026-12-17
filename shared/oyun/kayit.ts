@@ -6,11 +6,11 @@ import { gomuluTasZarla, zarAt } from './ganimet';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { ACILIS_ADIM, ADIMLAR } from './hikaye';
 import type { Kontrat } from './kontrat';
-import { ASIRI_ONIKS, MADEN_TURLERI, bosKese, type MadenKesesi } from './maden';
+import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, PLAKA_MADEN, bosKese, kalibreBedeli, type MadenKesesi, type MadenTur } from './maden';
 import {
-    BILE_ADIM, BILE_KREDI, BILE_OZ, BIRLESTIRME_BEDELI, CUBUK_BOYU, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, SOK_TASMA_KREDI,
+    BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, CUBUK_BOYU, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, SOK_TASMA_KREDI,
     TURLER, ZAR_MAX, ZAR_MIN, cakisanlar, essizVarMi, gemiTanim, kareYuvasi, kilitliKareler, parcaSekli, satisFiyati, sekilBuyut,
-    sekilGecerliMi, sekilKucult, sigarMi, turVarMi,
+    sekilGecerliMi, sekilKucult, sekilTasinmis, sigarMi, turVarMi,
     type DestekTur, type Hucre, type Nadirlik, type Parca, type SilahTur, type TurId, type Yerlesim,
 } from './parca';
 
@@ -632,23 +632,16 @@ export function sat(k: Kayit, pid: string): number {
 
 export const ambar = (k: Kayit) => k.parcalar.filter(p => !takiliMi(k, p.id));
 
-// ---------------------------------------------------------------- Han Ocağı: Sök / Bile / Döv
+// ---------------------------------------------------------------- Laboratuvar: ayrıştır
 
 export interface OcakSonuc { tamam: boolean; neden?: string; oz?: number; kredi?: number; parca?: Parca }
 
-/** Laboratuvara girebilecek modül (takiliIzin=true: Kalibre Et / Rezonansla / Aşırı Yükle takılı modülde de çalışır). */
-function ocakParcasi(k: Kayit, pid: string, takiliIzin = false): Parca | string {
-    const p = k.parcalar.find(x => x.id === pid);
-    if (!p) return 'Modül yok';
-    if (!takiliIzin && takiliMi(k, pid)) return 'Önce gemiden çıkar';
-    yakitEsitle(k);   // k.yakit aktif Halkanın aynası olsun
-    return p;
-}
-
 /** Ayrıştır: modül gider, Öz aktif Halkaya; depo taşarsa taşan her Öz 15 Kredi olur. */
 export function sok(k: Kayit, pid: string): OcakSonuc {
-    const p = ocakParcasi(k, pid, false);
-    if (typeof p === 'string') return { tamam: false, neden: p };
+    const p = k.parcalar.find(x => x.id === pid);
+    if (!p) return { tamam: false, neden: 'Modül yok' };
+    if (takiliMi(k, pid)) return { tamam: false, neden: 'Önce gemiden çıkar' };
+    yakitEsitle(k);   // k.yakit aktif Halkanın aynası olsun
     k.parcalar = k.parcalar.filter(x => x.id !== pid);
     pasifDuzenlerdenTemizle(k, new Set([pid]));
     const oz = SOK_OZ[p.n], once = k.yakit;
@@ -658,37 +651,120 @@ export function sok(k: Kayit, pid: string): OcakSonuc {
     return { tamam: true, oz: eklenen, kredi };
 }
 
-/** Kalibre Et: Öz + Kredi karşılığı kalibrasyon +2 (en çok 20). Takılı modülde de çalışır. */
-export function bile(k: Kayit, pid: string): OcakSonuc {
-    const p = ocakParcasi(k, pid, true);
-    if (typeof p === 'string') return { tamam: false, neden: p };
-    if (p.muhurlu || TURLER[p.tur].sinif === 'plaka') return { tamam: false, neden: 'Bu modül kalibre edilemez' };
-    if ((p.kalite ?? 0) >= KALITE_MAX) return { tamam: false, neden: 'Kalibrasyon en üstte' };
-    if (k.yakit < BILE_OZ) return { tamam: false, neden: `${BILE_OZ} Öz gerek` };
-    if (k.kredi < BILE_KREDI) return { tamam: false, neden: `${BILE_KREDI} Kredi gerek` };
-    yakitDegistir(k, -BILE_OZ);
-    k.kredi -= BILE_KREDI;
-    p.kalite = Math.min(KALITE_MAX, (p.kalite ?? 0) + BILE_ADIM);
-    return { tamam: true, oz: -BILE_OZ, kredi: -BILE_KREDI, parca: p };
+// ---------------------------------------------------------------- Laboratuvar: her maden kartın tek satırını değiştirir
+
+/** Madeni harcar; yetmezse nedenini döner. İşlemin son denetimi: buradan sonra geri dönüş yok. */
+function harca(k: Kayit, tur: MadenTur, n: number): string | null {
+    if (n <= 0) return 'Bu renkte yapılamaz';
+    if (k.maden[tur] < n) return `${n} ${MADENLER[tur].ad} gerek`;
+    k.maden[tur] -= n;
+    return null;
 }
 
-/** Rezonansla: Öz karşılığı verim ve (silahsa) dahili modüller yeniden ayarlanır. Takılı modülde de çalışır. */
-export function dov(k: Kayit, pid: string, zar: () => number = Math.random): OcakSonuc {
-    const p = ocakParcasi(k, pid, true);
+/** Laboratuvarda işlenebilen modül; takılı olan da olur. */
+function islenir(k: Kayit, pid: string): Parca | string {
+    const p = k.parcalar.find(x => x.id === pid);
+    return !p ? 'Modül yok' : p.muhurlu || TURLER[p.tur].sinif === 'plaka' ? 'Bu modül işlenmez' : p;
+}
+
+/** Takılı parçanın şekli ya da türü değişti: yerine sığmıyorsa ambara iner. */
+function yerineOtur(k: Kayit, pid: string): void {
+    const y = k.izgara.find(z => z.p === pid);
+    if (y && !sigarMi(k.gemi, k.parcalar, k.izgara.filter(z => z.p !== pid), y, acikKareler(k))) kaldir(k, pid);
+    cubukDuzelt(k);
+}
+
+/** Kükürt: kalibrasyon +2 (en çok 20). */
+export function kalibreEt(k: Kayit, pid: string): OcakSonuc {
+    const p = islenir(k, pid);
     if (typeof p === 'string') return { tamam: false, neden: p };
-    if (p.muhurlu || !zarliMi(p.tur)) return { tamam: false, neden: 'Bu modül rezonanslanamaz' };
-    const bedel = DOV_OZ[p.n];
-    if (k.yakit < bedel) return { tamam: false, neden: `${bedel} Öz gerek` };
-    yakitDegistir(k, -bedel);
-    const eskiZar = p.zar ?? 100, eskiTas = (p.taslar ?? []).join();
-    const silah = TURLER[p.tur].sinif === 'silah';
-    for (let i = 0; i < 16; i++) {
-        p.zar = zarAt(zar);
-        if (silah) p.taslar = gomuluTasZarla(zar, p.tur as SilahTur, p.n);
-        if (p.zar !== eskiZar || (silah && p.taslar!.join() !== eskiTas)) break;
+    if ((p.kalite ?? 0) >= KALITE_MAX) return { tamam: false, neden: 'Kalibrasyon en üstte' };
+    if (k.kredi < BILE_KREDI) return { tamam: false, neden: `${BILE_KREDI} Kredi gerek` };
+    const neden = harca(k, 'kukurt', kalibreBedeli(p.kalite ?? 0));
+    if (neden) return { tamam: false, neden };
+    k.kredi -= BILE_KREDI;
+    p.kalite = Math.min(KALITE_MAX, (p.kalite ?? 0) + BILE_ADIM);
+    return { tamam: true, parca: p };
+}
+
+/** Bakır: aynı sınıftan başka bir türe döner; rengi, verimi, kalibrasyonu kalır. */
+export function donustur(k: Kayit, pid: string, seviye: number, zar: () => number): OcakSonuc {
+    const p = islenir(k, pid);
+    if (typeof p === 'string') return { tamam: false, neden: p };
+    const eski = TURLER[p.tur];
+    if (p.essiz || eski.agirlik === 0) return { tamam: false, neden: 'Bu modülün türü değişmez' };
+    const aday = Object.values(TURLER).filter(t => t.sinif === eski.sinif && t.agirlik > 0 && t.id !== p.tur && t.seviye <= Math.max(2, seviye) && !!t.evrensel === !!eski.evrensel);
+    if (!aday.length) return { tamam: false, neden: 'Dönüşecek tür yok' };
+    const neden = harca(k, 'bakir', BEDEL.donustur[p.n]);
+    if (neden) return { tamam: false, neden };
+    p.tur = aday[Math.floor(zar() * aday.length) % aday.length].id;
+    delete p.ozelSekil;
+    if (eski.sinif === 'silah') p.taslar = gomuluTasZarla(zar, p.tur as SilahTur, p.n);
+    yerineOtur(k, pid);
+    return { tamam: true, parca: p };
+}
+
+/** Yakut: rengi bir üste çıkar; dahili modülleri kalır, yeni renkte açılan yuva dolar. */
+export function yukselt(k: Kayit, pid: string, zar: () => number): OcakSonuc {
+    const p = islenir(k, pid);
+    if (typeof p === 'string') return { tamam: false, neden: p };
+    if (p.n >= 4) return { tamam: false, neden: 'En üst renkte' };
+    if (k.kredi < BIRLESTIRME_BEDELI[p.n]) return { tamam: false, neden: `${BIRLESTIRME_BEDELI[p.n]} Kredi gerek` };
+    const neden = harca(k, 'yakut', BEDEL.yukselt[p.n]);
+    if (neden) return { tamam: false, neden };
+    k.kredi -= BIRLESTIRME_BEDELI[p.n];
+    p.n = (p.n + 1) as Nadirlik;
+    if (TURLER[p.tur].sinif === 'silah') {
+        const eski = p.taslar ?? [], yeni = gomuluTasZarla(zar, p.tur as SilahTur, p.n);
+        p.taslar = [...eski, ...yeni.filter(t => !eski.includes(t))].slice(0, Math.max(eski.length, yeni.length));
     }
-    if (p.zar === eskiZar && (!silah || p.taslar!.join() === eskiTas)) p.zar = eskiZar >= ZAR_MAX ? eskiZar - 1 : eskiZar + 1;
-    return { tamam: true, oz: -bedel, parca: p };
+    return { tamam: true, parca: p };
+}
+
+/** Elmas: verim yeniden ayarlanır, hep başka bir sayı gelir. */
+export function verimle(k: Kayit, pid: string, zar: () => number): OcakSonuc {
+    const p = islenir(k, pid);
+    if (typeof p === 'string') return { tamam: false, neden: p };
+    if (!zarliMi(p.tur)) return { tamam: false, neden: 'Bu modülün verimi yok' };
+    const neden = harca(k, 'elmas', BEDEL.verim[p.n]);
+    if (neden) return { tamam: false, neden };
+    const eski = p.zar ?? 100;
+    for (let i = 0; i < 16 && (p.zar ?? 100) === eski; i++) p.zar = zarAt(zar);
+    if (p.zar === eski) p.zar = eski >= ZAR_MAX ? eski - 1 : eski + 1;
+    return { tamam: true, parca: p };
+}
+
+/** Kobalt: silahın dahili modülleri yenilenir, hep başkası gelir. */
+export function dahiliYenile(k: Kayit, pid: string, zar: () => number): OcakSonuc {
+    const p = islenir(k, pid);
+    if (typeof p === 'string') return { tamam: false, neden: p };
+    if (TURLER[p.tur].sinif !== 'silah') return { tamam: false, neden: 'Yalnız silahta dahili modül olur' };
+    const neden = harca(k, 'kobalt', BEDEL.dahili[p.n]);
+    if (neden) return { tamam: false, neden };
+    const sirali = (l: readonly DestekTur[] = []) => [...l].sort().join(), eski = sirali(p.taslar);
+    for (let i = 0; i < 16 && sirali(p.taslar) === eski; i++) p.taslar = gomuluTasZarla(zar, p.tur as SilahTur, p.n);
+    return { tamam: true, parca: p };
+}
+
+/** İridyum: şeklin `al` karesi `koy` yerine taşınır (döndürülmemiş şekil karesi). Kare sayısı değişmez, şekil bölünmez. */
+export function sekilTasi(k: Kayit, pid: string, al: Hucre, koy: Hucre): OcakSonuc {
+    const p = islenir(k, pid);
+    if (typeof p === 'string') return { tamam: false, neden: p };
+    const yeni = sekilTasinmis(parcaSekli(p), al, koy);
+    if (!yeni) return { tamam: false, neden: 'Şekil bölünür' };
+    const neden = harca(k, 'iridyum', BEDEL.sekil[p.n]);
+    if (neden) return { tamam: false, neden };
+    p.ozelSekil = yeni;
+    yerineOtur(k, pid);
+    return { tamam: true, parca: p };
+}
+
+/** Altı madenden (Oniks dışında) bir Gövde Plakası. */
+export function plakaUret(k: Kayit): OcakSonuc {
+    const alti = MADEN_TURLERI.filter(t => t !== 'oniks'), eksik = alti.find(t => k.maden[t] < PLAKA_MADEN);
+    if (eksik) return { tamam: false, neden: `${PLAKA_MADEN} ${MADENLER[eksik].ad} gerek` };
+    for (const t of alti) k.maden[t] -= PLAKA_MADEN;
+    return { tamam: true, parca: parcaEkle(k, 'plaka', 0) };
 }
 
 export type MuhurSonucTur = 'renk' | 'tas' | 'kucul' | 'risk';
@@ -698,11 +774,10 @@ export interface MuhurSonuc { tamam: boolean; neden?: string; sonuc?: MuhurSonuc
 export function muhurle(
     k: Kayit, pid: string, zar: () => number = Math.random, zorla?: MuhurSonucTur,
 ): MuhurSonuc {
-    const p = ocakParcasi(k, pid, true);
+    const p = islenir(k, pid);
     if (typeof p === 'string') return { tamam: false, neden: p };
-    if (p.muhurlu || TURLER[p.tur].sinif === 'plaka') return { tamam: false, neden: 'Bu modül aşırı yüklenemez' };
-    if (k.maden.oniks < ASIRI_ONIKS) return { tamam: false, neden: `${ASIRI_ONIKS} Oniks gerek` };
-    k.maden.oniks -= ASIRI_ONIKS;
+    const neden = harca(k, 'oniks', ASIRI_ONIKS);
+    if (neden) return { tamam: false, neden };
     p.muhurlu = 1;
 
     const r = zar();

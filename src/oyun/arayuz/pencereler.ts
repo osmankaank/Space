@@ -13,7 +13,7 @@ import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
 import { SC, mesafeYaz, scHizC } from '../../../shared/oyun/supercruise';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
-    BILE_ADIM, BILE_KREDI, BILE_OZ, BIRLESTIRME_BEDELI, CUBUK_TUSLARI, DOV_OZ, ESSIZLER, KALITE_MAX, NADIRLIK, SOK_OZ, TURLER,
+    BIRLESTIRME_BEDELI, CUBUK_TUSLARI, ESSIZLER, NADIRLIK, TURLER,
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
 import { URETICILER, tersane } from '../../../shared/oyun/uretici';
@@ -26,6 +26,7 @@ import { sceneManager } from '../../rendering/SceneManager';
 import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../../vfx/sarsinti';
 import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { Harita } from '../harita/harita';
+import { Laboratuvar } from './laboratuvar';
 import { tas } from '../harita/panel';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
@@ -126,7 +127,7 @@ export class Pencereler {
     /** Arkadaş sürümü zaman payı ölçümü (hedef: ≥%60 av, ≥%20 kurma, ≤%15 yol). */
     private sureSayac = { savas: 0, yol: 0, han: 0, ocak: 0, sonT: performance.now() };
     private hanSekme: 'tuccar' | 'ocak' | 'birlestir' | 'kontrat' | 'tersane' = 'tuccar';
-    private ocakSecili: string | null = null;
+    private lab: Laboratuvar;
     private birlestirYuva: (string | null)[] = [null, null, null];
     private birlestirAnim = false;
     private inceleEl: HTMLElement | null = null;
@@ -145,7 +146,7 @@ export class Pencereler {
         ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: 'p', genislik: 280 });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: 'g' });
         ekle('harita', 'Harita', 'galaksi', {}, false, { tus: 'h', tam: true });
-        ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: 'f', genislik: 520 });
+        ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: 'f', genislik: 600 });
         ekle('ayarlar', 'Ayarlar', 'ayarlar', { orta: 0, ust: 160 }, false, { tus: 'o', genislik: 300 });
         if (b.bag.god) ekle('god', 'GOD', 'god', { sol: 12, ust: 150 }, false, { tus: 'f2', genislik: 260, sinif: 'god-pen' });
 
@@ -157,12 +158,16 @@ export class Pencereler {
             damarVar: kod => b.bag.damarVar(kod),
             halka: () => { const gx = b.bag.gx, m = gx?.hmz ?? GK.SICRAMA; return gx && { dolu: gx.yk, kap: gx.hkap ?? GK.DEPO, menzil: gx.ss ? m / 2 : m, ilk: m }; },
             pilotlar: () => b.bag.pilotlar.filter(r => r[0] !== b.bag.id),
-            kesif: kod => b.bag.kesif.get(kod) ?? [], eksik: () => [], sinyal: () => null,
+            kesif: kod => b.bag.kesif.get(kod) ?? [], eksik: () => this.lab.eksik(), sinyal: () => null,
             gorevler: () => { const h = this.hikayeHedefi(); return h ? [sistemKodu(h)] : []; },
             sicra: kod => b.niyet({ t: 'sicra', kod }),
             ucusHedefi: kod => this.ucusHedefi(kod),
             uc: kod => { const p = b.bag.d?.poi.find(q => q.kod === kod); if (p) { b.git(p.x, p.z); b.scGazAyarla(0.75); } },
             galaksiVar: () => !this.acilista(),
+        });
+        this.lab = new Laboratuvar({
+            niyet: n => b.niyet(n), bul: m => this.harita.madenAra(m),
+            yenile: () => { if (b.bag.d) this.tuccar(b.bag.d, b.bag.ben); },
         });
         this.iskeletler();
     }
@@ -999,11 +1004,7 @@ export class Pencereler {
         const g = this.p.tuccar.govde;
         const kayit = ben.kayit;
         const takili = new Set(kayit.izgara.map(z => z.p));
-        const gemide = kayit.parcalar.filter(p => takili.has(p.id) && TURLER[p.tur].sinif !== 'plaka').sort(parcaSirala);
         const ambar = kayit.parcalar.filter(p => !takili.has(p.id) && TURLER[p.tur].sinif !== 'plaka').sort(parcaSirala);
-        const tumLab = [...gemide, ...ambar];
-        if (this.ocakSecili && !tumLab.some(p => p.id === this.ocakSecili)) this.ocakSecili = null;
-        if (!this.ocakSecili && tumLab.length > 0) this.ocakSecili = tumLab[0].id;
         // Birleştir yuvalarındaki silinmiş / takılmış / aşırı yüklü modülleri temizle
         for (let i = 0; i < 3; i++) {
             const id = this.birlestirYuva[i];
@@ -1014,7 +1015,7 @@ export class Pencereler {
         const tamamSayi = aktifKontratlar.filter(c => c.durum === 'tamam').length;
         const sekmeler = `<div class="han-sekmeler">
             <button class="dugme kucuk-d${this.hanSekme === 'tuccar' ? '' : ' ikincil'}" data-han-s="tuccar">İkmal</button>
-            <button class="dugme kucuk-d${this.hanSekme === 'ocak' ? '' : ' ikincil'}" data-han-s="ocak">Laboratuvar (${tumLab.length})</button>
+            <button class="dugme kucuk-d${this.hanSekme === 'ocak' ? '' : ' ikincil'}" data-han-s="ocak">Laboratuvar</button>
             <button class="dugme kucuk-d${this.hanSekme === 'birlestir' ? '' : ' ikincil'}" data-han-s="birlestir">Birleştir</button>
             <button class="dugme kucuk-d${this.hanSekme === 'kontrat' ? '' : ' ikincil'}" data-han-s="kontrat">Sinyal${tamamSayi ? ` (${tamamSayi}✓)` : ''}</button>
             <button class="dugme kucuk-d${this.hanSekme === 'tersane' ? '' : ' ikincil'}" data-han-s="tersane">Tersane</button>
@@ -1047,50 +1048,7 @@ export class Pencereler {
                     `<button class="dugme kucuk-d" data-al="${i}" ${t.alindi || kredi < t.fiyat ? 'disabled' : ''}>${t.alindi ? 'Alındı' : `${sayi(t.fiyat)} Kredi`}</button>`)).join('')}</div>`
                 + geriAlHtml;
         } else if (this.hanSekme === 'ocak') {
-            const sec = tumLab.find(p => p.id === this.ocakSecili) ?? null;
-            const ogeHtml = (p: Parca, gemideMi: boolean) => {
-                const kal = p.kalite ?? 0;
-                const tasSay = p.taslar?.length ?? 0;
-                const zarSnf = p.zar ? (p.zar >= 115 ? ' verim-iyi' : p.zar < 95 ? ' verim-dusuk' : '') : '';
-                return `<button class="ocak-oge n${p.n}${sec?.id === p.id ? ' secili' : ''}${p.essiz ? ' essiz' : ''}${p.muhurlu ? ' muhurlu' : ''}${gemideMi ? ' takili' : ''}" data-ocak-sec="${p.id}">
-                    ${ikon(p.tur, 16)}<span class="ad">${parcaAdi(p)}${kal > 0 ? ` +${kal}` : ''}</span>
-                    ${gemideMi ? '<span class="takili-rozet">TAKILI</span>' : ''}
-                    ${centik(p.n)}
-                    <span class="ara"></span>
-                    ${tasSay ? `<span class="kucuk vurgu">✦${tasSay}</span>` : ''}
-                    ${p.zar ? `<span class="kucuk soluk${zarSnf}">%${p.zar}</span>` : ''}
-                </button>`;
-            };
-            const listeHtml = tumLab.length
-                ? `<div class="ocak-liste">
-                    ${gemide.length ? `<div class="ocak-grup-baslik">Gemide (${gemide.length})</div>${gemide.map(p => ogeHtml(p, true)).join('')}` : ''}
-                    ${ambar.length ? `<div class="ocak-grup-baslik">Ambar (${ambar.length})</div>${ambar.map(p => ogeHtml(p, false)).join('')}` : ''}
-                   </div>`
-                : '<div class="kucuk soluk" style="padding:12px 0">İşlenecek modül yok.</div>';
-
-            let islemHtml = '';
-            if (sec) {
-                const t = TURLER[sec.tur];
-                const kal = sec.kalite ?? 0;
-                const dovBedel = DOV_OZ[sec.n];
-                const sokOz = SOK_OZ[sec.n];
-                const takiliMi = takili.has(sec.id);
-                const bileUygun = !sec.muhurlu && kal < KALITE_MAX && oz >= BILE_OZ && kredi >= BILE_KREDI;
-                const dovUygun = !sec.muhurlu && (t.sinif === 'silah' || t.sinif === 'govde') && oz >= dovBedel;
-                const muhurUygun = !sec.muhurlu && kayit.maden.oniks >= ASIRI_ONIKS;
-                islemHtml = `<div class="ocak-sag">
-                    <div class="ocak-kart">${parcaKarti(sec, null)}</div>
-                    <div class="ocak-dugmeler">
-                        <button class="dugme kucuk-d" data-ocak-bile="${sec.id}" ${bileUygun ? '' : 'disabled'}>Kalibre Et (+${BILE_ADIM} · ${BILE_OZ} Öz + ${BILE_KREDI} Kr)</button>
-                        <button class="dugme kucuk-d" data-ocak-dov="${sec.id}" ${dovUygun ? '' : 'disabled'}>Rezonansla (Verim & Dahili · ${dovBedel} Öz)</button>
-                        <button class="dugme ikincil kucuk-d" data-ocak-sok="${sec.id}" ${takiliMi ? 'disabled title="Ayrıştırmak için önce gemiden çıkar"' : ''}>${takiliMi ? 'Ayrıştır (Gemiden çıkar)' : `Ayrıştır (+${sokOz} Öz)`}</button>
-                        <div class="ocak-muhur-not kucuk soluk">Aşırı Yük: +1 Kademe · +3. Dahili · −1 Kare · Risk</div>
-                        <button class="dugme kucuk-d muhur-btn" data-ocak-muhur="${sec.id}" ${muhurUygun ? '' : 'disabled'}>✦ Aşırı Yükle (${ASIRI_ONIKS} Oniks · Geri Alınmaz)</button>
-                    </div>
-                </div>`;
-            }
-            govdeHtml = portreBaslik('Baş Mühendis', 'Modül Laboratuvarı', 'Gemideki ve ambardaki modülleri kalibre et, rezonansla, aşırı yükle.', 'usta')
-                + `<div class="ocak-kutu">${listeHtml}${islemHtml}</div>`;
+            govdeHtml = portreBaslik('Baş Mühendis', 'Modül Laboratuvarı', 'Her maden parçanın bir satırını değiştirir.', 'usta') + this.lab.html(kayit, kredi);
         } else if (this.hanSekme === 'birlestir') {
             const yuvaParca = this.birlestirYuva.map(id => (id ? ambar.find(p => p.id === id) ?? null : null));
             const ref = yuvaParca.find(p => p !== null) ?? null;
@@ -1219,22 +1177,7 @@ export class Pencereler {
             g.querySelectorAll<HTMLElement>('[data-geri-al]').forEach(b => {
                 b.onclick = () => this.b.niyet({ t: 'geriAl', id: b.dataset.geriAl! });
             });
-            g.querySelectorAll<HTMLElement>('[data-ocak-sec]').forEach(b => {
-                b.onclick = () => { this.ocakSecili = b.dataset.ocakSec!; this.tuccar(d, ben); };
-            });
-            g.querySelector<HTMLElement>('[data-ocak-bile]')?.addEventListener('click', (e) => {
-                this.b.niyet({ t: 'bile', p: (e.currentTarget as HTMLElement).dataset.ocakBile! });
-            });
-            g.querySelector<HTMLElement>('[data-ocak-dov]')?.addEventListener('click', (e) => {
-                this.b.niyet({ t: 'dov', p: (e.currentTarget as HTMLElement).dataset.ocakDov! });
-            });
-            g.querySelector<HTMLElement>('[data-ocak-sok]')?.addEventListener('click', (e) => {
-                this.b.niyet({ t: 'sok', p: (e.currentTarget as HTMLElement).dataset.ocakSok! });
-                this.ocakSecili = null;
-            });
-            g.querySelector<HTMLElement>('[data-ocak-muhur]')?.addEventListener('click', (e) => {
-                this.b.niyet({ t: 'muhurle', p: (e.currentTarget as HTMLElement).dataset.ocakMuhur! });
-            });
+            this.lab.bagla(g);
             g.querySelectorAll<HTMLElement>('[data-bir-cikar]').forEach(b => {
                 b.onclick = () => {
                     if (this.birlestirAnim) return;
@@ -1339,6 +1282,7 @@ export class Pencereler {
                 this.b.yon.nokta('gemi', !this.p.gemi.acik);
             }
         }
+        this.lab.guncelle(ben.kayit);
         const { maden } = ben.kayit;
         if (this.sonMaden) for (const m of MADEN_TURLERI) if (maden[m] > this.sonMaden[m]) this.ganimetSatiri(`${tas(m)}<span>+${sayi(maden[m] - this.sonMaden[m])} ${MADENLER[m].ad}</span>`, -1);
         this.sonMaden = maden;

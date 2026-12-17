@@ -35,7 +35,7 @@ const COKLU_ADI: Record<SilahTur, string> = { lazer: 'ışın', roket: 'roket', 
 const BIRIM: Record<string, string> = { kalkan: 'Kalkan', hiz: 'Hız', can: 'Can' };
 
 const anahtar = (x: number, y: number) => `${x},${y}`;
-const sayi = (v: number) => Math.round(v).toLocaleString('tr-TR');
+export const sayi = (v: number) => Math.round(v).toLocaleString('tr-TR');
 const ondalik = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 const yuzde = (v: number) => `%${Math.round(v * 100)}`;
 const renk = (n: number) => NADIRLIK[Math.max(0, Math.min(4, n))].css;
@@ -132,7 +132,7 @@ export function parcaKarti(p: Partial<Parca> & Pick<Parca, 'tur' | 'n'>, yapi: Y
         const sinif = zar >= 100 ? ' verim-iyi' : ' verim-dusuk';
         ek += `<div class="zar-satir"><span class="kucuk soluk">Verim</span><div class="zar-ray${sinif}"><i style="width:${pct.toFixed(0)}%"></i><span class="zar-orta" title="%100 taban"></span></div><b class="kucuk${zar >= 108 ? ' iyi' : zar < 95 ? ' kotu' : ''}">%${zar}</b></div>`;
     }
-    if (kal > 0) ek += `<div class="kucuk vurgu">Kalibrasyon +${kal} / ${KALITE_MAX}</div>`;
+    if (kal > 0) ek += `<div class="kucuk vurgu kal-satir">Kalibrasyon +${kal} / ${KALITE_MAX}</div>`;
     if (taslar.length > 0) {
         const tasN = Math.max(0, n - 1);
         ek += `<div class="gomulu-liste">${taslar.map(dt => `<span class="gomulu-hap dahili-hap" title="Silaha yerleşik dahili modül (ızgara yuvası kaplamaz)"><span class="dahili-etiket">DAHİLİ</span>${ikon(dt, 11)}<b>${TURLER[dt].ad}</b> <span class="soluk">${destekMetni(dt, tasN)}</span></span>`).join('')}</div>`;

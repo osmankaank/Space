@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { BOLGE_ADI, HANLAR, sistemBul, uzaklik, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
 import { TELSIZ } from '../../shared/oyun/hikaye';
-import type { MadenTur } from '../../shared/oyun/maden';
+import { yeniKayit } from '../../shared/oyun/kayit';
+import { MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
 import type { ScPoi } from '../../shared/oyun/supercruise';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
@@ -19,6 +20,7 @@ import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
+import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
 import { adEkle, adOku } from './arayuz/pilotSec';
 import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
@@ -227,6 +229,25 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(sec({}) === 'uzak,a,b' && sec({ ftl: true }) === 'uzak,a,b,c', 'hedef + en yakın 2, hızlı uçuşta 3');
     ok(sec({ hedef: 'a' }) === 'a,b,c', 'hedef iki kez sayılmaz');
     ok(sec({ savasta: true }) === 'uzak' && sec({ hedef: null, savasta: true }) === '' && sec({ hedef: null, x: 60_000 }) === '', 'savaşta yalnız hedef, 12.000 br ötesi yazılmaz');
+}
+
+// ---------------------------------------------------------------- Laboratuvar satırları
+{
+    const k = yeniKayit(), lz = k.parcalar.find(p => p.tur === 'lazer')!, sat = (is: string) => labSatirlari(lz, k).find(s => s.is === is)!;
+    k.kredi = 100_000; k.maden.yakut = 4;
+    ok(labSatirlari(lz, k).map(s => s.maden).join() === 'kukurt,bakir,yakut,elmas,kobalt,iridyum,oniks', 'her madenin bir satırı var');
+    ok(!sat('yukselt').uygun && sat('yukselt').bedel === 5 && sat('yukselt').var_ === 4 && !sat('yukselt').neden, 'maden yetmiyorsa bedeli ve eldeki yazar');
+    ok(!sat('dahili').uygun && !!sat('dahili').neden, 'gri silahın dahilisi olmaz, nedeni yazar');
+    ok(eksikMadenler(lz, k).includes('yakut') && !eksikMadenler(lz, k).includes('kobalt') && eksikMadenler(null, k).length === 0, 'eksik maden: yalnız yapılabilecek işlerinki');
+    k.maden.yakut = 5;
+    ok(sat('yukselt').uygun && k.maden.yakut === 5 && lz.n === 0, 'yetince açılır; satıra bakmak bir şey harcamaz');
+    k.kredi = 0;
+    ok(!sat('yukselt').uygun && /Kredi/.test(sat('yukselt').neden), 'Kredi yetmeyince nedeni yazar');
+    k.kredi = 100_000; lz.n = 4;
+    ok(!sat('yukselt').uygun && !!sat('yukselt').neden, 'turuncu daha yükselmez');
+    for (const t of MADEN_TURLERI) k.maden[t] = 500;
+    lz.muhurlu = 1;
+    ok(labSatirlari(lz, k).every(s => !s.uygun && s.neden), 'aşırı yüklüde hiçbir iş yapılamaz');
 }
 
 // ---------------------------------------------------------------- parlayan kristal

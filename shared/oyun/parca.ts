@@ -298,6 +298,14 @@ export function sekilGecerliMi(hs: readonly Hucre[]): boolean {
     return vis.size === hs.length;
 }
 
+/** Bir kare taşınmış şekil (sırası okuma yönünde); taşıma geçersizse ya da şekli bölerse null. */
+export function sekilTasinmis(sekil: readonly Hucre[], al: Hucre, koy: Hucre): Hucre[] | null {
+    const ayni = (a: Hucre, b: Hucre) => a[0] === b[0] && a[1] === b[1];
+    if (!sekil.some(h => ayni(h, al)) || sekil.some(h => ayni(h, koy))) return null;
+    const yeni = sekilNormalize([...sekil.filter(h => !ayni(h, al)), koy]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    return sekilGecerliMi(yeni) && yeni.every(h => h[0] <= 5 && h[1] <= 5) ? yeni : null;
+}
+
 /** Mühür büyük ikramiyesi: bağlantıyı koparmadan 1 dış kareyi eksiltir (en az 1 kare kalır). */
 export function sekilKucult(sekil: readonly Hucre[], zar: () => number): Hucre[] | null {
     if (sekil.length <= 1) return null;
@@ -338,9 +346,7 @@ export const parcaSekli = (p: Pick<Parca, 'tur' | 'ozelSekil'>): readonly Hucre[
 export const SOK_OZ: readonly number[] = [4, 9, 18, 35, 70];
 /** Depo taşınca taşan her 1 Öz bu kadar Kredi. */
 export const SOK_TASMA_KREDI = 15;
-export const BILE_OZ = 4, BILE_KREDI = 40, BILE_ADIM = 2, KALITE_MAX = 20;
-/** Dövme Öz bedeli, renge göre (Gri..Turuncu). */
-export const DOV_OZ: readonly number[] = [6, 10, 16, 24, 36];
+export const BILE_KREDI = 40, BILE_ADIM = 2, KALITE_MAX = 20;
 export const ZAR_MIN = 85, ZAR_MAX = 115;
 
 export interface Yerlesim {

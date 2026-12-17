@@ -1097,7 +1097,7 @@ body.sinema .telsiz { top: calc(9vh + 18px); }
 }
 .ocak-oge.secili { border-color: #ffd26a; background: rgba(255, 210, 100, 0.14); }
 .ocak-oge.muhurlu { border-color: rgba(255, 82, 104, 0.65); }
-.ocak-sag { width: 225px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; }
+.ocak-sag { width: 330px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; }
 .gorev-ust { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; color: var(--soluk); }
 .gorev-yer { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .risk-rozet {
@@ -1132,8 +1132,28 @@ body.sinema .telsiz { top: calc(9vh + 18px); }
 .gorev-pen .gorev-satir { margin-top: 4px; font-size: 13px; }
 .gorev-pen .kucuk + .kucuk { margin-top: 2px; }
 .ocak-kart { padding: 8px; border-radius: 6px; background: rgba(8, 13, 22, 0.85); border: 1px solid rgba(150, 180, 220, 0.24); }
-.ocak-dugmeler { display: flex; flex-direction: column; gap: 5px; }
-.ocak-dugmeler .dugme,
+.ocak-kart[data-vurgu=verim] .zar-satir, .ocak-kart[data-vurgu=kalibre] .kal-satir, .ocak-kart[data-vurgu=dahili] .gomulu-liste,
+.ocak-kart[data-vurgu=yukselt] .baslik, .ocak-kart[data-vurgu=donustur] .baslik { outline: 1px solid #ffd26a; outline-offset: 2px; border-radius: 3px; }
+.lab-kese { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 8px; font-size: 12px; }
+.lab-kese span { display: inline-flex; align-items: center; gap: 4px; }
+.lab-kese .soluk .tas { opacity: 0.4; }
+.lab-isler { display: flex; flex-direction: column; gap: 3px; }
+.lab-satir { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 2px 6px; border-radius: 5px; background: rgba(10, 16, 28, 0.6); }
+.lab-satir:hover { background: rgba(79, 214, 255, 0.1); }
+.lab-satir .ad { flex: 1; line-height: 1.15; }
+.lab-satir .ad small { display: block; font-size: 10px; }
+.lab-satir .lab-bedel { font-size: 12px; white-space: nowrap; }
+.lab-satir .dugme { height: 24px; min-width: 54px; white-space: nowrap; }
+.lab-neden { text-align: right; max-width: 130px; }
+.lab-plaka { margin-top: 8px; }
+.lab-plaka .ad { flex: none; }
+.lab-kareler { display: grid; gap: 3px; justify-content: center; margin: 8px 0; }
+.lab-kareler > * { color: inherit; width: 26px; height: 26px; padding: 0; border-radius: 5px; border: 1px solid transparent; background: none; }
+.lab-kareler .dolu { background: color-mix(in srgb, currentColor 45%, #0a101c); border-color: currentColor; cursor: pointer; }
+.lab-kareler .kalkti { border: 1px dashed currentColor; opacity: 0.5; cursor: pointer; }
+.lab-kareler .olur { background: rgba(255, 211, 107, 0.22); border-color: #ffd36b; cursor: pointer; }
+.lab-kareler .olur:hover, .lab-kareler .yeni { background: #ffd36b; border-color: #ffd36b; cursor: pointer; }
+.lab-golge svg { width: 100%; max-height: 170px; }
 .gp-gemi-kart .dugme {
   height: auto;
   min-height: 26px;
@@ -1141,7 +1161,6 @@ body.sinema .telsiz { top: calc(9vh + 18px); }
   line-height: 1.25;
   white-space: nowrap;
 }
-.ocak-dugmeler .dugme { white-space: normal; text-align: center; }
 .baslik.essiz { color: #ff7a66; }
 .essiz-kural {
   margin: 4px 0;
@@ -1152,7 +1171,6 @@ body.sinema .telsiz { top: calc(9vh + 18px); }
   color: #ffb4a6;
 }
 .ocak-oge.essiz { border-color: rgba(255, 107, 87, 0.72); background: rgba(255, 107, 87, 0.1); }
-.ocak-muhur-not { margin-top: 4px; text-align: center; font-size: 10px; opacity: 0.85; }
 .dugme.muhur-btn {
   border-color: rgba(255, 82, 104, 0.72);
   background: linear-gradient(90deg, rgba(160, 26, 52, 0.55), rgba(210, 128, 36, 0.45));

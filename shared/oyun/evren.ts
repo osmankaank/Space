@@ -24,9 +24,9 @@ import { parcaZarla } from './ganimet';
 import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, ikinciHalka, type HalkaTur } from './halka';
 import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from './hikaye';
 import {
-    acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak,
-    kaldir, kopya, lazerSec, muhurle, parcaEkle, plakaAc, sat, semaEkle, sok, yakitAyarla, yakitDegistir, yakitEsitle,
-    yeniKayit, yerlestir, type DusenYuk, type IstasyonKaydi, type Kayit,
+    acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak,
+    kaldir, kalibreEt, kopya, lazerSec, muhurle, parcaEkle, plakaAc, plakaUret, sat, sekilTasi, semaEkle, sok, yakitAyarla, yakitDegistir, yakitEsitle,
+    verimle, yeniKayit, yerlestir, yukselt, type DusenYuk, type IstasyonKaydi, type Kayit, type MuhurSonuc,
 } from './kayit';
 import { MAX_AKTIF_KONTRAT, hanKontratlari, sinyalKaydiDusur, sistemBossAdi, type Kontrat, type KontratHedefTur } from './kontrat';
 import {
@@ -54,6 +54,8 @@ export const YER_OMRU = 60;
 
 export interface TuccarSatiri { tur: TurId; n: Nadirlik; fiyat: number; alindi: boolean }
 
+export type LabIs = 'kalibre' | 'donustur' | 'yukselt' | 'verim' | 'dahili' | 'sekil' | 'asiri' | 'plaka';
+
 export type Niyet =
     | { t: 'git'; x: number; z: number }
     | { t: 'kilit'; id: number | null }
@@ -69,9 +71,8 @@ export type Niyet =
     | { t: 'geriAl'; id: string }
     /** Han Ocağı: Sök (parça → Öz), Bile (kalite +2), Döv (zar ve taşlar yeniden), Mühürle (4 sonuçlu kumar). */
     | { t: 'sok'; p: string }
-    | { t: 'bile'; p: string }
-    | { t: 'dov'; p: string }
-    | { t: 'muhurle'; p: string }
+    /** Laboratuvar işi; `al`/`koy` yalnız şekil değiştirmede (döndürülmemiş şekil karesi). */
+    | { t: 'lab'; is: LabIs; p?: string; al?: [number, number]; koy?: [number, number] }
     /** Kahya Kontrat Panosu (al / teslim). */
     | { t: 'kontratAl'; kod: string }
     | { t: 'kontratTeslim'; kod: string }
@@ -2134,24 +2135,39 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             mesajSistem(su, `${p.ad}: ${parcaAdi(hedef)} geri alındı (−${bedel} Kredi)`);
             return;
         }
-        case 'sok': case 'bile': case 'dov': {
+        case 'sok': {
             if (!metin(n.p) || !p.hanIcinde || !su) return;
             const q = p.kayit.parcalar.find(x => x.id === n.p);
             const ad = q ? parcaAdi(q) : 'Parça';
-            const r = n.t === 'sok' ? sok(p.kayit, n.p) : n.t === 'bile' ? bile(p.kayit, n.p) : dov(p.kayit, n.p, su.zar);
+            const r = sok(p.kayit, n.p);
             if (!r.tamam) { p.degisti = true; mesajSistem(su, `${p.ad}: ${r.neden}`); return; }
             yapiYenile(e, p);
-            if (n.t === 'sok') mesajSistem(su, `${p.ad}: ${ad} ayrıştırıldı (+${r.oz!.toFixed(0)} Öz${r.kredi ? `, +${r.kredi} Kredi` : ''})`);
-            else if (n.t === 'bile') mesajSistem(su, `${p.ad}: ${ad} kalibre edildi (+${r.parca!.kalite})`);
-            else mesajSistem(su, `${p.ad}: ${ad} rezonanslandı`);
+            mesajSistem(su, `${p.ad}: ${ad} ayrıştırıldı (+${r.oz!.toFixed(0)} Öz${r.kredi ? `, +${r.kredi} Kredi` : ''})`);
             return;
         }
-        case 'muhurle': {
-            if (!metin(n.p) || !p.hanIcinde || !su) return;
-            const r = muhurle(p.kayit, n.p, su.zar);
+        case 'lab': {
+            if (!p.hanIcinde || !su || (n.is !== 'plaka' && !metin(n.p))) return;
+            const k = p.kayit, pid = n.p ?? '', once = k.parcalar.find(x => x.id === pid), ad = once ? parcaAdi(once) : '';
+            const kare = (h: unknown): h is [number, number] => Array.isArray(h) && h.length === 2 && h.every(v => Number.isInteger(v));
+            const r = n.is === 'kalibre' ? kalibreEt(k, pid)
+                : n.is === 'donustur' ? donustur(k, pid, tehlikeSeviyesi(su.sistem.tehlike), su.zar)
+                : n.is === 'yukselt' ? yukselt(k, pid, su.zar)
+                : n.is === 'verim' ? verimle(k, pid, su.zar)
+                : n.is === 'dahili' ? dahiliYenile(k, pid, su.zar)
+                : n.is === 'sekil' ? (kare(n.al) && kare(n.koy) ? sekilTasi(k, pid, n.al, n.koy) : null)
+                : n.is === 'asiri' ? muhurle(k, pid, su.zar)
+                : n.is === 'plaka' ? plakaUret(k) : null;
+            if (!r) return;
             if (!r.tamam) { p.degisti = true; mesajSistem(su, `${p.ad}: ${r.neden}`); return; }
             yapiYenile(e, p);
-            mesajSistem(su, `✦ ${p.ad}: ${r.metin}`);
+            const q = r.parca!, son = n.is === 'kalibre' ? `kalibre edildi (+${q.kalite})`
+                : n.is === 'donustur' ? `→ ${parcaAdi(q)}`
+                : n.is === 'yukselt' ? 'bir üst renge çıktı'
+                : n.is === 'verim' ? `verimi %${q.zar}`
+                : n.is === 'dahili' ? 'dahili modülleri yenilendi'
+                : n.is === 'sekil' ? 'şekli değişti'
+                : n.is === 'asiri' ? `· ${(r as MuhurSonuc).metin}` : '';
+            mesajSistem(su, n.is === 'plaka' ? `${p.ad}: Gövde Plakası üretti` : `${p.ad}: ${ad} ${son}`);
             return;
         }
         case 'kontratAl': {
