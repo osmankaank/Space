@@ -369,11 +369,16 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
 **Tek kesintisiz yıldız sistemi** (`supercruise.ts`, `evren.ts`)
 - Her sistem tek, kesintisiz bir dünyadır (yarıçap 260.000 br): yıldız, gezegenler, aylar, kuşaklar, han ve
   hikâye yerleri gerçek yerlerinde. Ayrı sistem haritası ve sistem içi ışınlanma yok; herkes aynı koordinatta uçar.
-- **Hızlı Uçuş:** açık uzayda gemi ışık hızını aşar (azami ~60c; iki gezegen arası ~11 sn, sistem boyu ~26 sn).
-  Hızlı Uçuşta silah ateşlenmez. **Sistemin içinde Öz yanmaz (0 Öz/sn).**
-- **Kütle Kilidi:** gezegen, ay, han ve yıldız yakınında Hızlı Uçuş açılmaz; Hızlı Uçuşla giren gemi normal
-  hıza frenlenir. Av, istasyonlar ve boss bu kilitli alanlarda olur; hikâye yerinin enkazı da kilitler. Tehlike sistemin
-  tehlikesidir. Hızlı uçuşla hana varan gemi istasyona kendiliğinden süzülür.
+- **Hızlı Uçuş (Shift, `ucus.ts`):** basılı tut, hızlan; bırak, yavaşla. Hız her 0,5 sn'de ikiye katlanır (açıkta 1c ~1,4 sn,
+  en çok 24c), bırakınca ~2 sn'de normale iner. Hızlanırken ateş edilmez ama hedef seçili kalır, bırakınca ateş sürer.
+  **Sistemin içinde Öz yanmaz (0 Öz/sn).**
+- **Hız tavanı:** gök cismi hızı kilitlemez, tavanını indirir; uzaklaştıkça tavan açılır. Seçili yer de frendir: basılı tutsan
+  da önünde yavaşlarsın. Peşinde düşman varken (1.000 br) tavan normal hızın 1,2 katıdır; 520 br/sn'yi aşmış gemi geri çekilmez.
+- **Seyir (C):** kendiliğinden hızlanır, seçili yere döner, yıldızın ve gezegenlerin kıyısından dolaşır, varınca durur.
+  Shift ya da yön vermek bitirir. Haritadaki **Uç** da seyirdir.
+- **Hız barı** kompakt eylem panelinin üst satırıdır: solda hız (1c altında km/sn), sağda hedef ya da rota. Seni tutan gök
+  cismi barda küçük bir toptur, uzaklaştıkça sağa kayar. Hilal, şok dalgası ve ses 1c'de gelir.
+- Hana hızlı uçuşla varan gemi istasyona kendiliğinden süzülür.
 - **Sultanhanı** en dış gezegenin yıldıza bakan yanındadır; öteki hanlar ilk gezegenin yanında.
 - Yerler yalnız yakınında pilot varken çalışır (boş uzay sunucuya yük değil).
 - **Harita, sistem düzeyi (M):** sistemi gösterir, hedef seçtirir; ışınlanma yok.
@@ -488,7 +493,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 | Pencere | İçinde | Başlangıçta |
 |---|---|---|
 | Durum | Can, Kalkan, Yakıt, Kredi | açık · sol alt |
-| Eylem çubuğu | lazerler, Q-R silahları, bekleme halkaları | açık · alt orta |
+| Eylem çubuğu | başlıksız kompakt panel: hız barı, lazerler, Q-R silahları, bekleme halkaları; soldaki simge taşır | açık · alt orta |
 | Navigasyon | yer · tehlike · ganimet; tek görev satırı ("Boss geliyor %60", hazırlık, ölüm); rota | açık · üst orta |
 | Hedef | seçili düşmanın adı ve canı | hedef varken |
 | Mini harita | radar: düşmanlar, ekip, yaratık istasyonları, boss, han | açık · sağ üst |
@@ -569,7 +574,7 @@ Hasar sütunu ham değerdir; kaçılabilir mermi vurunca ×1,5, yelpazenin tamam
 - **Galaksi ve Öz:** sıçrama ve Öz Halka'dan (Kervan: 1.000 ışık yılı, 100 Öz) · sıçrama her 100 ışık yılı
   için 1,5 Öz (en az 2) · handa 1,5 Kredi × seviye · yıldızdan 0,06/sn, her 20 sn'de bir grup sezer ·
   hazırlık 5 sn · Witchspace 5,8 sn · ölünce doğuş 5 sn · boş yer 60 sn'de kapanır.
-- **Hızlı Uçuş:** eşik 520 br/sn, açık uzayda azami 24.000 br/sn (~60c) · **0 Öz/sn** · sistem yarıçapı 260.000 br.
+- **Hızlı Uçuş:** eşik 520 br/sn, açık uzayda azami 48.000 br/sn (24c; 1c = 2.000 br/sn) · **0 Öz/sn** · sistem yarıçapı 260.000 br.
 
 ## 11. Hikâye: yol
 
