@@ -1845,8 +1845,9 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             const hedefG = su.gemiler[n.hedefId];
             if (!hedefP || !hedefG || hedefG.olu || hedefP.id === p.id) return;
             if (Math.hypot(g.x - hedefG.x, g.z - hedefG.z) > 650) { mesajSistem(su, 'Halka aktarımı için arkadaşına yaklaş (< 650 br)'); return; }
-            const aktarilan = halkaAktar(p.kayit, hedefP.kayit, n.halkaId);
-            if (aktarilan) {
+            const aktarilan = halkaAktar(p.kayit, hedefP.kayit, n.halkaId, p.yedekKayit);
+            if (!aktarilan) mesajSistem(su, 'Bu Halka verilemez: ölürsen elinde Halka kalmaz');
+            else {
                 p.degisti = true;
                 hedefP.degisti = true;
                 mesajSistem(su, `${p.ad} → ${hedefP.ad}: ${HALKALAR[aktarilan.tur].ad} (${aktarilan.dolu.toFixed(0)} Öz) aktardı!`);

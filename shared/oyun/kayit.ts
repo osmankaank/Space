@@ -470,12 +470,23 @@ export function halkaTak(k: Kayit, yuvaIdx: number, halkaId: string): boolean {
     return true;
 }
 
-/** Co-op Halka aktarımı: kaynak pilotun yedek (takılı olmayan) Halkasını hedef pilota aktarır. */
-export function halkaAktar(kaynak: Kayit, hedef: Kayit, halkaId: string): HalkaParca | null {
+/**
+ * Co-op Halka aktarımı: kaynak pilotun yedek (takılı olmayan) Halkasını hedef pilota aktarır.
+ * `yedek`: kaynak yoldaysa ölünce döneceği kayıt. Halka ondan da düşer, yoksa ölen pilotta geri gelir ve çoğalırdı.
+ */
+export function halkaAktar(kaynak: Kayit, hedef: Kayit, halkaId: string, yedek: Kayit | null = null): HalkaParca | null {
     if (kaynak.takiliHalkalar.includes(halkaId)) return null;
+    const evde = yedek?.halkalar.filter(h => h.id !== halkaId);
+    if (evde && !evde.length) return null;
     const idx = kaynak.halkalar.findIndex(h => h.id === halkaId);
     if (idx < 0) return null;
     const [h] = kaynak.halkalar.splice(idx, 1);
+    if (yedek && evde) {
+        yedek.halkalar = evde;
+        yedek.takiliHalkalar = yedek.takiliHalkalar.map(t => (t === halkaId ? null : t));
+        if (!yedek.takiliHalkalar.some(Boolean)) yedek.takiliHalkalar[0] = evde[0].id;
+        yakitEsitle(yedek);
+    }
     const yeni: HalkaParca = { id: `h${hedef.sonrakiId++}`, tur: h.tur, dolu: h.dolu, superSarj: h.superSarj };
     hedef.halkalar.push(yeni);
     return yeni;

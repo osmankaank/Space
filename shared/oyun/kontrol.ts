@@ -1996,6 +1996,27 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(!!q.pano && !q.pano.some(k => k.hedefTur === 'obj'), 'pano ilk görevden önce gidilemeyen karşılaşma vermez');
 }
 
+// ---------------------------------------------------------------- uzayda verilen Halka çoğalmaz
+{
+    const e = evrenKur(3), kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };
+    const kur = (ad: string, yedek: boolean) => () => { const k = deneyimli(ad); if (yedek) halkaEkle(k, 'asiri', 110); return k; };
+    const a = giris(e, 'a', 'A', kur('A', true)), b = giris(e, 'b', 'B', kur('B', false)), su = e.sistemler['Sultanhanı'];
+    const kac = (p: typeof a) => p.kayit.halkalar.filter(h => h.tur === 'asiri').length;
+    for (const [i, id] of ['a', 'b'].entries()) Object.assign(su.gemiler[id], { x: su.sys.hanPos!.x + 9_000 + i * 100, z: su.sys.hanPos!.z, olumsuz: true });
+    kos(0.2);
+    evrenNiyet(e, 'a', { t: 'halkaAktar', hedefId: 'b', halkaId: a.kayit.halkalar.find(h => h.tur === 'asiri')!.id });
+    evrenNiyet(e, 'a', { t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.5);
+    ok(kac(a) === 0 && kac(b) === 1, `uzayda verilen Halka ölünce geri gelmez (${kac(a)}, ${kac(b)})`);
+    ok(a.kayit.halkalar.length >= 1 && a.kayit.yakit > 0, 'veren pilot Halkasız kalmaz');
+
+    // Evde takılı olan Halka yolda yedeğe inip verilirse yedekteki yuva kalan Halkaya döner
+    const k = deneyimli('C'), yd = halkaEkle(k, 'derin', 100), yedek = JSON.parse(JSON.stringify(k)) as Kayit, ilk = k.takiliHalkalar[0]!;
+    ok(halkaTak(k, 0, yd.id) && !!halkaAktar(k, deneyimli('D'), ilk, yedek) && yedek.halkalar.length === 1 && yedek.takiliHalkalar[0] === yd.id && yedek.yakit === 100, 'yedekte takılı olan verilince yuva boş kalmaz');
+    const m = deneyimli('M'), my = JSON.parse(JSON.stringify(m)) as Kayit, mi = m.takiliHalkalar[0]!;
+    halkaTak(m, 0, halkaEkle(m, 'derin').id);
+    ok(!halkaAktar(m, deneyimli('N'), mi, my) && m.halkalar.length === 2 && my.halkalar.length === 1, 'evdeki tek Halka verilmez: ölünce Halkasız kalınırdı');
+}
+
 // ---------------------------------------------------------------- ölünce düşen ekipman son ölünen yerde durur
 {
     const e = evrenKur(77), p = giris(e, 'd', 'D', () => deneyimli('D')), su = e.sistemler['Sultanhanı'], g = () => su.gemiler.d;
