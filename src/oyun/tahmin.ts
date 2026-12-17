@@ -1,7 +1,7 @@
 // Kendi gemimin tahmini: sunucuyla aynı `ucusAdimi`, 60–144 FPS. Gelen her paket küçük farkı yumuşakça kapatır.
 
 import type { DurumPaketi, OyuncuSatiri } from '../../shared/oyun/ag';
-import { sistemBul, sistemUret, type Sistem } from '../../shared/oyun/galaksi';
+import { sistemBul, sistemUret, yildizKodu, type Sistem } from '../../shared/oyun/galaksi';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { sistemKonumlari, type StarSystem } from '../../shared/oyun/sistem';
 import { SC, type ScPoi } from '../../shared/oyun/supercruise';
@@ -17,6 +17,8 @@ const fark = (a: number, b: number) => {
     return d;
 };
 
+const css = (renk: number) => `#${renk.toString(16).padStart(6, '0')}`;
+
 export interface TahminDurum {
     x: number;
     z: number;
@@ -28,6 +30,8 @@ export interface TahminDurum {
     gaz: number;
     seyir: boolean;
     cekim: number;
+    /** Hız tavanını tutan gök cismi. */
+    tutan: string | null;
     hareket: boolean;
 }
 
@@ -151,9 +155,19 @@ export class Tahmin {
         const g = this.g;
         if (!g) return null;
         return {
-            x: g.x, z: g.z, yon: g.yon, hiz: g.hiz, vx: g.vx, vz: g.vz, gaz: g.scGaz, seyir: !!g.seyir, cekim: g.cekim,
+            x: g.x, z: g.z, yon: g.yon, hiz: g.hiz, vx: g.vx, vz: g.vz, gaz: g.scGaz, seyir: !!g.seyir, cekim: g.cekim, tutan: this.tavan.neden === 'kuyu' ? this.tavan.kod : null,
             hareket: g.hedef !== null || g.scGaz > 0 || g.hiz > 20,
         };
+    }
+
+    /** Hız tavanını tutan gök cisminin rengi. */
+    get renk(): string | null {
+        const kod = this.tavan.kod, sis = this.sis, sys = this.sys;
+        if (!kod || !sis || !sys) return null;
+        if (kod === yildizKodu(sis)) return css(sys.star.renk);
+        if (kod === sis.kod) return '#4fd6ff';
+        const c = [...sys.planets, ...sys.moons].find(q => q.id === kod.split('/')[1]) ?? sys.planets[Number(kod.split('/')[1]) - 1];
+        return c ? css(c.renk) : '#ffd24a';
     }
 
     get hiz(): number {

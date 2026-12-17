@@ -11,7 +11,7 @@ import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
 import { SC, mesafeYaz } from '../../../shared/oyun/supercruise';
-import { hizYaz, hizliOran } from '../../../shared/oyun/ucus';
+import { hizliOran, type Tavan } from '../../../shared/oyun/ucus';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
     BIRLESTIRME_BEDELI, CUBUK_TUSLARI, ESSIZLER, NADIRLIK, TURLER,
@@ -39,6 +39,7 @@ import { yildizRengi } from '../harita/galaksiKatman';
 import { tas } from '../harita/panel';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
+import { HizBari } from './hizBari';
 import { gorunurPencereler } from './kademe';
 import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
@@ -61,6 +62,8 @@ export interface Baglam {
     benimKonum(): {
         x: number; z: number; yon?: number; hiz?: number; gaz?: number; cekim?: number;
     } | null;
+    /** Hız tavanı ve onu tutan gök cisminin rengi. */
+    tavan(): { tavan: Tavan; renk: string | null };
     olcum(): { fps: number; gpu: number; cagri: number; ucgen: number };
     /** Dünya konumunun ekran-uzayı yönü (derece; 0 = yukarı, saat yönünde). */
     ekranYon(wx: number, wz: number): number | null;
@@ -117,8 +120,9 @@ export class Pencereler {
     private liderIzi = '';
     /** Eylem çubuğunda basılan kutu: kaymazsa tıklama, kayarsa (yalnızca Q-R) başka kutuya taşınır. */
     private cubukBas: { i: number; x: number; y: number; hayalet: HTMLElement | null } | null = null;
-    /** Kesintisiz Supercruise koyu cam HUD şeridi (gaz/FTL/Nav Hedefi varken görünür). */
-    private scHud!: HTMLElement;
+    private hizBari = new HizBari();
+    /** Eylem panelinin tuş sırası. */
+    private tuslar = document.createElement('div');
     /** Kendini İmha 2 adımlı onay zamanlayıcısı. */
     private imhaOnayT = 0;
     /** Otomatik Adaptive Radar yarıçapı & merkezi. */
@@ -143,7 +147,7 @@ export class Pencereler {
             (this.p[id] = y.ekle({ id, baslik, ikon: ik, yer, acik, ...ek }));
 
         ekle('durum', 'Durum', 'durum', { sol: 12, alt: 12 }, true, { genislik: 260, sinif: 'durum-pen' });
-        ekle('eylem', 'Eylem çubuğu', 'eylem', { orta: 0, alt: 12 }, true);
+        ekle('eylem', 'Eylem çubuğu', 'eylem', { orta: 0, alt: 12 }, true, { sinif: 'kompakt', basliksiz: true });
         ekle('gorev', 'Navigasyon', 'gorev', { orta: 0, ust: 8 }, true, { genislik: 360, sinif: 'gorev-pen' });
         ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 176 }, true, { genislik: 260 });
         ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true);
@@ -256,29 +260,7 @@ export class Pencereler {
             if (el.closest('[data-kefaret]')) this.b.niyet({ t: 'kefaret' });
         });
 
-        // Hızlı Uçuş & Rota HUD şeridi (§8 sade sözlük)
-        this.scHud = document.createElement('div');
-        this.scHud.className = 'sc-hud kapali';
-        this.scHud.innerHTML = `
-            <div class="sc-sol">
-                <div class="etiket-k" data-sc-mod>HIZLI UÇUŞ</div>
-                <div class="sc-hiz" data-sc-hiz>0 br/sn</div>
-                <div class="kucuk soluk" data-sc-cekim>Serbest uzay</div>
-            </div>
-            <div class="sc-orta">
-                <div class="satir kucuk"><span class="soluk">Shift: hızlan · C: hedefe git</span><span class="ara"></span><b data-sc-gaz>%0</b></div>
-                <div class="sc-gaz-ray" data-sc-ray>
-                    <div class="sc-mavi-bolge"></div>
-                    <div class="sc-gaz-dolgu" data-sc-dolgu></div>
-                </div>
-                <div class="satir kucuk" style="margin-top:4px">
-                    <span class="soluk" data-sc-hedef>Hedef yok (M)</span>
-                </div>
-            </div>
-            <div class="sc-sag">
-                
-            </div>`;
-        this.b.yon.kok.appendChild(this.scHud);
+        this.p.eylem.govde.append(this.hizBari.el, this.tuslar);
 
         this.ayarlar();
         this.godIskelet();
@@ -295,17 +277,15 @@ export class Pencereler {
         const hiz = loc?.hiz ?? me?.v ?? 0;
         const gaz = loc?.gaz ?? me?.gaz ?? 0;
         const ftl = hiz > SC.FTL_ESIK || gaz > 0.05;
-        const hudAcik = d.gx.yd <= 0 && (ftl || !!me?.hp || !!this.yerHedef);
 
         if (ben) this.b.yon.kisitla(gorunurPencereler(adimBul(ben.kayit.hikaye).kod));
         this.telsiz.el.classList.toggle('ust', !this.p.gorev.acik || this.p.gorev.el.classList.contains('kademe'));
         this.p.hedef.el.classList.toggle('bos', (me?.k ?? null) === null);
         this.p.ganimet.el.classList.toggle('bos', !this.p.ganimet.govde.querySelector('.g-satir'));
-        this.scHud.classList.toggle('kapali', !hudAcik);
-        this.p.eylem.el.style.opacity = ftl ? '0.28' : '';
+        this.tuslar.style.opacity = ftl ? '0.28' : '';
         this.p.hedef.el.style.opacity = ftl ? '0.28' : '';
 
-        if (hudAcik) this.scHudGuncelle(d, me, loc);
+        this.hizGuncelle(d, me, loc);
         this.durum(d, me);
         this.eylem(d, me, ben);
         this.gorev(d, me);
@@ -333,33 +313,15 @@ export class Pencereler {
         this.gemi.izin(han, han, han ? tersane(d.w.sis) : null);
     }
 
-    private scHudGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
-        const hiz = loc?.hiz ?? me?.v ?? 0;
-        const gaz = loc?.gaz ?? me?.gaz ?? 0;
-        const cekim = loc?.cekim ?? me?.ck ?? 0;
-        const ftl = hiz > SC.FTL_ESIK;
-        yaz(this.scHud.querySelector('[data-sc-mod]'), ftl ? 'HIZLI UÇUŞ' : gaz > 0.02 ? 'HIZLANIŞ' : 'ROTA');
-        yaz(
-            this.scHud.querySelector('[data-sc-hiz]'),
-            hizYaz(hiz),
-        );
-        const cekEl = this.scHud.querySelector<HTMLElement>('[data-sc-cekim]')!;
-        yaz(cekEl, cekim > 0.25 ? 'Yavaşlıyor' : 'Serbest uzay');
-        yaz(this.scHud.querySelector('[data-sc-gaz]'), `%${Math.round(gaz * 100)}`);
-        doldur(this.scHud.querySelector('[data-sc-dolgu]'), gaz);
-
-        const hedefKod = me?.hp ?? this.yerHedef;
-        const hedef = hedefKod ? d.poi.find(q => q.kod === hedefKod) : null;
-        const hedefEl = this.scHud.querySelector('[data-sc-hedef]')!;
-        if (hedef && (loc || me)) {
-            const x = loc?.x ?? me!.x, z = loc?.z ?? me!.z;
-            const dist = Math.hypot(hedef.x - x, hedef.z - z);
-            const mes = mesafeYaz(dist);
-            const eta = hiz > 25 ? Math.round(dist / hiz) : 999;
-            yaz(hedefEl, `${hedef.ad.split(' — ')[0]} · ${mes}${eta < 999 ? ` · ${eta > 99 ? '99+' : eta} sn` : ''}`);
-        } else {
-            yaz(hedefEl, 'Hedef seç: M veya radara tıkla · Shift: hızlan');
-        }
+    private hizGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
+        const kod = me?.hp ?? this.yerHedef, q = kod ? d.poi.find(p => p.kod === kod) : undefined;
+        const siradaki = this.harita.rota.siradaki();
+        this.hizBari.guncelle({
+            ...this.b.tavan(),
+            hiz: loc?.hiz ?? me?.v ?? 0,
+            hedef: q ? { ikon: q.tur === 'hikaye' ? 'gorev' : 'hedef', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
+            sicrama: siradaki && { ad: siradaki.ad, kalan: this.harita.rota.rota!.length - 1 },
+        });
     }
 
     /** Otomatik Adaptive Radar: gezegen/savaş alanında ~5 km taktik görünüm, hızlandıkça tüm sisteme (260 ls) pürüzsüz genişler. */
@@ -583,7 +545,7 @@ export class Pencereler {
      * sağda Q, W, E, R. Q-R kutuları sürüklenip birbirinin yerine bırakılır.
      */
     private eylem(d: DurumPaketi, me: OyuncuSatiri | null, ben: BenPaketi | null): void {
-        const g = this.p.eylem.govde;
+        const g = this.tuslar;
         if (!ben) return;
         const y = ben.yapi;
         const silah = new Map(y.silahlar.map(x => [x.pid, x]));

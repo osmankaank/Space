@@ -229,6 +229,6 @@ export const hizOrani = (v: number): number => Math.max(0, Math.min(1, Math.log(
 
 /** 1 br = 10 m: 1c altında km/sn, üstünde c. */
 export function hizYaz(v: number): string {
-    if (v < 0.5) return '0 km/sn';
+    if (v < 5) return '0 km/sn';
     return `${(v < UC.ISIK ? v / 100 : v / UC.ISIK).toFixed(1).replace('.', ',')}${v < UC.ISIK ? ' km/sn' : 'c'}`;
 }

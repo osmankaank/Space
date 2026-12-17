@@ -906,85 +906,29 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .pilot-kart:hover, .pilot-kart:focus-visible { border-color: var(--vurgu); background: rgba(79, 214, 255, 0.12); outline: none; }
 
 
-/* ---------------------------------------------------------------- Supercruise HUD (Faz 1) */
+/* ---------------------------------------------------------------- kompakt eylem paneli ve hız barı */
 
-.sc-hud {
-  position: fixed;
-  left: 50%;
-  bottom: 98px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  min-width: 560px;
-  background: var(--cam-koyu);
-  border: 1px solid rgba(255, 210, 100, 0.34);
-  border-radius: var(--kose);
-  box-shadow: inset 0 1px 0 rgba(255, 224, 140, 0.14), 0 8px 26px rgba(0, 0, 0, 0.52);
-  pointer-events: auto;
-  z-index: 90;
-  transition: opacity .18s ease, transform .18s ease, visibility 0s linear 0s;
-}
-.sc-hud.kapali {
-  opacity: 0;
-  transform: translate(-50%, 10px);
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s;
-}
-.sc-sol { min-width: 112px; }
-.sc-hiz {
-  font-size: 22px;
-  font-weight: 700;
-  color: #ffe296;
-  letter-spacing: 0.03em;
-  line-height: 1.1;
-}
-.sc-orta { flex: 1; min-width: 240px; }
-.sc-gaz-ray {
-  position: relative;
-  height: 12px;
-  margin-top: 4px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 210, 100, 0.25);
-  cursor: ew-resize;
-  overflow: hidden;
-}
-.sc-mavi-bolge {
-  position: absolute;
-  left: 65%;
-  width: 18%;
-  top: 0;
-  bottom: 0;
-  background: rgba(40, 240, 160, 0.28);
-  border-left: 1px solid rgba(40, 240, 160, 0.7);
-  border-right: 1px solid rgba(40, 240, 160, 0.7);
-}
-.sc-gaz-dolgu {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: linear-gradient(90deg, #1fd898, #f5b841);
-  transition: width .06s linear;
-}
-.sc-sag {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 132px;
-}
-.sc-inis-btn.guvenli {
-  border-color: #28f0a0;
-  background: rgba(40, 240, 160, 0.22);
-  color: #c8ffea;
-  box-shadow: 0 0 12px rgba(40, 240, 160, 0.35);
-}
-.sc-inis-btn.uyari-btn {
-  border-color: #ff9b3a;
-  background: rgba(255, 155, 58, 0.22);
-  color: #ffe0b8;
-}
+.kompakt { width: max-content; min-width: 430px; }
+.kompakt .p-govde { padding: 7px 12px 9px; }
+.kompakt > .p-ikon { position: absolute; left: 12px; bottom: 21px; cursor: grab; }
+.kompakt .eylem { padding-left: 36px; gap: 14px; justify-content: space-between; }
+.kompakt .kutu { width: 46px; height: 46px; }
+.hizbar { width: 0; min-width: 100%; padding-bottom: 8px; }
+.hizbar + div { min-height: 46px; }   /* tuşlar sonradan dolar: panel baştan son boyunda yerleşsin */
+.hb-ust { height: 15px; display: flex; align-items: baseline; gap: 10px; margin-bottom: 3px; font-size: 11.5px; line-height: 15px; }
+.hb-hiz { flex: none; font-size: 13px; font-weight: 600; color: #eaf4ff; }
+.hb-sag { flex: 1; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb-ray { position: relative; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); }
+.hb-dolgu { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: linear-gradient(90deg, #2f9ee0, #7fe0ff); transition: width .08s linear; }
+.hb-tavan { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(115deg, rgba(255, 150, 70, 0.34) 0 4px, rgba(255, 150, 70, 0.10) 4px 9px); transition: left .08s linear; }
+.hb-top { position: absolute; top: -4px; width: 13px; height: 13px; margin-left: -6px; border-radius: 50%; transition: left .08s linear; }
+.hb-top.kuyu { border: 1.5px solid #ffb071; background: radial-gradient(circle at 32% 34%, #ffffffb0, var(--govde) 50%, #1a0f08); box-shadow: 0 0 12px rgba(255, 150, 70, 0.7); }
+.hb-top.kavga { background: var(--tehlike); box-shadow: 0 0 10px var(--tehlike); }
+.hb-top.hedef { color: #ffe296; filter: drop-shadow(0 0 4px #000); }
+.hb-top .ikon { display: block; margin: -1px; }
+.hb-cizgi { position: absolute; top: -2px; height: 9px; width: 1.5px; background: rgba(255, 226, 150, 0.8); }
+.hizbar.isik .hb-hiz { color: #ffe296; }
+.hizbar.isik .hb-dolgu { background: linear-gradient(90deg, #2f9ee0, #7fe0ff 62%, #fff2c0); box-shadow: 0 0 14px rgba(255, 226, 150, 0.6); }
 
 /* Lanetli destek & biyom/objektif rozetleri (Faz 2-3) */
 .kart.lanetli {

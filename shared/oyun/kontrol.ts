@@ -3110,7 +3110,7 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
             for (const p of yol) { const h = { x: p.x, z: p.z, r: varisR(p) }, g = ug({ ...varisNoktasi(sys), scGaz: 1, seyir: 1 }); let yakin = Infinity; const t = sure(g, kl, { ...ACIK, hedef: h }, () => { yakin = Math.min(yakin, hipot(g.x - sys.star.pos.x, g.z - sys.star.pos.z)); return !g.seyir; });
                 ok(t < 35 && yakin > sys.star.exR && hipot(g.x - h.x, g.z - h.z) < h.r + 500, `${s.kod} → ${p.ad}: ${t.toFixed(0)} sn`); } } }
     ok(Math.abs(hizOrani(181) - 0.21) < 0.01 && Math.abs(hizOrani(UC.ISIK) - 0.53) < 0.01 && hizOrani(UC.V_MAX) === 1 && hizOrani(0) === 0, 'normal uçuş barda görünür');
-    ok(hizYaz(181) === '1,8 km/sn' && hizYaz(0) === '0 km/sn' && hizYaz(2_000) === '1,0c' && hizYaz(14_356) === '7,2c', 'hız okunur birimde');
+    ok(hizYaz(181) === '1,8 km/sn' && hizYaz(0) === '0 km/sn' && hizYaz(3) === '0 km/sn' && hizYaz(2_000) === '1,0c' && hizYaz(14_356) === '7,2c', 'hız okunur birimde');
     ok(hizliOran(UC.ISIK, UC.ISIK) === 0 && hizliOran(UC.V_MAX, UC.ISIK) === 1 && hizliOran(1_900, UC.ISIK) === 0, 'hilal 1c\'den önce yok');
 }
 
@@ -3131,6 +3131,9 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     w.dusmanlar.length = 0; g.kilit = null;
     evrenNiyet(e, 'a', { t: 'gaz', itki: true }); kos(1.5);
     ok(g.kavga === 0 && g.hiz > SC.FTL_ESIK, 'kavga bitince hızlanır');
+    const hizli = g.hiz, takip = koy(w, 'suru', g.x + 300, g.z, 1e9); takip.ofke = 'a'; takip.inatci = true; kos(0.1);
+    ok(g.hiz > hizli, `hızlanmış gemiyi sonradan öfkelenen düşman geri çekmez (${Math.round(hizli)} → ${Math.round(g.hiz)})`);
+    w.dusmanlar.length = 0;
     for (const i of [1, 'x', null, {}]) evrenNiyet(e, 'a', { t: 'gaz', itki: i } as unknown as Niyet);
     ok(g.scGaz === 1, 'bozuk itki niyeti yok sayılır');
     evrenNiyet(e, 'a', { t: 'gaz', seyir: true, hedef: 'Sultanhanı/2' }); ok(g.seyir === 1 && g.hedefPoi === 'Sultanhanı/2', 'seyir seçili yere');

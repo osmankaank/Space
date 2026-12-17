@@ -131,6 +131,7 @@ class Oyun {
             git: (x, z) => this.git(x, z, true),
             seyir: (ac) => this.seyir(ac),
             benimKonum: () => this.tahmin.durum(),
+            tavan: () => ({ tavan: this.tahmin.tavan, renk: this.tahmin.renk }),
             ekranYon: (wx, wz) => {
                 const b = this.tahmin.durum();
                 if (!b) return null;

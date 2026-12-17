@@ -46,6 +46,7 @@ import { haritaYeri, kiyisinda, yaricapHarita } from './harita/sistemYerlesim';
 import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
 import { Itki } from './kontroller';
+import { barDurumu, type BarGirdi } from './arayuz/hizBari';
 import { Tahmin } from './tahmin';
 import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
 import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris } from '../../shared/oyun/evren';
@@ -455,6 +456,16 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     };
     for (const tur of ['kervan', 'derin', 'sessiz', 'asiri'] as const) { const f = uc(tur).fark; ok(f < UC.ADIM, `${tur}: tahmin sunucuyla aynı yerde (${(f * 1000).toFixed(1)} ms)`); }
     const b = uc('kervan', 0.6); ok(Math.abs(b.burun) < 0.02, `hızlı uçuşta burun da sunucuya oturur (${b.burun.toFixed(3)} rad)`);
+}
+
+// ---------------------------------------------------------------- hız barı
+{
+    const bg: BarGirdi = { hiz: 181, tavan: { v: 398, neden: 'kuyu', kod: 'S/2' }, renk: '#a86a43', hedef: { ikon: 'gorev', ad: 'Yağmalanmış kervan', uzak: 64_200 }, sicrama: null }, b1 = barDurumu(bg);
+    ok(Math.abs(b1.dolgu - 0.21) < 0.01 && Math.abs(b1.tavan! - 0.3) < 0.01 && b1.hiz === '1,8 km/sn' && b1.sag === 'Yağmalanmış kervan · 642 km', `normal uçuşta bar dolu, top gök cisminin tavanında (${JSON.stringify(b1)})`);
+    const b2 = barDurumu({ ...bg, hiz: 14_356, tavan: { v: UC.V_MAX, neden: null, kod: null } });
+    ok(b2.tavan === null && b2.hiz === '7,2c' && b2.sag.endsWith(' · 4 sn'), 'açık uzayda top yok; 1c üstünde varış süresi var');
+    ok(barDurumu({ ...bg, hedef: null, sicrama: { ad: 'Ağzıkara Han', kalan: 6 } }).sag === 'J Ağzıkara Han · 6 sıçrama', 'rota barda');
+    ok(barDurumu({ ...bg, hedef: null }).sag === '', 'hedef yoksa sağ boş');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

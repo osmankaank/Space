@@ -1299,7 +1299,7 @@ export function evrenAdim(e: Evren, dt: number): void {
             else g.hizCarpani = oncekiHizC * sakaHiz * cekiHiz * tutulmaHiz * ((g.bagliT ?? 0) > 0 ? 0.55 : 1);
             g.anlikHiz = g.yapi.hiz * g.hizCarpani;
 
-            g.kavga = kavgada(curBolge, g) ? 1 : 0;
+            g.kavga = g.hiz <= SC.FTL_ESIK && kavgada(curBolge, g) ? 1 : 0;   // hızlanmış gemi geri çekilmez
             if (!sabit) {
                 const hk = aktifHikayeKodu(p), hy = hk ? poiByKod.get(hk) : undefined;
                 const hp = g.hedefPoi ? poiByKod.get(g.hedefPoi) ?? pilotPoiListesi(su, p).find(q => q.kod === g.hedefPoi) : undefined;

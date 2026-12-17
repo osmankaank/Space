@@ -29,6 +29,8 @@ export interface PencereAyari {
     sinif?: string;
     /** Tam ekran: başlıksız, taşınmaz, hep en üstte; açık hâli kaydedilmez. */
     tam?: boolean;
+    /** Başlık çubuğu yok: yuvarlak simge içeriğin solunda durur, paneli o taşır ve küçültür. */
+    basliksiz?: boolean;
 }
 
 interface Kayitli { x: number; y: number; acik: boolean; sabit: boolean }
@@ -52,9 +54,10 @@ export class Pencere {
         el.className = `pencere ${ayar.tam ? 'tam' : ''} ${ayar.sinif ?? ''}`;
         el.dataset.id = ayar.id;
         if (ayar.genislik) el.style.width = `${ayar.genislik}px`;
-        el.innerHTML = `
+        const simge = `<button class="p-ikon" title="Tıkla: küçült · basılı tut: taşı">${ikon(ayar.ikon, 14)}</button>`;
+        el.innerHTML = ayar.basliksiz ? `${simge}<div class="p-govde"></div>` : `
             <header class="p-baslik">
-                <button class="p-ikon" title="Tıkla: küçült · basılı tut: taşı">${ikon(ayar.ikon, 14)}</button>
+                ${simge}
                 <span class="p-ad">${ayar.baslik}</span>
                 <span class="p-ek"></span>
                 ${ayar.tus ? `<kbd class="p-tus">${ayar.tus.toUpperCase()}</kbd>` : ''}
@@ -64,14 +67,14 @@ export class Pencere {
         this.govde = el.querySelector('.p-govde')!;
         // Klavyeyle (Enter) basılan simge de küçültür; fareyle tıklama aşağıda, sürüklemeden ayrılarak.
         el.querySelector('.p-ikon')!.addEventListener('click', (e) => { if ((e as MouseEvent).detail === 0) this.kapat(); });
-        el.querySelector('.p-raptiye')!.addEventListener('click', (e) => {
+        el.querySelector('.p-raptiye')?.addEventListener('click', (e) => {
             e.stopPropagation();
             this.sabit = !this.sabit;
             this.ciz();
             y_.kaydet();
         });
         el.addEventListener('pointerdown', () => y_.one(this), true);
-        this.surukle(el.querySelector('.p-baslik') as HTMLElement);
+        this.surukle(el.querySelector(ayar.basliksiz ? '.p-ikon' : '.p-baslik') as HTMLElement);
         // İçerik sonradan gelip pencere büyüyünce (alttakiler boşken yerleşir) ekrandan taşmasın.
         new ResizeObserver(() => {
             if (!this.yerlesti || !this.acik) return;
@@ -193,7 +196,7 @@ export class PencereYoneticisi {
         const p = new Pencere(ayar, this);
         const k = this.kayitli[ayar.id];
         // Durumsal pencere (Sandık, Tüccar, Sonuç) durumu gelince açılır; kayıttan açılmaz.
-        if (k) { p.acik = k.acik && !ayar.durumsal && !ayar.tam; p.sabit = k.sabit; }
+        if (k) { p.acik = k.acik && !ayar.durumsal && !ayar.tam; p.sabit = k.sabit && !ayar.basliksiz; }
         // DOM'a girmeden: kapalı pencere açılışta bir an görünüp sönmesin.
         p.el.classList.toggle('kapali', !p.acik);
         this.pencereler.set(ayar.id, p);
