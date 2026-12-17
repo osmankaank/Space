@@ -239,7 +239,7 @@ export interface Evren {
     /** Henüz duyurulmamış taramalar: [sistem, pilot]. */
     yeniKesif: [string, string][];
     takaslar: Takas[];
-    /** Takası biten pilotlar: sunucu kayıtlarını aynı adımda diske yazar. */
+    /** Takası ya da Halka aktarımı biten pilotlar: sunucu kayıtlarını aynı adımda diske yazar. */
     hemenYaz: Pilot[];
 }
 
@@ -272,7 +272,7 @@ export function bitenler(e: Evren): string[] {
     for (const [k, [dilim, maske]] of e.biten) {
         const s = sistemBul(k.split('|')[0]);
         if (!s || sistemDilimi(s, e.zaman) !== dilim) e.biten.delete(k);
-        else if (!k.includes('|damar/') || maske === DAMAR_BITTI) out.push(k);
+        else if (!k.includes('|kurdu/') && (!k.includes('|damar/') || maske === DAMAR_BITTI)) out.push(k);
     }
     return out;
 }
@@ -463,9 +463,9 @@ function gorevleriAc(su: SistemOdasi, p: Pilot): void {
 }
 
 /** Açık görevi olan pilot gelince işi bitmiş sayılmaz: arkadaşı az önce yapmış olsa da yeniden kurulur. */
-function gorevKur(e: Evren, su: SistemOdasi, k: Kayit): void {
+function gorevKur(e: Evren, su: SistemOdasi, p: Pilot): void {
     for (const q of GOREVLER) {
-        if (q.sistem !== su.kod || k.gorev[q.kod] !== 1) continue;
+        if (q.sistem !== su.kod || p.kayit.gorev[q.kod] !== 1) continue;
         const is = q.is, sil = (on: string) => {
             for (const a of e.biten.keys()) if (a.startsWith(`${su.kod}|${on}`)) e.biten.delete(a);
         };
@@ -477,6 +477,10 @@ function gorevKur(e: Evren, su: SistemOdasi, k: Kayit): void {
             yeni.gizli = false;
             if (o) { su.objektifler[i] = yeni; su.bolgeler.delete(o.id); } else su.objektifler.push(yeni);
         } else {
+            // Damar yarım saatte bir kez yenilenir: zinciri bilerek 5'e çıkarmayan her gidişte maden toplardı
+            const iz = `kurdu/${p.id}`;
+            if (is.tur === 'damar' && bitenMi(e, su.sistem, iz)) continue;
+            if (is.tur === 'damar' && [...e.biten.keys()].some(a => a.startsWith(`${su.kod}|damar/`))) bitenYaz(e, su.sistem, iz);
             sil(is.tur);
             // İçinde kimse yoksa balon yeniden açılır; biri savaşıyorsa onunki bozulmaz
             for (const [kod, b] of su.bolgeler) if ((is.tur === 'damar' ? b.tanim.tur === 'kusak' : !b.han) && !Object.keys(b.dunya.gemiler).length) su.bolgeler.delete(kod);
@@ -705,7 +709,7 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
     p.yer = sis.kod;
     p.yolda = 0;
     if (!p.cevrimici) return;
-    gorevKur(e, su, p.kayit);
+    gorevKur(e, su, p);
 
     const i = Object.keys(su.gemiler).length;
     let gx = x, gz = z, gyon = yon;
@@ -969,9 +973,10 @@ export function giris(e: Evren, id: string, ad: string, oku: () => Kayit): Pilot
         sistemeKoy(e, p, p.kayit.han);
         return p;
     }
-    p.cevrimici = true;
-    p.degisti = true;
     takaslariKapat(e, id);   // ikinci sekme: pencere öbür sekmedeydi
+    p.degisti = true;
+    if (p.cevrimici && e.sistemler[p.sistem]?.gemiler[id]) return p;   // gemisi uzayda: olduğu gibi sürer
+    p.cevrimici = true;
     if (p.yolda > 0) return p;
     const sis = sistemBul(p.sistem) ?? sistemBul(p.kayit.han)!;
     const su = sistemAc(e, sis);
@@ -1000,7 +1005,7 @@ export function cikis(e: Evren, id: string): void {
     p.takip = null;
     p.isaret = null;
     p.istek = null;
-    p.acikUcus = false;
+    if (!p.yedekKayit) p.acikUcus = false;   // yoldayken sayfayı yenilemek vurulmaktan kurtarmaz
     takaslariKapat(e, id);
     if (e.sistemler[p.sistem]) yenenBitir(e.sistemler[p.sistem], p);
     for (const f of Object.values(e.pilotlar)) if (f.takip === id) f.takip = null;
@@ -1067,7 +1072,8 @@ function madenKaptir(su: SistemOdasi, p: Pilot, g: Gemi): void {
 /** Düelloya girebilir mi: uzayda, savaş hızında, bir gök cisminin yanında ve boşta. */
 function duelloyaUygun(su: SistemOdasi, p: Pilot | undefined): p is Pilot {
     const g = p && su.gemiler[p.id], b = p && aktifBolge(su, p);
-    return !!p && p.cevrimici && !!g && !g.olu && !g.rakip && !p.hanIcinde && !p.sicrama && p.yolda <= 0 && g.hiz <= SC.FTL_ESIK && g.scGaz <= 0.05 && !!b && !b.sahne;
+    return !!p && p.cevrimici && !!g && !g.olu && !g.rakip && !p.hanIcinde && !p.sicrama && p.yolda <= 0 && g.hiz <= SC.FTL_ESIK && g.scGaz <= 0.05 && !!b && !b.sahne
+        && !b.dunya.dusmanlar.some(d => !d.olu && !d.gemi && !d.donus && d.ofke === p.id);   // peşinde düşman varken kaçış olmasın
 }
 
 function duelloIste(e: Evren, p: Pilot, id: string): void {
@@ -1346,7 +1352,7 @@ export function evrenAdim(e: Evren, dt: number): void {
                     yakitDegistir(p.kayit, GK.YAKIT_DOLUM * dt);
                 }
                 g.isi = Math.min(100, g.isi + D.KORONA_ISI_HIZ * dt);
-                if (g.isi >= 100 && !g.olumsuz) {
+                if (g.isi >= 100 && !g.olumsuz && !g.rakip) {
                     const sb = su.bolgeler.get(su.sistem.han ? `${su.kod}/yildiz` : su.kod);
                     if (sb) {
                         g.can -= D.KORONA_ISI_HASAR * dt;
@@ -1439,7 +1445,7 @@ export function evrenAdim(e: Evren, dt: number): void {
         const acik = acikBolge(su.sistem);
         if (acik) for (const p of aktifPilotlar) {
             const g = su.gemiler[p.id];
-            if (g) { g.acik = p.acikUcus && p.koruma <= 0; g.tayfa = tayfaBasi(e, p); }
+            if (g) { g.acik = p.acikUcus && p.koruma <= 0; if (!g.pvpT) g.tayfa = tayfaBasi(e, p); }
         }
         // YALNIZCA içinde pilot bulunan balonları simüle et (uyuyan balonlar 0 CPU!)
         for (const [kod, b] of su.bolgeler) {
@@ -1457,8 +1463,8 @@ export function evrenAdim(e: Evren, dt: number): void {
                 const maske = damarMaskesi(d), yeni = maske & ~d.yazilan, ne = `damar/${kod}`;
                 if (yeni) { bitenYaz(e, su.sistem, ne, bitenMi(e, su.sistem, ne) | yeni); d.yazilan = maske; }
                 if (d.zincir > d.sayilan) {
+                    if (d.zincir >= 5 && d.sayilan < 5) kontratIlerleSistem(su, 'damar', undefined);
                     d.sayilan = d.zincir;
-                    if (d.zincir === 5) kontratIlerleSistem(su, 'damar', undefined);
                     gorevIlerle(su, 'damar', d.zincir);
                 }
                 if (d.bol && su.sinyal?.tur === 'damar' && (d.zincir >= 7 || maske === DAMAR_BITTI)) {
@@ -1641,7 +1647,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
             objPilotaBagla(b, yakinPilot.p, yakinPilot.g);
             o.sure = Math.max(0, o.sure - dt);
             o.ilerleme = Math.min(1, 1 - o.sure / 35);
-            const yagmaciVar = b.dunya.dusmanlar.some(d => !d.olu && Math.hypot(d.x - o.x, d.z - o.z) < 1600);
+            const yagmaciVar = b.dunya.dusmanlar.some(d => !d.olu && !d.gemi && Math.hypot(d.x - o.x, d.z - o.z) < 1600);
             if (!yagmaciVar || o.sure <= 0) {
                 o.durum = 'tamam';
                 const oz = 1.6 + su.zar();
@@ -1761,7 +1767,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     o.durum = 'basarisiz';
                     mesajSistem(su, 'Halka Arenası terk edildi — biriken ödül havuzu kaybedildi!');
                 } else {
-                    const kalanDusman = b.dunya.dusmanlar.some(d => !d.olu && Math.hypot(d.x - o.x, d.z - o.z) <= o.yarikR + 400);
+                    const kalanDusman = b.dunya.dusmanlar.some(d => !d.olu && !d.gemi && Math.hypot(d.x - o.x, d.z - o.z) <= o.yarikR + 400);
                     if (!kalanDusman) {
                         const tur = o.turNo ?? 1;
                         if (tur >= 5) {
@@ -1799,7 +1805,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                 o.ilerleme = Math.min(1, 1 - Math.max(0, o.sure) / 60);
                 // Kuleye yaklaşan düşmanlar kule gövdesine hasar verir
                 for (const d of b.dunya.dusmanlar) {
-                    if (d.olu || Math.hypot(d.x - o.x, d.z - o.z) > 280) continue;
+                    if (d.olu || d.gemi || Math.hypot(d.x - o.x, d.z - o.z) > 280) continue;
                     kule.can = Math.max(0, kule.can - d.hasar * 0.45 * dt);
                 }
                 o.icT += dt;
@@ -2249,6 +2255,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (halkaTak(p.kayit, yuvaIdx, n.id)) {
                 gemiHalkaSenkron(p, g);
                 p.degisti = true;
+                if (!p.yedekKayit) p.kaydet = true;
                 mesajSistem(su, `${p.ad}: Halka takıldı${g.halkaMontajT > 0 ? ' (10 sn montaj kilidi)' : ''}`);
             }
             return;
@@ -2277,6 +2284,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             else {
                 p.degisti = true;
                 hedefP.degisti = true;
+                e.hemenYaz.push(p, hedefP);   // biri yazılıp öbürü yazılmazsa Halka çoğalır ya da kaybolur
                 mesajSistem(su, `${p.ad} → ${hedefP.ad}: ${HALKALAR[aktarilan.tur].ad} (${aktarilan.dolu.toFixed(0)} Öz) aktardı!`);
             }
             return;
@@ -2503,6 +2511,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         }
         case 'lab': {
             if (!p.hanIcinde || !su || (n.is !== 'plaka' && !metin(n.p))) return;
+            if (e.takaslar.some(t => t.a === p.id || t.b === p.id)) return;   // gösterilen parça onaydan sonra değişmesin
             const k = p.kayit, pid = n.p ?? '', once = k.parcalar.find(x => x.id === pid), ad = once ? parcaAdi(once) : '';
             const kare = (h: unknown): h is [number, number] => Array.isArray(h) && h.length === 2 && h.every(v => Number.isInteger(v));
             const r = n.is === 'kalibre' ? kalibreEt(k, pid)

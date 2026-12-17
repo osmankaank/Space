@@ -31,13 +31,15 @@ export class TakasPenceresi {
     /** Karşı tarafın son değiştirdikleri; çıkardığı satır iki saniye üstü çizili durur. */
     private fark = new Set<string>();
     private onceki: TakasYani | null = null;
+    /** Yeniden çizilirken odaktaki kutu kaybolur: bu bir yazma bitişi değildir. */
+    private ciziyor = false;
 
     constructor(private b: { kok(): HTMLElement; kayit(): Kayit | null; niyet(n: Niyet): void }) {}
 
     get acik(): boolean { return !!this.el; }
 
     paket(p: TakasPaketi): void {
-        if (!p.k) { this.el?.remove(); this.el = null; this.p = null; return; }
+        if (!p.k) { this.kapat(); return; }
         const eski = this.p?.k?.[1] ?? null;
         this.p = p;
         this.kilitBitis = performance.now() + p.kilit * 1000;
@@ -46,6 +48,8 @@ export class TakasPenceresi {
         if (p.kilit > 0) setTimeout(() => this.ciz(), p.kilit * 1000 + 30);
         this.ciz();
     }
+
+    private kapat(): void { this.el?.remove(); this.el = null; this.p = null; }
 
     /** Ambar değişti (ben paketi). */
     tazele(): void { if (this.el) this.ciz(); }
@@ -100,7 +104,9 @@ export class TakasPenceresi {
         // Yazılmakta olan sayı, karşı taraf değiştirince silinmesin
         const odak = document.activeElement as HTMLInputElement | null, yazilan = odak && this.el.contains(odak) && odak.dataset.say ? [odak.dataset.say, odak.value] : null;
         const kay = this.el.querySelector('.takas-ambar')?.scrollTop ?? 0;
+        this.ciziyor = true;
         this.el.innerHTML = html;
+        this.ciziyor = false;
         this.el.querySelector('.takas-ambar')!.scrollTop = kay;
         this.bagla([...k.parcalar, ...o.parcalar, ...(this.onceki?.parcalar ?? [])]);
         if (yazilan) { const i = this.el.querySelector<HTMLInputElement>(`[data-say="${yazilan[0]}"]`); if (i) { i.value = yazilan[1]; i.focus(); } }
@@ -112,12 +118,13 @@ export class TakasPenceresi {
         her('cikar', id => this.yolla(t => { t.parcalar = t.parcalar.filter(x => x !== id); }));
         her('hekle', id => this.yolla(t => t.halkalar.push(id)));
         her('hcikar', id => this.yolla(t => { t.halkalar = t.halkalar.filter(x => x !== id); }));
-        her('iptal', () => this.b.niyet({ t: 'takas', is: 'iptal' }));
+        her('iptal', () => { this.b.niyet({ t: 'takas', is: 'iptal' }); this.kapat(); });
         her('onay', () => this.b.niyet({ t: 'takas', is: 'onay', surum: this.p!.surum }));
         el.querySelectorAll<HTMLInputElement>('[data-say]').forEach(i => {
             i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); };   // yazarken oyun tuşları çalışmasın
-            i.onchange = () => {
-                const v = Math.max(0, Math.min(Number(i.max), Math.floor(Number(i.value) || 0))), g = i.dataset.say!;
+            i.onblur = () => {
+                const ben = this.p?.k?.[0], v = Math.max(0, Math.min(Number(i.max), Math.floor(Number(i.value) || 0))), g = i.dataset.say!;
+                if (this.ciziyor || !ben || v === (g === 'kredi' ? ben.kredi : ben.maden[g as MadenTur] ?? 0)) return;
                 this.yolla(t => { if (g === 'kredi') t.kredi = v; else t.maden[g as MadenTur] = v; });
             };
         });

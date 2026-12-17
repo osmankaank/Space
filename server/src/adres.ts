@@ -25,6 +25,12 @@ export function adresler(ag: ReturnType<typeof networkInterfaces>, port: number)
     return bulunan.sort((a, b) => a.sira - b.sira).map(q => q.d);
 }
 
+/** Bağlanan sayfa bu sunucunun mu (tarayıcı `Origin` yollar): başka bir sitenin sayfası ev sahibinin pilotlarını açamasın. */
+export function ayniSayfa(origin: string | undefined, host: string | undefined): boolean {
+    if (!origin) return true;   // tarayıcı değil
+    try { return new URL(origin).hostname === new URL(`http://${host}`).hostname; } catch { return false; }
+}
+
 /** Tünel de bu bilgisayardan bağlanır; onu `Host` başlığı ele verir. */
 export function yerelMi(adres: string | undefined, host: string | undefined): boolean {
     return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(adres ?? '') && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host ?? '');

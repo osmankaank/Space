@@ -59,7 +59,11 @@ export interface Kontrat {
 
 export const MAX_AKTIF_KONTRAT = 3;
 
-const PANO_UZAK = 3_600, PANO_SICRAMA = 4, DAMAR_BITTI = 127;
+const PANO_UZAK = 3_600, PANO_SICRAMA = 4;
+/** Dört sıçramalık yol bu kadar sistemin içinde bulunur; ıssız yerde aramak bütün galaksiyi gezerdi. */
+const PANO_ARAMA = 1_500;
+/** Maskedeki kırılmamış kristal. */
+const kalanKristal = (maske: number): number => { let n = 7; for (; maske; maske &= maske - 1) n--; return n; };
 
 /**
  * İstasyonun üç Sinyal Kaydı: dört sıçrama içindeki gerçek fırsatlar. En yakın sinyal, başka sınıftan en yakın ◆◆ damar,
@@ -69,7 +73,7 @@ export function istasyonPanosu(han: Sistem, zaman: number, biten: (s: Sistem, ne
     const yakin = komsular(han, PANO_UZAK).filter(s => !s.han).sort((a, b) => uzaklik(han, a) - uzaklik(han, b)), out: Kontrat[] = [];
     const ekle = (uyar: (s: Sistem) => boolean, yaz: (s: Sistem) => Pick<Kontrat, 'baslik' | 'hedefTur' | 'hedefAd' | 'modlar' | 'odulOz'> & Partial<Kontrat>, kredi: number): boolean => {
         for (const s of yakin) {
-            if (out.some(q => q.sistem === s.kod) || !uyar(s) || (rota(han, s)?.length ?? 99) > PANO_SICRAMA + 1) continue;
+            if (out.some(q => q.sistem === s.kod) || !uyar(s) || (rota(han, s, undefined, undefined, PANO_ARAMA)?.length ?? 99) > PANO_SICRAMA + 1) continue;
             const k = yaz(s), olcek = 1 + (tehlikeSeviyesi(s.tehlike) - 1) * 0.35;
             out.push({ kod: `${han.kod}:${k.hedefTur}:${s.kod}`, han: han.kod, sistem: s.kod, gerek: 1, ilerleme: 0, odulKredi: Math.round(kredi * olcek / 10) * 10, odulKutu: true, odulMuhur: 1, durum: 'acik', ...k });
             return true;
@@ -77,7 +81,7 @@ export function istasyonPanosu(han: Sistem, zaman: number, biten: (s: Sistem, ne
         return false;
     };
     const damar = () => ekle(
-        s => s.yildiz !== han.yildiz && sistemMadeni(s).zengin >= 2 && sistemUret(s).belts.some(b => biten(s, `damar/${s.kod}/${b.id}`) !== DAMAR_BITTI),
+        s => s.yildiz !== han.yildiz && sistemMadeni(s).zengin >= 2 && sistemUret(s).belts.some(b => kalanKristal(biten(s, `damar/${s.kod}/${b.id}`)) >= 5),
         s => { const m = sistemMadeni(s); return { hedefTur: 'damar', baslik: `${MADENLER[m.tur].ad} damarı ${'◆'.repeat(m.zengin)}`, hedefAd: 'Kristal zincirini 5\'e çıkar', modlar: [], odulOz: 24 }; }, 380);
     if (!ekle(s => !!sistemSinyali(s, zaman) && !biten(s, 'sinyal'),
         s => { const q = sistemSinyali(s, zaman)!; return { hedefTur: 'sinyal', baslik: SINYALLER[q.tur].ad, hedefAd: SINYALLER[q.tur].soz, modlar: [], odulOz: 20, bitis: Math.floor(zaman + q.kalan) }; }, 420)) damar();

@@ -24,6 +24,10 @@ export function vurabilir(_w: Dunya, vuran: Gemi, hedef: Gemi): boolean {
     return !!vuran.acik && !!hedef.acik && vuran.tayfa !== hedef.tayfa;
 }
 
+/** Bu geminin vuramayacağı hedef: sekme, çoğaltma ve alan hasarı ona harcanmaz. */
+export const bosa = (w: Dunya, g: Gemi | null, d: Dusman): boolean =>
+    g?.rakip ? d.gemi !== g.rakip : !!d.gemi && !(g && w.gemiler[d.gemi] && vurabilir(w, g, w.gemiler[d.gemi]));
+
 /** Pilota işleyecek hasar: ×0,4 ve saniyede can + kalkanın %8'i dolan (en çok %12 biriken) paydan. */
 export function pvpHasari(hedef: Gemi, miktar: number): number {
     const pay = hedef.pvpPay ?? pvpTavan(hedef), n = Math.min(miktar * D.PVP_HASAR, pay);

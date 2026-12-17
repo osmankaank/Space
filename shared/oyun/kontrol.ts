@@ -8,7 +8,7 @@ import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
-import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
+import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
 import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
@@ -18,7 +18,7 @@ import { gomuluTasZarla, parcaZarla, zarAt } from './ganimet';
 import { damarKur, damarMaskesi } from './damar';
 import { EK_SIRA, ekCoz, ekHasar, ekMaskesi, ekZarla, nadirYap, nadirZarla, type EkId } from './ekler';
 import { MADEN_TURLERI, type MadenTur } from './maden';
-import { acikBolge, duelloAdim, duelloKur, pvpHasari, vurabilir } from './duello';
+import { acikBolge, duelloAdim, duelloKur, golgeEsitle, pvpHasari, vurabilir } from './duello';
 import { DILIM_SN, sistemDilimi, sistemSinyali } from './sinyal';
 import { bosTeklif, takasUygula, teklifGecerli, type Teklif } from './takas';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
@@ -2728,6 +2728,138 @@ const Z0 = 1_797_000_000;
         ok(d.a.hanIcinde && d.a.acikUcus, 'hana dönünce seçim durur');
         cikis(d.e, 'a'); ok(!giris(d.e, 'a', 'A', () => deneyimli('A')).acikUcus, 'çıkışta sıfırlanır');
     }
+}
+
+// ---------------------------------------------------------------- bağımsız denetimin bulguları (2026-12-17)
+{
+    const sorun: string[] = [], bak = (k: unknown, m: string) => { sayac++; if (!k) sorun.push(m); };
+    const ikili = () => {
+        const e = evrenKur(5, true, Z0), a = giris(e, 'a', 'A', () => deneyimli('A')), b = giris(e, 'b', 'B', () => deneyimli('B')), su = e.sistemler['Sultanhanı'];
+        const kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); };
+        const koy2 = (id: string, x: number, z: number, s = su) => Object.assign(s.gemiler[id], { x, z, hiz: 0, vx: 0, vz: 0, hedef: null, scGaz: 0 });
+        const kusak = () => { const q = odaPoiListesi(su).find(x => x.tur === 'kusak')!; koy2('a', q.x + 3_000, q.z + 900); koy2('b', q.x + 3_200, q.z + 900); kos(0.2); for (const x of su.bolgeler.values()) hepsiniOldur(x.dunya); kos(0.1); };
+        return { e, a, b, su, kos, koy2, kusak };
+    };
+    // 1) Halka aktarımı iki kaydı da hemen yazdırır; enkazdan alınan Halka yedekteki enkazda kalmaz
+    {
+        const { e, a, b } = ikili(), h = halkaEkle(a.kayit, 'derin', 80);
+        evrenNiyet(e, 'a', { t: 'halkaAktar', hedefId: 'b', halkaId: h.id });
+        bak(b.kayit.halkalar.length === 2 && e.hemenYaz.includes(a) && e.hemenYaz.includes(b), '1a: Halka aktarımı hemen yazılmıyor');
+        a.kaydet = b.kaydet = false;
+        evrenNiyet(e, 'b', { t: 'halkaTak', yuva: 0, id: b.kayit.halkalar[1].id });
+        bak(b.kaydet, '1b: istasyonda Halka takmak kaydı yazdırmıyor');
+        const k = deneyimli('K'), h2 = halkaEkle(k, 'sessiz', 50), y = JSON.parse(JSON.stringify(k)) as Kayit;
+        y.halkalar = y.halkalar.filter(q => q.id !== h2.id);
+        y.dusen = { sistem: 'Sultanhanı', yer: 'Sultanhanı', x: 0, z: 0, gemi: 1, parcalar: [], halkalar: [{ ...h2 }] };
+        halkaAktar(k, deneyimli('L'), h2.id, y);
+        bak(y.dusen.halkalar.length === 0, '1c: enkazdan alınıp verilen Halka yedek enkazda kalıyor');
+    }
+    // 4) Takas sürerken Laboratuvar kapalı: onaylanan parça sonradan değişemez
+    {
+        const { e, a, kos } = ikili(), p = parcaEkle(a.kayit, 'lazer', 4);
+        for (const m of MADEN_TURLERI) a.kayit.maden[m] = 200;
+        evrenNiyet(e, 'a', { t: 'takas', is: 'iste', id: 'b' }); evrenNiyet(e, 'b', { t: 'takas', is: 'iste', id: 'a' });
+        evrenNiyet(e, 'a', { t: 'takas', is: 'teklif', teklif: { ...bosTeklif(), parcalar: [p.id] } }); kos(0.1);
+        const once = JSON.stringify(p);
+        for (const is of ['donustur', 'verim', 'asiri'] as const) evrenNiyet(e, 'a', { t: 'lab', is, p: p.id });
+        bak(JSON.stringify(a.kayit.parcalar.find(q => q.id === p.id)) === once, '4: teklifteki parça Laboratuvar\'da değişebiliyor');
+    }
+    const kd = galaksi().filter(s => s.yildiz === 'karadelik' && !s.han && !sistemSinyali(s, Z0)).sort((x, y) => uzaklik(HANLAR[0], x) - uzaklik(HANLAR[0], y))[0];
+    const acikta = () => {
+        const d = ikili(); for (const id of ['a', 'b']) evrenNiyet(d.e, id, { t: 'acikUcus', ac: true });
+        gotur(d.e, 'a', kd.kod); const s = gotur(d.e, 'b', kd.kod); d.kos(20.5);
+        const g = odaPoiListesi(s).find(q => q.tur === 'gezegen')!; d.koy2('a', g.x + g.r + 1_500, g.z, s); d.koy2('b', g.x + g.r + 1_650, g.z, s); d.kos(0.2);
+        return { ...d, s, w: () => aktifBolge(s, d.a)!.dunya };
+    };
+    // 5) Açık uçarken arena biter: gölge düşman sayılmaz
+    {
+        const { e, s, kos, koy2 } = acikta(), o = sistemObjektifleriKur(s.sys, s.sistem, ['arena'])[0];
+        s.objektifler = [o]; koy2('a', o.x, o.z, s); koy2('b', o.x + 90_000, o.z, s); kos(0.2);
+        hepsiniOldur(s.bolgeler.get(o.id)!.dunya); kos(0.5);
+        bak(String(o.durum) === 'durak', `5: açık uçarken arena turu bitmiyor (${o.durum})`);
+        void e;
+    }
+    // 6) Kendi gölgesi atışı yutmaz
+    {
+        const vur = (acik: boolean, kur: (k: Kayit) => void) => {
+            const k = yeniKayit(); kur(k);
+            const w = sistemKur({ tohum: 5, seviye: 1, tur: 'savas', bos: true, merkezX: 9000, merkezZ: 9000, yariCap: 3200 }), g = gemiEkle(w, 'a', 'A', yapiOf(k)), q = objDusmanDogur(w, 'elit', 9100, 9000);
+            Object.assign(g, { x: 9000, z: 9000, acik, olumsuz: true }); Object.assign(q, { can: 1e6, maxCan: 1e6, hiz: 0 });
+            if (acik) golgeEsitle(w);
+            adim(w, dt); kilitle(w, g, q.id); beceri(w, g, 1); don(w, 2);
+            return 1e6 - q.can;
+        };
+        const roket = (k: Kayit) => { yerlestir(k, { p: parcaEkle(k, 'coklu', 2).id, x: 3, y: 1, r: 0 }); }, yildirim = (k: Kayit) => {
+            kaldir(k, k.parcalar.find(p => p.tur === 'roket')!.id); const s = parcaEkle(k, 'yildirim', 0);
+            for (const [x, y] of [[3, 0], [2, 1], [3, 1], [1, 1], [4, 0]]) for (const r of [0, 1, 2, 3]) if (!k.izgara.some(z => z.p === s.id)) yerlestir(k, { p: s.id, x, y, r });
+        };
+        for (const [ad, kur] of [['Roket', roket], ['Yıldırım', yildirim]] as const) { const t = vur(false, kur), u = vur(true, kur); bak(t > 0 && Math.abs(u / t - 1) < 0.25, `6: ${ad} kendi gölgesine gidiyor (${Math.round(u)} / ${Math.round(t)})`); }
+    }
+    // 7) Taşıyıcı kristali kalkanlamaz
+    {
+        const w = sistemKur({ tohum: 1, seviye: 1, tur: 'savas', bos: true, merkezX: 5000, merkezZ: 5000, yariCap: 4800 }), g = gemiEkle(w, 'a', 'A', yapiOf(yeniKayit())), d = damarKur(w, 77, 'bakir', 1, ['yuva']), q = w.dusmanlar.find(x => x.id === d.kristal[2])!;
+        g.olumsuz = true; Object.assign(g, { x: q.x + 300, z: q.z });
+        objDusmanDogur(w, 'tasiyici', q.x + 60, q.z, 'a'); don(w, 1.5);
+        bak(w.dusmanlar.every(x => x.tur !== 'kristal' || !x.kalkanBagli), '7: Taşıyıcı kristale kalıcı kalkan veriyor');
+    }
+    // 8) Vuruşma sürerken takip etmek ya da sayfayı yenilemek hasarı kesmez
+    {
+        const { e, a, b, s, kos, w } = acikta(), gb = s.gemiler.b, ga = s.gemiler.a;
+        gb.olumsuz = false;
+        evrenNiyet(e, 'a', { t: 'kilit', id: w().dusmanlar.find(q => q.gemi === 'b')!.id }); evrenNiyet(e, 'a', { t: 'saldir', ac: true }); kos(1);
+        bak(gb.can + gb.kalkan < gb.yapi.maxCan + gb.yapi.maxKalkan, '8: deneme vuruşu gitmedi');
+        evrenNiyet(e, 'b', { t: 'takip', id: 'a' }); kos(0.2);
+        bak(vurabilir(w(), ga, gb) && vurabilir(w(), gb, ga), '8a: takip etmek vuruşmayı kesiyor');
+        evrenNiyet(e, 'b', { t: 'takip', id: null });
+        cikis(e, 'b'); kos(0.1); giris(e, 'b', 'B', () => b.kayit); kos(0.2);
+        bak(e.pilotlar.b.acikUcus && vurabilir(w(), s.gemiler.a, s.gemiler.b), '8b: sayfayı yenilemek açık uçuştan çıkarıyor');
+        void a;
+    }
+    // 9) Düelloda yıldızın ısısı da can almaz
+    {
+        const { e, su, kos, koy2 } = ikili(), r = su.sys.star.koronaR * 0.6, g = su.gemiler.a;
+        koy2('a', su.sys.star.pos.x + r, su.sys.star.pos.z); kos(0.2);
+        Object.assign(g, { isi: 100, rakip: 'b', can: 300, kalkan: 0 }); kos(2);
+        bak(!g.olu && g.can >= 300, `9: düelloda korona can alıyor (${g.can.toFixed(0)})`);
+        void e;
+    }
+    // 10) İkinci sekme iyileştirmez, taşımaz, ölümü silmez
+    {
+        const { e, a, su, kos, kusak } = ikili(); kusak();
+        const g = su.gemiler.a; Object.assign(g, { can: 50, kalkan: 0 }); const x = g.x;
+        giris(e, 'a', 'A', () => a.kayit);
+        bak(su.gemiler.a === g && g.can === 50 && g.x === x, '10a: ikinci sekme gemiyi iyileştirip taşıyor');
+        evrenNiyet(e, 'a', { t: 'god', k: 'kaybet' }); kos(0.1); giris(e, 'a', 'A', () => a.kayit);
+        bak(su.gemiler.a?.olu && a.olum > 0 && !a.hanIcinde, '10b: ikinci sekme ölümü siliyor');
+    }
+    // Düello kaçış değil: peşinde düşman olan başlatamaz
+    {
+        const { e, a, su, kos, kusak } = ikili(); kusak();
+        const q = objDusmanDogur(aktifBolge(su, a)!.dunya, 'elit', su.gemiler.a.x + 300, su.gemiler.a.z, 'a'); su.gemiler.a.olumsuz = true;
+        evrenNiyet(e, 'a', { t: 'duello', id: 'b' }); evrenNiyet(e, 'b', { t: 'duello', id: 'a' }); kos(3.5);
+        bak(!su.gemiler.a.rakip && q.ofke === 'a', 'düello düşmandan kaçış oluyor');
+    }
+    // Görevin damarı yarım saatte bir kez yenilenir; zincir 5'i atlasa da kayıt tamamlanır
+    {
+        const { e, a } = ikili(); a.kayit.gorev.kor = 1; a.kayit.hikaye = adimNo('muhur');
+        const kod = 'YL-39-6', ne = `damar/${kod}/b1`, s = sistemBul(kod)!, dolu: number[] = [];
+        for (let i = 0; i < 3; i++) { gotur(e, 'a', kod); dolu.push(bitenMi(e, s, ne)); bitenYaz(e, s, ne, 7); gotur(e, 'a', 'Sultanhanı'); }
+        bak(dolu.join() === '0,0,7', `görev damarı her gidişte doluyor (${dolu.join()})`);
+        bak(!bitenler(e).some(q => q.includes('kurdu')), 'iç işaret istemciye gidiyor');
+    }
+    {
+        const { e, a, su, kusak, kos } = ikili(); kusak();
+        a.kayit.kontratlar = [{ ...istasyonPanosu(HANLAR[0], Z0, () => 0)[1], sistem: 'Sultanhanı', durum: 'aktif' }];
+        const d = aktifBolge(su, a)!.dunya.damarlar[0]; d.zincir = 4; kos(0.05); d.zincir = 6; kos(0.05);
+        bak(a.kayit.kontratlar![0].durum === 'tamam', 'zincir 4\'ten 6\'ya atlayınca damar kaydı tamamlanmıyor');
+    }
+    // Pano zinciri 5'e yetmeyecek damarı önermez; ıssız yerde tick'i kilitlemez
+    {
+        const ilk = istasyonPanosu(HANLAR[0], Z0, () => 0).find(q => q.hedefTur === 'damar')!;
+        bak(istasyonPanosu(HANLAR[0], Z0, (s, ne) => (s.kod === ilk.sistem && ne.startsWith('damar/') ? 7 : 0)).every(q => q.hedefTur !== 'damar' || q.sistem !== ilk.sistem), 'dört kristali kalan damar öneriliyor');
+        for (const kod of ['DL-26-1', 'JH-77-1']) { const t0 = performance.now(); istasyonPanosu(sistemBul(kod)!, Z0, () => 0); const ms = performance.now() - t0; bak(ms < 60, `ıssız ${kod} panosu ${ms.toFixed(0)} ms`); }
+    }
+    ok(!sorun.length, `denetim bulguları:\n  ${sorun.join('\n  ')}`);
 }
 
 // ---------------------------------------------------------------- keşif: kim nereyi taradı

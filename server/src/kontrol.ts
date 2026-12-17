@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import type { BenPaketi, SunucuMesaji } from '../../shared/oyun/ag.js';
-import { yeniKayit } from '../../shared/oyun/kayit.js';
+import { halkaEkle, yeniKayit } from '../../shared/oyun/kayit.js';
 import { adresler, yerelMi } from './adres.js';
 import { OyunServer } from './OyunServer.js';
 import { MesajSinir, girisIzni } from './sinir.js';
@@ -110,6 +110,28 @@ try {
     const surum = a.paket()!.surum;
     a.yolla({ is: 'onay', surum }); b.yolla({ is: 'onay', surum }); await bekle(150);
     ok(oku('alan').kredi === 1_400 && oku('veren').kredi === 600, 'takas biter bitmez iki kayıt da diskte');
+    s.stop();
+}
+
+// ---------------------------------------------------------------- verilen Halka o an iki kayıtta da; tuhaf adlar ve yabancı sayfa
+{
+    const s = new OyunServer({ port: 4015, kayitlar: KAYIT }), oku = (ad: string) => (JSON.parse(readFileSync(join(KAYIT, `${ad}.json`), 'utf8')) as { halkalar: unknown[] }).halkalar.length;
+    const cift = yeniKayit('cift');
+    halkaEkle(cift, 'derin');
+    writeFileSync(join(KAYIT, 'cift.json'), JSON.stringify({ ...cift, hikaye: 6 })); writeFileSync(join(KAYIT, 'tek.json'), JSON.stringify({ ...yeniKayit('tek'), hikaye: 6 }));
+    await s.start();
+    const ac = (origin?: string) => new WebSocket('ws://127.0.0.1:4015', { headers: { host: 'localhost:4015', ...(origin ? { origin } : {}) } });
+    const bekle = (ms: number) => new Promise(r => setTimeout(r, ms));
+    const gir = async (ad: string) => { const ws = ac(); await new Promise(r => ws.on('open', r)); ws.send(JSON.stringify({ t: 'ad', ad })); return ws; };
+    const a = await gir('cift'); await gir('tek'); await bekle(300);
+    a.send(JSON.stringify({ t: 'n', n: { t: 'halkaAktar', hedefId: 'tek', halkaId: cift.halkalar[1].id } })); await bekle(200);
+    ok(oku('cift') === 1 && oku('tek') === 2, 'verilen Halka o an iki kayıtta da yazılı');
+
+    const ham = ac(); await new Promise(r => ham.on('open', r));
+    ham.send(JSON.stringify({ t: 'pilotlar', adlar: ['constructor', '__proto__', 'toString'] })); await bekle(150);
+    ok((await ilkMesaj({ t: 'ad', ad: 'constructor' }, 'localhost', 4015)).t === 'hos' && (await ilkMesaj({ t: 'ad', ad: '__proto__' }, 'localhost', 4015)).t === 'hos', 'tuhaf adlar sunucuyu düşürmez');
+    const kapandi = (ws: WebSocket) => new Promise<boolean>(r => { ws.on('close', () => r(true)); ws.on('error', () => r(true)); setTimeout(() => r(false), 600); });
+    ok(await kapandi(ac('http://kotu.example')) && !await kapandi(ac('http://localhost:3000')), 'başka bir sitenin sayfası oyuna bağlanamaz');
     s.stop();
 }
 

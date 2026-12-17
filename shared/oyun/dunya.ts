@@ -14,7 +14,7 @@ import {
 } from './biyom';
 import { damarAdim, kristalKirildi, type Damar } from './damar';
 import { D, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
-import { pvpHasari, pvpTavan, vurabilir } from './duello';
+import { bosa, pvpHasari, pvpTavan, vurabilir } from './duello';
 import { coskunHasar, coskunHiz, ekAdim, ekHasar, ekMermiBitti, ekOlum, ekTak, ekVurus, ekZaman, liderYap, muhafizEkleri, nadirYap, type EkId } from './ekler';
 import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
 import type { HalkaTur } from './halka';
@@ -116,6 +116,8 @@ export interface Gemi {
     /** Son vuran pilot ve bunun sayılacağı süre (sn). */
     sonVuran?: string;
     sonVuranT?: number;
+    /** Son pilot vuruşundan sonra tayfanın donduğu süre (sn): takip etmek vuruşmayı kesmez. */
+    pvpT?: number;
     /** Kopan Kargo çekici ışın hedefi ("objId:dugumId") — aktifken silahlar kilitlenir. */
     cekilenKargo?: string | null;
     /** Tutulma Enkazı yüklenen kasa sayısı (her biri -%12 hız). */
@@ -895,6 +897,7 @@ function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: Si
         const h = w.gemiler[d.gemi];
         if (!g || !h || !vurabilir(w, g, h)) return;
         const n = pvpHasari(h, miktar);
+        g.pvpT = h.pvpT = 10;
         gemiyeHasar(w, h.id, n, w.dusmanlar.find(q => q.gemi === g.id)?.id ?? -1, g.id);
         if (s && s.canEmici > 0 && !g.olu) g.can = Math.min(g.yapi.maxCan, g.can + n * s.canEmici);
         return;
@@ -1159,11 +1162,11 @@ function kendiHedefi(w: Dunya, g: Gemi, x: number, z: number, r: number): Dusman
 }
 
 /** Ana hedef + Çoğaltıcı kadar yakındaki başka düşman (Roket, Yıldırım; Lazer hep tek hedef). */
-function hedefler(w: Dunya, ana: Dusman, ek: number): Dusman[] {
+function hedefler(w: Dunya, g: Gemi, ana: Dusman, ek: number): Dusman[] {
     const liste = [ana];
     if (ek <= 0) return liste;
     const yakin = izgara(w).yakin(ana.x, ana.z, D.COKLU_YARICAP, tampon)
-        .filter(d => d !== ana)
+        .filter(d => d !== ana && !bosa(w, g, d))
         .sort((a, b) => hipot(a.x - ana.x, a.z - ana.z) - hipot(b.x - ana.x, b.z - ana.z));
     for (let i = 0; i < ek && i < yakin.length; i++) liste.push(yakin[i]);
     // Yeterli düşman yoksa fazlası ana hedefe gider: Çoğaltıcı hiç boşa gitmez.
@@ -1234,7 +1237,7 @@ function alanHasari(w: Dunya, g: Gemi | null, s: SilahYapi, x: number, z: number
     // Kritik tetiği bir kez işlesin: yalnızca ilk vurulan kritik sayılır.
     let ilk = kritik;
     for (const d of vurulan) {
-        if (d === haric) continue;
+        if (d === haric || bosa(w, g, d)) continue;
         dusmanaHasar(w, d, miktar, g, s, ilk);
         ilk = false;
     }
@@ -1242,7 +1245,7 @@ function alanHasari(w: Dunya, g: Gemi | null, s: SilahYapi, x: number, z: number
 }
 
 function yildirimCak(w: Dunya, g: Gemi, s: SilahYapi, ana: Dusman): void {
-    for (const ilk of hedefler(w, ana, s.coklu)) {
+    for (const ilk of hedefler(w, g, ana, s.coklu)) {
         if (ilk.olu) continue;
         const kritik = kritikMi(w, s);
         const noktalar = [Math.round(g.x), Math.round(g.z)];
@@ -1255,7 +1258,7 @@ function yildirimCak(w: Dunya, g: Gemi, s: SilahYapi, ana: Dusman): void {
             dusmanaHasar(w, simdiki, hasar, g, s, kritik && h === 0);
             if (s.alan > 0) alanHasari(w, g, s, sx, sz, s.alan, hasar * D.PATLAMA_ORAN, ALAN_KODU.patlama, simdiki);
             hasar *= s.sekmeArtis ? (1 + s.sekmeArtis) : D.ZINCIR_ZAYIFLAMA;
-            simdiki = izgara(w).enYakin(sx, sz, D.ZINCIR_YARICAP, d => vurulan.has(d.id));
+            simdiki = izgara(w).enYakin(sx, sz, D.ZINCIR_YARICAP, d => vurulan.has(d.id) || bosa(w, g, d));
         }
         w.olaylar.push(['y', noktalar]);
     }
@@ -1326,7 +1329,7 @@ function ates(w: Dunya, g: Gemi, s: SilahYapi, kaynak: AtisKaynagi, hedef: Dusma
         case 'roket': {
             const d = bul(s.menzil);
             if (!d) return false;
-            for (const x of hedefler(w, d, s.coklu)) firlat(w, g, sx, x, 'roket', g.x, g.z);
+            for (const x of hedefler(w, g, d, s.coklu)) firlat(w, g, sx, x, 'roket', g.x, g.z);
             break;
         }
         case 'yildirim': {
@@ -1491,7 +1494,7 @@ function ucanlar(w: Dunya, dt: number): void {
             const yx = dx - u.ox, yz = dz - u.oz, yl = hipot(yx, yz) || 1;
             const nx = yx / yl, nz = yz / yl;
             const arka = izgara(w).yakin(dx + nx * D.DELICI_BOY / 2, dz + nz * D.DELICI_BOY / 2, D.DELICI_BOY / 2 + D.DELICI_EN, tampon)
-                .filter(e => e !== d && !e.olu)
+                .filter(e => e !== d && !e.olu && !bosa(w, g, e))
                 .map(e => ({ e, ileri: (e.x - dx) * nx + (e.z - dz) * nz, yan: Math.abs((e.x - dx) * nz - (e.z - dz) * nx) }))
                 .filter(o => o.ileri > 0 && o.ileri <= D.DELICI_BOY && o.yan <= D.DELICI_EN + o.e.yaricap)
                 .sort((a, b) => a.ileri - b.ileri)
@@ -1501,7 +1504,7 @@ function ucanlar(w: Dunya, dt: number): void {
         }
         // Sektirici: en yakın, daha önce vurulmamış düşmana seker.
         if (u.zincir > 0) {
-            const sonraki = izgara(w).enYakin(dx, dz, D.ZINCIR_YARICAP, e => u.vurulan.includes(e.id));
+            const sonraki = izgara(w).enYakin(dx, dz, D.ZINCIR_YARICAP, e => u.vurulan.includes(e.id) || bosa(w, g, e));
             if (sonraki) {
                 const hiz = u.tur === 'roket' ? D.ROKET_HIZI : D.LAZER_HIZI;
                 yeni.push({
@@ -1522,8 +1525,7 @@ function mayinlar(w: Dunya, dt: number): void {
         m.omur -= dt;
         m.kurulma -= dt;
         if (m.omur <= 0) { w.olaylar.push(['M', m.id]); continue; }
-        const s = w.gemiler[m.sahip];
-        if (m.kurulma <= 0 && izgara(w).enYakin(m.x, m.z, D.MAYIN_TETIK, d => !!d.gemi && !(s && w.gemiler[d.gemi] && vurabilir(w, s, w.gemiler[d.gemi])))) {
+        if (m.kurulma <= 0 && izgara(w).enYakin(m.x, m.z, D.MAYIN_TETIK, d => bosa(w, w.gemiler[m.sahip] ?? null, d))) {
             const hasar = m.silah.hasar * (m.kritik ? KRITIK_CARPAN : 1);
             const sahip = w.gemiler[m.sahip] ?? null;
             alanHasari(w, sahip, m.silah, m.x, m.z, m.silah.alan, hasar, ALAN_KODU.mayin, undefined, m.kritik);
@@ -1744,7 +1746,7 @@ function dusmanlar(w: Dunya, dt: number): void {
                     if (d.tur === 'tasiyici') {
                         if ((d.bagKesikT ?? 0) <= 0) {
                             const dostlar = iz.yakin(d.x, d.z, 380, tampon)
-                                .filter(a => a !== d && !a.olu && a.tur !== 'tasiyici')
+                                .filter(a => a !== d && !a.olu && a.tur !== 'tasiyici' && !cansiz(a))
                                 .sort((a, b) => hipot(a.x - d.x, a.z - d.z) - hipot(b.x - d.x, b.z - d.z))
                                 .slice(0, 3);
                             let kesildi = false;
@@ -2093,6 +2095,7 @@ export function adim(w: Dunya, dt: number, hariciHareket = false): void {
         if (g.olu) continue;
         if (g.pvpPay !== undefined) g.pvpPay = Math.min(pvpTavan(g), g.pvpPay + pvpTavan(g) / 1.5 * dt);
         if (g.sonVuranT && (g.sonVuranT -= dt) <= 0) g.sonVuran = undefined;
+        if (g.pvpT) g.pvpT = Math.max(0, g.pvpT - dt);
         if (g.bagliT && g.bagliT > 0) g.bagliT = Math.max(0, g.bagliT - dt);
         if (!hariciHareket) {
             const bak = g.saldiri ? kilitli(w, g) : null;

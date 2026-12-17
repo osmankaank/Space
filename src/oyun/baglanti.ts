@@ -155,7 +155,8 @@ export class Baglanti {
         let m: SunucuMesaji;
         try { m = JSON.parse(veri); } catch { return; }
         switch (m.t) {
-            case 'hos': this.id = m.id; this.ad = m.ad; this.god = m.god; this.davet = m.davet; this.onBag(); break;
+            case 'hos': this.onTakas({ t: 'takas', k: null, surum: 0, kilit: 0 });   // kopunca takas sunucuda kapandı, haberi gelmez
+                this.id = m.id; this.ad = m.ad; this.god = m.god; this.davet = m.davet; this.onBag(); break;
             case 'd': this.d = m; this.onDurum(m); break;
             case 'ben': this.ben = m; this.onBen(m); break;
             case 'incele': this.onIncele(m); break;

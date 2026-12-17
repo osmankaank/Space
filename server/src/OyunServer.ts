@@ -21,7 +21,7 @@ import {
     LISTE_ARALIK, SURU_ARALIK, adTemizle, benPaketi, bosSuruKaresi, sistemDurumPaketi, sistemGemileri, suruKodla,
     type DurumPaketi, type IstemciMesaji, type SunucuMesaji,
 } from '../../shared/oyun/ag.js';
-import { adresler, yerelMi } from './adres.js';
+import { adresler, ayniSayfa, yerelMi } from './adres.js';
 import { MesajSinir, anahtarOzeti, girisIzni } from './sinir.js';
 import { statikSunucu } from './statik.js';
 
@@ -55,7 +55,8 @@ interface Baglanti {
 
 /** Ad → oyuncu kimliği ve dosya adı. Türkçe harfler kalır, gerisi '_'. */
 export function kimlik(ad: string): string {
-    return ad.trim().toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü_-]/g, '_').slice(0, 16) || 'pilot';
+    const id = ad.trim().toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü_-]/g, '_').slice(0, 16) || 'pilot';
+    return id in {} ? `${id}_` : id;   // `constructor` gibi adlar her nesnede zaten var
 }
 
 export class OyunServer {
@@ -125,6 +126,7 @@ export class OyunServer {
         if (this.timer) clearInterval(this.timer);
         if (this.ping) clearInterval(this.ping);
         this.timer = this.ping = null;
+        this.hemenYaz();
         for (const k of Object.values(this.evren.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
         this.kesifKirli ||= this.evren.yeniKesif.length > 0;
         this.kesifYaz();
@@ -135,6 +137,8 @@ export class OyunServer {
     // ---------------------------------------------------------------- bağlantı
 
     private baglan(ws: WebSocket, istek: IncomingMessage): void {
+        ws.on('error', (e) => console.error('[Oyun] soket:', e.message));
+        if (!ayniSayfa(istek.headers.origin, istek.headers.host)) { ws.close(1008); return; }
         ws.binaryType = 'nodebuffer';
         const b: Baglanti = { id: null, ws, alive: true, sistemNo: -1, bolgeKod: null, yerel: yerelMi(istek.socket.remoteAddress, istek.headers.host), sinir: new MesajSinir() };
         this.baglantilar.add(b);
@@ -144,12 +148,8 @@ export class OyunServer {
             let m: IstemciMesaji;
             try { m = JSON.parse(veri.toString()); } catch { return; }
             if (!m || typeof m !== 'object') return;
-            if (m.t === 'ad' && typeof m.ad === 'string' && !b.id) this.giris(b, m.ad, m.a);
-            else if (m.t === 'pilotlar' && Array.isArray(m.adlar) && !b.id) {
-                this.gonder(b, { t: 'pilotlar', p: m.adlar.slice(0, 50).map(a => typeof a === 'string' ? this.ozet(a) : null) });
-            }
-            else if (m.t === 'n' && b.id) evrenNiyet(this.evren, b.id, m.n);
-            else if (m.t === 'ping' && typeof m.c === 'number') this.gonder(b, { t: 'pong', c: m.c });
+            // Tek bir pilotun mesajı herkesin oyununu düşürmesin
+            try { this.mesaj(b, m); } catch (e) { console.error(`[Oyun] mesaj (${b.id ?? 'girişsiz'}):`, e); }
         });
         ws.on('close', () => {
             this.baglantilar.delete(b);
@@ -159,7 +159,15 @@ export class OyunServer {
             this.cikanlariYaz();
             console.log(`[Oyun] - ${b.id} (${this.aktif.size} çevrimiçi)`);
         });
-        ws.on('error', (e) => console.error('[Oyun] soket:', e.message));
+    }
+
+    private mesaj(b: Baglanti, m: IstemciMesaji): void {
+        if (m.t === 'ad' && typeof m.ad === 'string' && !b.id) this.giris(b, m.ad, m.a);
+        else if (m.t === 'pilotlar' && Array.isArray(m.adlar) && !b.id) {
+            this.gonder(b, { t: 'pilotlar', p: m.adlar.slice(0, 50).map(a => typeof a === 'string' ? this.ozet(a) : null) });
+        }
+        else if (m.t === 'n' && b.id) evrenNiyet(this.evren, b.id, m.n);
+        else if (m.t === 'ping' && typeof m.c === 'number') this.gonder(b, { t: 'pong', c: m.c });
     }
 
     private giris(b: Baglanti, hamAd: string, a: unknown): void {
@@ -220,6 +228,11 @@ export class OyunServer {
         k.kaydet = !this.yaz(k.id, k.kayit);   // yazılamadıysa sonra yeniden dener
     }
 
+    /** Riskte olanın evdeki kaydı yazılır: verdiği Halka oradan da düşmüştür. */
+    private hemenYaz(): void {
+        for (const p of this.evren.hemenYaz.splice(0)) if (!this.yaz(p.id, p.yedekKayit ?? p.kayit)) p.kaydet = true;
+    }
+
     private yaz(id: string, kayit: Kayit): boolean {
         const j = JSON.stringify(kayit);
         if (this.yazilan.get(id) === j) return true;
@@ -265,7 +278,7 @@ export class OyunServer {
         this.tickNo++;
         this.cikanlariYaz();
         // shortcut: iki dosya arka arkaya yazılır; tam arada elektrik giderse takas tek tarafta kalabilir. Sık olursa tek dosyalı günlük eklenir.
-        for (const p of e.hemenYaz.splice(0)) this.kaydet(p);
+        this.hemenYaz();
         if (this.tickNo % D.TICK_HZ === 0) {
             for (const k of Object.values(e.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
         }

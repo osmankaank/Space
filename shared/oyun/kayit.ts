@@ -499,6 +499,8 @@ export function halkaAktar(kaynak: Kayit, hedef: Kayit, halkaId: string, yedek: 
     const idx = kaynak.halkalar.findIndex(h => h.id === halkaId);
     if (idx < 0) return null;
     const [h] = kaynak.halkalar.splice(idx, 1);
+    // Enkazından aldığını veriyorsa yedekteki enkazda da kalmasın: sunucu kapanınca geri gelirdi
+    if (yedek?.dusen) yedek.dusen.halkalar = yedek.dusen.halkalar.filter(x => x.id !== halkaId);
     if (yedek && evde) {
         yedek.halkalar = evde;
         yedek.takiliHalkalar = yedek.takiliHalkalar.map(t => (t === halkaId ? null : t));
