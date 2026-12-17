@@ -27,6 +27,7 @@ import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../s
 import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
 import { SC } from '../../shared/oyun/supercruise';
+import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
 import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
 import type { VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
 import { GemiTepki } from './gemiTepki';
@@ -43,6 +44,8 @@ import type { TahminDurum } from './tahmin';
 
 export const Y = 14;                // gemilerin düzlemden yüksekliği (tıklama da bu düzleme düşer)
 const KREDI_KAP = 900;
+const KREDI_RENK = new THREE.Color(0xffc940);
+const MADEN_RENK = Object.fromEntries(MADEN_TURLERI.map(m => [m, new THREE.Color(MADENLER[m].renk)])) as Record<MadenTur, THREE.Color>;
 // ---------------------------------------------------------------- sürü
 
 /** Küçük düşman yarıçapı: Avcı biraz iri. */
@@ -115,7 +118,7 @@ export class Sahne {
     private parcalar = new Map<number, THREE.Object3D>();
     private mayinlar = new Map<number, { m: THREE.Group; matlar: THREE.MeshStandardMaterial[]; wx: number; wz: number }>();
     private kredi!: THREE.InstancedMesh;
-    private ucanKredi: { x: number; z: number; kim: string; t: number }[] = [];
+    private ucanKredi: { x: number; z: number; kim: string; t: number; m?: MadenTur }[] = [];
     private mermiler!: MermiCizim;
     /** Kamerayı sarsan olaylar: dünya konumu, travma, ekranı büken dalga. main.ts bağlar. */
     onEtki: PatlamaVfx['onEtki'] = () => { /* bağlanana kadar yok */ };
@@ -191,20 +194,22 @@ export class Sahne {
                 const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
                 if (src && (src as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
                     const c = (src as THREE.MeshStandardMaterial).clone();
-                    c.emissive = new THREE.Color(0xffc940);
+                    c.emissive = new THREE.Color(0xffffff);   // ışıma örneğin kendi renginde (aşağıda)
                     c.emissiveIntensity = 1.15;
+                    c.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor;'); };
                     km = c;
                 } else km = src;
             });
         }
         this.kredi = new THREE.InstancedMesh(
             kg ?? new THREE.BufferGeometry(),
-            km ?? new THREE.MeshBasicMaterial({ color: 0xffd24a, toneMapped: false }),
+            km ?? new THREE.MeshBasicMaterial({ toneMapped: false }),
             KREDI_KAP,
         );
         this.kredi.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.kredi.count = 0;
         this.kredi.frustumCulled = false;
+        this.kredi.setColorAt(0, KREDI_RENK);
         this.sahne.add(this.kredi);
 
 
@@ -357,7 +362,7 @@ export class Sahne {
             }
             case 'K': {
                 const k = this.ist.krediler.get(o[1]);
-                if (k && this.ucanKredi.length < 200) this.ucanKredi.push({ x: k.x, z: k.z, kim: o[2], t: 0 });
+                if (k && this.ucanKredi.length < 200) this.ucanKredi.push({ x: k.x, z: k.z, kim: o[2], t: 0, m: k.m });
                 if (o[2] === benId) ses.kredi();
                 break;
             }
@@ -667,15 +672,17 @@ export class Sahne {
 
     private yerdekiler(dt: number, t: number): void {
         let i = 0;
-        const sallan = (x: number, z: number, faz: number, olcek = 1) => {
+        const sallan = (x: number, z: number, faz: number, olcek = 1, m?: MadenTur) => {
             this.v.set(x - this.ox, 6 + Math.sin(t * 3 + faz) * 2, z - this.oz);
             this.q.setFromAxisAngle(this.yukari, t * 2 + faz);
             this.m4.compose(this.v, this.q, this.bir.set(olcek, olcek, olcek));
+            this.kredi.setColorAt(i, m ? MADEN_RENK[m] : KREDI_RENK);
             this.kredi.setMatrixAt(i++, this.m4);
         };
         for (const [id, k] of this.ist.krediler) {
             if (i >= KREDI_KAP) break;
-            sallan(k.x, k.z, id, k.deger >= 20 ? 1.6 : 1);
+            sallan(k.x, k.z, id, k.m || k.deger >= 20 ? 1.6 : 1, k.m);
+            if (k.m) this.isaretler.ganimet(k.x - this.ox, k.z - this.oz, 95, 15, 0.55, MADEN_RENK[k.m].getHex());
         }
         for (let j = this.ucanKredi.length - 1; j >= 0; j--) {
             const u = this.ucanKredi[j];
@@ -686,10 +693,11 @@ export class Sahne {
             u.x += (h.x - u.x) * a;
             u.z += (h.z - u.z) * a;
             if (Math.hypot(h.x - u.x, h.z - u.z) < 12) { this.ucanKredi.splice(j, 1); continue; }
-            if (i < KREDI_KAP) sallan(u.x, u.z, j, 0.8);
+            if (i < KREDI_KAP) sallan(u.x, u.z, j, 0.8, u.m);
         }
         this.kredi.count = i;
         this.kredi.instanceMatrix.needsUpdate = true;
+        this.kredi.instanceColor!.needsUpdate = true;
 
         for (const [id, p] of this.ist.dusenler) {
             let rec = this.parcalar.get(id);

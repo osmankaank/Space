@@ -8,6 +8,7 @@ import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
 import { GK, sistemBul, sistemKodu, uzaklik, yakitBedeli, yerCoz, type Sistem } from '../../../shared/oyun/galaksi';
 import { ACILIS_ADIM, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
+import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
 import { SC, mesafeYaz, scHizC } from '../../../shared/oyun/supercruise';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
@@ -24,6 +25,7 @@ import { sceneManager } from '../../rendering/SceneManager';
 import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../../vfx/sarsinti';
 import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { Harita } from '../harita/harita';
+import { tas } from '../harita/panel';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
 import { gorunurPencereler } from './kademe';
@@ -92,6 +94,7 @@ export class Pencereler {
     readonly harita: Harita;
     private gorulenParca: Set<string> | null = null;
     private sonKredi: number | null = null;
+    private sonMaden: MadenKesesi | null = null;
     private krediBirikim = 0;
     private krediSatiri: HTMLElement | null = null;
     private krediZaman = 0;
@@ -181,6 +184,7 @@ export class Pencereler {
             <div class="satir" data-isi-satir style="display:none"><span class="etiket-k" style="width:44px">Isı</span>${cubuk('tehlike ince', 'isi')}</div>
             <div class="satir"><span class="ara"></span>
                 <span class="vurgu">${ikon('kredi', 15)}</span><span class="buyuk" data-kredi>0</span></div>
+            <div class="satir maden-satir" data-maden></div>
             <div class="satir" data-imha-satir style="display:none;margin-top:6px">
                 <button class="dugme ikincil kucuk-d" style="width:100%;border-color:#ff4d5e;color:#ff8a96" data-imha>Kendini İmha (İstasyonda Doğ)</button>
             </div>`;
@@ -776,7 +780,7 @@ export class Pencereler {
         const dusen = this.b.bag.ben?.kayit.dusen;
         let dusenHtml = '';
         if (dusen && gx.yd <= 0 && me && !me.olu) {
-            const y = d.poi.find(q => q.tur === 'dusen'), ad = `Enkazın (${dusen.parcalar.length + dusen.halkalar.length})`;
+            const y = d.poi.find(q => q.tur === 'dusen'), ad = `Enkazın (${dusen.parcalar.length + dusen.halkalar.length + Object.values(dusen.maden ?? {}).filter(Boolean).length})`;
             dusenHtml = y ? isaretSatiri(ad, y.x, y.z)
                 : `<div class="yakin-is"><b>${ad}</b><span class="soluk">${sistemBul(dusen.sistem)?.ad ?? dusen.sistem}</span><span class="ara"></span><button class="dugme ikincil kucuk-d" data-rota="${dusen.sistem}">Rota</button></div>`;
         }
@@ -1003,7 +1007,6 @@ export class Pencereler {
             if (id && !ambar.some(p => p.id === id && !p.muhurlu && p.n < 4)) this.birlestirYuva[i] = null;
         }
 
-        const muhurSayi = kayit.muhur ?? 0;
         const aktifKontratlar = kayit.kontratlar ?? [];
         const tamamSayi = aktifKontratlar.filter(c => c.durum === 'tamam').length;
         const sekmeler = `<div class="han-sekmeler">
@@ -1015,7 +1018,6 @@ export class Pencereler {
             <span class="ara"></span>
             <span class="kucuk vurgu">${ikon('kredi', 13)} ${sayi(kredi)}</span>
             <span class="kucuk" style="color:#ffd26a">◈ ${oz.toFixed(1)}/${ozKap}</span>
-            <span class="kucuk" style="color:#ff7e8e" title="Aşırı Yük Çekirdeği">✦ ${muhurSayi}</span>
         </div>`;
 
         const portreBaslik = (kim: string, unvan: string, soz: string, resim: string) =>
@@ -1072,7 +1074,7 @@ export class Pencereler {
                 const takiliMi = takili.has(sec.id);
                 const bileUygun = !sec.muhurlu && kal < KALITE_MAX && oz >= BILE_OZ && kredi >= BILE_KREDI;
                 const dovUygun = !sec.muhurlu && (t.sinif === 'silah' || t.sinif === 'govde') && oz >= dovBedel;
-                const muhurUygun = !sec.muhurlu && muhurSayi >= 1;
+                const muhurUygun = !sec.muhurlu && kayit.maden.oniks >= ASIRI_ONIKS;
                 islemHtml = `<div class="ocak-sag">
                     <div class="ocak-kart">${parcaKarti(sec, null)}</div>
                     <div class="ocak-dugmeler">
@@ -1080,7 +1082,7 @@ export class Pencereler {
                         <button class="dugme kucuk-d" data-ocak-dov="${sec.id}" ${dovUygun ? '' : 'disabled'}>Rezonansla (Verim & Dahili · ${dovBedel} Öz)</button>
                         <button class="dugme ikincil kucuk-d" data-ocak-sok="${sec.id}" ${takiliMi ? 'disabled title="Ayrıştırmak için önce gemiden çıkar"' : ''}>${takiliMi ? 'Ayrıştır (Gemiden çıkar)' : `Ayrıştır (+${sokOz} Öz)`}</button>
                         <div class="ocak-muhur-not kucuk soluk">Aşırı Yük: +1 Kademe · +3. Dahili · −1 Kare · Risk</div>
-                        <button class="dugme kucuk-d muhur-btn" data-ocak-muhur="${sec.id}" ${muhurUygun ? '' : 'disabled'}>✦ Aşırı Yükle (${muhurSayi} · Geri Alınmaz)</button>
+                        <button class="dugme kucuk-d muhur-btn" data-ocak-muhur="${sec.id}" ${muhurUygun ? '' : 'disabled'}>✦ Aşırı Yükle (${ASIRI_ONIKS} Oniks · Geri Alınmaz)</button>
                     </div>
                 </div>`;
             }
@@ -1154,7 +1156,7 @@ export class Pencereler {
                 `<span class="vurgu">+${sayi(c.odulKredi)} Kr</span>`
                 + (c.odulOz ? ` · <span style="color:#ffd26a">+${c.odulOz} Öz</span>` : '')
                 + (c.odulKutu ? ' · <span>Modül</span>' : '')
-                + (c.odulMuhur ? ` · <span style="color:#ff7e8e">✦ ${c.odulMuhur} Aşırı Yük</span>` : '');
+                + (c.odulMuhur ? ` · ${tas('oniks')} ${c.odulMuhur * ASIRI_ONIKS} Oniks` : '');
             const aktifHtml = aktifKontratlar.length
                 ? `<div class="etiket-k" style="margin-bottom:4px">Aktif Sinyal Kayıtları (${aktifKontratlar.length}/${MAX_AKTIF_KONTRAT})</div>
                    <div class="kontrat-liste">${aktifKontratlar.map(c => {
@@ -1334,6 +1336,10 @@ export class Pencereler {
                 this.b.yon.nokta('gemi', !this.p.gemi.acik);
             }
         }
+        const { maden } = ben.kayit;
+        if (this.sonMaden) for (const m of MADEN_TURLERI) if (maden[m] > this.sonMaden[m]) this.ganimetSatiri(`${tas(m)}<span>+${sayi(maden[m] - this.sonMaden[m])} ${MADENLER[m].ad}</span>`, -1);
+        this.sonMaden = maden;
+        this.p.durum.govde.querySelector('[data-maden]')!.innerHTML = MADEN_TURLERI.filter(m => maden[m]).map(m => `<span title="${MADENLER[m].ad}">${tas(m, 13)}${sayi(maden[m])}</span>`).join('');
         this.gorulenParca = idler;
         this.gemi.guncelle(ben);
     }
@@ -1462,7 +1468,7 @@ export class Pencereler {
             ['hiz', 'Hız ×3'], ['sarj', 'Şarj'], ['kredi 15000', '+15.000 Kredi'], ['yakit 170', 'Öz Tam'], ['yakit 0', 'Öz 0'],
             ['gemi 1', '1:Saka'], ['gemi 2', '2:Gölge'], ['gemi 3', '3:Atmaca'], ['gemi 4', '4:Burç'], ['gemi 5', '5:Turna'],
             ['halka derin', 'H:Derin'], ['halka sessiz', 'H:Sessiz'], ['halka asiri', 'H:Aşırı'], ['sema', 'Tüm Şema'], ['lanetli', 'Kararsız'],
-            ['essiz', 'Eşsiz Ver'], ['muhur 3', '+3 Aşırı Yük'],
+            ['essiz', 'Eşsiz Ver'], ['maden hepsi 50', '+50 Maden'],
             ['parca', 'Rastgele parça'], ['parca coklu 0', 'Çoğaltıcı'], ['parca plaka 0', 'Plaka'], ['sifirla', 'Kaydı sıfırla'],
         ];
         p.govde.innerHTML = `<div>${komutlar.map(([k, ad]) => `<button class="dugme ikincil kucuk-d" data-k="${k}">${ad}</button>`).join('')}

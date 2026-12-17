@@ -15,6 +15,7 @@ import {
 import { D, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
 import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
 import type { HalkaTur } from './halka';
+import { ASIRI_ONIKS, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
 import { adliBossBul } from './kontrat';
 import { ESSIZLER, KRITIK_CARPAN, type SilahYapi, type TurId, type Yapi } from './parca';
 import { zarci, type StarType } from './sistem';
@@ -166,7 +167,8 @@ export interface Enkaz {
     kalan: number;
 }
 
-export interface KrediParca { id: number; x: number; z: number; deger: number }
+/** `m` varsa Kredi değil o madendir; `deger` adedi. */
+export interface KrediParca { id: number; x: number; z: number; deger: number; m?: MadenTur }
 /** `bayrak`: 0 normal, 1 eşsiz, 2 mühür (istemci ışık sütunu için). */
 export interface DusenParca { id: number; x: number; z: number; parca: ParcaZari; sahip: string; bayrak: 0 | 1 | 2 }
 export interface Mayin {
@@ -236,7 +238,7 @@ export type Olay =
     /** Mermi bitti: id, 1 gemiye çarptı / 0 kayada söndü. Ömrü dolan bildirilmez. */
     | ['Z', number, 0 | 1]
     | ['y', number[]]
-    | ['k', number, number, number, number]
+    | ['k', number, number, number, number, number?]
     | ['K', number, string]
     | ['p', number, number, number, string, number, string, (0 | 1 | 2)?]
     | ['P', number]
@@ -288,10 +290,10 @@ export interface Dunya {
     /** Bu tick'in kazancı — evren okuyup kalıcı kayda işler, sonra boşaltır. */
     kazanc: {
         kredi: number;
+        maden: Partial<MadenKesesi>;
         parcalar: { oyuncu: string; parca: ParcaZari }[];
         kesilen: Record<string, number>;
         oz: Record<string, number>;
-        muhur: Record<string, number>;
         bossYenildi: string | null;
     };
     /** Sistemin yıldız sınıfı; galaksi dışı denemede null. */
@@ -501,7 +503,7 @@ export function sistemKur(a: SistemAyari): Dunya {
         gemiler: {}, dusmanlar: [], enkazlar: [], krediler: [], dusenler: [], mayinlar: [],
         alanlar: [], ucanlar: [], mermiler: [], soklar: [],
         istasyon: a.tur === 'istasyon' ? { x: cx, z: cx === 0 && cz === 0 ? D.GIRIS.z - 520 : cz } : null,
-        olaylar: [], kazanc: { kredi: 0, parcalar: [], kesilen: {}, oz: {}, muhur: {}, bossYenildi: null },
+        olaylar: [], kazanc: { kredi: 0, maden: {}, parcalar: [], kesilen: {}, oz: {}, bossYenildi: null },
         sinif: a.sinif ?? null, yildiz: !!a.yildiz, acil: !!a.acil,
         biyom: biyomKur(biyomTur, cx, cz, yariCap, zar, a.seviye),
         sonrakiId: 1, yeniden: [], toplamKesilen: 0,
@@ -764,13 +766,20 @@ function krediBirak(w: Dunya, x: number, z: number, toplam: number, adet = 1): v
         const px = Math.round(x + Math.sin(a) * r), pz = Math.round(z + Math.cos(a) * r);
         // Yerde çok parçacık varsa yakındakine eklenir: hem ağ hem çizim rahatlar.
         if (w.krediler.length > 240) {
-            const yakin = w.krediler.find(k => Math.abs(k.x - px) < 90 && Math.abs(k.z - pz) < 90);
+            const yakin = w.krediler.find(k => !k.m && Math.abs(k.x - px) < 90 && Math.abs(k.z - pz) < 90);
             if (yakin) { yakin.deger += deger; continue; }
         }
         const k: KrediParca = { id: w.sonrakiId++, x: px, z: pz, deger };
         w.krediler.push(k);
         w.olaylar.push(['k', k.id, k.x, k.z, k.deger]);
     }
+}
+
+/** Yere maden. Kredi gibi mıknatısla gelir, balondaki herkes aynı kadar alır. */
+export function madenBirak(w: Dunya, x: number, z: number, m: MadenTur, adet: number): void {
+    const a = w.zar() * PI2, k: KrediParca = { id: w.sonrakiId++, x: Math.round(x + Math.sin(a) * 40), z: Math.round(z + Math.cos(a) * 40), deger: adet, m };
+    w.krediler.push(k);
+    w.olaylar.push(['k', k.id, k.x, k.z, k.deger, MADEN_TURLERI.indexOf(m) + 1]);
 }
 
 /** Ganimet herkese ayrı düşer (§6): her oyuncu için kendi parçası. `essiz` verilirse imza Eşsiz parça düşer (bayrak 1). */
@@ -924,7 +933,7 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
     } else {
         krediBirak(w, d.x, d.z, D.BOSS.kredi * sk, 24);
         w.kazanc.bossYenildi = w.bossAd ?? 'Bölge Muhafızı';
-        // Ne düşerse o (v6: kart seçimi yok); adlı bosslar %18 imza Eşsiz ve %30 Aşırı Yük Çekirdeği düşürür!
+        // Ne düşerse o (v6: kart seçimi yok); adlı bosslar %18 imza Eşsiz ve %30 Oniks düşürür!
         const adli = adliBossBul(w.bossAd);
         if (adli && w.zar() < 0.18) {
             const ez = adli.essizler[w.zar() < 0.5 ? 0 : 1];
@@ -934,8 +943,7 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
             parcaBirak(w, d.x, d.z, 1, w.seviye >= 3);
         }
         if (w.zar() < (adli ? 0.30 : 0.15)) {
-            for (const g of canliGemiler(w)) w.kazanc.muhur[g.id] = (w.kazanc.muhur[g.id] ?? 0) + 1;
-            w.olaylar.push(['s', '✦ Aşırı Yük Çekirdeği kazanıldı!']);
+            madenBirak(w, d.x, d.z, 'oniks', ASIRI_ONIKS);
         }
         if (w.zar() < D.PLAKA_BOSS) parcaBirak(w, d.x, d.z, 0, false, 'plaka');
         if (w.seviye >= 4 && w.zar() < D.OTO_BOSS) parcaBirak(w, d.x, d.z, 1, false, 'otomatik');
@@ -1818,7 +1826,8 @@ function ganimetler(w: Dunya): void {
     w.krediler = w.krediler.filter(k => {
         const g = gs.find(x => hipot(x.x - k.x, x.z - k.z) <= cekimR(x));
         if (!g) return true;
-        w.kazanc.kredi += k.deger;
+        if (k.m) w.kazanc.maden[k.m] = (w.kazanc.maden[k.m] ?? 0) + k.deger;
+        else w.kazanc.kredi += k.deger;
         w.olaylar.push(['K', k.id, g.id]);
         return false;
     });

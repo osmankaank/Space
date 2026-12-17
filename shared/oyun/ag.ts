@@ -8,6 +8,7 @@ import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type Niye
 import type { HalkaTur } from './halka';
 import type { Kayit, PilotOzeti } from './kayit';
 import type { Kontrat } from './kontrat';
+import { MADEN_TURLERI } from './maden';
 import { objPaketle, type ObjPaket } from './objektif';
 import type { Parca, Yapi, Yerlesim } from './parca';
 import type { DekorTur } from './sahneler';
@@ -141,7 +142,8 @@ export interface DurumPaketi {
     /** Hikâye sahnesinin dekoru: [id, tür, x, z, yön, ışık 1 titrer / 0 ölü]. */
     dk?: [number, DekorTur, number, number, number, 0 | 1][];
     L?: {
-        k: [number, number, number, number][];
+        /** [id, x, z, adet, maden?] — maden `MADEN_TURLERI` sırası + 1; yoksa Kredi. */
+        k: [number, number, number, number, number?][];
         m: [number, number, number, string][];
         /** [id, x, z, tur, n, bayrak?] — bayrak 0 normal, 1 eşsiz, 2 mühür. */
         p: [number, number, number, string, number, number?][];
@@ -297,7 +299,7 @@ export function sistemDurumPaketi(
     };
     if (liste) {
         pkt.L = {
-            k: w ? w.krediler.map(k => [k.id, Math.round(k.x), Math.round(k.z), k.deger]) : [],
+            k: w ? w.krediler.map(k => k.m ? [k.id, k.x, k.z, k.deger, MADEN_TURLERI.indexOf(k.m) + 1] : [k.id, Math.round(k.x), Math.round(k.z), k.deger]) : [],
             m: w ? w.mayinlar.map(m => [m.id, Math.round(m.x), Math.round(m.z), m.sahip]) : [],
             p: w ? w.dusenler.filter(x => x.sahip === p.id).map(x => [x.id, Math.round(x.x), Math.round(x.z), x.parca.tur, x.parca.n, x.bayrak]) : [],
         };

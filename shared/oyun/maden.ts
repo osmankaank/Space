@@ -12,3 +12,7 @@ export const MADENLER: Record<MadenTur, { ad: string; renk: string; is: string }
     oniks: { ad: 'Oniks', renk: '#9a6bff', is: 'Aşırı yükler, dönüşü yok' },
 };
 export const MADEN_TURLERI = Object.keys(MADENLER) as MadenTur[];
+export type MadenKesesi = Record<MadenTur, number>;
+export const bosKese = (): MadenKesesi => Object.fromEntries(MADEN_TURLERI.map(t => [t, 0])) as MadenKesesi;
+/** Aşırı yüklemenin bedeli; eski kayıttaki her Aşırı Yük Çekirdeği de bu kadar Oniks sayılır. */
+export const ASIRI_ONIKS = 10;

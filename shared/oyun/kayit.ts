@@ -1,11 +1,12 @@
-// Oyuncunun kalıcı kaydı (surum: 5). Sunucu data/oyun/<ad>.json'a yazar.
-// Eski surum 1-4 kayıtları kayıpsız surum 5'e göçer.
+// Oyuncunun kalıcı kaydı (surum: 6). Sunucu data/oyun/<ad>.json'a yazar.
+// Eski surum 1-5 kayıtları kayıpsız surum 6'ya göçer.
 
 import { GK, HANLAR, acikHan, sistemBul } from './galaksi';
 import { gomuluTasZarla, zarAt } from './ganimet';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { ACILIS_ADIM, ADIMLAR } from './hikaye';
 import type { Kontrat } from './kontrat';
+import { ASIRI_ONIKS, MADEN_TURLERI, bosKese, type MadenKesesi } from './maden';
 import {
     BILE_ADIM, BILE_KREDI, BILE_OZ, BIRLESTIRME_BEDELI, CUBUK_BOYU, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, SOK_TASMA_KREDI,
     TURLER, ZAR_MAX, ZAR_MIN, cakisanlar, essizVarMi, gemiTanim, kareYuvasi, kilitliKareler, parcaSekli, satisFiyati, sekilBuyut,
@@ -31,11 +32,12 @@ export interface DusenYuk {
     gemi: number;
     parcalar: Parca[];
     halkalar: HalkaParca[];
+    maden?: Partial<MadenKesesi>;
 }
 
 export interface Kayit {
-    /** 2: v5 maske. 3: Kalkan 2 kare. 4: 5 gemi (izgaralar/cubuklar), fiziksel Halkalar, şemalar, aranan. 5: hikâyenin başına açılış. */
-    surum: 5;
+    /** 2: v5 maske. 3: Kalkan 2 kare. 4: 5 gemi (izgaralar/cubuklar), fiziksel Halkalar, şemalar, aranan. 5: hikâyenin başına açılış. 6: maden kesesi. */
+    surum: 6;
     ad: string;
     kredi: number;
     gemi: number;
@@ -66,8 +68,7 @@ export interface Kayit {
     aranan: number;
     /** Hikâye adımı (H3): ADIMLAR'daki sıra. Ölünce geri gitmez. */
     hikaye: number;
-    /** Çöküş Mührü adedi (yalnız boss/yarık/kontrattan düşer, satılmaz). */
-    muhur: number;
+    maden: MadenKesesi;
     /** Aktif/tamamlanan Sinyal Kayıtları (en çok 3). */
     kontratlar?: Kontrat[];
     /** İstasyon bazlı kalıcı stok durumu (dönem, alınan yuvalar, geri alınabilir satılanlar). */
@@ -137,12 +138,12 @@ export function yakitAyarla(k: Kayit, miktar: number): number {
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 5, ad, kredi: 0, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {},
+        surum: 6, ad, kredi: 0, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {},
         parcalar: [], izgara: [], cubuk: [], izgaralar: {}, cubuklar: {},
         halkalar: [{ id: 'h1', tur: 'kervan', dolu: HALKALAR.kervan.kap }],
         takiliHalkalar: ['h1'],
         han: HANLAR[0].kod, yakit: HALKALAR.kervan.kap, aranan: 0,
-        hikaye: 0, muhur: 0, kontratlar: [], sonrakiId: 2, istatistik: { kesilen: 0 },
+        hikaye: 0, maden: bosKese(), kontratlar: [], sonrakiId: 2, istatistik: { kesilen: 0 },
     };
     for (const [tur] of BASLANGIC) parcaEkle(k, tur, 0);
     baslangicDiz(k);
@@ -223,13 +224,18 @@ const sayi = (v: unknown, varsayilan: number, min: number, max: number) =>
 const ondalikSayi = (v: unknown, varsayilan: number, min: number, max: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : varsayilan;
 
-/** Diskten/ağdan gelen kaydı onarır ve eski surum kayıtlarını kayıpsız surum 5'e taşır. */
+/** Diskten/ağdan gelen kaydı onarır ve eski surum kayıtlarını kayıpsız surum 6'ya taşır. */
 export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (!ham || typeof ham !== 'object') return yeniKayit(ad);
-    const h = ham as Partial<Omit<Kayit, 'surum'>> & { surum?: number };
+    const h = ham as Partial<Omit<Kayit, 'surum'>> & { surum?: number; muhur?: number };
+    const keseOku = (v: Partial<MadenKesesi> | undefined): MadenKesesi => {
+        const kese = bosKese();
+        for (const t of MADEN_TURLERI) kese[t] = sayi(v?.[t], 0, 0, 1e6);
+        return kese;
+    };
     const gemiId = gemiTanim(sayi(h.gemi, 1, 1, GEMILER.length)).id;
     const k: Kayit = {
-        surum: 5,
+        surum: 6,
         ad: typeof h.ad === 'string' && h.ad.trim() ? h.ad.trim().slice(0, 16) : ad,
         kredi: sayi(h.kredi, 0, 0, 1e9),
         gemi: gemiId,
@@ -246,14 +252,15 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         han: typeof h.han === 'string' && acikHan(HANLAR.find(x => x.kod === h.han) ?? null) ? h.han : HANLAR[0].kod,
         yakit: ondalikSayi(h.yakit, GK.DEPO, 0, 200),
         aranan: sayi(h.aranan, 0, 0, 3600),
-        hikaye: Math.min(ADIMLAR.length - 1, sayi(h.hikaye, 0, 0, 99) + (h.surum === 5 ? 0 : ACILIS_ADIM)),
-        muhur: sayi(h.muhur, 0, 0, 999),
+        hikaye: Math.min(ADIMLAR.length - 1, sayi(h.hikaye, 0, 0, 99) + ((h.surum ?? 1) >= 5 ? 0 : ACILIS_ADIM)),
+        maden: keseOku(h.maden),
         kontratlar: Array.isArray(h.kontratlar)
             ? h.kontratlar.filter((c): c is Kontrat => !!c && typeof c.kod === 'string' && typeof c.baslik === 'string' && (c.durum === 'aktif' || c.durum === 'tamam')).slice(0, 3)
             : [],
         sonrakiId: sayi(h.sonrakiId, 1, 1, 1e9),
         istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12) },
     };
+    if (h.surum !== 6) k.maden.oniks += sayi(h.muhur, 0, 0, 999) * ASIRI_ONIKS;
     if (typeof h.anahtar === 'string' && /^[0-9a-f]{64}$/.test(h.anahtar)) k.anahtar = h.anahtar;
 
     // Açık gemiler & şemalar
@@ -306,7 +313,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (dy && typeof dy.sistem === 'string' && sistemBul(dy.sistem) && typeof dy.yer === 'string' && Number.isFinite(dy.x) && Number.isFinite(dy.z)) {
         k.dusen = {
             sistem: dy.sistem, yer: dy.yer, x: dy.x, z: dy.z, gemi: gemiTanim(sayi(dy.gemi, 1, 1, GEMILER.length)).id,
-            parcalar: parcaListesi(dy.parcalar), halkalar: halkaListesi(dy.halkalar),
+            parcalar: parcaListesi(dy.parcalar), halkalar: halkaListesi(dy.halkalar), maden: keseOku(dy.maden),
         };
     }
     if (k.halkalar.length === 0) {
@@ -321,7 +328,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (!k.takiliHalkalar[0]) k.takiliHalkalar[0] = k.halkalar[0].id;
     yakitEsitle(k);
 
-    if (![2, 3, 4, 5].includes(h.surum ?? 1)) {
+    if (![2, 3, 4, 5, 6].includes(h.surum ?? 1)) {
         baslangicDiz(k);
         k.izgaralar[String(k.gemi)] = [...k.izgara];
         k.cubuklar[String(k.gemi)] = [...k.cubuk];
@@ -694,8 +701,8 @@ export function muhurle(
     const p = ocakParcasi(k, pid, true);
     if (typeof p === 'string') return { tamam: false, neden: p };
     if (p.muhurlu || TURLER[p.tur].sinif === 'plaka') return { tamam: false, neden: 'Bu modül aşırı yüklenemez' };
-    if ((k.muhur ?? 0) < 1) return { tamam: false, neden: 'Aşırı Yük Çekirdeği yok' };
-    k.muhur -= 1;
+    if (k.maden.oniks < ASIRI_ONIKS) return { tamam: false, neden: `${ASIRI_ONIKS} Oniks gerek` };
+    k.maden.oniks -= ASIRI_ONIKS;
     p.muhurlu = 1;
 
     const r = zar();

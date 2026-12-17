@@ -36,6 +36,7 @@ import {
     CUBUK_BOYU, ESSIZLER, GEMILER, essizVarMi, gemiTanim, parcaAdi, parcaFiyati, satisFiyati, turVarMi, yapiHesapla,
     type Nadirlik, type Parca, type TurId, type Yapi,
 } from './parca';
+import { ASIRI_ONIKS, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
 import { acilisNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler';
 import { sistemDilimi } from './sinyal';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
@@ -387,6 +388,12 @@ function kontratIlerleSistem(su: SistemOdasi, tur: KontratHedefTur, hedefId: str
     }
 }
 
+function madenVer(p: Pilot, m: MadenTur, n: number): void {
+    p.kayit.maden[m] += n;
+    p.degisti = true;
+    if (!p.yedekKayit) p.kaydet = true;
+}
+
 function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
     const w = b.dunya;
     if (w.kazanc.kredi > 0) {
@@ -420,11 +427,10 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
         if (p && m > 0) yakitDegistir(p.kayit, m);
     }
     w.kazanc.oz = {};
-    for (const [id, m] of Object.entries(w.kazanc.muhur)) {
-        const p = su.katilimcilar[id];
-        if (p && m > 0) { p.kayit.muhur = (p.kayit.muhur ?? 0) + m; p.degisti = true; }
+    for (const [m, n] of Object.entries(w.kazanc.maden) as [MadenTur, number][]) {
+        for (const id of Object.keys(w.gemiler)) if (su.katilimcilar[id]) madenVer(su.katilimcilar[id], m, n);
     }
-    w.kazanc.muhur = {};
+    w.kazanc.maden = {};
     if (w.kazanc.bossYenildi) {
         if (!hikayeYeri(b.kod)) { bitenYaz(e, su.sistem, `muhafiz/${b.kod}`); bitenYaz(e, su.sistem, 'muhafiz'); }
         kontratIlerleSistem(su, 'boss', w.kazanc.bossYenildi, 1);
@@ -746,14 +752,22 @@ function dusenYeri(su: SistemOdasi, cisimler: readonly ScPoi[], p: Pilot): ScPoi
 }
 
 function dusenTopla(su: SistemOdasi, p: Pilot, g: Gemi): void {
-    const { parcalar, halkalar } = p.kayit.dusen!;
+    const { parcalar, halkalar, maden } = p.kayit.dusen!;
     p.kayit.parcalar.push(...parcalar);
     p.kayit.halkalar.push(...halkalar);
+    for (const m of MADEN_TURLERI) p.kayit.maden[m] += maden?.[m] ?? 0;
     delete p.kayit.dusen;
     if (g.hedefPoi === `${su.kod}/dusen`) g.hedefPoi = null;
     p.degisti = true;
     if (!p.yedekKayit) p.kaydet = true;
-    mesajSistem(su, `${p.ad} enkazından ${parcalar.length + halkalar.length} parça aldı`);
+    const n = parcalar.length + halkalar.length;
+    mesajSistem(su, `${p.ad} enkazından ${n ? `${n} parça` : 'madenini'} aldı`);
+}
+
+/** Evdekinden fazla maden: yolda bulunan. Yoksa null. */
+function yoldakiMaden(olen: Kayit, ev: Kayit): Partial<MadenKesesi> | null {
+    const fark = MADEN_TURLERI.map(m => [m, olen.maden[m] - ev.maden[m]] as const).filter(([, n]) => n > 0);
+    return fark.length ? Object.fromEntries(fark) : null;
 }
 
 function handaDog(e: Evren, p: Pilot): void {
@@ -771,12 +785,15 @@ function handaDog(e: Evren, p: Pilot): void {
             return true;
         });
         for (const q of parcalar) { kaldir(p.kayit, q.id); p.kayit.parcalar.splice(p.kayit.parcalar.indexOf(q), 1); }
+        const maden = yoldakiMaden(p.kayit, p.yedekKayit);
+        for (const m of MADEN_TURLERI) p.kayit.maden[m] -= maden?.[m] ?? 0;
         kayip = parcalar.length;
-        if (kayip) p.kayit.dusen = { ...cismeGore(su, g.x, g.z), gemi: p.kayit.gemi, parcalar, halkalar: [] };
+        if (kayip || maden) p.kayit.dusen = { ...cismeGore(su, g.x, g.z), gemi: p.kayit.gemi, parcalar, halkalar: [], maden: maden ?? undefined };
     }
     if (p.yedekKayit && !acilis) {
         const olen = p.kayit, once = new Set([...p.yedekKayit.parcalar, ...p.yedekKayit.halkalar].map(q => q.id));
         const parcalar = olen.parcalar.filter(q => !once.has(q.id)), halkalar = olen.halkalar.filter(q => !once.has(q.id));
+        const maden = yoldakiMaden(olen, p.yedekKayit);
         kayip = parcalar.length + halkalar.length;
         yari = Math.floor(p.kazanilan / 2);
         p.kayit = p.yedekKayit;
@@ -785,7 +802,7 @@ function handaDog(e: Evren, p: Pilot): void {
         p.kayit.sonrakiId = olen.sonrakiId;
         p.kayit.kredi = Math.max(0, olen.kredi - p.kazanilan + yari);   // yolda harcanan geri gelmez: alınan parça enkazda
         delete p.kayit.dusen;   // toplanmamış eski enkaz gider
-        if (kayip && su && g) p.kayit.dusen = { ...cismeGore(su, g.x, g.z), gemi: olen.gemi, parcalar, halkalar };
+        if ((kayip || maden) && su && g) p.kayit.dusen = { ...cismeGore(su, g.x, g.z), gemi: olen.gemi, parcalar, halkalar, maden: maden ?? undefined };
         p.yedekKayit = null;
     }
     p.kazanilan = 0;
@@ -1361,12 +1378,9 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     objDusmanDogur(b.dunya, 'elit', o.x + 180, o.z, yakinPilot.p.id);
                     const oz = 4.5 + su.zar() * 1.5;
                     objGanimetBirak(b.dunya, o.x, o.z, Math.round(krediBaz * 4), 3, true, true, oz);
-                    for (const pp of pilotlar) {
-                        pp.kayit.muhur = (pp.kayit.muhur ?? 0) + 1;
-                        pp.degisti = true;
-                    }
+                    for (const pp of pilotlar) madenVer(pp, 'oniks', ASIRI_ONIKS);
                     kontratIlerleSistem(su, 'obj', o.tur, 1);
-                    mesajSistem(su, `Çöküş Yarığı zirvesi (×4.0)! Yarık ganimeti & Aşırı Yük Çekirdeği (+${oz.toFixed(1)} Öz)`);
+                    mesajSistem(su, `Çöküş Yarığı zirvesi (×4.0)! Yarık ganimeti, +${ASIRI_ONIKS} Oniks, +${oz.toFixed(1)} Öz`);
                 }
             }
         }
@@ -1405,12 +1419,9 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                             o.durum = 'tamam';
                             const oz = 5.0;
                             objGanimetBirak(b.dunya, o.x, o.z, o.havuzKredi ?? Math.round(krediBaz * 5), o.havuzParca ?? 5, true, true, oz);
-                            for (const pp of pilotlar) {
-                                pp.kayit.muhur = (pp.kayit.muhur ?? 0) + 1;
-                                pp.degisti = true;
-                            }
+                            for (const pp of pilotlar) madenVer(pp, 'oniks', ASIRI_ONIKS);
                             kontratIlerleSistem(su, 'obj', o.tur, 1);
-                            mesajSistem(su, '✦ Halka Arenası 5/5 TAMAMLANDI! Büyük ödül & Aşırı Yük Çekirdeği!');
+                            mesajSistem(su, `✦ Halka Arenası 5/5 TAMAMLANDI! Büyük ödül, +${ASIRI_ONIKS} Oniks`);
                         } else {
                             o.durum = 'durak';
                             mesajSistem(su, `Halka Arenası Tur ${tur} temizlendi! Çık & Ganimeti Al veya Sonraki Tur (+1 Tehlike · ×2 Ödül)`);
@@ -2159,14 +2170,14 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             const [c] = liste.splice(idx, 1);
             p.kayit.kredi += c.odulKredi;
             if (c.odulOz > 0) yakitDegistir(p.kayit, c.odulOz);
-            if (c.odulMuhur) p.kayit.muhur = (p.kayit.muhur ?? 0) + c.odulMuhur;
+            if (c.odulMuhur) madenVer(p, 'oniks', c.odulMuhur * ASIRI_ONIKS);
             if (c.odulKutu) {
                 const sv = tehlikeSeviyesi(su.sistem.tehlike);
                 const z = parcaZarla(su.zar, sv, 1, sv >= 2);
                 parcaEkle(p.kayit, z.tur, z.n, { zar: su.zar });
             }
             yapiYenile(e, p);
-            mesajSistem(su, `✦ ${p.ad}: Sinyal Kaydı tamamlandı (+${c.odulKredi} Kr, +${c.odulOz} Öz${c.odulMuhur ? `, +${c.odulMuhur} Aşırı Yük` : ''})`);
+            mesajSistem(su, `✦ ${p.ad}: Sinyal Kaydı tamamlandı (+${c.odulKredi} Kr, +${c.odulOz} Öz${c.odulMuhur ? `, +${c.odulMuhur * ASIRI_ONIKS} Oniks` : ''})`);
             return;
         }
         case 'incele': {
@@ -2301,14 +2312,9 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
             if (su) mesajSistem(su, `GOD: Eşsiz eklendi — ${ez.ad}`);
             break;
         }
-        case 'muhur': {
-            const adet = tam(0, 3, 1, 50);
-            p.kayit.muhur = (p.kayit.muhur ?? 0) + adet;
-            p.degisti = true;
-            if (!p.yedekKayit) p.kaydet = true;
-            if (su) mesajSistem(su, `GOD: +${adet} Aşırı Yük Çekirdeği`);
+        case 'maden':   // maden <tür|hepsi> <adet>
+            for (const m of MADEN_TURLERI) if (a[0] === 'hepsi' || a[0] === m) madenVer(p, m, tam(1, 10, 1, 999));
             break;
-        }
         case 'parca': {
             const rast = parcaZarla(e.zar, 5, 0, true);
             const tur = turVarMi(a[0]) ? a[0] : rast.tur;

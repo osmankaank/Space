@@ -340,6 +340,9 @@ body {
 
 /* ---------------------------------------------------------------- ganimet */
 
+.maden-satir { flex-wrap: wrap; gap: 2px 8px; font-size: 11px; }
+.maden-satir:empty { display: none; }
+.maden-satir span { display: inline-flex; align-items: center; gap: 3px; }
 .ganimet-liste { display: flex; flex-direction: column; gap: 3px; min-height: 20px; }
 .ganimet-liste .g-satir {
   display: flex; align-items: center; gap: 6px;
