@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 
-const TUR = { kabuk: 0, yay: 1, kubbe: 2, kirik: 3 } as const;
+const TUR = { kabuk: 0, yay: 1, kubbe: 2, kirik: 3, orgu: 4 } as const;
 const DARBE_SURE = 0.35, KIRILMA_SURE = 0.5, DARBE_YUVA = 4;
 
 const VS = /* glsl */ `
@@ -11,7 +11,7 @@ uniform float uTur, uK;
 varying vec3 vYer, vGoz, vNorm;
 void main() {
     vYer = normalize(position);
-    vec4 mv = modelViewMatrix * vec4(position * (uTur > 2.5 ? 1.0 + uK * 0.45 : 1.0), 1.0);
+    vec4 mv = modelViewMatrix * vec4(position * (uTur > 2.5 && uTur < 3.5 ? 1.0 + uK * 0.45 : 1.0), 1.0);
     vGoz = -mv.xyz;
     vNorm = normalMatrix * normal;
     gl_Position = projectionMatrix * mv;
@@ -58,6 +58,8 @@ void main() {
         float acik = smoothstep(1.0, 0.0, (n.y - (uK * 1.3 - 0.15)) * 6.0) * step(-0.05, n.y);
         c += acik * (kenar * 0.30 + ag * (0.04 + 0.12 * step(0.82, fract(h.y + uT * 0.22))) + 0.006 + 0.24 * exp(-abs(n.y) * 26.0));
         c += exp(-abs(n.y - (uK * 1.3 - 0.15)) * 22.0) * step(uK, 0.995) * 0.6;
+    } else if (uTur > 3.5) {                            // Kabuklu'nun örgüsü: kabuk azaldıkça hücreler düşer
+        c += step(h.y, uK + 0.02) * (ag * 0.55 + 0.05) + kenar * 0.35;
     } else if (uTur > 2.5) {                            // kırılma: hücreler sırayla söner
         float sag = step(uK * 1.15, h.y);
         c = sag * (ag * 1.3 * (1.0 - uK) + 0.20 * exp(-uK * 7.0)) + exp(-uK * 12.0) * 0.6 * kenar;
@@ -97,6 +99,19 @@ export class KalkanVfx {
         // Salvo iki ışınla gelir: 60 ms içindeki ikinci vuruş yeni dalga açmaz, beyaza yığılmaz.
         if (d.some(v => v.w < 0.06)) return;
         d[k.sira++ % DARBE_YUVA].set(Math.sin(a) * 0.95, 0.31, Math.cos(a) * 0.95, 0);
+    }
+
+    /** Kabuklu: kabuk durdukça görünen örgü (`oran` 0-1); bitince kırılır. */
+    orgu(ust: THREE.Object3D, r: number, oran: number): void {
+        let k = this.kalkanlar.get(ust);
+        if (!k) {
+            if (oran <= 0) return;
+            this.kalkanlar.set(ust, k = this.kur(ust, TUR.orgu, r, 0xbfe4ff, 4));
+        }
+        const u = k.mesh.material.uniforms.uK;
+        if (oran <= 0 && u.value > 0) this.kirilma(ust, r);
+        u.value = oran;
+        k.mesh.visible = oran > 0;
     }
 
     kirilma(ust: THREE.Object3D, r: number): void {

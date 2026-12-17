@@ -27,6 +27,8 @@ import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../s
 import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
 import { SC } from '../../shared/oyun/supercruise';
+import { ekCoz } from '../../shared/oyun/ekler';
+import { EkVfx } from './ekVfx';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
 import { parlamaSuresi } from '../../shared/oyun/damar';
 import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
@@ -120,6 +122,7 @@ export class Sahne {
     private mayinlar = new Map<number, { m: THREE.Group; matlar: THREE.MeshStandardMaterial[]; wx: number; wz: number }>();
     private kredi!: THREE.InstancedMesh;
     private sonZincir = 0;
+    private ekler!: EkVfx;
     private ucanKredi: { x: number; z: number; kim: string; t: number; m?: MadenTur }[] = [];
     private mermiler!: MermiCizim;
     /** Kamerayı sarsan olaylar: dünya konumu, travma, ekranı büken dalga. main.ts bağlar. */
@@ -171,6 +174,7 @@ export class Sahne {
         this.suru = new SuruCizim(this.sahne);
         this.alan = new AlanVfx(this.sahne);
         this.havuz = new KivilcimHavuzu(this.sahne);
+        this.ekler = new EkVfx(this.havuz, this.kalkan);
         this.patlama = new PatlamaVfx(this.sahne, this.havuz);
         this.patlama.onEtki = (...a) => this.onEtki(...a);
         this.mermiler = new MermiCizim(this.sahne, this.havuz);
@@ -473,7 +477,7 @@ export class Sahne {
         const k = 1 - Math.exp(-12 * dt);
         this.gemilerCiz(d, benId, ben, dt, k, tSunucu);
         this.suru.guncelle(this.ist, this.ox, this.oz, this.vurus);
-        this.buyuklerCiz(d, k);
+        this.buyuklerCiz(d, k, Math.max(0.001, dt));
         this.enkazlarCiz(d);
         this.yerdekiler(dt, tSunucu);
         this.istasyonCiz(d);
@@ -611,17 +615,23 @@ export class Sahne {
         });
     }
 
-    private buyuklerCiz(d: DurumPaketi, k: number): void {
+    /** Önder'in 420 br içindeki yandaşları (en çok beşi). */
+    private dostlar(d: DurumPaketi, id: number, x: number, z: number): { x: number; z: number }[] {
+        const l = [...this.ist.suru.values(), ...d.e.filter(q => q[0] !== id && q[1] !== 12).map(q => ({ x: q[2], z: q[3] }))];
+        return l.filter(q => Math.hypot(q.x - x, q.z - z) < 420).slice(0, 5);
+    }
+
+    private buyuklerCiz(d: DurumPaketi, k: number, dt: number): void {
         const zincir = d.dm?.[2] ?? 0;
         if (this.sonZincir > 1 && !zincir) ses.cal('siyirma');   // zincir koptu
         this.sonZincir = zincir;
         const gorulen = this._seenNum, simdi = performance.now();
         gorulen.clear();
-        for (const [id, tur, x, z, yon, can, maxCan, bayrak] of d.e) {
+        for (const [id, tur, x, z, yon, can, maxCan, bayrak, n = 0, maske = 0, kabuk = 0] of d.e) {
             gorulen.add(id);
             let b = this.buyukler.get(id);
             if (!b) {
-                const govde = buyukKur(tur), g = new THREE.Group(), { boy, onAci = 0 } = govde.tanim;
+                const govde = buyukKur(tur, n), g = new THREE.Group(), { boy, onAci = 0 } = govde.tanim;
                 g.add(govde.g);
                 // Önden vuruşu kesen kalkan görünür
                 if (onAci) this.kalkan.yay(g, onAci, boy * 0.62, tur === 11 ? 0xfff0c4 : 0x4de8ff);
@@ -629,12 +639,14 @@ export class Sahne {
                 this.sahne.add(g);
                 this.buyukler.set(id, b);
             }
+            const bx = b.x, bz = b.z;
             if (!this.donma.donuk(id, simdi)) {
                 b.x += (x - b.x) * k;
                 b.z += (z - b.z) * k;
                 b.yon += fark(b.yon, yon) * k;
             }
-            b.g.position.set(b.x - this.ox, Y, b.z - this.oz);
+            const yer = tur === 13 || tur === 14 ? Y_SURU : Y;
+            b.g.position.set(b.x - this.ox, yer, b.z - this.oz);
             b.g.rotation.y = b.yon;
             b.vurus.value = this.vurus.deger(id, simdi);
             if (tur === 12 && d.dm) {
@@ -643,6 +655,12 @@ export class Sahne {
                 kristalIsik(b.govde, renk, guc);
                 if (guc) this.isaretler.ganimet(x - this.ox, z - this.oz, 260, 34, guc * 1.1, renk.getHex());
             } else buyukIsik(b.govde, bayrak, can / Math.max(1, maxCan), simdi / 1000, id);
+            const r = b.govde.tanim.boy * 0.5;
+            if (maske) {
+                const ek = ekCoz(maske);
+                this.ekler.guncelle({ id, ek, x: b.x, z: b.z, yon: b.yon, vx: (b.x - bx) / dt, vz: (b.z - bz) / dt, r, can: can / Math.max(1, maxCan), kabuk, govde: b.govde }, yer, dt, simdi / 1000, ek.includes('onder') ? this.dostlar(d, id, x, z) : []);
+            }
+            if (bayrak & DUSMAN_BAYRAK.sersem) this.ekler.sersem(b.x, b.z, yer, r, dt, simdi / 1000);
         }
         for (const [id, b] of this.buyukler) {
             if (gorulen.has(id)) continue;

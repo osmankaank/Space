@@ -349,6 +349,10 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
 - **Maden ne işe yarar:** Kükürt kalibrasyon +2 · Bakır türü değiştirir · Yakut rengi bir üste çıkarır · Elmas verimi yeniler ·
   Kobalt dahilileri yeniler · İridyum şeklin bir karesini taşır · Oniks aşırı yükler. Maden de hana yanaşana kadar risktedir,
   ölünce enkazda kalır; yerdeki madeni balondaki herkes alır. Yetmeyen maden Laboratuvar'dan **Haritada bul** ile aranır.
+- **Ekli düşman:** grubun lideri bazen bir (mavi) ya da iki (mor) ek taşır; daha dayanıklıdır, ek dövüşünü değiştirir. Sıklığı seviyeyle
+  düz artar (1. seviyede %11, sonra en çok %42). Ekler çoğunlukla yıldızın havuzundan gelir; bölge muhafızı 4. seviyeden bir, 11.'den
+  iki ek taşır. Mavi 1, mor 4, muhafız 8 maden bırakır. On ek: Çatallı, Korlu, Donduran, Atılgan, Çeken, Kabuklu, Onaran, Önder,
+  Patlayan, Bölünen (`shared/oyun/ekler.ts`); her birinin gövde çevresinde kendi ışığı var, hedef kartı tek cümleyle söyler.
 - **Sistemde üç karşılaşma** olur: sınıfın beşinden üçü; %8'inde (kara delikte %40) bir de Kara Borsa.
 - **Bir kerelik:** biten karşılaşma ve yenilen bölge muhafızı yarım saat geri gelmez. Her sistemin yarım saati başka anda
   döner. Sıradan gruplar eskisi gibi yeniden doğar.

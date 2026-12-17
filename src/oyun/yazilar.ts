@@ -9,7 +9,8 @@ import { sistemBul } from '../../shared/oyun/galaksi';
 import { MADENLER, MADEN_TURLERI } from '../../shared/oyun/maden';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
 import { sistemMadeni } from '../../shared/oyun/yildiz';
-import { BUYUK_ADI, DUSMAN_ADI, damarAdi } from './adlar';
+import { ekCoz } from '../../shared/oyun/ekler';
+import { DUSMAN_ADI, damarAdi, dusmanBasligi } from './adlar';
 import { etiketSec } from './arayuz/kademe';
 import { GEZEGEN_BUYUTME } from './gezegenCizim';
 import type { Istemci, SuruG } from './istemci';
@@ -215,7 +216,7 @@ export class Yazilar {
         }
 
         const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');
-        for (const [id, tur, , , , can, maxCan, bayrak] of d.e) {
+        for (const [id, tur, , , , can, maxCan, bayrak, n = 0, maske = 0] of d.e) {
             const p = sahne.konum(id, d, benId);
             if (!p) continue;
             if (tur === 12) {
@@ -224,9 +225,9 @@ export class Yazilar {
                 if (parlak || vuruldu) yerlestir(`e${id}`, 'gemi-etiket pasif', `${parlak ? `<div style="color:${MADENLER[MADEN_TURLERI[d.dm![0] - 1]].renk}">×${d.dm![2] + 1}</div>` : ''}${vuruldu ? cubuk('tehlike', can / maxCan) : ''}`, p.x, p.z, 48);
                 continue;
             }
-            const ad = (tur === 2 && d.w.ba) || BUYUK_ADI[tur];
+            const b = dusmanBasligi(tur, n, ekCoz(maske), d.w.ba);
             const asagi = tur === 2 ? 110 : tur === 8 ? 72 : tur === 5 ? 60 : 48;
-            yerlestir(`e${id}`, tur === 2 || tur === 8 ? 'gemi-etiket dusman' : huy(bayrak), `<div>${ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, asagi);
+            yerlestir(`e${id}`, tur === 2 || tur === 8 ? 'gemi-etiket dusman' : huy(bayrak), `<div${n ? ` class="n${b.renk}"` : ''}>${b.ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, asagi);
         }
 
         // Sürü etiketleri: en yakın / kilitli / hasarlı 16 birimle sınırlı (200 DOM reflow'u önlenir)

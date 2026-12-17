@@ -35,12 +35,15 @@ export const BUYUK: Record<number, BuyukTanim> = {
     10: { model: 'yuva', boy: 92, ton: [1.2, 0.6, 9] },                 // Taşıyıcı: mavi keseler
     11: { model: 'kalkanli', boy: 84, onAci: D.AYNA_ACI, ayna: true },   // Yansıtıcı: ayna gibi
     12: { model: 'kristal', boy: 92 },                                  // Damar kristali
+    13: { model: 'gezgin', boy: 50 },                                   // ekli Gezgin
+    14: { model: 'cokus', boy: 60 },                                    // ekli Avcı
 };
 
 export interface BuyukGovde { g: THREE.Group; malzeme: THREE.MeshStandardMaterial[]; isik: number; vurus: { value: number }; tanim: BuyukTanim }
 
-export function buyukKur(tur: number): BuyukGovde {
-    const tanim = BUYUK[tur] ?? BUYUK[1], { g } = modelKur(tanim.model, tanim.boy), vurus = vurusEkle(g), malzeme: THREE.MeshStandardMaterial[] = [];
+/** `n`: lider rengi; mavi ×1,1, mor ×1,25 boyunda. */
+export function buyukKur(tur: number, n = 0): BuyukGovde {
+    const temel = BUYUK[tur] ?? BUYUK[1], tanim = { ...temel, boy: temel.boy * [1, 1.1, 1.25][n] }, { g } = modelKur(tanim.model, tanim.boy), vurus = vurusEkle(g), malzeme: THREE.MeshStandardMaterial[] = [];
     g.traverse(o => {
         const k = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
         if (!k) return;

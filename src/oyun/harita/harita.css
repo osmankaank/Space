@@ -124,3 +124,4 @@
 .hr-tuslar { font-size: 11.5px; }
 @media (max-width: 1100px) { .hr-tuslar { display: none; } }
 @media (max-width: 900px) { .hr-sol > b, .hr-durum { display: none; } .hr-ara { margin-left: -130px; width: 260px; } .hr-panel { width: 270px; } }
+.hr-hap .ek { border-color: #49a6ff66; color: #9fd0ff; }

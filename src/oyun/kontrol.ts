@@ -19,6 +19,8 @@ import { SESLER, motorSesi, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
+import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
+import { dusmanBasligi } from './adlar';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
 import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
 import { adEkle, adOku } from './arayuz/pilotSec';
@@ -248,6 +250,18 @@ function ok(kosul: unknown, mesaj: string): void {
     for (const t of MADEN_TURLERI) k.maden[t] = 500;
     lz.muhurlu = 1;
     ok(labSatirlari(lz, k).every(s => !s.uygun && s.neden), 'aşırı yüklüde hiçbir iş yapılamaz');
+}
+
+// ---------------------------------------------------------------- ekli düşmanın adı
+{
+    const b = dusmanBasligi(4, 1, ['korlu'], null);
+    ok(b.ad === 'Korlu Topçu' && b.renk === 2 && b.etiketler.length === 1 && !!b.etiketler[0].soz, 'mavi lider: ekiyle anılır');
+    const c = dusmanBasligi(14, 2, ['kabuklu', 'donduran'], null);
+    ok(c.ad === 'Kabuklu Donduran Avcı' && c.renk === 3, 'mor lider: iki ekiyle');
+    const m = dusmanBasligi(2, 0, ['onder'], 'Fırtına Veziri');
+    ok(m.ad === 'Fırtına Veziri' && m.renk === 4 && m.etiketler[0].ad === 'Önder' && dusmanBasligi(2, 0, [], null).ad === 'Bölge Muhafızı', 'muhafız kendi adıyla, ekleri etikette');
+    ok(dusmanBasligi(5, 0, [], null).ad === 'Yuva' && dusmanBasligi(5, 0, [], null).renk === -1, 'eksiz düşman yalın');
+    ok(Object.keys(BUYUK_TUR_KOD).length + 2 === Object.keys(BUYUK).length && BUYUK[13] && BUYUK[14], 'ağdaki her büyük düşman kodunun gövdesi var');
 }
 
 // ---------------------------------------------------------------- parlayan kristal

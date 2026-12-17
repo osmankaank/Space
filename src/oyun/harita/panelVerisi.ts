@@ -3,6 +3,7 @@
 import type { PilotSatiri } from '../../../shared/oyun/ag';
 import { BOLGE_ADI, sistemKodu, sistemUret, uzaklik, zenginlik, type Sistem } from '../../../shared/oyun/galaksi';
 import { adliBossBul, sistemBossAdi } from '../../../shared/oyun/kontrat';
+import { EKLER } from '../../../shared/oyun/ekler';
 import type { MadenTur } from '../../../shared/oyun/maden';
 import { OBJ_ADI } from '../../../shared/oyun/objektif';
 import { ESSIZLER } from '../../../shared/oyun/parca';
@@ -24,6 +25,8 @@ export interface PanelVerisi {
     zengin: 1 | 2 | 3;
     karsilasma: { ad: string; bitti: boolean }[];
     dusman: string[];
+    /** Liderlerin çoğunlukla taşıdığı ekler. */
+    ek: string[];
     muhafiz: string;
     essiz: string[];
     gezegen: number;
@@ -47,6 +50,7 @@ export function panelVerisi(s: Sistem, burada: Sistem | null, pilotlar: readonly
         maden: m.tur, zengin: m.zengin,
         karsilasma: sistemKarsilasmalari(s).map(t => ({ ad: OBJ_ADI[t], bitti: biten.has(`${s.kod}|${t}`) })),
         dusman: [...new Set(['suru', ...k.dusman] as const)].map(t => DUSMAN_ADI[t]),
+        ek: k.ek.map(e => EKLER[e].ad),
         muhafiz, essiz: (adliBossBul(muhafiz)?.essizler ?? []).map(e => ESSIZLER[e].ad),
         gezegen: g.planets.length, ay: g.moons.length, kusak: g.belts.length,
         burada: pilotlar.filter(r => sistemKodu(r[2]) === s.kod).map(r => r[1] + (r[3] ? ' (yolda)' : '')),

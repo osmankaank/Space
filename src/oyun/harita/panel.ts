@@ -48,7 +48,7 @@ export function panelHtml(s: Sistem, v: PanelVerisi, d: PanelEk): string {
         <div class="hr-kutu" style="--c:${m.renk}">${tas(v.maden, 32)}<div><b>${m.ad}</b> <span class="hr-d">${'◆'.repeat(v.zengin)}<s>${'◆'.repeat(3 - v.zengin)}</s></span><div class="soluk">${m.is}</div></div></div>
         ${v.burada.length ? `<div class="hr-pilotlar">${v.burada.map(a => `<span>${esc(a)}</span>`).join('')}</div>` : ''}
         <h3>Burada ne var</h3><ul>${v.karsilasma.map(k => `<li class="${k.bitti ? 'bitti' : ''}">${k.ad}${k.bitti ? ' ✓' : ''}</li>`).join('')}</ul>
-        <h3>Düşmanlar</h3><div class="hr-hap">${v.dusman.map(a => `<span>${a}</span>`).join('')}</div>
+        <h3>Düşmanlar</h3><div class="hr-hap">${v.dusman.map(a => `<span>${a}</span>`).join('')}${v.ek.map(a => `<span class="ek">${a}</span>`).join('')}</div>
         <h3>Bölge muhafızı</h3><div><b style="color:var(--n4)">${v.muhafiz}</b></div><div class="soluk">${v.essiz.join(' · ')}</div>
         <h3>Gök cisimleri <small>${v.gezegen} gezegen · ${v.ay} ay · ${v.kusak} kuşak</small></h3>
         <div class="hr-gzl">${govde(20, `${renk};box-shadow:0 0 10px ${renk}`, v.sinif)}${g.planets.map(p => `<i></i>${govde(8 + (p.radius - 1100) / 180, `radial-gradient(circle at 32% 30%, ${hex(p.renk)}, ${hex(p.renk2)} 70%)`, p.ad)}`).join('')}</div>

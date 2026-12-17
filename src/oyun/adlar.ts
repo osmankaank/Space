@@ -2,6 +2,7 @@
 
 import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
 import type { DusmanTur } from '../../shared/oyun/dunya';
+import { EKLER, type EkId } from '../../shared/oyun/ekler';
 import { MADENLER, type MadenTur } from '../../shared/oyun/maden';
 
 export const DUSMAN_ADI: Record<DusmanTur, string> = {
@@ -12,7 +13,15 @@ export const DUSMAN_ADI: Record<DusmanTur, string> = {
 /** Kuşağın haritadaki ve uzaydaki adı. */
 export const damarAdi = (tur: MadenTur, zengin: number): string => `${MADENLER[tur].ad} damarı ${'◆'.repeat(zengin)}`;
 
-/** Ağdaki büyük düşman kodundan ad. */
-export const BUYUK_ADI: Record<number, string> = Object.fromEntries(
-    (Object.entries(BUYUK_TUR_KOD) as [DusmanTur, number][]).map(([tur, kod]) => [kod, DUSMAN_ADI[tur]]),
-);
+/** Ağdaki büyük düşman kodundan ad; 13 ve 14 ekli Gezgin ve Avcı. */
+const BUYUK_ADI: Record<number, string> = {
+    ...Object.fromEntries((Object.entries(BUYUK_TUR_KOD) as [DusmanTur, number][]).map(([tur, kod]) => [kod, DUSMAN_ADI[tur]])),
+    13: DUSMAN_ADI.suru, 14: DUSMAN_ADI.avci,
+};
+
+/** Etiketteki ve hedef kartındaki ad. `renk`: nadirlik rengi (mavi 2, mor 3, muhafız 4); eksizde -1. */
+export function dusmanBasligi(kod: number, n: number, ekler: readonly EkId[], bossAd: string | null): { ad: string; renk: number; etiketler: { ad: string; soz: string }[] } {
+    const etiketler = ekler.map(e => EKLER[e]);
+    if (kod === 2) return { ad: bossAd ?? BUYUK_ADI[2], renk: 4, etiketler };
+    return { ad: [...(n ? etiketler.map(e => e.ad) : []), BUYUK_ADI[kod]].join(' '), renk: n ? n + 1 : -1, etiketler };
+}

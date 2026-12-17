@@ -18,7 +18,8 @@ import {
 } from '../../../shared/oyun/parca';
 import { URETICILER, tersane } from '../../../shared/oyun/uretici';
 import { sistemMadeni } from '../../../shared/oyun/yildiz';
-import { BUYUK_ADI, DUSMAN_ADI } from '../adlar';
+import { DUSMAN_ADI, dusmanBasligi } from '../adlar';
+import { ekCoz } from '../../../shared/oyun/ekler';
 import { anahtarOku, type Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
 import { ses } from '../ses';
@@ -205,7 +206,7 @@ export class Pencereler {
             }
         };
         this.p.hedef.govde.innerHTML = `<div class="satir"><span data-ad class="soluk">Hedef yok</span><span class="ara"></span><span class="kucuk soluk" data-sayi></span></div>
-            <div class="satir">${cubuk('tehlike ince', 'hc')}</div>`;
+            <div class="satir">${cubuk('tehlike ince', 'hc')}</div><div class="ek-hap" data-ekler></div>`;
         this.p.mini.govde.innerHTML = `<canvas width="200" height="200" style="display:block;cursor:crosshair"></canvas>`;
         const tuval = this.p.mini.govde.querySelector('canvas')!;
         tuval.addEventListener('pointerdown', (e) => {
@@ -824,12 +825,17 @@ export class Pencereler {
     private hedef(d: DurumPaketi, me: OyuncuSatiri | null): void {
         const g = this.p.hedef.govde;
         const id = me?.k ?? null;
-        let ad = 'Hedef yok', oran = 0, metin = '', saldirgan = false;
+        let ad = 'Hedef yok', oran = 0, metin = '', saldirgan = false, renk = -1, ekler = '';
         if (id !== null) {
             const e = d.e.find(x => x[0] === id);
             const s = this.b.ist.suru.get(id);
             if (e) {
-                ad = e[1] === 12 && d.dm ? `${MADENLER[MADEN_TURLERI[d.dm[0] - 1]].ad} kristali` : (e[1] === 2 && d.w.ba) || BUYUK_ADI[e[1]];
+                ad = e[1] === 12 && d.dm ? `${MADENLER[MADEN_TURLERI[d.dm[0] - 1]].ad} kristali` : '';
+                if (!ad) {
+                    const b = dusmanBasligi(e[1], e[8] ?? 0, ekCoz(e[9] ?? 0), d.w.ba);
+                    ad = b.ad; renk = b.renk;
+                    ekler = b.etiketler.map(q => `<span title="${q.soz}"><b>${q.ad}</b> ${q.soz}</span>`).join('');
+                }
                 oran = e[5] / e[6]; metin = `${sayi(e[5])} / ${sayi(e[6])}`;
                 saldirgan = (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) !== 0;
             } else if (s) {
@@ -843,8 +849,8 @@ export class Pencereler {
         }
         const adEl = g.querySelector('[data-ad]')!;
         yaz(adEl, ad + (me?.s && id !== null ? ' · saldırı' : ''));
-        adEl.classList.toggle('soluk', id === null);
-        adEl.classList.toggle('tehlike', saldirgan);
+        adEl.className = id === null ? 'soluk' : renk >= 0 ? `n${renk}` : saldirgan ? 'tehlike' : '';
+        yama(g.querySelector<HTMLElement>('[data-ekler]')!, ekler);
         yaz(g.querySelector('[data-sayi]'), metin);
         doldur(g.querySelector('[data-c="hc"] > i'), oran);
     }
