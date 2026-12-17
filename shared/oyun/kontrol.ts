@@ -13,12 +13,12 @@ import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareke
 import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, semaEkle, sok, yakitAyarla, yeniKayit, yerlestir, type Kayit } from './kayit';
 import { ADLI_BOSSLAR, hanKontratlari, sinyalKaydiDusur, sistemBossAdi } from './kontrat';
 import { OBJ_TURLERI, sistemObjektifleriKur } from './objektif';
-import { gomuluTasZarla, zarAt } from './ganimet';
+import { gomuluTasZarla, parcaZarla, zarAt } from './ganimet';
 import { DILIM_SN } from './sinyal';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { BILE_ADIM, BILE_KREDI, BILE_OZ, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type TurId } from './parca';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
-import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci } from './sistem';
+import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { URETICILER, hanUreticisi } from './uretici';
 import { SC, kutleLimiti, mesafeYaz, scYakitYakimi, ucusAdimi } from './supercruise';
 
@@ -2042,6 +2042,16 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(!boss(), 'yenilen muhafız yarım saat geri gelmez');
     sic('Sultanhanı'); kos(YER_OMRU + 1); e.zaman += DILIM_SN; sic(k.kod);
     ok(boss(), 'sonra yeniden doğar');
+}
+
+// ---------------------------------------------------------------- düşman ve ganimet yıldızın huyundan
+{
+    const payi = (sinif: StarType, f: (t: TurId) => boolean) => { const z = zarci(3); let n = 0; for (let i = 0; i < 20_000; i++) if (f(parcaZarla(z, 6, 0, false, KIMLIK[sinif].egilim).tur)) n++; return n / 20_000; };
+    const silah = (t: TurId) => TURLER[t].sinif === 'silah', koruma = (t: TurId) => t === 'kalkan' || t === 'zirh';
+    ok(payi('kizil_dev', silah) > 1.5 * payi('sari', silah) && payi('beyaz', koruma) > 1.5 * payi('sari', koruma), 'sınıfın ganimet eğilimi hissedilir');
+    ok(D.ELIT_PARCA === 0.05 && D.KUCUK_PARCA === 0.0015 && D.BOSS_PARCA === 0.125 && D.PLAKA_BOSS === 0.02, 'düşme şansları aynen');
+    const uzman = (sinif: StarType, t: string) => { let n = 0; for (let i = 0; i < 40; i++) n += sistemKur({ tohum: i, seviye: 8, tur: 'savas', biyom: 'kayalik', sinif }).dusmanlar.filter(d => d.tur === t).length; return n; };
+    ok(uzman('turuncu', 'yuva') > 0 && uzman('sari', 'yuva') === 0 && uzman('kizil_dev', 'topcu') > uzman('sari', 'topcu'), 'uzman düşman yıldızdan gelir');
 }
 
 // ---------------------------------------------------------------- uzayda verilen Halka çoğalmaz

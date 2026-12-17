@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { DUSMAN_BAYRAK, type DurumPaketi } from '../../shared/oyun/ag';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
+import { BUYUK_ADI, DUSMAN_ADI } from './adlar';
 import { etiketSec } from './arayuz/kademe';
 import { GEZEGEN_BUYUTME } from './gezegenCizim';
 import type { Istemci, SuruG } from './istemci';
@@ -207,14 +208,10 @@ export class Yazilar {
         }
 
         const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');
-        const buyukAd: Record<number, string> = {
-            1: 'Elit', 3: 'Kalkanlı', 4: 'Topçu', 5: 'Yuva', 6: 'Mayıncı', 7: 'Bağlayıcı', 8: 'Kadim Bekçi',
-            9: 'Kapan', 10: 'Taşıyıcı', 11: 'Yansıtıcı',
-        };
         for (const [id, tur, , , , can, maxCan, bayrak] of d.e) {
             const p = sahne.konum(id, d, benId);
             if (!p) continue;
-            const ad = tur === 2 ? (d.w.ba ?? 'Bölge Muhafızı') : (buyukAd[tur] ?? 'Elit');
+            const ad = (tur === 2 && d.w.ba) || BUYUK_ADI[tur];
             const asagi = tur === 2 ? 110 : tur === 8 ? 72 : tur === 5 ? 60 : 48;
             yerlestir(`e${id}`, tur === 2 || tur === 8 ? 'gemi-etiket dusman' : huy(bayrak), `<div>${ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, asagi);
         }
@@ -233,7 +230,7 @@ export class Yazilar {
         }
         for (let i = 0; i < this.suruAday.length; i++) {
             const s = this.suruAday[i].s;
-            const ad = s.bayrak & DUSMAN_BAYRAK.avci ? 'Avcı' : 'Gezgin';
+            const ad = s.bayrak & DUSMAN_BAYRAK.avci ? DUSMAN_ADI.avci : DUSMAN_ADI.suru;
             yerlestir(`s${s.id}`, `${huy(s.bayrak)} ufak`, `<div>${ad}</div>${cubuk('tehlike', Math.ceil(s.can * 20) / 20)}`, s.x, s.z, 30);
         }
 

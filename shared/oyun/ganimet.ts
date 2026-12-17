@@ -49,14 +49,17 @@ export function renkZarla(zar: () => number, seviye: number, kayma = 0): Nadirli
 // Silahlar seyrek düşer (oyuncu kararı; eskiden 28/46/26). Plaka ayrı zarla düşer.
 const SINIF_AGIRLIK: Record<Sinif, number> = { silah: 10, destek: 55, govde: 35, plaka: 0 };
 
+/** Yıldızın ganimet eğilimi: tür ya da sınıf başına çarpan; tür sınıftan önce gelir. Ne düştüğünü kaydırır, ne sıklıkla düştüğünü değil. */
+export type Egilim = Partial<Record<TurId | Sinif, number>>;
+
 /** Tür zarı: seviyesi gelmemiş türler düşmez; ağırlığı 0 olanlar (Otomatik Ateşleyici, Gövde Plakası) ayrı zarla düşer. Evrensel destekler yalnızca `evrensel` izinliyse. */
-export function turZarla(zar: () => number, seviye: number, evrensel = false): TurId {
+export function turZarla(zar: () => number, seviye: number, evrensel = false, egilim: Egilim = {}): TurId {
     const adaylar = (Object.values(TURLER))
         .filter(t => t.agirlik > 0 && t.seviye <= seviye && (evrensel || !t.evrensel));
     const sinifToplam = new Map<Sinif, number>();
     for (const t of adaylar) sinifToplam.set(t.sinif, (sinifToplam.get(t.sinif) ?? 0) + t.agirlik);
     // Her sınıf kendi payını alır, sınıf içinde türün ağırlığına göre.
-    const agirlik = (t: typeof adaylar[number]) => SINIF_AGIRLIK[t.sinif] * t.agirlik / (sinifToplam.get(t.sinif) || 1);
+    const agirlik = (t: typeof adaylar[number]) => SINIF_AGIRLIK[t.sinif] * t.agirlik / (sinifToplam.get(t.sinif) || 1) * (egilim[t.id] ?? egilim[t.sinif] ?? 1);
     const toplam = adaylar.reduce((n, t) => n + agirlik(t), 0);
     let x = zar() * toplam;
     for (const t of adaylar) { x -= agirlik(t); if (x <= 0) return t.id; }
@@ -65,5 +68,5 @@ export function turZarla(zar: () => number, seviye: number, evrensel = false): T
 
 export interface ParcaZari { tur: TurId; n: Nadirlik; essiz?: string }
 
-export const parcaZarla = (zar: () => number, seviye: number, kayma = 0, evrensel = false): ParcaZari =>
-    ({ tur: turZarla(zar, seviye, evrensel), n: renkZarla(zar, seviye, kayma) });
+export const parcaZarla = (zar: () => number, seviye: number, kayma = 0, evrensel = false, egilim: Egilim = {}): ParcaZari =>
+    ({ tur: turZarla(zar, seviye, evrensel, egilim), n: renkZarla(zar, seviye, kayma) });

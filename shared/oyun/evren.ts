@@ -295,6 +295,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         zengin: h ? 0 : zenginlik(su.sistem),
         boss: h?.boss ?? (!han && !bos ? sistemBossAdi(su.sistem.tohum) : undefined),
         yildiz: poi.tur === 'yildiz',
+        sinif: su.sistem.yildiz,
         merkezX: poi.x,
         merkezZ: poi.z,
         yariCap: Math.max(3200, poi.localR),

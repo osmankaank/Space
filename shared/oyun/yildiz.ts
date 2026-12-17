@@ -2,9 +2,9 @@
 // düşman, ganimet, karşılaşma, damar ve harita hep buradan okur. Saklanmaz, adresten hesaplanır.
 import type { DusmanTur } from './dunya';
 import { karis, zenginlik, type Sistem } from './galaksi';
+import type { Egilim } from './ganimet';
 import type { MadenTur } from './maden';
 import type { ObjTur } from './objektif';
-import type { Sinif, TurId } from './parca';
 import type { StarType } from './sistem';
 
 export interface YildizKimligi {
@@ -13,8 +13,7 @@ export interface YildizKimligi {
     soz: string;
     /** Uzman düşmanlar: biyomun havuzuna eklenir, iki kat ağırlıkla. */
     dusman: readonly DusmanTur[];
-    /** Ne düştüğünü kaydırır; düşme sıklığına dokunmaz. Tür varsa sınıftan önce gelir. */
-    egilim: Partial<Record<TurId | Sinif, number>>;
+    egilim: Egilim;
     karsilasma: readonly [ObjTur, ObjTur, ObjTur, ObjTur, ObjTur];
 }
 

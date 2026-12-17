@@ -16,6 +16,7 @@ import {
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
 import { URETICILER, tersane } from '../../../shared/oyun/uretici';
+import { BUYUK_ADI, DUSMAN_ADI } from '../adlar';
 import { anahtarOku, type Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
 import { ses } from '../ses';
@@ -825,16 +826,12 @@ export class Pencereler {
             const e = d.e.find(x => x[0] === id);
             const s = this.b.ist.suru.get(id);
             if (e) {
-                const buyukAd: Record<number, string> = {
-                    1: 'Elit', 3: 'Kalkanlı', 4: 'Topçu', 5: 'Yuva', 6: 'Mayıncı', 7: 'Bağlayıcı', 8: 'Kadim Bekçi',
-                    9: 'Kapan', 10: 'Taşıyıcı', 11: 'Yansıtıcı',
-                };
-                ad = e[1] === 2 ? (d.w.ba ?? 'Bölge Muhafızı') : (buyukAd[e[1]] ?? 'Elit');
+                ad = (e[1] === 2 && d.w.ba) || BUYUK_ADI[e[1]];
                 oran = e[5] / e[6]; metin = `${sayi(e[5])} / ${sayi(e[6])}`;
                 saldirgan = (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) !== 0;
             } else if (s) {
                 const avci = (s.bayrak & DUSMAN_BAYRAK.avci) !== 0;
-                ad = avci ? 'Avcı' : 'Gezgin';
+                ad = avci ? DUSMAN_ADI.avci : DUSMAN_ADI.suru;
                 // shortcut: küçük düşmanın canı ağda 1/255 oranla gelir; tam değer seviyeden tahmin edilir.
                 const max = (avci ? D.AVCI : D.GEZGIN).can * seviyeCan(d.w.sv) * (1 + D.OYUNCU_CAN * (Math.max(1, d.g.length) - 1));
                 oran = s.can; metin = `${sayi(s.can * max)} / ${sayi(max)}`;

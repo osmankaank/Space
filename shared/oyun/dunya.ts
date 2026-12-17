@@ -17,7 +17,8 @@ import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
 import type { HalkaTur } from './halka';
 import { adliBossBul } from './kontrat';
 import { ESSIZLER, KRITIK_CARPAN, type SilahYapi, type TurId, type Yapi } from './parca';
-import { zarci } from './sistem';
+import { zarci, type StarType } from './sistem';
+import { KIMLIK } from './yildiz';
 
 export type Faz = 'savas' | 'boss' | 'sandik' | 'bitti' | 'istasyon';
 /** Yerin türü: açık han (istasyon, yaratık yok) ya da yaratıklı yer. */
@@ -293,6 +294,8 @@ export interface Dunya {
         muhur: Record<string, number>;
         bossYenildi: string | null;
     };
+    /** Sistemin yıldız sınıfı; galaksi dışı denemede null. */
+    sinif: StarType | null;
     /** Yıldız korona arenası mı (ısı mekaniği). */
     yildiz: boolean;
     /** Acil iniş boş uzay cebi mi (seyrek yağmacı). */
@@ -477,6 +480,8 @@ export interface SistemAyari {
     bos?: boolean;
     /** false: bölge muhafızı bu yarım saatte yenildi, doğmaz. */
     muhafiz?: boolean;
+    /** Sistemin yıldız sınıfı: uzman düşmanı ve ganimet eğilimini belirler. */
+    sinif?: StarType;
 }
 
 export function sistemKur(a: SistemAyari): Dunya {
@@ -497,7 +502,7 @@ export function sistemKur(a: SistemAyari): Dunya {
         alanlar: [], ucanlar: [], mermiler: [], soklar: [],
         istasyon: a.tur === 'istasyon' ? { x: cx, z: cx === 0 && cz === 0 ? D.GIRIS.z - 520 : cz } : null,
         olaylar: [], kazanc: { kredi: 0, parcalar: [], kesilen: {}, oz: {}, muhur: {}, bossYenildi: null },
-        yildiz: !!a.yildiz, acil: !!a.acil,
+        sinif: a.sinif ?? null, yildiz: !!a.yildiz, acil: !!a.acil,
         biyom: biyomKur(biyomTur, cx, cz, yariCap, zar, a.seviye),
         sonrakiId: 1, yeniden: [], toplamKesilen: 0,
         zar,
@@ -642,7 +647,7 @@ function biyomArketipiSec(w: Dunya): DusmanTur {
         gaz: ['mayinci', 'kapan', 'yuva'],
         harabe: ['kalkanli', 'yansitici', 'tasiyici', 'kapan'],
     };
-    const liste = havuz[w.biyom.tur] ?? havuz.yok;
+    const uzman = w.sinif ? KIMLIK[w.sinif].dusman : [], liste = [...(havuz[w.biyom.tur] ?? havuz.yok), ...uzman, ...uzman];
     return liste[Math.floor(w.zar() * liste.length) % liste.length];
 }
 
@@ -781,7 +786,7 @@ function parcaBirak(
         const parca: ParcaZari = ez
             ? { tur: ez.tur, n: 4, essiz: ez.id }
             : tur ? { tur, n: tur === 'plaka' ? 0 : renkZarla(w.zar, sv, kayma) }
-                : parcaZarla(w.zar, sv, kayma, evrensel);
+                : parcaZarla(w.zar, sv, kayma, evrensel, w.sinif ? KIMLIK[w.sinif].egilim : undefined);
         const p: DusenParca = {
             id: w.sonrakiId++, x: Math.round(x + Math.sin(a) * 40), z: Math.round(z + Math.cos(a) * 40), parca, sahip: g.id, bayrak,
         };
