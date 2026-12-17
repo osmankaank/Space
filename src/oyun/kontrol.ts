@@ -20,7 +20,7 @@ import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
-import { dusmanBasligi } from './adlar';
+import { dusmanBasligi, yerAdi } from './adlar';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
 import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
 import { adEkle, adOku } from './arayuz/pilotSec';
@@ -401,5 +401,7 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     const y = [0, 32_000, 50_000, 143_000, 260_000].map(yaricapHarita);
     ok(y[0] === 20 && y.every((v, i) => !i || v > y[i - 1]) && y[4] <= 130 && y[2] - y[1] >= 6, 'sistem haritası: iç gezegenler üst üste binmez, dış boşluk ekranı yemez');
 }
+
+ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sultanhanı') === 'Sultanhanı', 'karşılaşmanın adı okunur');
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

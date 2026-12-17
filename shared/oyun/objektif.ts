@@ -25,6 +25,12 @@ export const OBJ_ADI: Record<ObjTur, string> = {
 /** Sıra zarın parçası: yeni tür sona eklenir. */
 export const OBJ_TURLERI = Object.keys(OBJ_ADI) as ObjTur[];
 
+/** Karşılaşmanın yer kodu `SİSTEM/olay_<tür>`; değilse null. */
+export function olayTuru(kod: string): ObjTur | null {
+    const t = kod.split('/olay_')[1] as ObjTur | undefined;
+    return t && OBJ_TURLERI.includes(t) ? t : null;
+}
+
 export type DugumTur =
     | 'rezonator' | 'jenerator' | 'cekirdek' | 'kargo' | 'halka_enkaz' | 'kule_govde'
     | 'suruklenen_kargo' | 'sensor_kule' | 'enkaz_ganimet';
@@ -171,7 +177,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
             };
         });
         out.push({
-            id: `${sis.kod}_kasa`,
+            id: `${sis.kod}/olay_kasa`,
             tur: 'kasa',
             ad: OBJ_ADI.kasa,
             x: p.x, z: p.z,
@@ -198,7 +204,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
             aktif: true,
         }));
         out.push({
-            id: `${sis.kod}_kervan`,
+            id: `${sis.kod}/olay_kervan`,
             tur: 'kervan',
             ad: OBJ_ADI.kervan,
             x: Math.round(bas.x + 1800),
@@ -239,7 +245,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
             aktif: false,
         });
         out.push({
-            id: `${sis.kod}_kruvazor`,
+            id: `${sis.kod}/olay_kruvazor`,
             tur: 'kruvazor',
             ad: OBJ_ADI.kruvazor,
             x: p.x, z: p.z,
@@ -255,7 +261,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
     {
         const p = yerSec(2, 2400);
         out.push({
-            id: `${sis.kod}_yarik`,
+            id: `${sis.kod}/olay_yarik`,
             tur: 'yarik',
             ad: OBJ_ADI.yarik,
             x: p.x, z: p.z,
@@ -271,7 +277,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
     {
         const p = yerSec(3, 2200);
         out.push({
-            id: `${sis.kod}_arena`,
+            id: `${sis.kod}/olay_arena`,
             tur: 'arena',
             ad: OBJ_ADI.arena,
             x: p.x, z: p.z,
@@ -291,7 +297,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
         const p = belt ? { x: Math.round(Math.cos(a) * R), z: Math.round(Math.sin(a) * R) } : yerSec(4, 1900);
         const kuleCan = Math.round(6500 * canOlcek);
         out.push({
-            id: `${sis.kod}_kule`,
+            id: `${sis.kod}/olay_kule`,
             tur: 'kule',
             ad: OBJ_ADI.kule,
             x: p.x, z: p.z,
@@ -319,7 +325,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
         const hed = gezegenler[0].pos;
         const hedefAd = AV_ADLARI[Math.floor(zar() * AV_ADLARI.length) % AV_ADLARI.length];
         out.push({
-            id: `${sis.kod}_iz`,
+            id: `${sis.kod}/olay_iz_surme`,
             tur: 'iz_surme',
             ad: `İz Sürme · ${hedefAd}`,
             x: Math.round(bas.x + 2200),
@@ -365,7 +371,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
             },
         ];
         out.push({
-            id: `${sis.kod}_karaborsa`,
+            id: `${sis.kod}/olay_karaborsa`,
             tur: 'karaborsa',
             ad: OBJ_ADI.karaborsa,
             x: p.x, z: p.z,
@@ -396,7 +402,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
             };
         });
         out.push({
-            id: `${sis.kod}_kopan`,
+            id: `${sis.kod}/olay_kopan_kargo`,
             tur: 'kopan_kargo',
             ad: OBJ_ADI.kopan_kargo,
             x: p.x, z: p.z,
@@ -432,7 +438,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
             });
         }
         out.push({
-            id: `${sis.kod}_sessiz`,
+            id: `${sis.kod}/olay_sessiz_gecis`,
             tur: 'sessiz_gecis',
             ad: OBJ_ADI.sessiz_gecis,
             x: p.x, z: p.z,
@@ -458,7 +464,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
             };
         });
         out.push({
-            id: `${sis.kod}_tutulma`,
+            id: `${sis.kod}/olay_tutulma`,
             tur: 'tutulma',
             ad: OBJ_ADI.tutulma,
             x: p.x, z: p.z,

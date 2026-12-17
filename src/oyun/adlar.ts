@@ -3,7 +3,9 @@
 import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
 import type { DusmanTur } from '../../shared/oyun/dunya';
 import { EKLER, type EkId } from '../../shared/oyun/ekler';
+import { sistemBul, yerCoz } from '../../shared/oyun/galaksi';
 import { MADENLER, type MadenTur } from '../../shared/oyun/maden';
+import { OBJ_ADI, olayTuru } from '../../shared/oyun/objektif';
 
 export const DUSMAN_ADI: Record<DusmanTur, string> = {
     suru: 'Gezgin', avci: 'Avcı', elit: 'Elit', boss: 'Bölge Muhafızı', kalkanli: 'Kalkanlı', topcu: 'Topçu', yuva: 'Yuva', mayinci: 'Mayıncı',
@@ -24,4 +26,13 @@ export function dusmanBasligi(kod: number, n: number, ekler: readonly EkId[], bo
     const etiketler = ekler.map(e => EKLER[e]);
     if (kod === 2) return { ad: bossAd ?? BUYUK_ADI[2], renk: 4, etiketler };
     return { ad: [...(n ? etiketler.map(e => e.ad) : []), BUYUK_ADI[kod]].join(' '), renk: n ? n + 1 : -1, etiketler };
+}
+
+/** Yerin okunur adı: istasyon, `KOD · Kızıl Dev yakını`, `KOD · Alfa — Kayalık`, hikâye yeri ya da karşılaşma. */
+export function yerAdi(kod: string): string {
+    const olay = olayTuru(kod), s = sistemBul(kod);
+    if (olay) return `${s?.ad ?? kod} · ${OBJ_ADI[olay]}`;
+    const c = yerCoz(kod);
+    if (!c) return s?.ad ?? kod;
+    return c.yer.tur === 'han' ? c.sistem.ad : `${c.sistem.ad} · ${c.yer.ad}`;
 }

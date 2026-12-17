@@ -13,7 +13,7 @@ import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareke
 import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
 import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
 import { ADLI_BOSSLAR, istasyonPanosu, sistemBossAdi, type Kontrat } from './kontrat';
-import { OBJ_TURLERI, sistemObjektifleriKur } from './objektif';
+import { OBJ_TURLERI, olayTuru, sistemObjektifleriKur } from './objektif';
 import { gomuluTasZarla, parcaZarla, zarAt } from './ganimet';
 import { damarKur, damarMaskesi } from './damar';
 import { EK_SIRA, ekCoz, ekHasar, ekMaskesi, ekZarla, nadirYap, nadirZarla, type EkId } from './ekler';
@@ -3121,6 +3121,12 @@ const Z0 = 1_797_000_000;
     const k = { ...yeniKayit('Özüm'), gemi: 2, han: 'Alay Han', hikaye: adimNo('sir'), kredi: 1234 };
     ok(JSON.stringify(pilotOzeti(k)) === JSON.stringify({ ad: 'Özüm', gemi: 2, han: 'Alay Han', hikaye: adimNo('sir'), kredi: 1234 }), 'özet yalnız ekranda görüneni taşır');
     ok(adTemizle('  <b>Ali "Veli"</b> ') === 'bAli Veli/b' && adTemizle('a'.repeat(30)).length === 16 && adTemizle(' <> ') === '', 'addan işaret karakterleri ve fazlası atılır');
+}
+
+// ---------------------------------------------------------------- karşılaşmanın yer kodu
+for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
+    const l = sistemObjektifleriKur(sistemUret(s), s, OBJ_TURLERI).map(o => o.id);
+    ok(new Set(l).size === OBJ_TURLERI.length && l.every(id => sistemKodu(id) === s.kod && olayTuru(id) && !hikayeYeri(id)), `${s.kod}: karşılaşma kodu sistemini söyler`);
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

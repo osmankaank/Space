@@ -5,7 +5,7 @@
 import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
-import { GK, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, yerCoz, type Sistem } from '../../../shared/oyun/galaksi';
+import { GK, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
 import { ACILIS_ADIM, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
@@ -18,7 +18,7 @@ import {
 } from '../../../shared/oyun/parca';
 import { URETICILER, tersane } from '../../../shared/oyun/uretici';
 import { sistemMadeni } from '../../../shared/oyun/yildiz';
-import { DUSMAN_ADI, dusmanBasligi } from '../adlar';
+import { DUSMAN_ADI, dusmanBasligi, yerAdi } from '../adlar';
 import { ekCoz } from '../../../shared/oyun/ekler';
 import { anahtarOku, type Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
@@ -76,13 +76,6 @@ function doldur(el: Element | null, oran: number): void {
     if (el && (el as HTMLElement).style.width !== w) (el as HTMLElement).style.width = w;
 }
 /** İçerik değişmediyse DOM'a dokunma. true: yeniden kuruldu (olaylar bağlanmalı). */
-/** Yerin okunur adı (G3): han, `KOD · Kızıl Dev yakını`, `KOD · Alfa — Kayalık`, hikâye yeri `KOD · Sessiz Kervan`. */
-export function yerAdi(kod: string): string {
-    const c = yerCoz(kod);
-    if (!c) return sistemBul(kod)?.ad ?? kod;
-    return c.yer.tur === 'han' ? c.sistem.ad : `${c.sistem.ad} · ${c.yer.ad}`;
-}
-
 function yama(el: HTMLElement, html: string): boolean {
     if (el.dataset.h === html) return false;
     el.innerHTML = html;
