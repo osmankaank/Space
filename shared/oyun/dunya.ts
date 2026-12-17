@@ -12,6 +12,7 @@ import {
     biyomKaydir, biyomKur, biyomZamanAdimi, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi, jetAciFarki,
     type BiyomDurum, type BiyomTur,
 } from './biyom';
+import { damarAdim, kristalKirildi, type Damar } from './damar';
 import { D, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
 import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
 import type { HalkaTur } from './halka';
@@ -28,7 +29,7 @@ export type YerTur = 'savas' | 'istasyon';
 export type DusmanTur =
     | 'suru' | 'avci' | 'elit' | 'boss'
     | 'kalkanli' | 'topcu' | 'yuva' | 'mayinci' | 'baglayici' | 'bekci'
-    | 'kapan' | 'tasiyici' | 'yansitici';
+    | 'kapan' | 'tasiyici' | 'yansitici' | 'kristal';
 
 export interface Gemi {
     id: string;
@@ -154,6 +155,8 @@ export interface Dusman {
     kalkanBagli?: number;
     /** Taşıyıcı kalkan bağı kesilme bekleme süresi (sn). */
     bagKesikT?: number;
+    /** Damar kristali: parlarken kıran zinciri sürdürür. */
+    parlak?: boolean;
     /** Kapan pusu gizliliği (yaklaşınca veya vurulunca bozulur). */
     gizli?: boolean;
 }
@@ -219,12 +222,12 @@ interface Ucan {
 /** Silah kodları ('a' olayı): istemci mermiyi buna göre çizer. */
 export const SILAH_KODU = { lazer: 0, roket: 1, dron: 2, dusman: 3, boss: 4 } as const;
 /** Alan kodları ('b' olayı). */
-export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5, sicrama: 6, iptal: 7, savusturma: 8 } as const;
+export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5, sicrama: 6, iptal: 7, savusturma: 8, kristal: 9 } as const;
 /** Ölüm kodları ('o' olayı). */
 export const OLUM_KODU: Record<DusmanTur | 'gemi', number> = {
     suru: 0, elit: 1, boss: 2, gemi: 3, avci: 5,
     kalkanli: 6, topcu: 7, yuva: 8, mayinci: 9, baglayici: 10, bekci: 11,
-    kapan: 12, tasiyici: 13, yansitici: 14,
+    kapan: 12, tasiyici: 13, yansitici: 14, kristal: 15,
 };
 
 export type Olay =
@@ -284,6 +287,7 @@ export interface Dunya {
     alanlar: KirmiziAlan[];
     ucanlar: Ucan[];
     mermiler: DusmanMermisi[];
+    damarlar: Damar[];
     soklar: { sahip: string; silah: SilahYapi; kalan: number }[];
     istasyon: { x: number; z: number } | null;
     olaylar: Olay[];
@@ -361,6 +365,7 @@ export function dunyaKaydir(w: Dunya, dx: number, dz: number): void {
     }
     for (const u of w.ucanlar) { u.ox += dx; u.oz += dz; }
     for (const m of w.mermiler) { m.x += dx; m.z += dz; }
+    for (const { cekim } of w.damarlar) if (cekim) { cekim.x += dx; cekim.z += dz; }
     biyomKaydir(w.biyom, dx, dz);
 }
 
@@ -445,7 +450,7 @@ export function radarda(w: Dunya, x: number, z: number): boolean {
     return false;
 }
 export const gorunur = (w: Dunya, d: Dusman) => {
-    if (d.tur === 'boss' || d.tur === 'bekci') return true;
+    if (d.tur === 'boss' || d.tur === 'bekci' || d.tur === 'kristal') return true;   // damarın dizilişi uzaktan okunur
     if (d.tur === 'kapan' && d.gizli) {
         if (d.can < d.maxCan) return true;
         for (const g of Object.values(w.gemiler)) if (!g.olu && hipot(g.x - d.x, g.z - d.z) <= 180) return true;
@@ -501,7 +506,7 @@ export function sistemKur(a: SistemAyari): Dunya {
         faz: a.tur === 'istasyon' ? 'istasyon' : 'savas',
         fazT: 0, bar: 0, gereken: D.BAR_TAM, bossUyari: -1, bossAd: a.boss ?? null,
         gemiler: {}, dusmanlar: [], enkazlar: [], krediler: [], dusenler: [], mayinlar: [],
-        alanlar: [], ucanlar: [], mermiler: [], soklar: [],
+        alanlar: [], ucanlar: [], mermiler: [], damarlar: [], soklar: [],
         istasyon: a.tur === 'istasyon' ? { x: cx, z: cx === 0 && cz === 0 ? D.GIRIS.z - 520 : cz } : null,
         olaylar: [], kazanc: { kredi: 0, maden: {}, parcalar: [], kesilen: {}, oz: {}, bossYenildi: null },
         sinif: a.sinif ?? null, yildiz: !!a.yildiz, acil: !!a.acil,
@@ -563,7 +568,7 @@ const DEGER: Record<DusmanTur, typeof D.GEZGIN> = {
     suru: D.GEZGIN, avci: D.AVCI, elit: D.ELIT, boss: D.BOSS,
     kalkanli: D.KALKANLI, topcu: D.TOPCU, yuva: D.YUVA,
     mayinci: D.MAYINCI, baglayici: D.BAGLAYICI, bekci: D.BEKCI,
-    kapan: D.KAPAN, tasiyici: D.TASIYICI, yansitici: D.YANSITICI,
+    kapan: D.KAPAN, tasiyici: D.TASIYICI, yansitici: D.YANSITICI, kristal: D.KRISTAL,
 };
 
 interface DogusAyari {
@@ -814,11 +819,9 @@ const sans = (w: Dunya, p: number) => w.zar() < p;
 function kizdir(w: Dunya, d: Dusman, kim: string): void {
     // Başka bir gemiyle kavgadaysa ona devam eder (boss gemiler arasında gidip gelmesin).
     if (d.ofke && d.ofke !== kim && !d.donus) return;
-    d.ofke = kim;
-    d.donus = false;
-    d.uzak = 0;
+    if (d.tur !== 'kristal') { d.ofke = kim; d.donus = false; d.uzak = 0; }
     for (const o of izgara(w).yakin(d.x, d.z, D.YARDIM, [])) {
-        if (o === d || o.tur === 'boss' || (o.ofke && !o.donus)) continue;
+        if (o === d || o.tur === 'boss' || o.tur === 'kristal' || (o.ofke && !o.donus)) continue;
         o.ofke = kim;
         o.donus = false;
         o.uzak = 0;
@@ -898,6 +901,12 @@ function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: Si
 
 function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
     d.olu = true;
+    if (d.tur === 'kristal') {
+        w.olaylar.push(['o', d.id, Math.round(d.x), Math.round(d.z), OLUM_KODU.kristal]);
+        for (const x of Object.values(w.gemiler)) if (x.kilit === d.id) { x.kilit = null; x.saldiri = false; }
+        kristalKirildi(w, d, g?.id ?? null);
+        return;
+    }
     w.toplamKesilen++;
     w.olaylar.push(['o', d.id, Math.round(d.x), Math.round(d.z), OLUM_KODU[d.tur]]);
     if (g) w.kazanc.kesilen[g.id] = (w.kazanc.kesilen[g.id] ?? 0) + 1;
@@ -950,7 +959,7 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
         // Boss öldü: kırmızı alanlar söner; hikâye boss'uysa alan temizlenir, Landmark Boss'sa bölgesel ekoloji sürer.
         w.alanlar.length = 0;
         if (w.bossAd) {
-            for (const x of w.dusmanlar) if (!x.olu) { x.olu = true; w.olaylar.push(['o', x.id, Math.round(x.x), Math.round(x.z), OLUM_KODU[x.tur]]); }
+            for (const x of w.dusmanlar) if (!x.olu && x.tur !== 'kristal') { x.olu = true; w.olaylar.push(['o', x.id, Math.round(x.x), Math.round(x.z), OLUM_KODU[x.tur]]); }
             w.yeniden.length = 0;
             w.faz = 'sandik';
             w.fazT = 0;
@@ -1189,7 +1198,7 @@ function sokPatlat(w: Dunya, g: Gemi, s: SilahYapi): void {
     const kritik = kritikMi(w, s);
     const vurulan = alanHasari(w, g, s, g.x, g.z, s.alan, s.hasar * (kritik ? KRITIK_CARPAN : 1), ALAN_KODU.sok, undefined, kritik);
     for (const d of vurulan) {
-        if (d.olu || d.tur === 'boss') continue;
+        if (d.olu || d.tur === 'boss' || d.tur === 'kristal') continue;
         const dx = d.x - g.x, dz = d.z - g.z, dd = hipot(dx, dz) || 1;
         const itme = D.SOK_ITME * (d.tur === 'elit' ? 0.3 : 1);
         d.x += dx / dd * itme;
@@ -1481,7 +1490,7 @@ function dusmanlar(w: Dunya, dt: number): void {
     const iz = izgara(w);
     const gs = canliGemiler(w);
     for (const d of w.dusmanlar) {
-        if (d.olu) continue;
+        if (d.olu || d.tur === 'kristal') continue;
         d.cd -= dt;
         if (d.yavas > 0) { d.yavas -= dt; if (d.yavas <= 0) d.yavasOran = 0; }
         const hiz = d.hiz * (1 - d.yavasOran);
@@ -1900,7 +1909,7 @@ function biyomUygula(w: Dunya, dt: number): void {
             }
             let enDusman: Dusman | null = null, enDD = tr.r;
             for (const e of w.dusmanlar) {
-                if (e.olu || e.uyuyor) continue;
+                if (e.olu || e.uyuyor || e.tur === 'kristal') continue;
                 const d = hipot(e.x - tr.x, e.z - tr.z);
                 if (d <= enDD && !isikKesildiMi(b, tr.x, tr.z, e.x, e.z)) { enDD = d; enDusman = e; }
             }
@@ -1961,7 +1970,7 @@ function biyomUygula(w: Dunya, dt: number): void {
             }
         }
         for (const e of w.dusmanlar) {
-            if (e.olu) continue;
+            if (e.olu || e.tur === 'kristal') continue;
             cekimUygula(e, 110);
             const { dist, fark } = jetAciFarki(b.jetAci, cx, cz, e.x, e.z);
             if (dist < 180 || (fark < 0.09 && dist < w.yariCap * 0.8)) {
@@ -2033,6 +2042,7 @@ export function adim(w: Dunya, dt: number, hariciHareket = false): void {
     mermiler(w, dt);
     mayinlar(w, dt);
     dusmanlar(w, dt);
+    damarAdim(w, dt);
     alanlar(w, dt);
     yonet(w, dt);
     enkazlar(w);
@@ -2069,7 +2079,7 @@ export function saldir(w: Dunya, g: Gemi, ac: boolean): void {
 /** GOD: bütün düşmanları öldür (ganimetsiz). */
 export function hepsiniOldur(w: Dunya): void {
     for (const d of w.dusmanlar) {
-        if (d.olu) continue;
+        if (d.olu || d.tur === 'kristal') continue;
         if (d.tur === 'boss') { dusmanOldu(w, d, null); continue; }
         d.olu = true;
         w.olaylar.push(['o', d.id, Math.round(d.x), Math.round(d.z), OLUM_KODU[d.tur]]);

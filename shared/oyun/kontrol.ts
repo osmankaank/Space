@@ -14,7 +14,8 @@ import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiIns
 import { ADLI_BOSSLAR, hanKontratlari, sinyalKaydiDusur, sistemBossAdi } from './kontrat';
 import { OBJ_TURLERI, sistemObjektifleriKur } from './objektif';
 import { gomuluTasZarla, parcaZarla, zarAt } from './ganimet';
-import { MADEN_TURLERI } from './maden';
+import { damarKur, damarMaskesi } from './damar';
+import { MADEN_TURLERI, type MadenTur } from './maden';
 import { DILIM_SN } from './sinyal';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { BILE_ADIM, BILE_KREDI, BILE_OZ, DESTEK, DOV_OZ, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type TurId } from './parca';
@@ -2091,6 +2092,70 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(satir?.[3] === 5 && satir[4] === MADEN_TURLERI.indexOf('yakut') + 1, 'yerdeki madenin türü ve adedi istemciye gider');
     evrenAdim(e, dt);
     ok(p.kayit.maden.yakut === 5 && q.kayit.maden.yakut === 5 && p.kayit.kredi === kr, 'maden keseye girer, yanındakine de aynı kadar; Kredi sayılmaz');
+}
+
+// ---------------------------------------------------------------- kristal damarı ve zincir
+{
+    const don = (w: Dunya, sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) adim(w, dt); };
+    const kir = (w: Dunya, g: Gemi, q: Dusman) => { q.can = 1; g.x = q.x; g.z = q.z + 200; kilitle(w, g, q.id); saldir(w, g, true); for (let i = 0; i < 40 && !q.olu; i++) adim(w, dt); };
+    const kur = (tur: MadenTur, boss?: string) => {
+        const w = sistemKur({ tohum: 1, seviye: 1, tur: 'savas', bos: !boss, boss, merkezX: 5000, merkezZ: 5000, yariCap: 4800 }), g = gemiEkle(w, 'a', 'A', yapiOf(yeniKayit()));
+        g.olumsuz = true;
+        return { w, g, d: damarKur(w, 77, tur, 1, ['topcu', 'mayinci']), tas: (id: number) => w.dusmanlar.find(q => q.id === id)! };
+    };
+    const { w, g, d, tas } = kur('yakut');
+    ok(d.kristal.length === 7 && d.kristal.slice(1).every((id, i) => { const u = hipot(tas(id).x - tas(d.kristal[i]).x, tas(id).z - tas(d.kristal[i]).z); return u > 455 && u < 585; }), 'yedi kristal, 460-580 br arayla');
+    const yer0 = tas(d.kristal[3]).x;
+    kir(w, g, tas(d.kristal[0]));
+    ok(d.zincir === 1 && w.dusmanlar.filter(q => q.parlak).length === 2 && w.dusmanlar.filter(q => q.ofke === 'a').length === 2, 'ilk kırık iki komşuyu parlatır, iki düşman çağırır');
+    ok(w.alanlar.some(q => q.sekil === 0 && q.r === 150) && w.dusmanlar.every(q => q.tur !== 'kristal' || q.ofke === null), 'Yakut yeri yakar; kristal kızmaz');
+    kir(w, g, w.dusmanlar.find(q => q.parlak)!);
+    ok(d.zincir === 2 && (w.kazanc.oz.a ?? 0) >= 1, 'parlayan zinciri uzatır ve Öz verir');
+    don(w, 6.2);
+    ok(d.zincir === 0 && !w.dusmanlar.some(q => q.parlak) && tas(d.kristal[3]).x === yer0, 'altı saniyede söner; kristal yerinden oynamaz');
+    ok((w.kazanc.maden.yakut ?? 0) + w.krediler.filter(q => q.m === 'yakut').reduce((n, q) => n + q.deger, 0) === 2, 'kırılan kristal maden bırakır');
+    ok(damarKur(w, 77, 'yakut', 1, ['topcu'], damarMaskesi(d)).kristal.filter(id => id).length === 5, 'kırılanlar yarım saat geri gelmez');
+
+    const b = kur('yakut', 'Kızıl Kanca');
+    kir(b.w, b.g, b.w.dusmanlar.find(q => q.tur === 'boss')!);
+    ok(b.w.faz === 'sandik' && b.w.dusmanlar.filter(q => q.tur === 'kristal').length === 7, 'muhafız ölünce balon temizlenir, kristaller kalır');
+    hepsiniOldur(b.w); adim(b.w, dt);
+    ok(b.w.dusmanlar.length === 7, 'kristal düşman sayılmaz');
+
+    // Her yıldızın tepkisi ayrı
+    const tepki = (tur: MadenTur) => { const x = kur(tur), z0 = x.tas(x.d.kristal[0]); kir(x.w, x.g, z0); return { ...x, z0 }; };
+    const ko = tepki('kobalt').w.alanlar[0], ba = tepki('bakir'), ir = tepki('iridyum'), on = tepki('oniks');
+    ok(ko.sekil === 2 && ko.r === 55 && ba.w.dusmanlar.filter(q => q.ofke === 'a').length === 3, 'Kobalt en yakın kristale yıldırım; Bakır kendi Gezginini çıkarır');
+    const u0 = hipot(ir.g.x - ir.z0.x, ir.g.z - ir.z0.z); don(ir.w, 1);
+    ok(u0 - hipot(ir.g.x - ir.z0.x, ir.g.z - ir.z0.z) > 70, 'İridyum çeker');
+    ok(on.w.dusmanlar.some(q => q.tur === 'topcu' || q.tur === 'mayinci') && (don(on.w, 4.6), on.d.zincir === 0), 'Oniks ilk kırıkta uzman çağırır, daha çabuk söner');
+}
+// karşılaşma damarın üstüne binmez: kendi balonu gemiyi kuşağınkinden alır, kristaller kaybolurdu
+{
+    let enYakin = Infinity;
+    for (const s of galaksi().filter((_, i) => i % 400 === 0)) {
+        const sys = sistemUret(s);
+        for (const b of sys.belts) for (const o of sistemObjektifleriKur(sys, s, OBJ_TURLERI)) enYakin = Math.min(enYakin, hipot(o.x - b.pos.x, o.z - b.pos.z));
+    }
+    ok(enYakin > 8_000, `kuşağa en yakın karşılaşma ${Math.round(enYakin)} br ötede`);
+}
+// kuşak balonunda: kırılanlar yarım saatlik kayda yazılır
+{
+    const e = evrenKur(5, true, 1e6), p = giris(e, 'm', 'M', () => deneyimli('M')), su = e.sistemler['Sultanhanı'], poi = odaPoiListesi(su).find(q => q.tur === 'kusak')!;
+    const git2 = () => { Object.assign(su.gemiler.m, { x: poi.x, z: poi.z, hiz: 0, olumsuz: true }); for (let i = 0; i < 4; i++) evrenAdim(e, dt); return aktifBolge(su, p)!; };
+    const b = git2(), d = b.dunya.damarlar[0], anahtar = `Sultanhanı|damar/${poi.kod}`;
+    ok(b.kod === poi.kod && b.dunya.damarlar.length === 1 && d.tur === 'kukurt', 'her kuşakta yıldızın madeninden bir damar');
+    const vur = (n: number) => { for (const id of d.kristal.filter(q => q).slice(0, n)) { const q = b.dunya.dusmanlar.find(r => r.id === id)!; Object.assign(su.gemiler.m, { x: q.x, z: q.z + 200 }); q.can = 1; evrenNiyet(e, 'm', { t: 'kilit', id }); evrenNiyet(e, 'm', { t: 'saldir', ac: true }); for (let i = 0; i < 60 && !q.olu; i++) evrenAdim(e, dt); } };
+    vur(2); evrenAdim(e, dt);
+    ok(e.biten.get(anahtar)![1] === damarMaskesi(d) && !bitenler(e).includes(anahtar), 'kırılanlar yazılır; kristal kaldıkça damar bitmiş sayılmaz');
+    const pk = sistemDurumPaketi(su, sistemGemileri(su), p, galaksiDurumu(e, p), false);
+    ok(pk.dm?.[0] === MADEN_TURLERI.indexOf('kukurt') + 1 && pk.dm[4] === 5 && pk.e.filter(q => q[1] === 12).length === 5, 'damar ve kristaller istemciye gider');
+    vur(7); evrenAdim(e, dt);
+    ok(bitenler(e).includes(anahtar), 'yedisi de kırılınca damar biter');
+    su.bolgeler.delete(poi.kod);
+    ok(!git2().dunya.damarlar[0].kristal.some(q => q), 'kuşağa dönünce boş');
+    e.zaman += DILIM_SN; su.bolgeler.delete(poi.kod);
+    ok(git2().dunya.damarlar[0].kristal.every(q => q), 'yarım saat sonra yeniden dolu');
 }
 
 // ---------------------------------------------------------------- keşif: kim nereyi taradı

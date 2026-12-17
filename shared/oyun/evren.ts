@@ -8,6 +8,7 @@
 
 import type { Gx, IncelePaketi, PilotSatiri } from './ag';
 import { biyomSec } from './biyom';
+import { DAMAR_BITTI, damarKur, damarMaskesi } from './damar';
 import { D, seviyeKredi } from './denge';
 import {
     ALAN_KODU, adim, beceri, bossuCagir, dunyaKaydir, elitDogur, gemiOlustur, gemiOldu, gemiYapisi,
@@ -41,7 +42,7 @@ import { acilisNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler'
 import { sistemDilimi } from './sinyal';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { URETICILER, tersane } from './uretici';
-import { sistemKarsilasmalari } from './yildiz';
+import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { SC, hikayeAlani, kutleLimiti, sistemPoiListesi, ucusAdimi, type ScPoi } from './supercruise';
 
 /** Hyperspace sıçrama hazırlığı (sn). */
@@ -227,9 +228,10 @@ export function bitenYaz(e: Evren, s: Sistem, ne: string, maske = 1): void {
 /** Bu yarım saatte bitenlerin hepsi (`KOD|ne`), haritada görünsün diye; eskileri unutur. */
 export function bitenler(e: Evren): string[] {
     const out: string[] = [];
-    for (const [k, [dilim]] of e.biten) {
+    for (const [k, [dilim, maske]] of e.biten) {
         const s = sistemBul(k.split('|')[0]);
-        if (s && sistemDilimi(s, e.zaman) === dilim) out.push(k); else e.biten.delete(k);
+        if (!s || sistemDilimi(s, e.zaman) !== dilim) e.biten.delete(k);
+        else if (!k.includes('|damar/') || maske === DAMAR_BITTI) out.push(k);
     }
     return out;
 }
@@ -308,6 +310,10 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         muhafiz: !bitenMi(e, su.sistem, `muhafiz/${poi.kod}`),
         bos: bos || !!h,   // hikâye yerinde yalnız sahnenin düşmanları
     });
+    if (poi.tur === 'kusak' && !bos) {
+        const m = sistemMadeni(su.sistem);
+        damarKur(dunya, (su.sistem.tohum ^ karis(su.sistem.tohum, poi.kod.charCodeAt(poi.kod.length - 1), 0xda3a)) >>> 0, m.tur, m.zengin, KIMLIK[su.sistem.yildiz].dusman, bitenMi(e, su.sistem, `damar/${poi.kod}`));
+    }
     if (poi.kod === `${su.kod}/han_av` && su.sys.hanPos) hanKiyisiDiz(dunya, su.sys.hanPos.x, su.sys.hanPos.z);
     const bak = su.sys.hanPos ?? su.sys.star.pos;
     const b: Bolge = {
@@ -1154,6 +1160,10 @@ export function evrenAdim(e: Evren, dt: number): void {
             b.bos = 0;
             adim(b.dunya, dt, true);
             kazancIsle(e, su, b);
+            for (const d of b.dunya.damarlar) {
+                const maske = damarMaskesi(d), yeni = maske & ~d.yazilan, ne = `damar/${kod}`;
+                if (yeni) { bitenYaz(e, su.sistem, ne, bitenMi(e, su.sistem, ne) | yeni); d.yazilan = maske; }
+            }
             const sahip = b.sahip ? su.katilimcilar[b.sahip] : undefined;
             const tetik = b.sahne ? sahneAdim(b.sahne, b.dunya, sahip ? ADIMLAR[sahip.kayit.hikaye].kod : '', dt) : null;
             if (tetik && sahip) {

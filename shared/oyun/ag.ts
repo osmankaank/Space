@@ -3,6 +3,7 @@
 //   - 10 Hz göreli ikili sürü karesi (`originX, originZ` + `Int16(dx, dz)` → milyonluk koordinatta taşmaz).
 
 import { biyomPaketle, type BiyomPaket } from './biyom';
+import type { Damar } from './damar';
 import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
 import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
 import type { HalkaTur } from './halka';
@@ -95,12 +96,12 @@ export interface Gx {
 /** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, takip ettiği]. */
 export type PilotSatiri = [string, string, string, 0 | 1, string | null];
 
-/** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı), x, z, yön, can, maxCan, bayrak]. */
-export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11, number, number, number, number, number, number];
+/** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı, 12 damar kristali), x, z, yön, can, maxCan, bayrak]. */
+export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12, number, number, number, number, number, number];
 
-export const BUYUK_TUR_KOD: Partial<Record<Dusman['tur'], 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11>> = {
+export const BUYUK_TUR_KOD: Partial<Record<Dusman['tur'], 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12>> = {
     elit: 1, boss: 2, kalkanli: 3, topcu: 4, yuva: 5, mayinci: 6, baglayici: 7, bekci: 8,
-    kapan: 9, tasiyici: 10, yansitici: 11,
+    kapan: 9, tasiyici: 10, yansitici: 11, kristal: 12,
 };
 /** [id, x, z, durum, kalan]. */
 export type EnkazSatiri = [string, number, number, number, number];
@@ -137,6 +138,8 @@ export interface DurumPaketi {
     al: AlanSatiri[];
     /** Aktif yerel balonun biyom durumu (kayalık/iyon/korona/nötron). */
     biy?: BiyomPaket;
+    /** Balondaki damar: [maden (sıra + 1), zenginlik, zincir, parlamanın kalan sn'si, kalan kristal]. */
+    dm?: [number, number, number, number, number];
     /** Sistemdeki görünür objektifler (keşfedilmiş + hareketli kervan/ödül avı). */
     obj?: ObjPaket[];
     /** Hikâye sahnesinin dekoru: [id, tür, x, z, yön, ışık 1 titrer / 0 ölü]. */
@@ -244,6 +247,8 @@ export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
     return g;
 }
 
+const damarPaketle = (d: Damar): DurumPaketi['dm'] => [MADEN_TURLERI.indexOf(d.tur) + 1, d.zengin, d.zincir, r1(d.pencere), d.kristal.filter(id => id).length];
+
 /** Tek birleşik 20 Hz DurumPaketi (pilotun aktif balonuna göre süzülmüş). */
 export function sistemDurumPaketi(
     su: SistemOdasi,
@@ -292,6 +297,7 @@ export function sistemDurumPaketi(
         en: w ? w.enkazlar.map(x => [x.id, Math.round(x.x), Math.round(x.z), x.durum, x.kalan]) : [],
         al: w ? w.alanlar.map(a => [a.id, a.sekil, Math.round(a.x), Math.round(a.z), a.r, a.r2, Math.round(a.x2), Math.round(a.z2), r2(a.kalan), a.toplam]) : [],
         biy: w ? biyomPaketle(w.biyom, w.merkezX, w.merkezZ) : undefined,
+        dm: w?.damarlar.length ? damarPaketle(w.damarlar[0]) : undefined,
         obj: obj.length ? obj : undefined,
         dk: b?.sahne?.dekor.map(q => [q.id, q.tur, Math.round(q.x), Math.round(q.z), r2(q.yon), q.isik]),
         ol,
@@ -314,12 +320,12 @@ export function benPaketi(p: Pilot): BenPaketi {
 
 // ---------------------------------------------------------------- göreli ikili küçük düşman karesi
 
-/** Düşman bayrağı bitleri: yavaş, saldırgan huy, öfkeli, Avcı. */
-export const DUSMAN_BAYRAK = { yavas: 1, saldirgan: 2, ofkeli: 4, avci: 8 } as const;
+/** Düşman bayrağı bitleri: yavaş, saldırgan huy, öfkeli, Avcı, parlayan kristal. */
+export const DUSMAN_BAYRAK = { yavas: 1, saldirgan: 2, ofkeli: 4, avci: 8, parlak: 16 } as const;
 
 export function dusmanBayragi(d: Dusman): number {
     return (d.yavas > 0 ? DUSMAN_BAYRAK.yavas : 0) | (d.saldirgan ? DUSMAN_BAYRAK.saldirgan : 0)
-        | (d.ofke && !d.donus ? DUSMAN_BAYRAK.ofkeli : 0) | (d.tur === 'avci' ? DUSMAN_BAYRAK.avci : 0);
+        | (d.ofke && !d.donus ? DUSMAN_BAYRAK.ofkeli : 0) | (d.tur === 'avci' ? DUSMAN_BAYRAK.avci : 0) | (d.parlak ? DUSMAN_BAYRAK.parlak : 0);
 }
 
 export const SURU_KARE = 1;

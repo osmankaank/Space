@@ -284,8 +284,9 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
 
     // 6a. Sinyal Kulesi Kuşatması (60 sn 3 yönlü kuşatma · kule 3B can halkası)
     {
-        const belt = sys.belts[0];
-        const p = belt ? { x: Math.round(belt.pos.x + 1200), z: Math.round(belt.pos.z - 800) } : yerSec(4, 1900);
+        // Kuşağın üstünde, damarın balonundan uzakta (dönüş yönünün gerisinde: kuşak ondan uzaklaşır)
+        const belt = sys.belts[0], R = belt?.orbit.radius ?? 1, a = belt ? Math.atan2(belt.pos.z, belt.pos.x) - Math.sign(belt.orbit.speed) * 10_500 / R : 0;
+        const p = belt ? { x: Math.round(Math.cos(a) * R), z: Math.round(Math.sin(a) * R) } : yerSec(4, 1900);
         const kuleCan = Math.round(6500 * canOlcek);
         out.push({
             id: `${sis.kod}_kule`,
