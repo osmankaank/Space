@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { sistemUret, type Sistem } from '../../../shared/oyun/galaksi';
+import { sistemUret, yildizKodu, type Sistem } from '../../../shared/oyun/galaksi';
 import { MADENLER } from '../../../shared/oyun/maden';
 import { sistemKonumlari, zarci, type StarSystem } from '../../../shared/oyun/sistem';
 import type { ScPoi } from '../../../shared/oyun/supercruise';
@@ -11,6 +11,7 @@ import { damarAdi } from '../adlar';
 import { ADET } from '../gezegenCizim';
 import { EtiketKatmani, type Aday, type Izdus } from './etiketKatmani';
 import { leke, yildizRengi } from './galaksiKatman';
+import { haritaYeri, kiyisinda, yaricapHarita } from './sistemYerlesim';
 
 export interface SistemCanli {
     poi: readonly ScPoi[];
@@ -19,9 +20,7 @@ export interface SistemCanli {
     hedef: string | null;
 }
 
-/** Yarıçaplar logaritmik aralanır: iç gezegenler üst üste binmez, dış boşluk ekranı yemez. */
-export const yaricapHarita = (br: number): number => 20 + Math.pow(br / 235_000, 0.72) * 100;
-const haritaYeri = (x: number, z: number) => { const r = Math.hypot(x, z), R = r > 1 ? yaricapHarita(r) / r : 0; return new THREE.Vector3(x * R, 0, z * R); };
+const yer3 = (x: number, z: number) => { const v = haritaYeri(x, z); return new THREE.Vector3(v.x, 0, v.z); };
 
 const VS = /* glsl */ `varying vec3 vN, vW; varying vec2 vUv;
 void main() { vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -117,7 +116,7 @@ export class SistemGorunum {
         const sm = new THREE.SpriteMaterial({ map: dok, ...UST }), yildiz = new THREE.Sprite(sm);
         yildiz.scale.setScalar(26 + sys.star.radius / 85);
         this.atilacak.push(dok, sm);
-        this.govde(s.kod, yildiz, 8, sys.star.ad, 'korona');
+        this.govde(yildizKodu(s), yildiz, 8, sys.star.ad, 'korona');
 
         const kure = (tur: string, tohum: number, yari: number, atmos: [number, number, number]): THREE.Mesh => {
             const t = { value: new THREE.Texture() as THREE.Texture }, geo = new THREE.SphereGeometry(yari, 40, 26);
@@ -216,7 +215,7 @@ export class SistemGorunum {
         const sys = this.sys, s = this.sistem;
         if (!sys || !s) return;
         const yer = new Map(this.canli?.poi.map(p => [p.kod, p]));
-        const koy = (kod: string, v: { x: number; z: number }) => { const q = yer.get(kod) ?? v; this.govdeler.get(kod)?.g.position.copy(haritaYeri(q.x, q.z)); };
+        const koy = (kod: string, v: { x: number; z: number }) => { const q = yer.get(kod) ?? v; this.govdeler.get(kod)?.g.position.copy(yer3(q.x, q.z)); };
         sys.planets.forEach((p, i) => koy(`${s.kod}/${i + 1}`, p.pos));
         for (const b of sys.belts) koy(`${s.kod}/${b.id}`, b.pos);
         for (const m of sys.moons) {
@@ -228,16 +227,10 @@ export class SistemGorunum {
         }
     }
 
-    /** Gök cisminin dibindeki şey onun içinde kaybolmasın: kıyısında durur. */
+    /** Gök cisminin dibindeki şey onun kıyısında durur. */
     private yakininda(x: number, z: number): THREE.Vector3 {
-        const v = haritaYeri(x, z);
-        for (const p of this.canli?.poi ?? []) {
-            const q = this.govdeler.get(p.kod);
-            if (!q || p.tur === 'kusak' || Math.hypot(p.x - x, p.z - z) > Math.max(p.localR, 4_800)) continue;
-            const a = Math.atan2(z - p.z, x - p.x);
-            return q.g.position.clone().add(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(q.r + 2.2));
-        }
-        return v;
+        const v = kiyisinda(x, z, this.canli?.poi ?? [], kod => { const q = this.govdeler.get(kod); return q && { x: q.g.position.x, z: q.g.position.z, r: q.r }; });
+        return new THREE.Vector3(v.x, 0, v.z);
     }
 
     private izdus: Izdus = (x, y, z) => {
@@ -252,7 +245,7 @@ export class SistemGorunum {
         if (!s) return;
         const ekle = (id: string, v: THREE.Vector3, sinif: string, html: string, harf: number, oncelik: number, kod?: string) =>
             l.push({ id, sinif: `hr-et ${sinif}`, html, x: v.x, y: v.y, z: v.z, en: harf * 6.8 + 6, oncelik, kod });
-        const isaret = (id: string, v: THREE.Vector3, sinif: string, html = '') => l.push({ id, sinif: `hr-im ${sinif}`, html, x: v.x, y: v.y, z: v.z, en: 0, oncelik: 0, isaret: true });
+        const isaret = (id: string, v: THREE.Vector3, sinif: string, html = '', kod?: string) => l.push({ id, sinif: `hr-im ${sinif}`, html, x: v.x, y: v.y, z: v.z, en: 0, oncelik: 0, isaret: true, kod });
         for (const [kod, q] of this.govdeler) {
             const v = q.g.position, secili = c?.hedef === kod, ay = !!q.g.userData.anne;
             if (secili) isaret('hedef', v, 'hedef');
@@ -264,12 +257,12 @@ export class SistemGorunum {
             ekle(kod, v, secili ? 'secili' : ay ? '' : 'yakin', q.ad + (q.alt ? ` <em>${q.alt}</em>` : ''), q.ad.length + (q.alt ? q.alt.length * 0.9 + 1 : 0), secili ? -50 : ay ? 6 : 2, kod);
         }
         const han = c?.poi.find(p => p.tur === 'han') ?? (this.sys?.hanPos ? { kod: `${s.kod}`, x: this.sys.hanPos.x, z: this.sys.hanPos.z } : null);
-        if (s.han && han) { const v = c ? this.yakininda(han.x, han.z) : haritaYeri(han.x, han.z); isaret('han', v, 'han'); ekle('han-y', v, 'han', s.ad, s.ad.length * 1.1, -20, c ? han.kod : undefined); }
+        if (s.han && han) { const v = c ? this.yakininda(han.x, han.z) : yer3(han.x, han.z); if (c?.hedef === han.kod) isaret('hedef', v, 'hedef'); isaret('han', v, 'han', '', c ? han.kod : undefined); ekle('han-y', v, 'han', s.ad, s.ad.length * 1.1, -20, c ? han.kod : undefined); }
         for (const p of c?.poi ?? []) {
             if (p.tur !== 'hikaye' && p.tur !== 'dusen') continue;
             const v = this.yakininda(p.x, p.z);
             if (c!.hedef === p.kod) isaret('hedef', v, 'hedef');
-            isaret(`o${p.kod}`, v, p.tur === 'dusen' ? 'dusen' : 'gorev');
+            isaret(`o${p.kod}`, v, p.tur === 'dusen' ? 'dusen' : 'gorev', '', p.kod);
             ekle(p.kod, v, p.tur === 'dusen' ? 'dusen' : 'gorev', p.ad, p.ad.length, -10, p.kod);
         }
         for (const p of c?.pilotlar ?? []) {

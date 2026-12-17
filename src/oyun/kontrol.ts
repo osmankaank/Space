@@ -2,12 +2,12 @@
 // Çalıştır: cd server && npx tsx ../src/oyun/kontrol.ts
 
 import * as THREE from 'three';
-import { BOLGE_ADI, HANLAR, sistemBul, uzaklik, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
+import { BOLGE_ADI, HANLAR, sistemBul, sistemUret, uzaklik, yildizKodu, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
 import { TELSIZ } from '../../shared/oyun/hikaye';
 import { yeniKayit } from '../../shared/oyun/kayit';
 import { MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
-import type { ScPoi } from '../../shared/oyun/supercruise';
+import { sistemPoiListesi, type ScPoi } from '../../shared/oyun/supercruise';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
 import { flareKaynaklari, type EkranGovde } from './flareKaynak';
 import { aydinlikPay, gunesYonu } from './gezegenCizim';
@@ -39,10 +39,10 @@ import { VurusParlamasi } from './mermiCizim';
 import { MODEL, modelKur, type ModelAd } from './modeller';
 import { OBJ_ADI } from '../../shared/oyun/objektif';
 import { ara, suzgecUyar, type HaritaBilgi } from './harita/ara';
-import { etiketYerlestir } from './harita/etiket';
+import { etiketYerlestir, isabet } from './harita/etiket';
 import { panelVerisi } from './harita/panelVerisi';
 import { RotaDurumu } from './harita/rotaDurumu';
-import { yaricapHarita } from './harita/sistemGorunum';
+import { haritaYeri, kiyisinda, yaricapHarita } from './harita/sistemYerlesim';
 import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
 
@@ -403,5 +403,18 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
 }
 
 ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sultanhanı') === 'Sultanhanı', 'karşılaşmanın adı okunur');
+
+// ---------------------------------------------------------------- sistem haritası: yer ve tıklama
+{
+    const s = HANLAR[0], poi = sistemPoiListesi(sistemUret(s), s), han = poi.find(p => p.tur === 'han')!;
+    const R: Record<string, number> = { yildiz: 8, gezegen: 3 }, g = new Map(poi.filter(p => R[p.tur]).map(p => [p.kod, { ...haritaYeri(p.x, p.z), r: R[p.tur] }]));
+    const v = kiyisinda(han.x, han.z, poi, k => g.get(k)), kendi = haritaYeri(han.x, han.z);
+    ok(Math.hypot(v.x - kendi.x, v.z - kendi.z) < 8 && Math.hypot(v.x, v.z) > 60, 'istasyon haritada yıldızın dibinde değil, kendi yerinde');
+    ok(poi.find(p => p.tur === 'yildiz')!.kod === yildizKodu(s) && yildizKodu(s) !== s.kod, 'yıldızın ve istasyonun kodu ayrı');
+    const p1 = poi.find(p => p.tur === 'gezegen')!, g1 = g.get(p1.kod)!, d = kiyisinda(p1.x + 900, p1.z, poi, k => g.get(k));
+    ok(Math.abs(Math.hypot(d.x - g1.x, d.z - g1.z) - g1.r - 2.2) < 0.01, 'gezegenin dibindeki şey kıyısında durur');
+    const k = [{ kod: 'kule', x: 100, y: 100, en: 24, boy: 24, simge: true }, { kod: 'delta', x: 104, y: 96, en: 80, boy: 15, simge: false }];
+    ok(isabet(k, 108, 106) === 'kule' && isabet(k, 170, 104) === 'delta' && isabet(k, 300, 300) === null, 'önce simge, sonra yazı');
+}
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

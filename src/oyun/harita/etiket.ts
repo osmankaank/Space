@@ -24,3 +24,17 @@ export function etiketYerlestir(
     }
     return out;
 }
+
+/** Tıklanabilir kutu: (x, y) sol üst köşe. */
+export interface Kutu { kod: string; x: number; y: number; en: number; boy: number; simge: boolean }
+
+/** Tıklanan yerin kodu: önce simge (ortası en yakın olan), sonra yazı. */
+export function isabet(l: readonly Kutu[], x: number, y: number): string | null {
+    let en: Kutu | null = null, enD = Infinity;
+    for (const k of l) {
+        if (x < k.x || x > k.x + k.en || y < k.y || y > k.y + k.boy) continue;
+        const d = k.simge ? Math.hypot(k.x + k.en / 2 - x, k.y + k.boy / 2 - y) : 1e6;
+        if (d < enD) { enD = d; en = k; }
+    }
+    return en?.kod ?? null;
+}

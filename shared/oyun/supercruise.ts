@@ -3,7 +3,7 @@
 // Three.js YOK.
 
 import { D } from './denge';
-import { hikayeKonumu, type Sistem } from './galaksi';
+import { hikayeKonumu, yildizKodu, type Sistem } from './galaksi';
 import { hikayeYeri } from './hikaye';
 import { SISTEM_YARICAPI, type StarSystem } from './sistem';
 
@@ -318,7 +318,7 @@ export function ucusAdimi(
 export function sistemPoiListesi(sys: StarSystem, sis: Sistem, hikayeKod: string | null = null): ScPoi[] {
     const out: ScPoi[] = [];
     out.push({
-        kod: sis.han ? `${sis.kod}/yildiz` : sis.kod,
+        kod: yildizKodu(sis),
         ad: `${sys.star.ad} koronası`,
         tur: 'yildiz',
         x: Math.round(sys.star.pos.x),

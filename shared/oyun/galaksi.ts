@@ -453,6 +453,8 @@ export function durakSec(r: readonly Sistem[], uygun: (s: Sistem) => boolean, me
 
 /** Yer kodu: varış yeri sistemin kendi kodu, gezegenler `KOD/1`, `KOD/2`… */
 export function sistemKodu(yer: string): string { return yer.split('/')[0]; }
+/** Yıldızın yer kodu: hanlı sistemde sistemin kodu istasyonundur. */
+export const yildizKodu = (s: Sistem): string => (s.han ? `${s.kod}/yildiz` : s.kod);
 
 export interface YerTanim {
     kod: string;

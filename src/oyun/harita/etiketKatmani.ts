@@ -1,7 +1,7 @@
 // Haritanın HTML yazıları ve işaretleri. Hangi yazının nereye sığdığı saniyede birkaç kez bulunur; aralarda yazı
 // yıldızını izler, böylece dönerken titremez.
 
-import { ETIKET_BOY, etiketYerlestir } from './etiket';
+import { ETIKET_BOY, etiketYerlestir, isabet, type Kutu } from './etiket';
 
 export interface Aday {
     id: string;
@@ -20,7 +20,11 @@ export interface Aday {
 /** Dünya noktasının ekrandaki yeri; görünmüyorsa null. */
 export type Izdus = (x: number, y: number, z: number) => [number, number] | null;
 
-interface Yazi { el: HTMLElement; a: Aday; dx: number; dy: number; sx: number; sy: number; gorunur: boolean }
+/** İşaretin tıklanan alanı (px). */
+const SIMGE = 28;
+
+/** `en`: yazının ölçülen eni (0: henüz ölçülmedi). */
+interface Yazi { el: HTMLElement; a: Aday; en: number; dx: number; dy: number; sx: number; sy: number; gorunur: boolean }
 
 export class EtiketKatmani {
     private yazilar = new Map<string, Yazi>();
@@ -37,12 +41,12 @@ export class EtiketKatmani {
             if (!y) {
                 const el = document.createElement('div');
                 this.kok.append(el);
-                this.yazilar.set(a.id, y = { el, a, dx, dy, sx: 0, sy: 0, gorunur: true });
+                this.yazilar.set(a.id, y = { el, a, en: 0, dx, dy, sx: 0, sy: 0, gorunur: true });
                 el.className = a.sinif;
                 el.innerHTML = a.html;
             } else {
-                if (y.a.sinif !== a.sinif) y.el.className = a.sinif;
-                if (y.a.html !== a.html) y.el.innerHTML = a.html;
+                if (y.a.sinif !== a.sinif) { y.el.className = a.sinif; y.en = 0; }
+                if (y.a.html !== a.html) { y.el.innerHTML = a.html; y.en = 0; }
             }
             Object.assign(y, { a, dx, dy });
             this.tasi(y, p);
@@ -57,10 +61,15 @@ export class EtiketKatmani {
         for (const y of this.yazilar.values()) this.tasi(y, izdus(y.a.x, y.a.y, y.a.z));
     }
 
-    /** Yazının üstüne tıklandıysa kodu. */
+    /** Simgenin ya da yazının üstüne tıklandıysa kodu. */
     sec(x: number, y: number): string | null {
-        for (const q of this.yazilar.values()) if (q.gorunur && q.a.kod && q.a.en && x >= q.sx && x <= q.sx + q.a.en && y >= q.sy && y <= q.sy + ETIKET_BOY) return q.a.kod;
-        return null;
+        const l: Kutu[] = [];
+        for (const q of this.yazilar.values()) {
+            if (!q.gorunur || !q.a.kod) continue;
+            if (q.a.isaret) l.push({ kod: q.a.kod, x: q.sx - SIMGE / 2, y: q.sy - SIMGE / 2, en: SIMGE, boy: SIMGE, simge: true });
+            else l.push({ kod: q.a.kod, x: q.sx, y: q.sy, en: q.en ||= q.el.offsetWidth, boy: ETIKET_BOY, simge: false });
+        }
+        return isabet(l, x, y);
     }
 
     temizle(): void {

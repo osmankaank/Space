@@ -17,7 +17,7 @@ import {
     type Dunya, type Gemi, type Olay,
 } from './dunya';
 import {
-    GK, HANLAR, acikHan, hikayeKonumu, karis, sistemBul, sistemKodu, sistemUret, tehlikeSeviyesi, uzaklik, yakitBedeli, yerCoz, zenginlik,
+    GK, HANLAR, acikHan, hikayeKonumu, karis, sistemBul, sistemKodu, sistemUret, tehlikeSeviyesi, uzaklik, yakitBedeli, yerCoz, yildizKodu, zenginlik,
     type Sistem, type YerTanim,
 } from './galaksi';
 import { parcaZarla } from './ganimet';
@@ -1353,7 +1353,7 @@ export function evrenAdim(e: Evren, dt: number): void {
                 }
                 g.isi = Math.min(100, g.isi + D.KORONA_ISI_HIZ * dt);
                 if (g.isi >= 100 && !g.olumsuz && !g.rakip) {
-                    const sb = su.bolgeler.get(su.sistem.han ? `${su.kod}/yildiz` : su.kod);
+                    const sb = su.bolgeler.get(yildizKodu(su.sistem));
                     if (sb) {
                         g.can -= D.KORONA_ISI_HASAR * dt;
                         if (g.can <= 0) gemiOldu(sb.dunya, g);
@@ -1362,8 +1362,7 @@ export function evrenAdim(e: Evren, dt: number): void {
                         if (g.can <= 0) { g.olu = true; g.can = 0; }
                     }
                 }
-                const starKod = su.sistem.han ? `${su.kod}/yildiz` : su.kod;
-                const sb = su.bolgeler.get(starKod);
+                const sb = su.bolgeler.get(yildizKodu(su.sistem));
                 if (sb && korHo.dolu < korHo.kap) {
                     sb.sezme += dt;
                     if (sb.sezme >= GK.YAKIT_SEZME) { sb.sezme -= GK.YAKIT_SEZME; sezenGrup(sb.dunya, g); }
