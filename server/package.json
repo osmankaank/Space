@@ -5,6 +5,7 @@
     "type": "module",
     "scripts": {
         "dev": "tsx watch src/index.ts",
+        "arkadas": "tsx src/index.ts arkadas",
         "build": "tsc",
         "start": "node dist/server/src/index.js"
     },

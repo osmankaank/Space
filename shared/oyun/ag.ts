@@ -170,7 +170,7 @@ export interface IncelePaketi {
 }
 
 export type SunucuMesaji =
-    | { t: 'hos'; id: string; ad: string; god: boolean }
+    | { t: 'hos'; id: string; ad: string; god: boolean; davet: { ad: string; url: string }[] }
     | BenPaketi
     | IncelePaketi
     | { t: 'pl'; p: PilotSatiri[] }

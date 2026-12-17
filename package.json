@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "arkadas": "npm run build && npm --prefix server run arkadas"
   },
   "dependencies": {
     "postprocessing": "^6.39.6",

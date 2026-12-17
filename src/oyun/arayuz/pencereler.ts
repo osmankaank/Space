@@ -867,13 +867,22 @@ export class Pencereler {
         const halkaAktarD = (id: string) => (yedekH
             ? `<button class="dugme ikincil kucuk-d" data-halka-aktar="${id}" data-hid="${yedekH.id}" title="Ambardaki yedek Halkayı yakındaki (< 650 br) arkadaşına aktar">Halka Aktar</button>`
             : '');
-        const html = (beni.length ? `<div class="kucuk soluk" style="margin-bottom:6px">Seni takip ediyor: <b>${beni.join(', ')}</b></div>` : '')
+        // Davet: bu bilgisayardan oynayana sunucunun ağ adresleri, dışarıdan girene kendi geldiği adres
+        const davet = ['localhost', '127.0.0.1'].includes(location.hostname) || !this.b.bag.davet.length ? this.b.bag.davet : [{ ad: 'Bu adres', url: location.origin }];
+        const davetHtml = davet.length ? `<div class="satir" style="margin-bottom:8px"><button class="dugme kucuk-d" data-davet="${davet[0].url}">Davet et</button>
+            <span class="kucuk soluk" style="user-select:text">${davet.map(q => `${q.ad}: ${q.url}`).join('<br>')}</span></div>` : '';
+        const html = davetHtml + (beni.length ? `<div class="kucuk soluk" style="margin-bottom:6px">Seni takip ediyor: <b>${beni.join(', ')}</b></div>` : '')
             + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span>${inceleD(o.id)}${halkaAktarD(o.id)}${takipD(o.id)}</div>
             <div class="satir">${cubuk('can ince', `c-${o.id}`)}</div><div class="satir">${cubuk('kalkan ince', `k-${o.id}`)}</div></div>`).join('')
             + uzakta.map(([id, ad, yer, yolda]) => `<div class="satir" style="margin-bottom:6px"><span>${ad}</span><span class="ara"></span>
                 <button class="dugme ikincil kucuk-d" data-git="${yer}" title="Oraya git: sistemin içindeyse Yıldız haritası, değilse Galaksi haritasında rota">${yolda ? '→ ' : ''}${yerAdi(yer)}</button>${inceleD(id)}${takipD(id)}</div>`).join('')
             || '<span class="soluk kucuk">Tek başınasın. Arkadaşın aynı sunucuya bağlanınca burada görünür.</span>';
         if (yama(g, html)) {
+            g.querySelector<HTMLElement>('[data-davet]')?.addEventListener('click', async (e) => {
+                const d = e.currentTarget as HTMLElement;
+                // Pano yalnız güvenli sayfada vardır; yoksa adres yanındaki yazıdan seçilir
+                await navigator.clipboard?.writeText(d.dataset.davet!).then(() => { d.textContent = 'Kopyalandı'; }, () => {});
+            });
             g.querySelectorAll<HTMLElement>('[data-takip]').forEach(x => { x.onclick = () => this.b.niyet({ t: 'takip', id: x.dataset.takip === tk ? null : x.dataset.takip! }); });
             g.querySelectorAll<HTMLElement>('[data-incele]').forEach(x => { x.onclick = () => this.b.niyet({ t: 'incele', hedefId: x.dataset.incele! }); });
             g.querySelectorAll<HTMLElement>('[data-halka-aktar]').forEach(x => {

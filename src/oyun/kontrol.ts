@@ -19,6 +19,7 @@ import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
 import { adEkle, adOku } from './arayuz/pilotSec';
+import { wsAdresi } from './baglanti';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { titrek } from './dekorCizim';
 import { BUYUK, catlakGucu } from './dusmanCizim';
@@ -246,6 +247,14 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     ok(adEkle(['IŞIK', 'b'], 'ışık').join() === 'ışık,b', 'aynı kayda giden ad iki kez yazılmaz');
     ok(adOku('["a","b"]', null).join() === 'a,b' && adOku(null, 'osman').join() === 'osman' && adOku('["a"]', 'osman').join() === 'osman,a' && adOku('["osman"]', 'osman').join() === 'osman', 'eski tek ad listeye girer');
     ok(adOku('bozuk', null).length === 0 && adOku('{"a":1}', null).length === 0 && adOku('["a",3,null]', null).join() === 'a', 'bozuk liste ekranı düşürmez');
+}
+
+// ---------------------------------------------------------------- bağlantı adresi
+{
+    const wa = (o: object) => wsAdresi({ protocol: 'http:', hostname: 'localhost', host: 'localhost:3000', port: '3000', search: '', ...o });
+    ok(wa({}) === 'ws://localhost:3003' && wa({ search: '?oyunport=4003' }) === 'ws://localhost:4003', 'geliştirme sayfası oyun sunucusuna gider');
+    ok(wa({ hostname: '100.90.1.2', host: '100.90.1.2:3003', port: '3003' }) === 'ws://100.90.1.2:3003', 'davet sayfası geldiği kapıya bağlanır');
+    ok(wa({ protocol: 'https:', hostname: 'oyun.example.com', host: 'oyun.example.com', port: '' }) === 'wss://oyun.example.com', 'tünelde güvenli bağlantı');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

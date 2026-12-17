@@ -20,7 +20,7 @@ import { AcilisSinema } from './acilisSinema';
 import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
 import { oynanan, oynananYaz, pilotDegistir, pilotSecKur } from './arayuz/pilotSec';
-import { Baglanti } from './baglanti';
+import { Baglanti, wsAdresi } from './baglanti';
 import { DO_PRELOAD } from './do';
 import { CIZGI } from './cisimler';
 import { Istemci } from './istemci';
@@ -210,7 +210,7 @@ class Oyun {
             return;
         }
         this.boot.innerHTML = b.durum === 'kapali'
-            ? `ÇÖKÜŞ<small>SUNUCU KAPALI</small><code>npm --prefix server run dev</code><small>ws://${location.hostname}:3003 · yeniden deneniyor…</small>`
+            ? `ÇÖKÜŞ<small>SUNUCU KAPALI</small><code>npm --prefix server run dev</code><small>${wsAdresi(location)} · yeniden deneniyor…</small>`
             : 'ÇÖKÜŞ<small>SUNUCUYA BAĞLANILIYOR…</small>';
     }
 

@@ -1,4 +1,4 @@
-// Sunucuya bağlantı (:3003). Tek birleşik 20 Hz DurumPaketi + 10 Hz göreli ikili Sürü karesi.
+// Sunucuya bağlantı. Tek birleşik 20 Hz DurumPaketi + 10 Hz göreli ikili Sürü karesi.
 
 import {
     OYUN_PORT, suruCoz,
@@ -8,12 +8,20 @@ import type { PilotOzeti } from '../../shared/oyun/kayit';
 
 export type BagDurum = 'baglaniyor' | 'acik' | 'kapali' | 'reddedildi';
 
+/** Geliştirme sayfası (:3000) :3003'teki sunucuya, sunucunun kendi verdiği sayfa geldiği kapıya bağlanır. */
+export function wsAdresi(l: { protocol: string; hostname: string; host: string; port: string; search: string }): string {
+    const port = Number(new URLSearchParams(l.search).get('oyunport')) || (l.port === '3000' ? OYUN_PORT : 0);
+    return `${l.protocol === 'https:' ? 'wss' : 'ws'}://${port ? `${l.hostname}:${port}` : l.host}`;
+}
+
 export class Baglanti {
     durum: BagDurum = 'baglaniyor';
     id: string | null = null;
     /** Seçilen pilot; boşken bağlantı yalnız pilot listesini sorar. */
     ad = '';
     god = false;
+    /** Arkadaşa yollanacak adresler; geliştirme sunucusunda boş. */
+    davet: { ad: string; url: string }[] = [];
     d: DurumPaketi | null = null;
     ben: BenPaketi | null = null;
     /** Çevrimiçi pilotlar ve yerleri (saniyede bir; ben dahil). */
@@ -35,8 +43,7 @@ export class Baglanti {
 
     baglan(): void {
         this.durum = 'baglaniyor';
-        const port = Number(new URLSearchParams(location.search).get('oyunport')) || OYUN_PORT;
-        const ws = this.ws = new WebSocket(`ws://${location.hostname}:${port}`);
+        const ws = this.ws = new WebSocket(wsAdresi(location));
         ws.binaryType = 'arraybuffer';
         ws.onopen = () => {
             if (this.ad) this.gonder({ t: 'ad', ad: this.ad });
@@ -105,7 +112,7 @@ export class Baglanti {
         let m: SunucuMesaji;
         try { m = JSON.parse(veri); } catch { return; }
         switch (m.t) {
-            case 'hos': this.id = m.id; this.ad = m.ad; this.god = m.god; this.onBag(); break;
+            case 'hos': this.id = m.id; this.ad = m.ad; this.god = m.god; this.davet = m.davet; this.onBag(); break;
             case 'd': this.d = m; this.onDurum(m); break;
             case 'ben': this.ben = m; this.onBen(m); break;
             case 'incele': this.onIncele(m); break;

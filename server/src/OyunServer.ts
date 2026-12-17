@@ -7,6 +7,8 @@
 // ================================================
 
 import { WebSocketServer, WebSocket } from 'ws';
+import { createServer, type Server } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,12 +21,23 @@ import {
     LISTE_ARALIK, SURU_ARALIK, adTemizle, benPaketi, bosSuruKaresi, sistemDurumPaketi, sistemGemileri, suruKodla,
     type DurumPaketi, type IstemciMesaji, type SunucuMesaji,
 } from '../../shared/oyun/ag.js';
+import { adresler } from './adres.js';
+import { statikSunucu } from './statik.js';
 
 const DT = 1 / D.TICK_HZ;
 const PING_ARALIGI = 10_000;
 /** Yavaş istemci: tampon bunu aşarsa o tick ona paket atlanır. */
 const TAMPON_SINIRI = 1 << 20;
 const KLASOR = fileURLToPath(new URL('../../data/oyun/', import.meta.url));
+
+export interface SunucuAyari {
+    port?: number;
+    /** Pilot kayıtlarının klasörü. */
+    kayitlar?: string;
+    /** Derlenmiş oyunun klasörü: verilirse aynı kapıdan sayfa da gider. */
+    statik?: string;
+    god?: boolean;
+}
 
 interface Baglanti {
     id: string | null;
@@ -40,11 +53,12 @@ export function kimlik(ad: string): string {
 }
 
 export class OyunServer {
+    private http: Server | null = null;
     private wss: WebSocketServer | null = null;
     private baglantilar = new Set<Baglanti>();
     /** Kimlik → etkin bağlantı (aynı adla ikinci sekme eskisini düşürür). */
     private aktif = new Map<string, Baglanti>();
-    private evren = evrenKur(Date.now() >>> 0, process.env.OYUN_GOD !== '0');
+    private evren;
     /** Son yazılan kayıt (JSON): geri bağlanan, disk yazımını beklemeden bunu okur. */
     private yazilan = new Map<string, string>();
     private tickNo = 0;
@@ -54,10 +68,22 @@ export class OyunServer {
     private timer: ReturnType<typeof setInterval> | null = null;
     private ping: ReturnType<typeof setInterval> | null = null;
 
-    constructor(private port = 3003) {}
+    private port: number;
+    private kayitlar: string;
+    private statik?: string;
 
-    start(): void {
-        this.wss = new WebSocketServer({ port: this.port });
+    constructor(a: SunucuAyari = {}) {
+        this.port = a.port ?? 3003;
+        this.kayitlar = a.kayitlar ?? KLASOR;
+        this.statik = a.statik;
+        this.evren = evrenKur(Date.now() >>> 0, a.god ?? process.env.OYUN_GOD !== '0');
+    }
+
+    /** Kapı açılınca çözülür. */
+    start(): Promise<void> {
+        const http = this.http = createServer(this.statik ? statikSunucu(this.statik) : (_istek, cevap) => { cevap.writeHead(426).end(); });
+        this.wss = new WebSocketServer({ server: http });
+        // Sunucunun hatası ws üzerinden de gelir: tek yerde yazılır
         this.wss.on('error', (e: NodeJS.ErrnoException) => {
             console.error(e.code === 'EADDRINUSE'
                 ? `[Oyun] Port ${this.port} dolu — başka bir sunucu çalışıyor. Onu kapatın.`
@@ -73,7 +99,13 @@ export class OyunServer {
             }
         }, PING_ARALIGI);
         console.log(`\n  ◈ ÇÖKÜŞ ◈`);
-        console.log(`  ws://localhost:${this.port}  (${D.TICK_HZ} Hz, kayıtlar ${KLASOR})\n`);
+        console.log(`  ws://localhost:${this.port}  (${D.TICK_HZ} Hz, kayıtlar ${this.kayitlar})\n`);
+        return new Promise(coz => http.listen(this.port, coz));
+    }
+
+    /** Arkadaşın tıklayacağı adresler; sayfa vermeyen sunucuda boş. */
+    davet() {
+        return this.statik ? adresler(networkInterfaces(), this.port) : [];
     }
 
     stop(): void {
@@ -82,6 +114,7 @@ export class OyunServer {
         this.timer = this.ping = null;
         for (const k of Object.values(this.evren.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
         this.wss?.close();
+        this.http?.close();
     }
 
     // ---------------------------------------------------------------- bağlantı
@@ -129,7 +162,7 @@ export class OyunServer {
         const p = giris(this.evren, id, ad, () => this.kayitOku(id, ad));
         // Yeni pilot açılışta riskte sayılır ve yazılmazdı: sunucu kapanınca listeden kaybolmasın.
         if (!existsSync(this.dosya(id))) this.yaz(id, p.yedekKayit ?? p.kayit);
-        this.gonder(b, { t: 'hos', id, ad, god: this.evren.god });
+        this.gonder(b, { t: 'hos', id, ad, god: this.evren.god, davet: this.davet() });
         console.log(`[Oyun]   ${ad}: ${p.yer}${p.yedekKayit ? ' (riskte)' : ''}`);
         console.log(`[Oyun] + ${ad} (${this.aktif.size} çevrimiçi)`);
     }
@@ -141,7 +174,7 @@ export class OyunServer {
 
     // ---------------------------------------------------------------- kayıt
 
-    private dosya = (id: string) => join(KLASOR, `${id}.json`);
+    private dosya = (id: string) => join(this.kayitlar, `${id}.json`);
 
     private ozet(hamAd: string): PilotOzeti | null {
         const ad = adTemizle(hamAd), id = kimlik(ad);
@@ -168,7 +201,7 @@ export class OyunServer {
         const j = JSON.stringify(kayit);
         if (this.yazilan.get(id) === j) return true;
         try {
-            mkdirSync(KLASOR, { recursive: true });
+            mkdirSync(this.kayitlar, { recursive: true });
             const d = this.dosya(id);
             writeFileSync(d + '.tmp', j);
             renameSync(d + '.tmp', d);
