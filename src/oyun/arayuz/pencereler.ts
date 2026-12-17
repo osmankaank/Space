@@ -152,7 +152,7 @@ export class Pencereler {
             d: () => b.bag.d, benId: () => b.bag.id, ad: () => b.bag.ad, olcek: () => b.yon.olcek, biten: () => b.bag.biten,
             halka: () => { const gx = b.bag.gx, m = gx?.hmz ?? GK.SICRAMA; return gx && { dolu: gx.yk, kap: gx.hkap ?? GK.DEPO, menzil: gx.ss ? m / 2 : m, ilk: m }; },
             pilotlar: () => b.bag.pilotlar.filter(r => r[0] !== b.bag.id),
-            kesif: () => [], eksik: () => [], sinyal: () => null,
+            kesif: kod => b.bag.kesif.get(kod) ?? [], eksik: () => [], sinyal: () => null,
             gorevler: () => { const h = this.hikayeHedefi(); return h ? [sistemKodu(h)] : []; },
             sicra: kod => b.niyet({ t: 'sicra', kod }),
             ucusHedefi: kod => this.ucusHedefi(kod),

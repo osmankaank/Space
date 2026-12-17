@@ -10,7 +10,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { D } from '../../shared/oyun/denge.js';
 import { kayitDuzelt, pilotOzeti, type Kayit, type PilotOzeti } from '../../shared/oyun/kayit.js';
@@ -35,6 +35,8 @@ export interface SunucuAyari {
     port?: number;
     /** Pilot kayıtlarının klasörü. */
     kayitlar?: string;
+    /** Keşif dosyası; pilot kayıtlarının klasöründe değil ki bir pilot adı onu ezemesin. */
+    galaksi?: string;
     /** Derlenmiş oyunun klasörü: verilirse aynı kapıdan sayfa da gider. */
     statik?: string;
     god?: boolean;
@@ -74,13 +76,20 @@ export class OyunServer {
 
     private port: number;
     private kayitlar: string;
+    private kesifDosya: string;
+    private kesifKirli = false;
     private statik?: string;
 
     constructor(a: SunucuAyari = {}) {
         this.port = a.port ?? 3003;
         this.kayitlar = a.kayitlar ?? KLASOR;
+        this.kesifDosya = a.galaksi ?? join(this.kayitlar, '..', 'galaksi', 'kesif.json');
         this.statik = a.statik;
         this.evren = evrenKur(Date.now() >>> 0, a.god ?? process.env.OYUN_GOD !== '0', Date.now() / 1000);
+        try {
+            const l: unknown = JSON.parse(readFileSync(this.kesifDosya, 'utf8'));
+            if (Array.isArray(l)) for (const [k, adlar] of l) if (typeof k === 'string' && Array.isArray(adlar)) this.evren.kesif.set(k, adlar.filter(q => typeof q === 'string'));
+        } catch { /* ilk açılış ya da bozuk dosya: keşif boş başlar */ }
     }
 
     /** Kapı açılınca çözülür. */
@@ -117,6 +126,8 @@ export class OyunServer {
         if (this.ping) clearInterval(this.ping);
         this.timer = this.ping = null;
         for (const k of Object.values(this.evren.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
+        this.kesifKirli ||= this.evren.yeniKesif.length > 0;
+        this.kesifYaz();
         this.wss?.close();
         this.http?.close();
     }
@@ -174,6 +185,7 @@ export class OyunServer {
         // Yeni pilot açılışta riskte sayılır ve yazılmazdı: sunucu kapanınca listeden kaybolmasın. Sahiplenme de hemen yazılır.
         if (sahipsiz || !existsSync(this.dosya(id))) this.yaz(id, evde);
         this.gonder(b, { t: 'hos', id, ad, god: this.evren.god, davet: this.davet() });
+        this.gonder(b, { t: 'kesif', k: [...this.evren.kesif] });
         console.log(`[Oyun]   ${ad}: ${p.yer}${p.yedekKayit ? ' (riskte)' : ''}`);
         console.log(`[Oyun] + ${ad} (${this.aktif.size} çevrimiçi)`);
     }
@@ -211,17 +223,25 @@ export class OyunServer {
     private yaz(id: string, kayit: Kayit): boolean {
         const j = JSON.stringify(kayit);
         if (this.yazilan.get(id) === j) return true;
+        if (!this.dosyaYaz(this.dosya(id), j)) return false;
+        this.yazilan.set(id, j);
+        return true;
+    }
+
+    private dosyaYaz(d: string, j: string): boolean {
         try {
-            mkdirSync(this.kayitlar, { recursive: true });
-            const d = this.dosya(id);
+            mkdirSync(dirname(d), { recursive: true });
             writeFileSync(d + '.tmp', j);
             renameSync(d + '.tmp', d);
-            this.yazilan.set(id, j);
             return true;
         } catch (e) {
             console.error('[Oyun] Kayıt yazılamadı:', (e as Error).message);
             return false;
         }
+    }
+
+    private kesifYaz(): void {
+        if (this.kesifKirli) this.kesifKirli = !this.dosyaYaz(this.kesifDosya, JSON.stringify([...this.evren.kesif]));
     }
 
     private cikanlariYaz(): void {
@@ -298,7 +318,10 @@ export class OyunServer {
         if (this.tickNo % D.TICK_HZ === 0) {
             e.zaman = Date.now() / 1000;   // bilgisayar uykudan uyanınca saat geri kalmasın
             const pl = JSON.stringify({ t: 'pl', p: pilotListesi(e), z: e.zaman, b: bitenler(e) } satisfies SunucuMesaji);
-            for (const b of this.aktif.values()) this.gonder(b, pl);
+            const yeni = e.yeniKesif.length ? JSON.stringify({ t: 'kesif', k: e.yeniKesif.map(([k, ad]) => [k, [ad]]) } satisfies SunucuMesaji) : null;
+            for (const b of this.aktif.values()) { this.gonder(b, pl); if (yeni) this.gonder(b, yeni); }
+            if (yeni) { e.yeniKesif.length = 0; this.kesifKirli = true; }
+            if (this.tickNo % (30 * D.TICK_HZ) === 0) this.kesifYaz();
         }
     }
 }

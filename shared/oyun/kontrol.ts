@@ -2074,6 +2074,15 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(rotaYakiti([HANLAR[0], HANLAR[1], HANLAR[0]], 1e9, 40).yeter === 1, 'yoldaki istasyon Halkanın kendi kapasitesi kadar doldurur');
 }
 
+// ---------------------------------------------------------------- keşif: kim nereyi taradı
+{
+    const e = evrenKur(9), a = giris(e, 'a', 'Ali', () => deneyimli('Ali')), b = giris(e, 'b', 'Veli', () => deneyimli('Veli'));
+    const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };
+    for (const p of [a, b]) e.sistemler[p.sistem].gemiler[p.id].olumsuz = true;
+    evrenNiyet(e, 'b', { t: 'tarama' }); evrenNiyet(e, 'a', { t: 'tarama' }); evrenNiyet(e, 'b', { t: 'tarama' }); kos(0.1);
+    ok(e.kesif.get('Sultanhanı')?.join() === 'Veli,Ali' && JSON.stringify(e.yeniKesif) === '[["Sultanhanı","Veli"],["Sultanhanı","Ali"]]', 'ilk tarayan başta, herkes bir kez');
+}
+
 // ---------------------------------------------------------------- uzayda verilen Halka çoğalmaz
 {
     const e = evrenKur(3), kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };

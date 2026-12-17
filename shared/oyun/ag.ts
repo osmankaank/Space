@@ -175,6 +175,8 @@ export type SunucuMesaji =
     | IncelePaketi
     /** `z`: sunucu saati (sn); `b`: bu yarım saatte bitenler (`KOD|ne`). */
     | { t: 'pl'; p: PilotSatiri[]; z: number; b: string[] }
+    /** Keşif: sistem ve onu tarayanlar. Girişte hepsi, sonra yalnız yeni eklenenler. */
+    | { t: 'kesif'; k: [string, string[]][] }
     | DurumPaketi
     | { t: 'pong'; c: number }
     /** Sorulan adların kayıtları, aynı sırayla; kaydı olmayan null. */

@@ -56,6 +56,35 @@ try {
     oyun.stop();
 }
 
+// ---------------------------------------------------------------- keşif sunucu kapanınca da durur
+{
+    const dosya = join(KAYIT, 'kesif.json'), kur = () => new OyunServer({ port: 4013, kayitlar: KAYIT, galaksi: dosya });
+    /** Girer, istenirse tarar, keşif listesini döner. */
+    const gir = (ad: string, tara: boolean) => new Promise<[string, string[]][]>((coz, hata) => {
+        const ws = new WebSocket('ws://127.0.0.1:4013', { headers: { host: 'localhost' } }), l: [string, string[]][] = [];
+        ws.on('open', () => ws.send(JSON.stringify({ t: 'ad', ad })));
+        ws.on('message', (v, ikili) => {
+            if (ikili) return;
+            const m = JSON.parse(v.toString()) as SunucuMesaji;
+            if (m.t === 'hos' && tara) ws.send(JSON.stringify({ t: 'n', n: { t: 'tarama' } }));
+            if (m.t === 'kesif') l.push(...m.k);
+        });
+        ws.on('error', hata);
+        setTimeout(() => { ws.close(); coz(l); }, 1500);
+    });
+    let s = kur();
+    await s.start();
+    ok((await gir('Kâşif', true)).some(([k, adlar]) => k === 'Sultanhanı' && adlar.join() === 'Kâşif'), 'tarayan keşfi görür');
+    s.stop();
+    s = kur(); await s.start();
+    ok(JSON.stringify(await gir('Gezgin', false)) === '[["Sultanhanı",["Kâşif"]]]', 'sunucu kapanıp açılınca keşif durur, girişte gelir');
+    s.stop();
+    writeFileSync(dosya, '{bozuk');
+    s = kur(); await s.start();
+    ok((await gir('Kâşif', false)).length === 0, 'bozuk keşif dosyası sunucuyu düşürmez');
+    s.stop();
+}
+
 // ---------------------------------------------------------------- pilot anahtarı, GOD, mesaj sınırı (arkadaş sunucusu)
 const arkadas = new OyunServer({ port: 4012, kayitlar: KAYIT, statik: KOK, god: false });
 try {

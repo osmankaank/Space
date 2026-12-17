@@ -194,6 +194,10 @@ export interface Evren {
     zaman: number;
     /** Bu yarım saatte bitenler: `KOD|ne` → [dilim, maske]. Sunucu kapanınca unutulur. */
     biten: Map<string, [number, number]>;
+    /** Sistem → onu tarayan pilotların adları; ilki ilk gören. Sunucu diske yazar. */
+    kesif: Map<string, string[]>;
+    /** Henüz duyurulmamış taramalar: [sistem, pilot]. */
+    yeniKesif: [string, string][];
 }
 
 // ---------------------------------------------------------------- yardımcılar
@@ -208,7 +212,7 @@ export function aktifHikayeKodu(p: Pilot): string | null {
 }
 
 export function evrenKur(tohum = Date.now() >>> 0, god = true, zaman = 0): Evren {
-    return { sistemler: {}, pilotlar: {}, sonrakiSistem: 1, tohum, god, zar: zarci(tohum ^ 0x41c64e6d), cikanlar: [], zaman, biten: new Map() };
+    return { sistemler: {}, pilotlar: {}, sonrakiSistem: 1, tohum, god, zar: zarci(tohum ^ 0x41c64e6d), cikanlar: [], zaman, biten: new Map(), kesif: new Map(), yeniKesif: [] };
 }
 
 /** Bu yarım saatte bitti mi (0: hayır; damarda kırılan kristallerin maskesi). */
@@ -1738,6 +1742,8 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         case 'tarama': {
             if (!su || !g || g.olu) return;
             g.taramaT = SC.TARAMA_SURE;
+            const goren = e.kesif.get(su.kod) ?? [];
+            if (!goren.includes(p.ad)) { e.kesif.set(su.kod, [...goren, p.ad]); e.yeniKesif.push([su.kod, p.ad]); }
             su.olaylar.push(['tarama', p.id, Math.round(g.x), Math.round(g.z)]);
             const taramaR = g.gemiId === 2 ? 180_000 : 90_000;
             let acilan = 0;

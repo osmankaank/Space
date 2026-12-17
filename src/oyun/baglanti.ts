@@ -51,6 +51,8 @@ export class Baglanti {
     pilotlar: PilotSatiri[] = [];
     /** Bu yarım saatte bitenler: `KOD|ne`. */
     biten: ReadonlySet<string> = new Set();
+    /** Sistem → onu tarayanlar; ilki ilk gören. */
+    readonly kesif = new Map<string, string[]>();
     private saatFarki = (Date.now() - performance.now()) / 1000;
     ping = 0;
     red = '';
@@ -155,6 +157,7 @@ export class Baglanti {
             case 'incele': this.onIncele(m); break;
             case 'pilotlar': this.ozetGeldi(m.p); break;
             case 'pl': this.pilotlar = m.p; this.biten = new Set(m.b); this.saatFarki = m.z - performance.now() / 1000; break;
+            case 'kesif': for (const [k, l] of m.k) this.kesif.set(k, [...new Set([...(this.kesif.get(k) ?? []), ...l])]); break;
             case 'pong': this.ping = Math.round(performance.now() - m.c); break;
             case 'red':
                 this.durum = 'reddedildi';
