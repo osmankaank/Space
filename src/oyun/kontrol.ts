@@ -19,7 +19,7 @@ import { ALAN, alanIstegi } from './alanVfx';
 import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
 import { adEkle, adOku } from './arayuz/pilotSec';
-import { wsAdresi } from './baglanti';
+import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { titrek } from './dekorCizim';
 import { BUYUK, catlakGucu } from './dusmanCizim';
@@ -254,6 +254,10 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     const wa = (o: object) => wsAdresi({ protocol: 'http:', hostname: 'localhost', host: 'localhost:3000', port: '3000', search: '', ...o });
     ok(wa({}) === 'ws://localhost:3003' && wa({ search: '?oyunport=4003' }) === 'ws://localhost:4003', 'geliştirme sayfası oyun sunucusuna gider');
     ok(wa({ hostname: '100.90.1.2', host: '100.90.1.2:3003', port: '3003' }) === 'ws://100.90.1.2:3003', 'davet sayfası geldiği kapıya bağlanır');
+    const m = new Map<string, string>(), depo = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
+    const a = anahtarOku(depo, 'Ali');
+    ok(/^[0-9a-f]{32}$/.test(a) && anahtarOku(depo, 'Ali') === a && anahtarOku(depo, 'Veli') === a, 'tarayıcının anahtarı bir kez üretilir');
+    ok(!anahtarYaz(depo, 'ALİ', 'yanlış kod') && anahtarYaz(depo, 'ALİ', ` ${'C'.repeat(32)} `) && anahtarOku(depo, 'ali') === 'c'.repeat(32) && anahtarOku(depo, 'Veli') === a, 'başka tarayıcıdan gelen kod yalnız o pilotu açar');
     ok(wa({ protocol: 'https:', hostname: 'oyun.example.com', host: 'oyun.example.com', port: '' }) === 'wss://oyun.example.com', 'tünelde güvenli bağlantı');
 }
 

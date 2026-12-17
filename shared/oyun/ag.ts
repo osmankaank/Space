@@ -178,13 +178,15 @@ export type SunucuMesaji =
     | { t: 'pong'; c: number }
     /** Sorulan adların kayıtları, aynı sırayla; kaydı olmayan null. */
     | { t: 'pilotlar'; p: (PilotOzeti | null)[] }
-    | { t: 'red'; neden: string };
+    /** `kod` 'anahtar': pilot başka bir tarayıcının. */
+    | { t: 'red'; neden: string; kod?: 'anahtar' };
 
 /** Ad başka oyunculara HTML içinde gösterilir: işaret karakterleri atılır. */
 export const adTemizle = (ad: string): string => ad.replace(/[<>&"'`]/g, '').trim().slice(0, 16).trim();
 
 export type IstemciMesaji =
-    | { t: 'ad'; ad: string }
+    /** `a`: tarayıcının gizli pilot anahtarı (32 hex). */
+    | { t: 'ad'; ad: string; a?: string }
     | { t: 'pilotlar'; adlar: string[] }
     | { t: 'n'; n: Niyet }
     | { t: 'ping'; c: number };
@@ -302,7 +304,7 @@ export function sistemDurumPaketi(
 
 export function benPaketi(p: Pilot): BenPaketi {
     const satilan = p.hanIcinde ? (p.kayit.istasyonlar?.[p.sistem]?.satilan ?? []) : null;
-    return { t: 'ben', kayit: p.kayit, yapi: p.yapi, tuccar: p.tuccar, satilan, kontratlar: p.pano };
+    return { t: 'ben', kayit: { ...p.kayit, anahtar: undefined }, yapi: p.yapi, tuccar: p.tuccar, satilan, kontratlar: p.pano };
 }
 
 // ---------------------------------------------------------------- göreli ikili küçük düşman karesi

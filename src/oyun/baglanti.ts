@@ -14,6 +14,29 @@ export function wsAdresi(l: { protocol: string; hostname: string; host: string; 
     return `${l.protocol === 'https:' ? 'wss' : 'ws'}://${port ? `${l.hostname}:${port}` : l.host}`;
 }
 
+type Depo = Pick<Storage, 'getItem' | 'setItem'>;
+const ANAHTAR = 'oyun.anahtar';
+const pilotAnahtari = (ad: string) => `${ANAHTAR}.${ad.toLocaleLowerCase('tr')}`;
+
+/** Pilotun gizli anahtarı: başka tarayıcıdan kodla getirildiyse onunki, yoksa bu tarayıcınınki (ilk seferde üretilir). */
+export function anahtarOku(depo: Depo, ad: string): string {
+    let a = depo.getItem(pilotAnahtari(ad)) ?? depo.getItem(ANAHTAR);
+    if (!a) {
+        // randomUUID http adresinde yok, getRandomValues var
+        a = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+        depo.setItem(ANAHTAR, a);
+    }
+    return a;
+}
+
+/** Pilot kodunu bu tarayıcıya tanıtır; biçimi bozuksa false. */
+export function anahtarYaz(depo: Depo, ad: string, kod: string): boolean {
+    const a = kod.trim().toLowerCase();
+    if (!/^[0-9a-f]{32}$/.test(a)) return false;
+    depo.setItem(pilotAnahtari(ad), a);
+    return true;
+}
+
 export class Baglanti {
     durum: BagDurum = 'baglaniyor';
     id: string | null = null;
@@ -28,6 +51,8 @@ export class Baglanti {
     pilotlar: PilotSatiri[] = [];
     ping = 0;
     red = '';
+    /** Pilot başka tarayıcının: kodu sorulur. */
+    kodGerek = false;
     kbps = 0;
 
     onDurum: (d: DurumPaketi) => void = () => {};
@@ -46,7 +71,7 @@ export class Baglanti {
         const ws = this.ws = new WebSocket(wsAdresi(location));
         ws.binaryType = 'arraybuffer';
         ws.onopen = () => {
-            if (this.ad) this.gonder({ t: 'ad', ad: this.ad });
+            if (this.ad) this.adYolla();
             this.durum = 'acik';
             this.onBag();
         };
@@ -65,7 +90,11 @@ export class Baglanti {
     sec(ad: string): void {
         this.ad = ad;
         if (!this.ws) this.baglan();
-        else this.gonder({ t: 'ad', ad });   // henüz açılmadıysa gitmez, açılınca onopen yollar
+        else this.adYolla();   // henüz açılmadıysa gitmez, açılınca onopen yollar
+    }
+
+    private adYolla(): void {
+        this.gonder({ t: 'ad', ad: this.ad, a: anahtarOku(localStorage, this.ad) });
     }
 
     pilotSor(adlar: string[]): Promise<(PilotOzeti | null)[]> {
@@ -122,6 +151,8 @@ export class Baglanti {
             case 'red':
                 this.durum = 'reddedildi';
                 this.red = m.neden;
+                this.kodGerek = m.kod === 'anahtar';
+                if (this.kodGerek) this.ws?.close();
                 this.onBag();
                 break;
         }

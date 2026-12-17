@@ -7,7 +7,7 @@
 // ================================================
 
 import { WebSocketServer, WebSocket } from 'ws';
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +21,8 @@ import {
     LISTE_ARALIK, SURU_ARALIK, adTemizle, benPaketi, bosSuruKaresi, sistemDurumPaketi, sistemGemileri, suruKodla,
     type DurumPaketi, type IstemciMesaji, type SunucuMesaji,
 } from '../../shared/oyun/ag.js';
-import { adresler } from './adres.js';
+import { adresler, yerelMi } from './adres.js';
+import { MesajSinir, anahtarOzeti, girisIzni } from './sinir.js';
 import { statikSunucu } from './statik.js';
 
 const DT = 1 / D.TICK_HZ;
@@ -45,6 +46,9 @@ interface Baglanti {
     alive: boolean;
     sistemNo: number;
     bolgeKod: string | null;
+    /** Bu bilgisayardan mı bağlandı. */
+    yerel: boolean;
+    sinir: MesajSinir;
 }
 
 /** Ad → oyuncu kimliği ve dosya adı. Türkçe harfler kalır, gerisi '_'. */
@@ -82,14 +86,14 @@ export class OyunServer {
     /** Kapı açılınca çözülür. */
     start(): Promise<void> {
         const http = this.http = createServer(this.statik ? statikSunucu(this.statik) : (_istek, cevap) => { cevap.writeHead(426).end(); });
-        this.wss = new WebSocketServer({ server: http });
+        this.wss = new WebSocketServer({ server: http, maxPayload: 16_384 });
         // Sunucunun hatası ws üzerinden de gelir: tek yerde yazılır
         this.wss.on('error', (e: NodeJS.ErrnoException) => {
             console.error(e.code === 'EADDRINUSE'
                 ? `[Oyun] Port ${this.port} dolu — başka bir sunucu çalışıyor. Onu kapatın.`
                 : `[Oyun] Sunucu hatası: ${e.message}`);
         });
-        this.wss.on('connection', (ws) => this.baglan(ws));
+        this.wss.on('connection', (ws, istek) => this.baglan(ws, istek));
         this.timer = setInterval(() => this.tick(), 1000 / D.TICK_HZ);
         this.ping = setInterval(() => {
             for (const b of this.baglantilar) {
@@ -119,17 +123,17 @@ export class OyunServer {
 
     // ---------------------------------------------------------------- bağlantı
 
-    private baglan(ws: WebSocket): void {
+    private baglan(ws: WebSocket, istek: IncomingMessage): void {
         ws.binaryType = 'nodebuffer';
-        const b: Baglanti = { id: null, ws, alive: true, sistemNo: -1, bolgeKod: null };
+        const b: Baglanti = { id: null, ws, alive: true, sistemNo: -1, bolgeKod: null, yerel: yerelMi(istek.socket.remoteAddress, istek.headers.host), sinir: new MesajSinir() };
         this.baglantilar.add(b);
         ws.on('pong', () => { b.alive = true; });
         ws.on('message', (veri, ikili) => {
-            if (ikili) return;
+            if (ikili || !b.sinir.izin(performance.now())) return;
             let m: IstemciMesaji;
             try { m = JSON.parse(veri.toString()); } catch { return; }
             if (!m || typeof m !== 'object') return;
-            if (m.t === 'ad' && typeof m.ad === 'string' && !b.id) this.giris(b, m.ad);
+            if (m.t === 'ad' && typeof m.ad === 'string' && !b.id) this.giris(b, m.ad, m.a);
             else if (m.t === 'pilotlar' && Array.isArray(m.adlar) && !b.id) {
                 this.gonder(b, { t: 'pilotlar', p: m.adlar.slice(0, 50).map(a => typeof a === 'string' ? this.ozet(a) : null) });
             }
@@ -147,9 +151,14 @@ export class OyunServer {
         ws.on('error', (e) => console.error('[Oyun] soket:', e.message));
     }
 
-    private giris(b: Baglanti, hamAd: string): void {
+    private giris(b: Baglanti, hamAd: string, a: unknown): void {
         const ad = adTemizle(hamAd) || 'Pilot';
         const id = kimlik(ad);
+        const ozet = anahtarOzeti(a), var_ = this.evren.pilotlar[id]?.kayit ?? (this.yazilan.has(id) || existsSync(this.dosya(id)) ? this.kayitOku(id, ad) : null);
+        if (!girisIzni(var_, ozet, b.yerel)) {
+            this.gonder(b, { t: 'red', neden: 'Bu pilot başka bir tarayıcının.', kod: 'anahtar' });
+            return;
+        }
         const eski = this.aktif.get(id);
         if (eski) {
             // Aynı ad başka sekmede: eskisi düşer (sayfayı yenileyen de buraya düşer).
@@ -160,8 +169,10 @@ export class OyunServer {
         b.id = id;
         this.aktif.set(id, b);
         const p = giris(this.evren, id, ad, () => this.kayitOku(id, ad));
-        // Yeni pilot açılışta riskte sayılır ve yazılmazdı: sunucu kapanınca listeden kaybolmasın.
-        if (!existsSync(this.dosya(id))) this.yaz(id, p.yedekKayit ?? p.kayit);
+        const evde = p.yedekKayit ?? p.kayit, sahipsiz = !!ozet && !evde.anahtar;
+        if (sahipsiz) evde.anahtar = p.kayit.anahtar = ozet;
+        // Yeni pilot açılışta riskte sayılır ve yazılmazdı: sunucu kapanınca listeden kaybolmasın. Sahiplenme de hemen yazılır.
+        if (sahipsiz || !existsSync(this.dosya(id))) this.yaz(id, evde);
         this.gonder(b, { t: 'hos', id, ad, god: this.evren.god, davet: this.davet() });
         console.log(`[Oyun]   ${ad}: ${p.yer}${p.yedekKayit ? ' (riskte)' : ''}`);
         console.log(`[Oyun] + ${ad} (${this.aktif.size} çevrimiçi)`);

@@ -1,13 +1,15 @@
 // Arkadaş kapısının kendi kendine denetimi: sayfa, davet adresleri, bağlantı. Gerçek sunucu geçici klasörlerle açılır.
 //   cd server && npx tsx src/kontrol.ts
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import type { SunucuMesaji } from '../../shared/oyun/ag.js';
+import type { BenPaketi, SunucuMesaji } from '../../shared/oyun/ag.js';
+import { yeniKayit } from '../../shared/oyun/kayit.js';
 import { adresler, yerelMi } from './adres.js';
 import { OyunServer } from './OyunServer.js';
+import { MesajSinir, girisIzni } from './sinir.js';
 import { dosyaYolu } from './statik.js';
 
 let sayac = 0;
@@ -52,8 +54,44 @@ try {
     ok(hos.t === 'hos' && Array.isArray(hos.davet) && hos.davet.every(d => d.url.endsWith(':4011')), 'oyun aynı kapıdan, davet adresleriyle');
 } finally {
     oyun.stop();
+}
+
+// ---------------------------------------------------------------- pilot anahtarı, GOD, mesaj sınırı (arkadaş sunucusu)
+const arkadas = new OyunServer({ port: 4012, kayitlar: KAYIT, statik: KOK, god: false });
+try {
+    await arkadas.start();
+    const A = 'a'.repeat(32), B = 'b'.repeat(32);
+    /** Varsayılan ev sahibi adı dışarıdan gelendir. */
+    const gir = async (ad: string, a: string | undefined, host = 'arkadas.test') => (await ilkMesaj({ t: 'ad', ad, a }, host, 4012)).t;
+    const eski = join(KAYIT, 'eski.json'), oku = () => JSON.parse(readFileSync(eski, 'utf8'));
+    ok(await gir('Ali', A) === 'hos' && await gir('Ali', B) === 'red' && await gir('Ali', A) === 'hos', 'pilota yalnız kendi anahtarı girer');
+    ok(await gir('Yeni', undefined) === 'red' && await gir('Yeni', 'kısa') === 'red', 'dışarıdan anahtarsız girilmez');
+    ok(await gir('Ali', B, 'localhost') === 'hos' && await gir('Ali', A) === 'hos', 'sunucunun sahibi her pilotu açar ama arkadaşınınkini kapmaz');
+    writeFileSync(eski, JSON.stringify({ ...yeniKayit('Eski'), kredi: 777 }));
+    ok(await gir('Eski', B) === 'red', 'anahtarsız eski pilota dışarıdan girilmez: arkadaş senin pilotunu kapamaz');
+    ok(await gir('Eski', A, 'localhost') === 'hos' && await gir('Eski', A) === 'hos' && await gir('Eski', B) === 'red' && oku().kredi === 777, 'bu bilgisayardan giren sahiplenir, kayıt bozulmaz');
+
+    const ws = new WebSocket('ws://127.0.0.1:4012', { headers: { host: 'arkadas.test' } }), benler: BenPaketi[] = [];
+    ws.on('message', (v, ikili) => { if (ikili) return; const m = JSON.parse(v.toString()) as SunucuMesaji; if (m.t === 'ben') benler.push(m); });
+    await new Promise(r => ws.on('open', r));
+    ws.send(JSON.stringify({ t: 'ad', ad: 'Ali', a: A }));
+    await new Promise(r => setTimeout(r, 300));
+    ws.send(JSON.stringify({ t: 'n', n: { t: 'god', k: 'kredi', a: ['5000'] } }));
+    ws.send(JSON.stringify({ t: 'n', n: { t: 'lazer', p: 'yok' } }));
+    await new Promise(r => setTimeout(r, 300));
+    ok(benler.length > 0 && benler.every(m => m.kayit.kredi === 0 && !('anahtar' in m.kayit)), 'arkadaş sunucusunda GOD işlemez, anahtar istemciye gitmez');
+    ws.send('x'.repeat(20_000));
+    ok(await new Promise(r => ws.on('close', r)) === 1009, 'dev mesaj bağlantıyı kapatır');
+} finally {
+    arkadas.stop();
     rmSync(KOK, { recursive: true, force: true });
     rmSync(KAYIT, { recursive: true, force: true });
+}
+{
+    ok(girisIzni(null, 'a', false) && !girisIzni({ anahtar: 'b' }, 'a', false) && girisIzni({ anahtar: 'b' }, 'a', true), 'giriş kuralı');
+    const s = new MesajSinir(); let g = 0;
+    for (let i = 0; i < 1000; i++) if (s.izin(0)) g++;
+    ok(g === 240 && s.izin(1000), 'taşan mesaj düşer, sonra yine kabul edilir');
 }
 
 console.log(`kapı kontrol tamam: ${sayac} denetim geçti`);

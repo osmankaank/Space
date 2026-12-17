@@ -78,6 +78,8 @@ export interface Kayit {
     dusen?: DusenYuk;
     sonrakiId: number;
     istatistik: { kesilen: number };
+    /** Sahibinin tarayıcı anahtarının SHA-256 özeti; istemciye gitmez. Yoksa pilot sahipsiz. */
+    anahtar?: string;
 }
 
 /** Pilot seçme ekranında görünen. */
@@ -252,6 +254,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         sonrakiId: sayi(h.sonrakiId, 1, 1, 1e9),
         istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12) },
     };
+    if (typeof h.anahtar === 'string' && /^[0-9a-f]{64}$/.test(h.anahtar)) k.anahtar = h.anahtar;
 
     // Açık gemiler & şemalar
     if (Array.isArray(h.acikGemiler)) {

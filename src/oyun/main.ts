@@ -20,7 +20,7 @@ import { AcilisSinema } from './acilisSinema';
 import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
 import { oynanan, oynananYaz, pilotDegistir, pilotSecKur } from './arayuz/pilotSec';
-import { Baglanti, wsAdresi } from './baglanti';
+import { Baglanti, anahtarYaz, wsAdresi } from './baglanti';
 import { DO_PRELOAD } from './do';
 import { CIZGI } from './cisimler';
 import { Istemci } from './istemci';
@@ -202,6 +202,23 @@ class Oyun {
         if (b.durum === 'acik' && b.d) { this.boot.classList.add('hidden'); return; }
         this.boot.classList.remove('hidden');
         if (!this.hazir && b.durum !== 'kapali') { this.boot.innerHTML = 'ÇÖKÜŞ<small>SİSTEM YÜKLENİYOR</small>'; return; }
+        if (b.durum === 'reddedildi' && b.kodGerek) {
+            if (this.boot.querySelector('form')) return;   // bağlantı kapanırken ikinci kez çizilmesin
+            this.boot.innerHTML = `ÇÖKÜŞ<small>BU PİLOT BAŞKA BİR TARAYICININ</small>
+                <form><input placeholder="pilot kodu" aria-label="Pilot kodu" autocomplete="off" spellcheck="false">
+                    <div class="pilot-uyari" role="status">Kod, öbür tarayıcıda Ayarlar penceresinde yazar.</div>
+                    <div class="pilot-dugmeler"><button type="button" class="dugme ikincil">Pilot değiştir</button><button class="dugme">Aç</button></div></form>`;
+            const form = this.boot.querySelector('form')!, kod = form.querySelector('input')!;
+            form.querySelector<HTMLElement>('.ikincil')!.onclick = pilotDegistir;
+            form.onsubmit = (e) => {
+                e.preventDefault();
+                if (!anahtarYaz(localStorage, b.ad, kod.value)) { form.querySelector('.pilot-uyari')!.textContent = 'Kod 32 harf ve rakamdan oluşur.'; return; }
+                form.remove();
+                b.baglan();
+            };
+            kod.focus();
+            return;
+        }
         if (b.durum === 'reddedildi') {
             this.boot.innerHTML = `ÇÖKÜŞ<small>${b.red}</small><button class="dugme">Yeniden bağlan</button><button class="dugme ikincil">Pilot değiştir</button>`;
             const [yeniden, degistir] = this.boot.querySelectorAll('button');

@@ -16,7 +16,7 @@ import {
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
 import { URETICILER, tersane } from '../../../shared/oyun/uretici';
-import type { Baglanti } from '../baglanti';
+import { anahtarOku, type Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
 import { ses } from '../ses';
 import { sceneManager } from '../../rendering/SceneManager';
@@ -1514,7 +1514,8 @@ export class Pencereler {
                 <button class="dugme ikincil kucuk-d" data-parlama>${parlamaAz() ? 'Açık' : 'Kapalı'}</button></div>
             <div class="satir"><button class="dugme ikincil" data-sifirla>Yerleşimi sıfırla</button></div>
             <div class="satir"><span class="etiket-k" style="width:110px">Pilot</span><span data-ad>${this.b.bag.ad}</span><span class="ara"></span>
-                <button class="dugme ikincil kucuk-d" data-adi>Değiştir</button></div>
+                <button class="dugme ikincil kucuk-d" data-kod>Pilot kodu</button><button class="dugme ikincil kucuk-d" data-adi>Değiştir</button></div>
+            <div class="kucuk" data-kod-yazi hidden style="user-select:all;word-break:break-all"></div>
             <div class="etiket-k" style="margin-top:10px">Tuşlar</div>
             <div class="kucuk soluk" style="line-height:1.6">Sol tık: uç / düşman seç · Basılı tut: sürükleyerek uç<br>
                 Boşluk: seçili lazer · Q W E R: silahlar · <b>V</b>: gemi yeteneği · Esc: hedefi bırak<br>
@@ -1556,6 +1557,12 @@ export class Pencereler {
         const pr = g.querySelector<HTMLElement>('[data-parlama]')!;
         pr.onclick = () => { parlamaAzAyarla(!parlamaAz()); pr.textContent = parlamaAz() ? 'Açık' : 'Kapalı'; };
         g.querySelector<HTMLElement>('[data-sifirla]')!.onclick = () => this.b.yon.sifirla();
+        // Aynı pilotu başka tarayıcıda açmak için: istenince görünür, ekran paylaşırken kendiliğinden görünmez
+        g.querySelector<HTMLElement>('[data-kod]')!.onclick = () => {
+            const y = g.querySelector<HTMLElement>('[data-kod-yazi]')!;
+            y.hidden = !y.hidden;
+            y.textContent = y.hidden ? '' : anahtarOku(localStorage, this.b.bag.ad);
+        };
         g.querySelector<HTMLElement>('[data-adi]')!.onclick = pilotDegistir;
     }
 
