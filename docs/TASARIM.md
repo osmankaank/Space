@@ -281,7 +281,7 @@ Gövde Plakası: Elit ~%1,5, yaratık istasyonu ~%2, boss ~%4.
 | Elit | pasif; yanında 2 Gezgin | seviye 2'den (yerde 1; seviye 4'ten 2) | büyük, çok canlı, parça düşürür |
 | Boss | saldırgan | çubuk dolunca | kırmızı alanlar, yanına grup çağırır |
 
-Yeni özel düşmanlar sonra gelir; her biri bir yapı sorusu sorar (Bölüm 13).
+Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızın sınıfından** gelir (Bölüm 5, Yıldız kimliği).
 
 **Kalabalık eğrisi** (aynı anda haritada, tek oyuncu; seviye tehlikeden gelir, Bölüm 5)
 
@@ -326,6 +326,24 @@ Yeni özel düşmanlar sonra gelir; her biri bir yapı sorusu sorar (Bölüm 13)
 - **Ganimet yoldan uzaklaştıkça zenginleşir:** zenginlik = yoldan uzaklık / 6.000 ışık yılı (en çok 1,
   hanlarda 0). Kredi × (1 + zenginlik); parçalar 5 × zenginlik seviye yukarıdan zarlanır (en uzakta
   ~bir renk iyi). Haritada ve Görev'de "ganimet ●●●".
+
+**Yıldız kimliği** (`shared/oyun/yildiz.ts`, tek tablo)
+- Her sınıfın kendi madeni, uzman düşmanı, ganimet eğilimi ve karşılaşma havuzu var. Eğilim **ne** düştüğünü kaydırır,
+  ne sıklıkla düştüğünü değil.
+
+| Yıldız | Maden | Uzman düşman | Ganimet eğilimi |
+|---|---|---|---|
+| Sarı Cüce | Kükürt | Kalkanlı, Avcı | dengeli |
+| Turuncu Cüce | Bakır | Yuva, Taşıyıcı | destek ×1,4 |
+| Kızıl Dev | Yakut | Topçu, Mayıncı | silah ×2 |
+| Beyaz Cüce | Elmas | Kalkanlı, Yansıtıcı | Kalkan ve Zırh ×2,5 |
+| Mavi Dev | Kobalt | Bağlayıcı, Avcı | Motor ×2,5, silah ×1,5 |
+| Nötron | İridyum | Kapan, Bağlayıcı | Tetikleyiciler ×4 |
+| Kara Delik | Oniks | Kapan, Elit | evrensel destek ×4 |
+
+- **Sistemde üç karşılaşma** olur: sınıfın beşinden üçü; %8'inde (kara delikte %40) bir de Kara Borsa.
+- **Bir kerelik:** biten karşılaşma ve yenilen bölge muhafızı yarım saat geri gelmez. Her sistemin yarım saati başka anda
+  döner. Sıradan gruplar eskisi gibi yeniden doğar.
 
 **Tek kesintisiz yıldız sistemi** (`supercruise.ts`, `evren.ts`)
 - Her sistem tek, kesintisiz bir dünyadır (yarıçap 260.000 br): yıldız, gezegenler, aylar, kuşaklar, han ve
@@ -374,6 +392,10 @@ yaklaştıkça yıldızlar kendi renginde; düzlemde sektör ızgarası, yıldı
 - Aynı yerdeki herkes aynı dünyadadır; birlikte sıçramak için Takip et.
 - **Kredi ortak:** yerdeki her çevrimiçi pilot düşen Kredi'nin tamamını alır.
 - **Parça herkese ayrı düşer:** boss'tan parça düşerse her oyuncuya kendi parçası.
+- **Arkadaş gelir:** `npm run arkadas` (ya da start-game.bat → 2) oyunu derler ve sayfayı da oyun sunucusundan verir.
+  Davet adresi Ekip penceresinde: Tailscale, Radmin, Hamachi ya da ev ağı. GOD bu sunucuda kapalıdır.
+- **Pilot sahibinindir:** tarayıcının gizli anahtarı ilk girişte pilota yazılır, başkası giremez. Aynı pilotu başka
+  tarayıcıda açmak için Ayarlar'daki pilot kodu. Sunucunun kendi bilgisayarından her pilot açılır.
 - Radar ortak. Her ek oyuncu (yer açılırken): düşman canı +%40, haritada +1 grup. Tek başına da tam oynanır.
 
 ## 7. Ağ ve performans
@@ -458,7 +480,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 - Hareketler kısa (~150 ms). Savaşta yanıp sönen tek şey tehlikedir.
 
 **Pilot seçme** (`src/oyun/arayuz/pilotSec.ts`): oyun pilot listesiyle açılır; her pilotun kaydı ayrıdır. Dolu ad yeni
-pilota verilmez. Sayfa yenilenince aynı pilotla sürer; başkasına Ayarlar'daki Değiştir ile geçilir. Parola yok.
+pilota verilmez. Sayfa yenilenince aynı pilotla sürer; başkasına Ayarlar'daki Değiştir ile geçilir. Parola yok, pilot tarayıcının anahtarına bağlıdır (Bölüm 6).
 
 **Teknik:** çerçeve (framework) yok; düz TypeScript + DOM. Tek pencere sınıfı sürüklemeyi, yapışmayı,
 küçültmeyi, sabitlemeyi ve kaydetmeyi yapar. Yerleşim localStorage'da. Göstergeler saniyede en çok ~15 kez yenilenir.
