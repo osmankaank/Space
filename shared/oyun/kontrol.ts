@@ -26,7 +26,8 @@ import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, K
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { URETICILER, hanUreticisi } from './uretici';
-import { SC, kutleLimiti, mesafeYaz, scYakitYakimi, ucusAdimi } from './supercruise';
+import { SC, kutleLimiti, mesafeYaz, scYakitYakimi, sistemPoiListesi, ucusAdimi as eskiUcus } from './supercruise';
+import { UC, hizOrani, hizYaz, hizliOran, kuyular, ucusAdimi, varisR, type Kuyu, type UcusGemi, type UcusOrtam } from './ucus';
 
 let sayac = 0;
 function ok(kosul: unknown, mesaj: string): void {
@@ -833,7 +834,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     // Sunucu/istemci ucusAdimi birebir eşlik testi (Seçenek A kesintisiz uçuş).
     const simUcus = (adimSn: number) => {
         const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0, hedef: null, hiz: 180, scGaz: 0.75, scYon: 0.4, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 180 } };
-        for (let i = 0; i < Math.round(2 / adimSn); i++) ucusAdimi(sysA, g, adimSn);
+        for (let i = 0; i < Math.round(2 / adimSn); i++) eskiUcus(sysA, g, adimSn);
         return g;
     };
     const uSv = simUcus(dt), uCl = simUcus(1 / 60);
@@ -843,7 +844,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     const ucur = (adimSn: number) => {
         const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0, hedef: { x: 140_600, z: 140_000 } as { x: number; z: number } | null, hiz: 0, scGaz: 0, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181, ivme: 6, donus: 8 } };
         let enX = 0, t85 = -1, t = 0;
-        for (; t < 12 && g.hedef; t += adimSn) { ucusAdimi(sysA, g, adimSn); enX = Math.max(enX, g.x); if (t85 < 0 && g.hiz >= 181 * 0.85) t85 = t; }
+        for (; t < 12 && g.hedef; t += adimSn) { eskiUcus(sysA, g, adimSn); enX = Math.max(enX, g.x); if (t85 < 0 && g.hiz >= 181 * 0.85) t85 = t; }
         return { x: g.x, enX, t85 };
     };
     const u20 = ucur(1 / 20), u144 = ucur(1 / 144);
@@ -851,13 +852,13 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(u20.enX <= 140_600.5 && u144.enX <= 140_600.5, 'varışta hedefi aşmaz');
     ok(u20.x === 140_600 && u144.x === 140_600, 'sunucu (20 Hz) ve istemci (144 Hz) aynı noktada durur');
     const cp = { x: 140_000, z: 140_000, vx: 181, vz: 0, yon: 0, hedef: null, hiz: 0, scGaz: 0, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181 } };
-    ucusAdimi(sysA, cp, 1);
+    eskiUcus(sysA, cp, 1);
     ok(cp.x === 140_000, 'hızı dışarıdan sıfırlanan gemi (çapa, sıçrama, ölüm) kaymaz');
     {
         // Hızlı uçuştan çıkış: hız vektörü burun yönünde devralınır, gemi bir anda çakılıp kalmaz
         const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0.4, hedef: null, hiz: SC.FTL_ESIK * 2, scGaz: 0, scYon: 0.4, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181, ivme: 6, donus: 8 } };
         let once = g.hiz, enBuyuk = 0;
-        for (let i = 0; i < 200; i++) { ucusAdimi(sysA, g, dt); if (once > 20) enBuyuk = Math.max(enBuyuk, (once - g.hiz) / once); once = g.hiz; }
+        for (let i = 0; i < 200; i++) { eskiUcus(sysA, g, dt); if (once > 20) enBuyuk = Math.max(enBuyuk, (once - g.hiz) / once); once = g.hiz; }
         ok(g.hiz === 0 && enBuyuk < 0.6, `hızlı uçuştan çıkış yumuşak, sonunda tam durur (en sert adım %${Math.round(enBuyuk * 100)})`);
     }
     {
@@ -2029,7 +2030,7 @@ for (const tur of ['bekci', 'boss'] as const) {
     const s = evrenKur(5); giris(s, 'a', 'A', () => deneyimli('A')); const sys = s.sistemler['Sultanhanı'].sys;
     const birak = (adim: number) => {
         const q = { x: 150_000, z: -150_000, yon: 0, hedef: { x: 150_000, z: -110_000 } as { x: number; z: number } | null, hiz: 12_000, scGaz: 0.6, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, vx: 0, vz: 12_000, yapi: { hiz: 180 } };
-        let son = 0; for (let i = 0; i < 60 / adim && q.hedef; i++) { son = hipot(q.hedef.x - q.x, q.hedef.z - q.z); ucusAdimi(sys, q, adim); }
+        let son = 0; for (let i = 0; i < 60 / adim && q.hedef; i++) { son = hipot(q.hedef.x - q.x, q.hedef.z - q.z); eskiUcus(sys, q, adim); }
         return son / q.hiz;
     };
     const x = birak(1 / 20), z = birak(1 / 144);
@@ -3151,6 +3152,25 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
         for (const c of [...sys.planets, ...sys.moons]) { enYakin = Math.min(enYakin, hipot(c.pos.x - v.x, c.pos.z - v.z)); if (hipot(c.pos.x, c.pos.z) > r) disarida++; }
     }
     ok(enYakin > 4_000 && !disarida && enUzak < SISTEM_YARICAPI * 1.12, `varış en dış cismin de dışında (en yakın ${Math.round(enYakin)} br)`);
+}
+
+// ---------------------------------------------------------------- uçuş modülü
+{
+    const ACIK: UcusOrtam = { scHiz: 1, direnc: 0, kavga: false, hedef: null, bak: null };
+    const ug = (o: Partial<UcusGemi> = {}): UcusGemi => ({ x: 150_000, z: -200_000, yon: 0, scYon: 0, hiz: 0, vx: 0, vz: 0, cekim: 0, olu: false, hizCarpani: 1, scGaz: 0, seyir: 0, surus: null, hedef: null, yapi: { hiz: 181, ivme: 6, donus: 8 }, ...o });
+    const sure = (g: UcusGemi, kl: readonly Kuyu[], o: UcusOrtam, bitti: () => boolean, a = dt) => { let t = 0; while (!bitti() && t < 90) { ucusAdimi(kl, g, a, o); t += a; } return t; };
+    { const g = ug({ scGaz: 1, hiz: 181, vz: 181 }), t = sure(g, [], ACIK, () => g.hiz >= UC.ISIK); ok(t > 1.1 && t < 1.7, `açık uzayda 1c ~1,4 sn (${t.toFixed(2)})`); }
+    { const g = ug({ hiz: 10_000, vz: 10_000 }), z = g.z, t = sure(g, [], ACIK, () => g.hiz <= 187); ok(t < 2.2 && g.z - z < 4_500, 'bırakınca ~2 sn\'de normale iner'); sure(g, [], ACIK, () => g.hiz === 0); ok(g.hiz === 0, 'süzülüp durur'); }
+    for (const s of [...HANLAR, ...komsular(HANLAR[0])]) { const kl = kuyular(sistemUret(s), s); for (const k of kl) { const g = ug({ x: k.x + 30, z: k.z, scGaz: 1 }); for (let i = 0; i < 10; i++) ucusAdimi(kl, g, dt, ACIK); ok(g.hiz > 181 * 1.9 || !!k.ic, `${k.kod}: Shift yarım saniyede karşılık verir`); } }
+    { const g = ug({ scGaz: 1 }); sure(g, [], { ...ACIK, kavga: true }, () => false, 0.5); ok(g.hiz <= 181 * 1.2 + 0.5, 'kavgada itki ×1,2'); }
+    for (const c of [0.9, 1, 1.15, 1.45]) { const son = (a: number) => { const g = ug({ scGaz: 1 }); for (let i = 0; i < Math.round(5 / a); i++) ucusAdimi([], g, a, { ...ACIK, scHiz: c }); return g; }, x = son(1 / 20), y = son(1 / 144); ok(hipot(x.x - y.x, x.z - y.z) < 150 && Math.abs(x.hiz - UC.V_MAX * c) < 1, `20 Hz ile 144 Hz aynı yerde (Halka ×${c})`); }
+    {   // seyir: varıştan her gezegene; yıldızın içinden geçmez, hedefi aşmaz
+        for (const s of [HANLAR[0], HANLAR[1], ...komsular(HANLAR[0]).slice(0, 8)]) { const sys = sistemUret(s), kl = kuyular(sys, s), yol = sistemPoiListesi(sys, s).filter(p => p.tur === 'gezegen' || p.tur === 'han');
+            for (const p of yol) { const h = { x: p.x, z: p.z, r: varisR(p) }, g = ug({ ...varisNoktasi(sys), scGaz: 1, seyir: 1 }); let yakin = Infinity; const t = sure(g, kl, { ...ACIK, hedef: h }, () => { yakin = Math.min(yakin, hipot(g.x - sys.star.pos.x, g.z - sys.star.pos.z)); return !g.seyir; });
+                ok(t < 35 && yakin > sys.star.exR && hipot(g.x - h.x, g.z - h.z) < h.r + 500, `${s.kod} → ${p.ad}: ${t.toFixed(0)} sn`); } } }
+    ok(Math.abs(hizOrani(181) - 0.21) < 0.01 && Math.abs(hizOrani(UC.ISIK) - 0.53) < 0.01 && hizOrani(UC.V_MAX) === 1 && hizOrani(0) === 0, 'normal uçuş barda görünür');
+    ok(hizYaz(181) === '1,8 km/sn' && hizYaz(0) === '0 km/sn' && hizYaz(2_000) === '1,0c' && hizYaz(14_356) === '7,2c', 'hız okunur birimde');
+    ok(hizliOran(UC.ISIK, UC.ISIK) === 0 && hizliOran(UC.V_MAX, UC.ISIK) === 1 && hizliOran(1_900, UC.ISIK) === 0, 'hilal 1c\'den önce yok');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);
