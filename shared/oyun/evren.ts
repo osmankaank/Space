@@ -862,15 +862,21 @@ function kalkis(e: Evren, p: Pilot, hedefSisKod: string): void {
     p.yolda = SICRAMA_YOLU;
 }
 
+/** Sistemin dış sınırı: en dış gezegenin (ve aylarının) çekiminin ötesi, burun içeri. `sira`: birlikte gelenler yan yana. */
+export function varisNoktasi(sys: StarSystem, sira = 0): { x: number; z: number; yon: number } {
+    const p = sys.planets[sys.planets.length - 1], a = Math.atan2(p.pos.z, p.pos.x);
+    const dis = p.orbit.radius + Math.max(p.kutleR, ...p.moons.map(m => m.orbit.radius + 3_000)) + 1_500, yan = (sira % 2 ? 1 : -1) * Math.ceil(sira / 2) * 180;
+    const x = Math.round(Math.cos(a) * dis - Math.sin(a) * yan), z = Math.round(Math.sin(a) * dis + Math.cos(a) * yan);
+    return { x, z, yon: Math.atan2(-x, -z) };
+}
+
 function hyperspaceVaris(e: Evren, p: Pilot): void {
     p.yolda = 0;
     const hs = sistemBul(p.sistem);
     if (!hs) { handaDog(e, p); return; }
     const su = sistemAc(e, hs);
-    const aci = (Object.keys(su.gemiler).length * 0.7) % (Math.PI * 2);
-    const r = Math.max(su.sys.star.koronaR + 900, su.sys.star.exR + 2800);
-    const sx = Math.cos(aci) * r, sz = Math.sin(aci) * r;
-    sistemeKoy(e, p, hs.kod, sx, sz, Math.atan2(-sx, -sz));
+    const v = varisNoktasi(su.sys, Object.keys(su.gemiler).length);
+    sistemeKoy(e, p, hs.kod, v.x, v.z, v.yon);
     const g = su.gemiler[p.id];
     if (g) {
         g.hiz = 0;

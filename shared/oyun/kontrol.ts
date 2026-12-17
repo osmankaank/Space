@@ -8,7 +8,7 @@ import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
-import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
+import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
 import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
@@ -44,6 +44,18 @@ const cakismaVar = (k: Kayit, pid: string): boolean => {
 };
 /** Denetim için: sistemde on bir karşılaşmanın hepsi. */
 const hepsiKur = (su: SistemOdasi): void => { su.objektifler = sistemObjektifleriKur(su.sys, su.sistem, OBJ_TURLERI); };
+/** Eski senaryolar yıldızın dibinde geçer: varan gemiyi oraya taşır. */
+const adimla = (e: Evren, d: number): void => {
+    const yolda = Object.values(e.pilotlar).filter(p => p.yolda > 0);
+    evrenAdim(e, d);
+    for (const p of yolda) {
+        const su = e.sistemler[p.sistem], g = p.yolda <= 0 ? su?.gemiler[p.id] : undefined;
+        if (!g) continue;
+        const a = Object.keys(su.gemiler).indexOf(p.id) * 0.7, r = Math.max(su.sys.star.koronaR + 900, su.sys.star.exR + 2_800);
+        Object.assign(g, { x: Math.cos(a) * r, z: Math.sin(a) * r });
+        evrenAdim(e, d);
+    }
+};
 const TURLER_GOVDE: TurId[] = ['kalkan', 'motor', 'zirh'];
 const dt = 1 / D.TICK_HZ;
 
@@ -631,7 +643,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
                 su.olaylar.length = 0;
                 for (const b of su.bolgeler.values()) b.dunya.olaylar.length = 0;
             }
-            evrenAdim(e, dt);
+            adimla(e, dt);
             if (kosul?.()) return;
         }
     };
@@ -658,6 +670,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(p.yolda > 0 && p.sistem === komsu.kod && !suHan.gemiler.ali, 'yolculukta gemi hiçbir sistemde değil');
     ok(p.yedekKayit !== null && !p.tuccar, 'handan ayrılınca kayıt yedeklendi (risk başladı)');
     kos(SICRAMA_YOLU + 0.2);
+    Object.assign(e.sistemler[komsu.kod].gemiler.ali, { x: e.sistemler[komsu.kod].sys.star.koronaR + 900, z: 0 }); kos(0.1);
     // Seçenek A: Hyperspace varışı hedef yıldızın önünde tek kesintisiz sistemde, korona balonu otomatik uyanır.
     const su1 = e.sistemler[komsu.kod];
     const g1 = su1?.gemiler.ali;
@@ -712,7 +725,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     const parca = p.kayit.parcalar.length;
     p.kaydet = false;
     sic('Sultanhanı');
-    ok(p.sistem === 'Sultanhanı' && !p.hanIcinde && p.yedekKayit !== null, 'han sistemine yıldız önünde varılır (henüz yanaşık değil)');
+    ok(p.sistem === 'Sultanhanı' && !p.hanIcinde && p.yedekKayit !== null, 'han sistemine varılır (henüz yanaşık değil)');
     // Hanın güvenli alanına yavaşça gir → otomatik yanaşma!
     const suS2 = e.sistemler['Sultanhanı'];
     suS2.gemiler.ali.x = suS2.sys.hanPos!.x + 400;
@@ -745,7 +758,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     const b = giris(e2, 'b', 'B', () => deneyimli('B'));
     ok(Object.keys(e2.sistemler['Sultanhanı'].gemiler).length === 2, 'aynı sistemdeki iki pilot aynı odada');
     evrenNiyet(e2, 'a', { t: 'sicra', kod: komsu.kod });
-    for (let i = 0; i < (SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) evrenAdim(e2, dt);
+    for (let i = 0; i < (SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) adimla(e2, dt);
     const kb = b.kayit.kredi;
     const ba = aktifBolge(e2.sistemler[komsu.kod], a)!;
     ba.dunya.kazanc.kredi += 40;
@@ -768,7 +781,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     evrenNiyet(e3, 'l', { t: 'sicra', kod: null });
     ok(!f.sicrama && !z.sicrama && e3.sistemler['Sultanhanı'].gemiler.f.sarj === 0, 'lider keserse takipçiler de keser');
     evrenNiyet(e3, 'l', { t: 'sicra', kod: komsu.kod });
-    for (let i = 0; i < (SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) evrenAdim(e3, dt);
+    for (let i = 0; i < (SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) adimla(e3, dt);
     const suk = e3.sistemler[komsu.kod];
     ok(suk && ['l', 'f', 'z'].every(id => !!suk.gemiler[id]), 'üçü birlikte hedef sistemde aynı tek uzaya vardı');
     const pl = pilotListesi(e3);
@@ -879,7 +892,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
                 su.olaylar.length = 0;
                 for (const b of su.bolgeler.values()) b.dunya.olaylar.length = 0;
             }
-            evrenAdim(e, dt);
+            adimla(e, dt);
         }
     };
     const p = giris(e, 'ali', 'Ali', () => deneyimli('Ali'));
@@ -2059,7 +2072,7 @@ for (const tur of ['bekci', 'boss'] as const) {
 
     const e = evrenKur(5, true, 1000), k = komsular(HANLAR[0]).find(s => !s.han)!;
     giris(e, 'a', 'A', () => deneyimli('A'));
-    const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };
+    const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) adimla(e, dt); };
     const sic = (kod: string) => { evrenNiyet(e, 'a', { t: 'god', k: 'yakit', a: ['100'] }); evrenNiyet(e, 'a', { t: 'sicra', kod }); kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3); e.sistemler[kod].gemiler.a.olumsuz = true; };
     const turler = () => e.sistemler[k.kod].objektifler.map(o => o.tur), gitGel = () => { sic('Sultanhanı'); kos(YER_OMRU + 1); sic(k.kod); return turler().join(); };
     sic(k.kod); const hepsi = turler();
@@ -2315,7 +2328,7 @@ function gotur(e: Evren, id: string, kod: string): SistemOdasi {
     evrenNiyet(e, id, { t: 'god', k: 'yakit', a: ['100'] });
     p.sicrama = kod;
     e.sistemler[p.sistem].gemiler[id].sarj = 0;
-    for (let i = 0; i < (SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) evrenAdim(e, dt);
+    for (let i = 0; i < (SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) adimla(e, dt);
     const su = e.sistemler[kod];
     su.gemiler[id].olumsuz = true;
     return su;
@@ -3127,6 +3140,17 @@ const Z0 = 1_797_000_000;
 for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     const l = sistemObjektifleriKur(sistemUret(s), s, OBJ_TURLERI).map(o => o.id);
     ok(new Set(l).size === OBJ_TURLERI.length && l.every(id => sistemKodu(id) === s.kod && olayTuru(id) && !hikayeYeri(id)), `${s.kod}: karşılaşma kodu sistemini söyler`);
+}
+
+// ---------------------------------------------------------------- varış: sistemin dış sınırı
+{
+    let enYakin = Infinity, enUzak = 0, disarida = 0;
+    for (const s of galaksi().filter((_, i) => i % 200 === 0)) for (let i = 0; i < 5; i++) {
+        const sys = sistemUret(s), v = varisNoktasi(sys, i), r = hipot(v.x, v.z);
+        enUzak = Math.max(enUzak, r);
+        for (const c of [...sys.planets, ...sys.moons]) { enYakin = Math.min(enYakin, hipot(c.pos.x - v.x, c.pos.z - v.z)); if (hipot(c.pos.x, c.pos.z) > r) disarida++; }
+    }
+    ok(enYakin > 4_000 && !disarida && enUzak < SISTEM_YARICAPI * 1.12, `varış en dış cismin de dışında (en yakın ${Math.round(enYakin)} br)`);
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

@@ -70,6 +70,9 @@ export class Harita {
     private yolArama: string | null = null;
     private yolSay = 0;
     private liderYer: string | null = null;
+    /** Son görülen sistem ve hazırlanılan sıçrama: değişince harita eskiyi göstermesin. */
+    private sonSistem = '';
+    private hazirlik: string | null = null;
     private sonGovde = 0;
     private donuyor = false;
     private son = 0;
@@ -142,10 +145,13 @@ export class Harita {
             this.liderYer = ly;
             if (ly && ly !== this.burada()?.kod && ly !== this.rota.hedef?.kod) this.hedefSec(sistemBul(ly));
         }
+        const sis = d?.w.sis ?? '', hd = d?.gx.hd ?? null, basladi = !!hd && hd !== this.hazirlik;
+        this.hazirlik = hd;
+        if (sis !== this.sonSistem) { this.sonSistem = sis; this.secili = this.sonOdak = null; }
         const govde = me ? me.can + me.kal : 0, vuruldu = govde < this.sonGovde - 1;
         this.sonGovde = govde;
         if (!this.p.acik || !this.r) return;
-        if (me?.olu || (d?.gx.yd ?? 0) > 0) { this.kapat(); return; }
+        if (me?.olu || (d?.gx.yd ?? 0) > 0 || basladi) { this.kapat(); return; }   // hazırlık başlayınca bir kez; oyuncu yeniden açabilir
         if (vuruldu) this.el.darbe.animate([{ opacity: 1 }, { opacity: 0 }], 400);
         const cubuk = (ad: string, oran: number, renk: string) => `<span title="${ad}"><i style="width:${Math.round(100 * Math.max(0, Math.min(1, oran)))}%;background:${renk}"></i></span>`;
         if (me) this.yaz(this.el.durum, cubuk('Can', me.can / me.mc, 'var(--can)') + cubuk('Kalkan', me.kal / Math.max(1, me.mk), 'var(--kalkan)'));
@@ -176,10 +182,13 @@ export class Harita {
 
     private acildi(): void {
         if (!this.r) this.kur();
-        this.secili ??= this.burada();
+        const b = this.burada();
+        this.secili ??= b;
+        if (b && !this.sonOdak) { this.sonOdak = b; this.galaksi.odakla(b, 3, true); }   // sıçradıktan sonra yeni yıldıza bak
         this.olcu = '';
         this.sonGovde = 0;
         this.duzeyKur();
+        document.body.classList.add('haritada');
         if (!this.donuyor) { this.donuyor = true; this.son = performance.now(); requestAnimationFrame(this.kare); }
     }
 
@@ -396,7 +405,7 @@ export class Harita {
         .filter(e => e.offsetParent).map(e => [e.offsetLeft - 6, e.offsetTop - 6, e.offsetWidth + 12, e.offsetHeight + 12]);
 
     private kare = (): void => {
-        if (!this.p.acik || !this.r) { this.donuyor = false; this.sistem.sok(); return; }
+        if (!this.p.acik || !this.r) { this.donuyor = false; this.sistem.sok(); document.body.classList.remove('haritada'); return; }
         requestAnimationFrame(this.kare);
         const simdi = performance.now(), dt = Math.min(0.1, (simdi - this.son) / 1000);
         this.son = simdi;

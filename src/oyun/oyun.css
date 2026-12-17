@@ -781,6 +781,8 @@ body.sinema .telsiz { top: calc(9vh + 18px); }
 }
 .telsiz.acik { opacity: 1; transform: translate(-50%, 0); }
 .telsiz.ust { top: 62px; }
+/* Tam ekran haritanın yazılarını örtmesin */
+body.haritada .telsiz { top: auto; bottom: 84px; }
 .tl-yuz {
   flex: none;
   width: 46px;
