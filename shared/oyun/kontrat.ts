@@ -1,10 +1,13 @@
-// ÇÖKÜŞ — Kahya Kontrat Panosu & 4 Adlı Boss (Three.js YOK · deterministik):
-//   - Her açık Han'da 3 canlı kontrat (mevcut objektifler, Adlı Boss veya düşman avı).
-//   - Zindan yok: serbest haritada net hedef, en çok 2 görsel mod, garantili Kredi + Öz + Parça/Mühür ödülü.
+// ÇÖKÜŞ — Sinyal Kaydı panosu & 4 Adlı Boss (Three.js YOK · deterministik):
+//   - Her açık Han'da 3 kayıt: yakındaki gerçek bir sinyal, zengin bir damar, bir bölge muhafızı.
+//   - Zindan yok: serbest haritada net hedef; garantili Kredi + Öz + Parça + Oniks ödülü, açık her handa alınır.
 //   - Co-op: aynı sistemdeki çevrimiçi ekip arkadaşları kontrat ilerlemesini paylaşır.
 
-import type { Sistem } from './galaksi';
-import type { ObjektifDurum } from './objektif';
+import { komsular, rota, sistemUret, tehlikeSeviyesi, uzaklik, type Sistem } from './galaksi';
+import { MADENLER } from './maden';
+import { ESSIZLER } from './parca';
+import { SINYALLER, sistemSinyali } from './sinyal';
+import { sistemMadeni } from './yildiz';
 
 export interface AdliBossTanim {
     ad: string;
@@ -28,7 +31,8 @@ export function sistemBossAdi(tohum: number): string {
     return ADLI_BOSSLAR[Math.abs(tohum | 0) % ADLI_BOSSLAR.length].ad;
 }
 
-export type KontratHedefTur = 'obj' | 'boss' | 'kesim';
+/** 'obj' ve 'kesim' yalnız eski kayıtlarda. */
+export type KontratHedefTur = 'sinyal' | 'damar' | 'boss' | 'obj' | 'kesim';
 export type KontratDurum = 'acik' | 'aktif' | 'tamam' | 'teslim';
 
 export interface Kontrat {
@@ -42,130 +46,43 @@ export interface Kontrat {
     hedefAd: string;
     gerek: number;
     ilerleme: number;
-    /** En fazla 2 kısa görsel rozet (ör. "+1 Elit", "ganimet ●●"). */
+    /** Kısa rozetler: muhafızın düşürebileceği Eşsizler. */
     modlar: string[];
     odulKredi: number;
     odulOz: number;
     odulKutu: boolean;
     odulMuhur?: number;
     durum: KontratDurum;
+    /** Sinyalin söneceği sunucu saati (sn); o zamana dek bitmezse kayıt düşer. */
+    bitis?: number;
 }
 
 export const MAX_AKTIF_KONTRAT = 3;
 
-/** Bir açık İstasyon için PoE Haritası tarzı 3 çözümlenebilir Sinyal Kaydı üretir. */
-export function hanKontratlari(
-    hanKod: string,
-    sis: Sistem,
-    objeler: readonly ObjektifDurum[],
-    bossAd: string,
-    sv: number,
-): Kontrat[] {
-    const olcek = 1 + (Math.max(1, sv) - 1) * 0.35;
-    const kr = (taban: number) => Math.round((taban * olcek) / 10) * 10;
-    const out: Kontrat[] = [];
+const PANO_UZAK = 3_600, PANO_SICRAMA = 4, DAMAR_BITTI = 127;
 
-    // 1. Savaş Karşılaşması Sinyal Kaydı (Halka Arenası / Çöküş Yarığı / Sinyal Kulesi)
-    const savasObj = objeler.find(o => o.durum !== 'tamam' && o.durum !== 'basarisiz'
-        && (o.tur === 'arena' || o.tur === 'yarik' || o.tur === 'kule')) ?? objeler[0];
-    if (savasObj) {
-        out.push({
-            kod: `${hanKod}:sinyal:${savasObj.tur}`,
-            han: hanKod,
-            baslik: `Sinyal · ${savasObj.ad}`,
-            sistem: sis.kod,
-            hedefTur: 'obj',
-            hedefId: savasObj.tur,
-            hedefAd: savasObj.ad,
-            gerek: 1,
-            ilerleme: 0,
-            modlar: ['+%30 dalga', '×1,5 ganimet'],
-            odulKredi: kr(420),
-            odulOz: 20,
-            odulKutu: true,
-            odulMuhur: 1,
-            durum: 'acik',
-        });
-    }
-
-    // 2. İkinci Taktik Sinyal Kaydı (İz Sürme / Dev Kruvazör / Sinyal Kulesi)
-    const ikinciObj = objeler.find(o => o !== savasObj && o.durum !== 'tamam' && o.durum !== 'basarisiz'
-        && (o.tur === 'iz_surme' || o.tur === 'kule' || o.tur === 'kruvazor' || o.tur === 'yarik'));
-    if (ikinciObj) {
-        out.push({
-            kod: `${hanKod}:sinyal:${ikinciObj.tur}`,
-            han: hanKod,
-            baslik: `Sinyal · ${ikinciObj.ad}`,
-            sistem: sis.kod,
-            hedefTur: 'obj',
-            hedefId: ikinciObj.tur,
-            hedefAd: ikinciObj.ad,
-            gerek: 1,
-            ilerleme: 0,
-            modlar: ['+1 Elit', '×2 Öz'],
-            odulKredi: kr(380),
-            odulOz: 24,
-            odulKutu: true,
-            odulMuhur: 1,
-            durum: 'acik',
-        });
-    }
-
-    // 3. Yüksek Tehdit Muhafız Sinyali (garantili Aşırı Yük Çekirdeği + Modül Kutusu)
-    out.push({
-        kod: `${hanKod}:boss:${bossAd}`,
-        han: hanKod,
-        baslik: `Tehdit Sinyali · ${bossAd}`,
-        sistem: sis.kod,
-        hedefTur: 'boss',
-        hedefId: bossAd,
-        hedefAd: bossAd,
-        gerek: 1,
-        ilerleme: 0,
-        modlar: ['Bölge Muhafızı', 'ganimet ●●●'],
-        odulKredi: kr(560),
-        odulOz: 28,
-        odulKutu: true,
-        odulMuhur: 1,
-        durum: 'acik',
-    });
-
-    return out.slice(0, 3);
-}
-
-/** Elit veya Bölge Muhafızı kesildiğinde düşebilecek PoE Haritası tarzı Sinyal Kaydı üretir; sistemde yapılacak karşılaşma kalmadıysa null. */
-export function sinyalKaydiDusur(
-    sis: Sistem,
-    objeler: readonly ObjektifDurum[],
-    sv: number,
-    zar: () => number,
-): Kontrat | null {
-    const sisKod = sis.kod;
-    const turler: readonly { tur: 'yarik' | 'arena' | 'kule' | 'iz_surme'; ad: string; mod: string[] }[] = [
-        { tur: 'yarik', ad: 'Çöküş Yarığı', mod: ['Yoğun İhlal', '×2 ganimet'] },
-        { tur: 'arena', ad: 'Halka Arenası', mod: ['+1 Elit', 'Aşırı Yük ●'] },
-        { tur: 'kule', ad: 'Sinyal Kulesi', mod: ['3 Yönlü Kuşatma', '×2 Öz'] },
-        { tur: 'iz_surme', ad: 'İz Sürme', mod: ['Adlı Hedef', 'Şema Şansı'] },
-    ];
-    const adaylar = turler.filter(t => objeler.some(o => o.tur === t.tur && o.durum !== 'tamam' && o.durum !== 'basarisiz'));
-    if (!adaylar.length) return null;
-    const sec = adaylar[Math.floor(zar() * adaylar.length) % adaylar.length];
-    const olcek = 1 + (Math.max(1, sv) - 1) * 0.35;
-    return {
-        kod: `drop:${sisKod}:${sec.tur}:${Math.floor(zar() * 1e6)}`,
-        han: sisKod,
-        baslik: `Şifreli Sinyal · ${sec.ad} (${sis.ad})`,
-        sistem: sisKod,
-        hedefTur: 'obj',
-        hedefId: sec.tur,
-        hedefAd: sec.ad,
-        gerek: 1,
-        ilerleme: 0,
-        modlar: sec.mod,
-        odulKredi: Math.round((460 * olcek) / 10) * 10,
-        odulOz: 22,
-        odulKutu: true,
-        odulMuhur: 1,
-        durum: 'aktif',
+/**
+ * İstasyonun üç Sinyal Kaydı: dört sıçrama içindeki gerçek fırsatlar. En yakın sinyal, başka sınıftan en yakın ◆◆ damar,
+ * en yakın bölge muhafızı. Sinyal ya da muhafız yoksa yerini sıradaki damar alır. `biten`: bu yarım saatte bitenin maskesi.
+ */
+export function istasyonPanosu(han: Sistem, zaman: number, biten: (s: Sistem, ne: string) => number): Kontrat[] {
+    const yakin = komsular(han, PANO_UZAK).filter(s => !s.han).sort((a, b) => uzaklik(han, a) - uzaklik(han, b)), out: Kontrat[] = [];
+    const ekle = (uyar: (s: Sistem) => boolean, yaz: (s: Sistem) => Pick<Kontrat, 'baslik' | 'hedefTur' | 'hedefAd' | 'modlar' | 'odulOz'> & Partial<Kontrat>, kredi: number): boolean => {
+        for (const s of yakin) {
+            if (out.some(q => q.sistem === s.kod) || !uyar(s) || (rota(han, s)?.length ?? 99) > PANO_SICRAMA + 1) continue;
+            const k = yaz(s), olcek = 1 + (tehlikeSeviyesi(s.tehlike) - 1) * 0.35;
+            out.push({ kod: `${han.kod}:${k.hedefTur}:${s.kod}`, han: han.kod, sistem: s.kod, gerek: 1, ilerleme: 0, odulKredi: Math.round(kredi * olcek / 10) * 10, odulKutu: true, odulMuhur: 1, durum: 'acik', ...k });
+            return true;
+        }
+        return false;
     };
+    const damar = () => ekle(
+        s => s.yildiz !== han.yildiz && sistemMadeni(s).zengin >= 2 && sistemUret(s).belts.some(b => biten(s, `damar/${s.kod}/${b.id}`) !== DAMAR_BITTI),
+        s => { const m = sistemMadeni(s); return { hedefTur: 'damar', baslik: `${MADENLER[m.tur].ad} damarı ${'◆'.repeat(m.zengin)}`, hedefAd: 'Kristal zincirini 5\'e çıkar', modlar: [], odulOz: 24 }; }, 380);
+    if (!ekle(s => !!sistemSinyali(s, zaman) && !biten(s, 'sinyal'),
+        s => { const q = sistemSinyali(s, zaman)!; return { hedefTur: 'sinyal', baslik: SINYALLER[q.tur].ad, hedefAd: SINYALLER[q.tur].soz, modlar: [], odulOz: 20, bitis: Math.floor(zaman + q.kalan) }; }, 420)) damar();
+    damar();
+    if (!ekle(s => !biten(s, 'muhafiz'),
+        s => { const ad = sistemBossAdi(s.tohum); return { hedefTur: 'boss', hedefId: ad, baslik: ad, hedefAd: 'Bölge muhafızını yen', modlar: adliBossBul(ad)!.essizler.map(q => ESSIZLER[q].ad), odulOz: 28 }; }, 560)) damar();
+    return out;
 }

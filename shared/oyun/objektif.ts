@@ -60,6 +60,8 @@ export interface ObjektifDurum {
     /** true: Tab Tarama Darbesi veya 12k br yakınlaşma ile açılır. */
     gizli: boolean;
     durum: 'bekliyor' | 'aktif' | 'durak' | 'tamam' | 'basarisiz';
+    /** Sistemin sinyali bu karşılaşma (Yarık Kabarması, Yardım Çağrısı). */
+    sinyal?: boolean;
     /** Bittiği evrenin belleğine yazıldı mı. */
     yazildi?: boolean;
     /** 0..1 ilerleme. */

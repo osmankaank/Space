@@ -17,11 +17,11 @@ import {
     type Dunya, type Gemi, type Olay,
 } from './dunya';
 import {
-    GK, HANLAR, acikHan, hikayeKonumu, karis, sistemBul, sistemKodu, sistemUret, uzaklik, yakitBedeli, yerCoz, zenginlik,
+    GK, HANLAR, acikHan, hikayeKonumu, karis, sistemBul, sistemKodu, sistemUret, tehlikeSeviyesi, uzaklik, yakitBedeli, yerCoz, zenginlik,
     type Sistem, type YerTanim,
 } from './galaksi';
 import { parcaZarla } from './ganimet';
-import { EK_SIRA } from './ekler';
+import { EK_SIRA, liderYap } from './ekler';
 import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, ikinciHalka, type HalkaTur } from './halka';
 import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from './hikaye';
 import {
@@ -29,7 +29,8 @@ import {
     kaldir, kalibreEt, kopya, lazerSec, muhurle, parcaEkle, plakaAc, plakaUret, sat, sekilTasi, semaEkle, sok, yakitAyarla, yakitDegistir, yakitEsitle,
     verimle, yeniKayit, yerlestir, yukselt, type DusenYuk, type IstasyonKaydi, type Kayit, type MuhurSonuc,
 } from './kayit';
-import { MAX_AKTIF_KONTRAT, hanKontratlari, sinyalKaydiDusur, sistemBossAdi, type Kontrat, type KontratHedefTur } from './kontrat';
+import { GOREVLER, ATLAS_MADEN, atlasEkle, gorevAc, gorevBitir, type Gorev } from './gorev';
+import { MAX_AKTIF_KONTRAT, istasyonPanosu, sistemBossAdi, type Kontrat, type KontratHedefTur } from './kontrat';
 import {
     SEMA_LISTESI, hareketliObjAdimi, sistemObjektifleriKur,
     type ObjektifDurum,
@@ -38,9 +39,9 @@ import {
     CUBUK_BOYU, ESSIZLER, GEMILER, essizVarMi, gemiTanim, parcaAdi, parcaFiyati, satisFiyati, turVarMi, yapiHesapla,
     type Nadirlik, type Parca, type TurId, type Yapi,
 } from './parca';
-import { ASIRI_ONIKS, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
+import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
 import { acilisNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler';
-import { sistemDilimi } from './sinyal';
+import { SINYALLER, sistemDilimi, sistemSinyali, type SinyalTur } from './sinyal';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { URETICILER, tersane } from './uretici';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
@@ -182,6 +183,8 @@ export interface SistemOdasi {
     bolgeler: Map<string, Bolge>;
     /** 6 yaratıcı sistem içi objektif (kasa, kervan, kruvazör, yarık, ödül avı, maden, kara borsa). */
     objektifler: ObjektifDurum[];
+    /** Sistem açılırken yanan sinyal; bitene ya da sistem kapanana dek sürer. `kesim`: Göç'te kesilen. */
+    sinyal: { tur: SinyalTur; dilim: number; kesim: number } | null;
     olaylar: Olay[];
 }
 
@@ -207,7 +210,7 @@ export interface Evren {
 // ---------------------------------------------------------------- yardımcılar
 
 const yapiOf = (k: Kayit) => yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk);
-export const tehlikeSeviyesi = (t: number) => Math.max(1, Math.round(1 + (t - 1) * 5));
+export { tehlikeSeviyesi };
 const mesajSistem = (su: SistemOdasi, m: string) => su.olaylar.push(['s', m]);
 
 export function aktifHikayeKodu(p: Pilot): string | null {
@@ -261,7 +264,7 @@ function yeniPilot(id: string, ad: string, kayit: Kayit): Pilot {
     };
 }
 
-function sistemAc(e: Evren, sis: Sistem): SistemOdasi {
+export function sistemAc(e: Evren, sis: Sistem): SistemOdasi {
     const mevcut = e.sistemler[sis.kod];
     if (mevcut) return mevcut;
     const no = e.sonrakiSistem++;
@@ -272,9 +275,15 @@ function sistemAc(e: Evren, sis: Sistem): SistemOdasi {
         kod: sis.kod, sistem: sis, sistemNo: no, t: 0, bos: 0,
         zar: odaZar,
         sys, katilimcilar: {}, gemiler: {}, bolgeler: new Map(),
-        objektifler: sistemObjektifleriKur(sys, sis, sistemKarsilasmalari(sis).filter(t => !bitenMi(e, sis, t))),
+        objektifler: [], sinyal: null,
         olaylar: [],
     };
+    const q = bitenMi(e, sis, 'sinyal') ? null : sistemSinyali(sis, e.zaman), sinyalObj = q?.tur === 'yarik' ? 'yarik' : q?.tur === 'yardim' ? 'kervan' : null;
+    const turler = sistemKarsilasmalari(sis).filter(t => t !== sinyalObj && !bitenMi(e, sis, t));
+    su.objektifler = sistemObjektifleriKur(sys, sis, sinyalObj ? [...turler, sinyalObj] : turler);
+    const o = su.objektifler.find(x => x.tur === sinyalObj);
+    if (o) { o.sinyal = true; o.gizli = false; }
+    if (q && (o || !sinyalObj)) su.sinyal = { tur: q.tur, dilim: sistemDilimi(sis, e.zaman), kesim: 0 };
     e.sistemler[sis.kod] = su;
     return su;
 }
@@ -304,6 +313,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         zengin: h ? 0 : zenginlik(su.sistem),
         boss: h?.boss ?? (!han && !bos ? sistemBossAdi(su.sistem.tohum) : undefined),
         yildiz: poi.tur === 'yildiz',
+        goc: poi.tur === 'yildiz' && su.sinyal?.tur === 'goc',
         sinif: su.sistem.yildiz,
         merkezX: poi.x,
         merkezZ: poi.z,
@@ -314,7 +324,8 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
     });
     if (poi.tur === 'kusak' && !bos) {
         const m = sistemMadeni(su.sistem);
-        damarKur(dunya, (su.sistem.tohum ^ karis(su.sistem.tohum, poi.kod.charCodeAt(poi.kod.length - 1), 0xda3a)) >>> 0, m.tur, m.zengin, KIMLIK[su.sistem.yildiz].dusman, bitenMi(e, su.sistem, `damar/${poi.kod}`));
+        const bol = su.sinyal?.tur === 'damar', zengin = bol ? Math.min(3, m.zengin + 1) as 2 | 3 : m.zengin;
+        damarKur(dunya, (su.sistem.tohum ^ karis(su.sistem.tohum, poi.kod.charCodeAt(poi.kod.length - 1), 0xda3a)) >>> 0, m.tur, zengin, KIMLIK[su.sistem.yildiz].dusman, bitenMi(e, su.sistem, `damar/${poi.kod}`)).bol = bol;
     }
     if (poi.kod === `${su.kod}/han_av` && su.sys.hanPos) hanKiyisiDiz(dunya, su.sys.hanPos.x, su.sys.hanPos.z);
     const bak = su.sys.hanPos ?? su.sys.star.pos;
@@ -394,12 +405,80 @@ function kontratIlerleSistem(su: SistemOdasi, tur: KontratHedefTur, hedefId: str
         }
         if (deg) p.degisti = true;
     }
+    if (tur === 'obj' || tur === 'boss') gorevIlerle(su, tur === 'obj' ? 'obj' : 'muhafiz', hedefId ?? '');
+}
+
+/** Sistemdeki herkesin açık görevine sayılır; biten görevin ödülü riskteki ganimettir. */
+function gorevIlerle(su: SistemOdasi, is: Gorev['is']['tur'], ne: string | number): void {
+    for (const p of Object.values(su.katilimcilar)) {
+        const q = p.cevrimici ? gorevBitir(p.kayit, su.kod, is, ne) : null;
+        if (!q) continue;
+        p.degisti = true;
+        if (!p.yedekKayit) p.kaydet = true;
+        su.olaylar.push(['t', `g_${q.kod}_son`, p.id]);
+        mesajSistem(su, `✦ ${p.ad}: ${q.ad} tamam`);
+    }
+}
+
+function gorevleriAc(su: SistemOdasi, p: Pilot): void {
+    for (const kod of gorevAc(p.kayit)) { su.olaylar.push(['t', kod, p.id]); p.degisti = true; if (!p.yedekKayit) p.kaydet = true; }
+}
+
+/** Açık görevi olan pilot gelince işi bitmiş sayılmaz: arkadaşı az önce yapmış olsa da yeniden kurulur. */
+function gorevKur(e: Evren, su: SistemOdasi, k: Kayit): void {
+    for (const q of GOREVLER) {
+        if (q.sistem !== su.kod || k.gorev[q.kod] !== 1) continue;
+        const is = q.is, sil = (on: string) => {
+            for (const a of e.biten.keys()) if (a.startsWith(`${su.kod}|${on}`)) e.biten.delete(a);
+        };
+        if (is.tur === 'obj') {
+            const i = su.objektifler.findIndex(o => o.tur === is.obj), o = su.objektifler[i];
+            if (o && o.durum !== 'tamam' && o.durum !== 'basarisiz') { o.gizli = false; continue; }
+            sil(is.obj);
+            const yeni = sistemObjektifleriKur(su.sys, su.sistem, [is.obj])[0];
+            yeni.gizli = false;
+            if (o) { su.objektifler[i] = yeni; su.bolgeler.delete(o.id); } else su.objektifler.push(yeni);
+        } else {
+            sil(is.tur);
+            // İçinde kimse yoksa balon yeniden açılır; biri savaşıyorsa onunki bozulmaz
+            for (const [kod, b] of su.bolgeler) if ((is.tur === 'damar' ? b.tanim.tur === 'kusak' : !b.han) && !Object.keys(b.dunya.gemiler).length) su.bolgeler.delete(kod);
+        }
+    }
+}
+
+/** Saniyede bir: adımı gelen görev açılır, sinyali sönen kayıt düşer (o sistemde sürüyorsa beklenir). */
+function saniyede(e: Evren, p: Pilot): void {
+    const su = e.sistemler[p.sistem];
+    if (su && !acilista(p.kayit.hikaye)) gorevleriAc(su, p);
+    const l = p.kayit.kontratlar;
+    if (!l?.some(c => c.bitis && c.bitis < e.zaman)) return;
+    p.kayit.kontratlar = l.filter(c => {
+        if (c.durum === 'tamam' || !c.bitis || c.bitis >= e.zaman || e.sistemler[c.sistem]?.sinyal) return true;
+        if (su) mesajSistem(su, `${p.ad}: Sinyal söndü · ${c.baslik}`);
+        return false;
+    });
+    if (p.kayit.kontratlar.length !== l.length) { p.degisti = true; if (!p.yedekKayit) p.kaydet = true; }
+}
+
+function sinyalBitir(e: Evren, su: SistemOdasi): void {
+    const q = su.sinyal;
+    if (!q) return;
+    su.sinyal = null;
+    if (q.dilim === sistemDilimi(su.sistem, e.zaman)) bitenYaz(e, su.sistem, 'sinyal');
+    kontratIlerleSistem(su, 'sinyal', undefined);
+    mesajSistem(su, `✦ ${SINYALLER[q.tur].ad} tamamlandı`);
 }
 
 function madenVer(p: Pilot, m: MadenTur, n: number): void {
     p.kayit.maden[m] += n;
     p.degisti = true;
     if (!p.yedekKayit) p.kaydet = true;
+}
+
+/** Muhafızın ve İz Sürme'nin düşürdüğü kayıt: çevredeki gerçek fırsatlardan biri. */
+function sinyalKaydiDusur(e: Evren, su: SistemOdasi): Kontrat | null {
+    const l = istasyonPanosu(su.sistem, e.zaman, (s, ne) => bitenMi(e, s, ne));
+    return l.length ? { ...l[Math.floor(su.zar() * l.length) % l.length], durum: 'aktif' } : null;
 }
 
 function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
@@ -430,6 +509,13 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
     }
     w.kazanc.kesilen = {};
     if (toplamKesim > 0) kontratIlerleSistem(su, 'kesim', undefined, toplamKesim);
+    if (w.goc && su.sinyal?.tur === 'goc' && (su.sinyal.kesim += toplamKesim) >= 20) {
+        for (const id of Object.keys(w.gemiler)) {
+            const p = su.katilimcilar[id];
+            if (p) { yakitDegistir(p.kayit, 12); madenVer(p, sistemMadeni(su.sistem).tur, 8); }
+        }
+        sinyalBitir(e, su);
+    }
     for (const [id, m] of Object.entries(w.kazanc.oz)) {
         const p = su.katilimcilar[id];
         if (p && m > 0) yakitDegistir(p.kayit, m);
@@ -443,13 +529,12 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
         if (!hikayeYeri(b.kod)) { bitenYaz(e, su.sistem, `muhafiz/${b.kod}`); bitenYaz(e, su.sistem, 'muhafiz'); }
         kontratIlerleSistem(su, 'boss', w.kazanc.bossYenildi, 1);
         if (su.zar() < 0.25) {
-            const sv = tehlikeSeviyesi(su.sistem.tehlike);
             for (const id of Object.keys(w.gemiler)) {
                 const pp = su.katilimcilar[id];
                 if (!pp || !pp.cevrimici) continue;
                 const liste = pp.kayit.kontratlar ?? (pp.kayit.kontratlar = []);
                 if (liste.length >= MAX_AKTIF_KONTRAT) continue;
-                const yeni = sinyalKaydiDusur(su.sistem, su.objektifler, sv, su.zar);
+                const yeni = sinyalKaydiDusur(e, su);
                 if (!yeni) break;
                 liste.push(yeni);
                 pp.degisti = true;
@@ -485,7 +570,7 @@ function istasyonKaydiAl(k: Kayit, sisKod: string): IstasyonKaydi {
 }
 
 /** Açık istasyona yanaşma: ambar güvende, kayıt yazılır, doğuş yeri olur, Öz Krediyle dolar, kalıcı stok açılır. */
-function yanas(su: SistemOdasi, p: Pilot): void {
+function yanas(e: Evren, su: SistemOdasi, p: Pilot): void {
     if (p.yedekKayit) mesajSistem(su, `${p.ad} yanaştı: ambar güvende`);
     p.yedekKayit = null;
     p.kazanilan = 0;
@@ -522,6 +607,7 @@ function yanas(su: SistemOdasi, p: Pilot): void {
     p.kaydet = true;
     p.degisti = true;
     hikayeIlerle(p, 'yanas', su.kod);
+    gorevleriAc(su, p);
     // Kalıcı istasyon stoğu: yalnızca 3 yıldızlar arası sıçramadan sonra 1/3'ü (1 raf) yenilenir!
     const st = istasyonKaydiAl(p.kayit, su.kod);
     const simdiSic = p.kayit.sicramaSayaci ?? 0;
@@ -536,8 +622,8 @@ function yanas(su: SistemOdasi, p: Pilot): void {
         st.satilan = [];
     }
     p.tuccar = istasyonStogu(su.sistem.tohum, sv, st);
-    // Karşılaşmalar kapalıyken (ilk görev) onların sinyali de verilmez
-    p.pano = hanKontratlari(su.kod, su.sistem, su.objektifler, sistemBossAdi(su.sistem.tohum), sv).filter(k => k.hedefTur !== 'obj' || karsilasmaAcik(p, su));
+    // Karşılaşmalar kapalıyken (ilk görev) pano da boş
+    p.pano = karsilasmaAcik(p, su) ? istasyonPanosu(su.sistem, e.zaman, (s, ne) => bitenMi(e, s, ne)) : [];
 }
 
 function sistemdenCik(e: Evren, su: SistemOdasi, p: Pilot): void {
@@ -574,6 +660,7 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
     p.yer = sis.kod;
     p.yolda = 0;
     if (!p.cevrimici) return;
+    gorevKur(e, su, p.kayit);
 
     const i = Object.keys(su.gemiler).length;
     let gx = x, gz = z, gyon = yon;
@@ -606,7 +693,7 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
             b.dunya.gemiler[p.id] = g;
             g.icBolge = hPoi.kod;
         }
-        yanas(su, p);
+        yanas(e, su, p);
     } else {
         p.hanIcinde = false;
         p.tuccar = null;
@@ -807,6 +894,8 @@ function handaDog(e: Evren, p: Pilot): void {
         p.kayit = p.yedekKayit;
         p.kayit.istatistik = olen.istatistik;
         p.kayit.hikaye = olen.hikaye;
+        p.kayit.gorev = olen.gorev;
+        p.kayit.atlas = olen.atlas;
         p.kayit.sonrakiId = olen.sonrakiId;
         p.kayit.kredi = Math.max(0, olen.kredi - p.kazanilan + yari);   // yolda harcanan geri gelmez: alınan parça enkazda
         delete p.kayit.dusen;   // toplanmamış eski enkaz gider
@@ -884,7 +973,9 @@ export function cikis(e: Evren, id: string): void {
 // ---------------------------------------------------------------- adım (20 Hz)
 
 export function evrenAdim(e: Evren, dt: number): void {
+    const saniye = Math.floor(e.zaman);
     e.zaman += dt;
+    if (Math.floor(e.zaman) !== saniye) for (const p of Object.values(e.pilotlar)) if (p.cevrimici) saniyede(e, p);
     // 1) Pilot sıçrama yolculuğu & ölüm sayaçları
     for (const p of Object.values(e.pilotlar)) {
         if (!p.cevrimici) continue;
@@ -1032,7 +1123,7 @@ export function evrenAdim(e: Evren, dt: number): void {
                 const dh = Math.hypot(g.x - su.sys.hanPos.x, g.z - su.sys.hanPos.z);
                 if (dh <= SC.HAN_YANAS_R && g.hiz <= SC.FTL_ESIK) {
                     if (!p.hanIcinde) {
-                        yanas(su, p);
+                        yanas(e, su, p);
                         // Hızlı uçuştan gelen çemberin kenarında kalmaz: istasyona süzülür
                         if (!g.hedef && dh > 900) {
                             const h = su.sys.hanPos;
@@ -1165,6 +1256,15 @@ export function evrenAdim(e: Evren, dt: number): void {
             for (const d of b.dunya.damarlar) {
                 const maske = damarMaskesi(d), yeni = maske & ~d.yazilan, ne = `damar/${kod}`;
                 if (yeni) { bitenYaz(e, su.sistem, ne, bitenMi(e, su.sistem, ne) | yeni); d.yazilan = maske; }
+                if (d.zincir > d.sayilan) {
+                    d.sayilan = d.zincir;
+                    if (d.zincir === 5) kontratIlerleSistem(su, 'damar', undefined);
+                    gorevIlerle(su, 'damar', d.zincir);
+                }
+                if (d.bol && su.sinyal?.tur === 'damar' && (d.zincir >= 7 || maske === DAMAR_BITTI)) {
+                    if (d.zincir >= 7) for (const id of Object.keys(b.dunya.gemiler)) if (su.katilimcilar[id]) yakitDegistir(su.katilimcilar[id].kayit, 10);
+                    sinyalBitir(e, su);
+                }
             }
             const sahip = b.sahip ? su.katilimcilar[b.sahip] : undefined;
             const tetik = b.sahne ? sahneAdim(b.sahne, b.dunya, sahip ? ADIMLAR[sahip.kayit.hikaye].kod : '', dt) : null;
@@ -1224,6 +1324,16 @@ export function galaksiDurumu(e: Evren, p: Pilot): Gx {
     };
 }
 
+/** Koru (Eskort): yağmacı baskınını başlatır, temizleyince ödül. `lider`: baskıncıların liderinin en az rengi. */
+function kervanKoru(su: SistemOdasi, b: Bolge, o: ObjektifDurum, p: Pilot, lider: 0 | 2 = 0): void {
+    o.korsan = false;
+    o.durum = 'aktif';
+    o.sure = 35;
+    const l = [0, 1, 2].map(k => objDusmanDogur(b.dunya, k === 0 ? 'kalkanli' : 'avci', o.x + (k - 1) * 260, o.z + 280, p.id));
+    if (lider) liderYap(b.dunya, l, lider);
+    mesajSistem(su, lider ? 'Kervan kuşatma altında! Baskıncıları temizle.' : `${p.ad} kervanı koruma altına aldı! Baskıncıları temizle.`);
+}
+
 /** Objektiflerin sunucu tarafı 20 Hz mantığı (tek kesintisiz haritada). */
 function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: number): void {
     const sv = tehlikeSeviyesi(su.sistem.tehlike);
@@ -1250,7 +1360,16 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
     const sakin = su.sistem.tehlike <= 2;
     for (const o of su.objektifler) {
         if (o.durum === 'tamam' || o.durum === 'basarisiz') {
-            if (!o.yazildi) { o.yazildi = true; bitenYaz(e, su.sistem, o.tur); }
+            if (!o.yazildi) {
+                o.yazildi = true;
+                bitenYaz(e, su.sistem, o.tur);
+                if (o.sinyal) {
+                    // Kurtarılan kervan başka bir yıldızın madeninden verir (Oniks taşımaz)
+                    const l = MADEN_TURLERI.filter(m => m !== 'oniks' && m !== sistemMadeni(su.sistem).tur), m = l[karis(su.sistem.tohum, su.sinyal?.dilim ?? 0, 0x6a1) % l.length];
+                    if (o.tur === 'kervan' && o.durum === 'tamam' && !o.korsan) for (const id of Object.keys(su.bolgeler.get(o.id)?.dunya.gemiler ?? {})) if (su.katilimcilar[id]) madenVer(su.katilimcilar[id], m, 15);
+                    sinyalBitir(e, su);
+                }
+            }
             continue;
         }
         hareketliObjAdimi(o, su.sys, dt, sakin);
@@ -1298,7 +1417,8 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
             }
         }
 
-        // 2. Kervan Baskını: Koru (Eskort) vs Bas (Korsanlık) — düğme ile seçilir
+        // 2. Kervan Baskını: Koru (Eskort) vs Bas (Korsanlık) — düğme ile seçilir; Yardım Çağrısı'nda yaklaşınca başlar
+        if (o.tur === 'kervan' && o.sinyal && o.durum === 'bekliyor' && yakinPilot.d < 1600 && yakinPilot.g.hiz <= SC.FTL_ESIK) kervanKoru(su, bolgeGetir(o), o, yakinPilot.p, 2);
         if (o.tur === 'kervan' && o.durum === 'aktif' && !o.korsan) {
             const b = bolgeGetir(o);
             objPilotaBagla(b, yakinPilot.p, yakinPilot.g);
@@ -1339,9 +1459,9 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
         if (o.tur === 'yarik') {
             if (o.durum === 'bekliyor' && yakinPilot.d < 240 && yakinPilot.g.hiz <= SC.FTL_ESIK) {
                 o.durum = 'aktif';
-                o.sure = 45;
+                o.sure = o.sinyal ? 60 : 45;
                 o.yarikR = 280;
-                o.carpan = 1.0;
+                o.carpan = o.sinyal ? 2 : 1;
                 o.icT = 0;
                 const b = bolgeGetir(o);
                 o.sonKesilen = b.dunya.toplamKesilen;
@@ -1364,7 +1484,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                 } else {
                     o.yarikR = Math.max(0, o.yarikR - 18 * dt);
                 }
-                o.ilerleme = Math.min(1, 1 - Math.max(0, o.sure) / 45);
+                o.ilerleme = Math.min(1, 1 - Math.max(0, o.sure) / (o.sinyal ? 60 : 45));
                 o.icT += dt;
                 if (o.icT >= 4.5) {
                     o.icT = 0;
@@ -1511,7 +1631,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     // Garantili yeni Sinyal Kaydı düşür (yer varsa)
                     const kayitlar = yakinPilot.p.kayit.kontratlar ?? (yakinPilot.p.kayit.kontratlar = []);
                     if (kayitlar.length < MAX_AKTIF_KONTRAT) {
-                        const yeni = sinyalKaydiDusur(su.sistem, su.objektifler, sv, su.zar);
+                        const yeni = sinyalKaydiDusur(e, su);
                         if (yeni) {
                             kayitlar.push(yeni);
                             mesajSistem(su, `✦ Yeni Sinyal Kaydı ele geçirildi: ${yeni.baslik}`);
@@ -1767,6 +1887,11 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             g.taramaT = SC.TARAMA_SURE;
             const goren = e.kesif.get(su.kod) ?? [];
             if (!goren.includes(p.ad)) { e.kesif.set(su.kod, [...goren, p.ad]); e.yeniKesif.push([su.kod, p.ad]); }
+            if (atlasEkle(p.kayit, su.sistem.yildiz)) {
+                p.degisti = true;
+                if (!p.yedekKayit) p.kaydet = true;
+                mesajSistem(su, `${p.ad}: yeni yıldız sınıfı (+${ATLAS_MADEN} ${MADENLER[KIMLIK[su.sistem.yildiz].maden].ad})`);
+            }
             su.olaylar.push(['tarama', p.id, Math.round(g.x), Math.round(g.z)]);
             const taramaR = g.gemiId === 2 ? 180_000 : 90_000;
             let acilan = 0;
@@ -1791,7 +1916,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (p.kayit.kredi < bedel) { mesajSistem(su, `Ceza bedeli yetmiyor: ${bedel} Kredi gerek`); return; }
             p.kayit.kredi -= bedel;
             p.aranan = 0;
-            yanas(su, p);
+            yanas(e, su, p);
             mesajSistem(su, `${p.ad} ceza bedelini ödedi (−${bedel} Kredi) — Aranan temizlendi`);
             return;
         }
@@ -1966,14 +2091,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             b.dunya.gemiler[p.id] = g;
             if (o.tur === 'kervan') {
                 if (n.dugumId === 'koru' && o.durum === 'bekliyor') {
-                    // Koru (Eskort): yağmacı baskınını başlat, temizleyince ödül al
-                    o.korsan = false;
-                    o.durum = 'aktif';
-                    o.sure = 35;
-                    for (let k = 0; k < 3; k++) {
-                        objDusmanDogur(b.dunya, k === 0 ? 'kalkanli' : 'avci', o.x + (k - 1) * 260, o.z + 280, p.id);
-                    }
-                    mesajSistem(su, `${p.ad} kervanı koruma altına aldı! Baskıncıları temizle.`);
+                    kervanKoru(su, b, o, p);
                 } else {
                     // Bas (Korsanlık): kargo kapsülü kır → Aranan 900 sn + anlık ganimet + muhafız!
                     o.korsan = true;
@@ -2176,7 +2294,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             const aktifler = p.kayit.kontratlar ?? (p.kayit.kontratlar = []);
             if (aktifler.length >= MAX_AKTIF_KONTRAT) { mesajSistem(su, `${p.ad}: En çok ${MAX_AKTIF_KONTRAT} aktif Sinyal Kaydı açabilirsin`); return; }
             if (aktifler.some(c => c.kod === n.kod)) return;
-            const k = p.pano.find(c => c.kod === n.kod);
+            const k = p.pano.find(c => c.kod === n.kod && !(c.bitis && c.bitis < e.zaman));
             if (!k) return;
             aktifler.push({ ...k, durum: 'aktif', ilerleme: 0 });
             // Sinyali Aç: eşleşen karşılaşma sistemde gizliyse açığa çıkar!

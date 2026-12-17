@@ -121,6 +121,17 @@ export const TELSIZ: Record<string, Satir[]> = {
     yagma_1: [{ kim: 'Saka', soz: 'İlk gemi sustu. Gövdesi sağlam, devreleri ölü.' }],
     yagma_2: [{ kim: 'Kayıt 9', soz: 'Bizi soymadılar. Işığımızı içtiler.', yuz: 'yagma' }],
     yagma_3: [{ kim: 'Kayıt 9', soz: 'Sandıkları Ağzıkara mühürledi. Bilen biri bulsun.', yuz: 'yagma' }],
+    // Ara görevler (gorev.ts): açılınca `g_<kod>`, bitince `g_<kod>_son`
+    g_fener: [{ kim: 'Pervin', soz: 'VM-91-4\'te bir fenerimiz vardı. Üç aydır konuşmuyor. Yolunun üstü.', yuz: 'pervin' }],
+    g_fener_son: [{ kim: 'Pervin', soz: 'Fener yandı. Arkanda bir ışık bıraktın.', yuz: 'pervin' }],
+    g_kor: [{ kim: 'Pervin', soz: 'YL-39-6 kızıl bir dev. Madencisi dönmedi, ocağı hâlâ parlıyormuş.', yuz: 'pervin' }],
+    g_kor_son: [{ kim: 'Saka', soz: 'Kristaller sustu. Burada çalışan kaçmış, ölmemiş.' }],
+    g_golge: [{ kim: 'Doğan', soz: 'Ilgaz\'ın bir yük gemisi VN-81-5\'in gölgesinde kaldı. Kasaları ağırdır.', yuz: 'dogan' }],
+    g_golge_son: [{ kim: 'Doğan', soz: 'Kasalarda yük yok, defter var. Ilgaz bizi oyalamış.', yuz: 'dogan' }],
+    g_kanca: [{ kim: 'Doğan', soz: 'Kızıl Kanca VM-78-3\'te bekliyor. Yolcuyu değil, Halkasını ister.', yuz: 'dogan' }],
+    g_kanca_son: [{ kim: 'Doğan', soz: 'Kanca düştü demek. Bu gece iki kervan çıkar.', yuz: 'dogan' }],
+    g_kapsul: [{ kim: 'Ilgaz\'ın kaydı', soz: 'Kapsülü soğuk bir yıldıza bıraktım. VP-24-5. Arayan bulsun.' }],
+    g_kapsul_son: [{ kim: 'Ilgaz\'ın kaydı', soz: 'Öz\'ü geri götürüyorum. Beni durdurma.' }],
     sonmus: [{ kim: 'Saka', soz: 'Üçünün de devreleri aynı yerden sönmüş. Mühür Ağzıkara\'nın.' }],
     muhur: [
         { kim: 'Pervin', soz: 'Mühür Ağzıkara\'nın; Doğan bilir.', yuz: 'pervin' },

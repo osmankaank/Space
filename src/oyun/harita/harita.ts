@@ -11,6 +11,8 @@ import type { Pencere } from '../arayuz/pencere';
 import { ara, suzgecUyar, type HaritaBilgi, type Suzgec } from './ara';
 import { GalaksiGorunum } from './galaksiGorunum';
 import { KESIF_ADI, RAY, panelHtml, rotaHtml, sonucHtml, ucusHtml, type YolArama } from './panel';
+import type { StarType } from '../../../shared/oyun/sistem';
+import { KIMLIK } from '../../../shared/oyun/yildiz';
 import { panelVerisi } from './panelVerisi';
 import { RotaDurumu, type HalkaBilgi } from './rotaDurumu';
 import { SistemGorunum, type SistemCanli } from './sistemGorunum';
@@ -32,7 +34,11 @@ export interface HaritaBag {
     gorevler(): string[];
     /** Laboratuvar'da eksik olan madenler. */
     eksik(): MadenTur[];
-    sinyal(s: Sistem): { ad: string; dk: number } | null;
+    sinyal(s: Sistem): { ad: string; soz: string; dk: number } | null;
+    /** Sistemdeki açık ara görev: adı ve ne yapılacağı. */
+    gorev(kod: string): { ad: string; hedef: string } | null;
+    /** İlk kez taranmış yıldız sınıfları. */
+    atlas(): readonly StarType[];
     /** null: hazırlığı kes. */
     sicra(kod: string | null): void;
     /** Sistemin içinde uçuş hedefi (yer kodu) ve oraya uçuş. */
@@ -359,10 +365,11 @@ export class Harita {
         [...this.el.ray.children].forEach((x, i) => {
             const f = RAY[i].f;
             x.classList.toggle('a', f === 'tehlike' ? this.tehlike : f.tur === 'kesif' ? this.suz?.tur === 'kesif' : ayni(f, this.suz));
+            if (f !== 'tehlike' && f.tur === 'maden') x.classList.toggle('yeni', !this.bag.atlas().some(y => KIMLIK[y].maden === f.maden));
             if (f !== 'tehlike' && f.tur === 'kesif') (x as HTMLElement).title = KESIF_ADI[this.suz?.tur === 'kesif' ? this.suz.kim : 'ben'];
         });
         if (s) this.yaz(this.el.panel, panelHtml(s, panelVerisi(s, b, bilgi.pilotlar, this.bag.biten()), {
-            buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, duzey: this.duzey,
+            buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, sinyal: this.bag.sinyal(s), gorev: this.bag.gorev(s.kod), atlas: this.bag.atlas().includes(s.yildiz), duzey: this.duzey,
             rotaYazi: hedef?.kod === s.kod && r ? `Rota çizili · ${r.length - 1} sıçrama` : 'Rota çiz',
         }));
         if (this.duzey === 'sistem') {

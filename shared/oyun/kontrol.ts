@@ -8,16 +8,17 @@ import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
-import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, tehlikeSeviyesi, type Evren, type SistemOdasi } from './evren';
+import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type SistemOdasi } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
-import { ADLI_BOSSLAR, hanKontratlari, sinyalKaydiDusur, sistemBossAdi } from './kontrat';
+import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
+import { ADLI_BOSSLAR, istasyonPanosu, sistemBossAdi, type Kontrat } from './kontrat';
 import { OBJ_TURLERI, sistemObjektifleriKur } from './objektif';
 import { gomuluTasZarla, parcaZarla, zarAt } from './ganimet';
 import { damarKur, damarMaskesi } from './damar';
 import { EK_SIRA, ekCoz, ekHasar, ekMaskesi, ekZarla, nadirYap, nadirZarla, type EkId } from './ekler';
 import { MADEN_TURLERI, type MadenTur } from './maden';
-import { DILIM_SN } from './sinyal';
+import { DILIM_SN, sistemDilimi, sistemSinyali } from './sinyal';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type SilahYapi, type TurId } from './parca';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
@@ -1427,9 +1428,9 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         const p2 = giris(ek, 'k2', 'Avci2', () => deneyimli('Avci2'));
         const su = ek.sistemler['Sultanhanı'];
         ok(p1.pano !== null && p1.pano.length === 3, `İstasyonda 3 canlı Sinyal Kaydı (${p1.pano?.length})`);
-        ok(p1.pano!.every(c => c.hedefTur !== 'kesim'), 'eski "8 yaratık avla" görevi Sinyal Kaydı panosundan kaldırıldı');
-        const objK = p1.pano!.find(c => c.hedefTur === 'obj')!;
-        ok(!!objK, 'İstasyon panosunda savaş karşılaşması Sinyal Kaydı var');
+        // Eski kayıtlardaki karşılaşma sinyali hâlâ yürür: elle eklenir
+        const objK: Kontrat = { ...p1.pano![0], kod: 'eski:arena', sistem: su.kod, hedefTur: 'obj', hedefId: 'arena', hedefAd: 'Halka Arenası', bitis: undefined };
+        p1.pano!.push(objK); p2.pano!.push(objK);
         const eslesenObj = su.objektifler.find(o => o.tur === objK.hedefId)!;
         eslesenObj.gizli = true;
         evrenNiyet(ek, 'k1', { t: 'kontratAl', kod: objK.kod });
@@ -1476,7 +1477,6 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         evrenNiyet(ek, 'k1', { t: 'god', k: 'maden', a: ['yakut', '4'] });
         evrenNiyet(ek, 'k1', { t: 'god', k: 'essiz', a: ['prizma_lazer'] });
         ok(p1.kayit.maden.yakut === m0 + 4 && p1.kayit.parcalar.some(q => q.essiz === 'prizma_lazer'), 'GOD maden ve essiz komutları çalışır');
-        void hanKontratlari;
     }
 
     // 4) Çöküş Mührü (4 sonuç + Tetris şekil küçültme + yerleşim + kayıt göçü)
@@ -2065,10 +2065,6 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(gitGel() === hepsi.slice(1).join() && bitenler(e).join() === `${k.kod}|${hepsi[0]}`, 'biten karşılaşma yarım saat geri gelmez');
     e.zaman += DILIM_SN; ok(gitGel() === hepsi.join() && bitenler(e).length === 0, 'sonra yeniden kurulur');
 
-    const so = e.sistemler[k.kod].objektifler, dusur = () => sinyalKaydiDusur(k, so, 1, e.zar);
-    ok(Array.from({ length: 40 }, dusur).every(c => c && so.some(o => o.tur === c.hedefId)), 'düşen kayıt bu yıldızda olmayan bir karşılaşmayı istemez');
-    so.forEach(o => { o.durum = 'tamam'; }); ok(dusur() === null, 'hepsi bittiyse kayıt düşmez');
-
     // Muhafız da bir kerelik: balon kapanıp açılınca doğmaz, dilim dönünce doğar
     const poi = `${k.kod}/1`, git_ = () => { const s = e.sistemler[k.kod], q = odaPoiListesi(s).find(x => x.kod === poi)!; Object.assign(s.gemiler.a, { x: q.x + 900, z: q.z, hiz: 0, vx: 0, vz: 0, scGaz: 0, hedef: null, olumsuz: true }); kos(0.2); return s.bolgeler.get(poi)!.dunya; };
     const boss = () => git_().dusmanlar.some(q => q.tur === 'boss' && !q.olu);
@@ -2308,6 +2304,181 @@ for (const tur of ['bekci', 'boss'] as const) {
         const satir = sistemDurumPaketi(su, sistemGemileri(su), p, galaksiDurumu(e, p), false).e.find(q => q[1] === 14)!;
         ok(satir && satir[8] === 2 && ekCoz(satir[9]!).join() === 'korlu,onder', 'GOD ek; rengi ve ekleri istemciye gider');
     }
+}
+
+// ---------------------------------------------------------------- sinyaller: yarım saatlik fırsatlar
+/** Denetim için: pilotu istediği sisteme sıçratır. */
+function gotur(e: Evren, id: string, kod: string): SistemOdasi {
+    const p = e.pilotlar[id];
+    evrenNiyet(e, id, { t: 'god', k: 'yakit', a: ['100'] });
+    p.sicrama = kod;
+    e.sistemler[p.sistem].gemiler[id].sarj = 0;
+    for (let i = 0; i < (SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) evrenAdim(e, dt);
+    const su = e.sistemler[kod];
+    su.gemiler[id].olumsuz = true;
+    return su;
+}
+const Z0 = 1_797_000_000;
+{
+    const aktif = galaksi().filter(s => sistemSinyali(s, Z0)), s0 = aktif[0], q0 = sistemSinyali(s0, Z0)!;
+    ok(aktif.length > 850 && aktif.length < 1_080 && aktif.every(s => !s.han), `sistemlerin %1,5'i (${aktif.length})`);
+    ok(sistemSinyali(s0, Z0 + q0.kalan - 1)?.tur === q0.tur && sistemDilimi(s0, Z0 + q0.kalan + 1) === sistemDilimi(s0, Z0) + 1, 'süresi bitene dek aynı sinyal');
+    ok(aktif.filter(s => Math.abs(sistemSinyali(s, Z0)!.kalan - q0.kalan) < 5).length < 20, 'hepsi birden sönmez');
+    const dolu = [...new Set([...Object.values(HIKAYE_YERLERI).map(y => y.sistem), ...GOREVLER.map(q => q.sistem)])].map(k => sistemBul(k)!);
+    ok(dolu.length > 4 && dolu.every(s => Array.from({ length: 400 }, (_, i) => sistemSinyali(s, Z0 + i * DILIM_SN)).every(q => !q)), 'hikâye ve görev sistemlerinde sinyal çıkmaz');
+
+    const han = HANLAR[0], bul = (tur: string) => aktif.filter(s => sistemSinyali(s, Z0)!.tur === tur && sistemSinyali(s, Z0)!.kalan > 600 && uzaklik(han, s) < 6_000).sort((a, b) => uzaklik(han, a) - uzaklik(han, b))[0];
+    const kur = (tur: string) => { const e = evrenKur(5, true, Z0), s = bul(tur); for (const id of ['a', 'b']) { giris(e, id, id.toUpperCase(), () => deneyimli(id)); gotur(e, id, s.kod); } return { e, s, su: e.sistemler[s.kod], a: e.pilotlar.a, b: e.pilotlar.b, bitti: () => bitenler(e).includes(`${s.kod}|sinyal`) }; };
+    const yerles = (su: SistemOdasi, x: number, z: number) => { Object.assign(su.gemiler.a, { x, z, hiz: 0, hedef: null }); Object.assign(su.gemiler.b, { x: x + 60, z, hiz: 0, hedef: null }); };
+    const kos = (e: Evren, sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };
+
+    // Parlak Damar: bir kademe zengin, iki kat maden, tam zincirde +10 Öz
+    {
+        const { e, s, su, a, b, bitti } = kur('damar'), poi = odaPoiListesi(su).find(q => q.tur === 'kusak')!;
+        yerles(su, poi.x, poi.z); kos(e, 0.2);
+        const w = aktifBolge(su, a)!.dunya, d = w.damarlar[0];
+        ok(d.zengin === Math.min(3, sistemMadeni(s).zengin + 1) && d.bol, 'Parlak Damar bir kademe zengin');
+        for (const id of ['a', 'b']) yakitAyarla(e.pilotlar[id].kayit, 20);
+        const ilk = w.dusmanlar.find(q => q.id === d.kristal[0])!;
+        for (let n = 0; n < 7; n++) {
+            const q = w.dusmanlar.find(x => x.tur === 'kristal' && (n === 0 ? x === ilk : x.parlak))!;
+            q.can = 1;
+            for (let i = 0; i < 80 && !q.olu; i++) {   // kaya önünü keserse öbür yandan
+                if (i % 10 === 0) { const y = i / 10 * 0.8; yerles(su, q.x + Math.sin(y) * 170, q.z + Math.cos(y) * 170); evrenNiyet(e, 'a', { t: 'kilit', id: q.id }); evrenNiyet(e, 'a', { t: 'saldir', ac: true }); }
+                evrenAdim(e, dt);
+            }
+            if (n === 0) ok(w.dusmanlar.some(x => x.ofke === 'a' && x.n), 'ilk gelen grubun lideri ekli');
+            hepsiniOldur(w); kos(e, 0.1);
+        }
+        ok(d.zincir === 7 && bitti() && a.kayit.yakit > 34 && b.kayit.yakit > 34, `tam zincir sinyali bitirir, ikisine de +10 Öz (${a.kayit.yakit.toFixed(0)}, ${b.kayit.yakit.toFixed(0)})`);
+    }
+    // Göç: yıldızın çevresinde iki kat grup, her lider ekli; 20 kesimde bir kez ödül
+    {
+        const { e, s, su, a, b, bitti } = kur('goc'), poi = odaPoiListesi(su).find(q => q.tur === 'yildiz')!;
+        yerles(su, poi.x + poi.r + 2_000, poi.z); kos(e, 0.2);
+        const w = aktifBolge(su, a)!.dunya, gr = new Set(w.dusmanlar.filter(q => q.tekrar).map(q => q.grup));
+        ok(gr.size >= kalabalik(w.seviye).grup * 1.5 && [...gr].every(x => w.dusmanlar.filter(q => q.grup === x && q.n).length === 1), `Göç: ${gr.size} grup, her birinin lideri ekli`);
+        const m = sistemMadeni(s).tur, m0 = a.kayit.maden[m];
+        yakitAyarla(a.kayit, 20); yakitAyarla(b.kayit, 20);
+        w.kazanc.kesilen.a = 19; kos(e, 0.05);
+        ok(!bitti() && a.kayit.maden[m] === m0, '19 kesim yetmez');
+        w.kazanc.kesilen.b = 1; kos(e, 0.05);
+        ok(bitti() && a.kayit.maden[m] === m0 + 8 && b.kayit.maden[m] === 8 && a.kayit.yakit >= 32, 'yirminci kesimde ikisine de 12 Öz ve 8 maden');
+        w.kazanc.kesilen.a = 20; kos(e, 0.05);
+        ok(a.kayit.maden[m] === m0 + 8, 'ödül bir kez');
+    }
+    // Yarık Kabarması: görünür, ×2 çarpanla ve 60 sn ile açılır
+    {
+        const { e, su, bitti } = kur('yarik'), o = su.objektifler.find(q => q.tur === 'yarik')!;
+        ok(su.objektifler.filter(q => q.tur === 'yarik').length === 1 && !o.gizli, 'Yarık Kabarması gizli değil');
+        yerles(su, o.x, o.z); evrenAdim(e, dt);
+        ok(o.durum === 'aktif' && o.carpan === 2 && o.sure > 59, '×2 çarpan, 60 sn');
+        o.sure = 0.01; kos(e, 0.2);
+        ok(o.durum === 'tamam' && bitti(), 'yarık bitince sinyal söner');
+    }
+    // Yardım Çağrısı: yaklaşınca savunma başlar, başka yıldızın madeni kazanılır
+    {
+        const { e, s, su, a, b, bitti } = kur('yardim'), o = su.objektifler.find(q => q.tur === 'kervan')!, once = { ...a.kayit.maden };
+        yerles(su, o.x + 1_900, o.z); evrenAdim(e, dt);
+        ok(o.durum === 'bekliyor' && !o.gizli, 'uzaktayken kervan bekler');
+        yerles(su, o.x + 1_500, o.z); evrenAdim(e, dt);
+        const w = su.bolgeler.get(o.id)!.dunya;
+        ok(String(o.durum) === 'aktif' && !o.korsan && w.dusmanlar.some(q => q.n === 2), '1.600 br\'de savunma başlar, baskıncıların lideri mor');
+        hepsiniOldur(w); kos(e, 0.3);
+        const fark = MADEN_TURLERI.filter(m => a.kayit.maden[m] > once[m]);
+        ok(bitti() && fark.length === 1 && a.kayit.maden[fark[0]] - once[fark[0]] === 15 && fark[0] !== sistemMadeni(s).tur && b.kayit.maden[fark[0]] >= 15, 'bitince başka bir yıldızın madeninden 15');
+    }
+    // Yeniden gelince sinyal kurulmaz
+    {
+        const { e, s, su } = kur('yarik');
+        bitenYaz(e, s, 'sinyal'); e.sistemler = { Sultanhanı: e.sistemler['Sultanhanı'] };
+        ok(sistemAc(e, s).sinyal === null && su.sinyal !== null, 'biten sinyal aynı yarım saatte yeniden kurulmaz');
+    }
+}
+
+// ---------------------------------------------------------------- istasyon panosu: yakındaki gerçek fırsatlar
+{
+    for (const h of HANLAR.filter(acikHan)) { const p = istasyonPanosu(h, Z0, () => 0); ok(p.length === 3 && new Set(p.map(q => q.sistem)).size === 3 && p.every(q => q.sistem !== h.kod && (rota(h, sistemBul(q.sistem)!)?.length ?? 99) <= 5), `${h.kod}: üç ayrı sistem, en çok 4 sıçrama`); }
+    const p0 = istasyonPanosu(HANLAR[0], Z0, () => 0);
+    ok(p0.map(q => q.hedefTur).join() === 'sinyal,damar,boss' && p0[0].bitis! > Z0 && p0[0].bitis! <= Z0 + DILIM_SN, 'biri sinyal (söneceği saatle), biri damar, biri muhafız');
+    for (let q = 0; q < 48; q++) ok(istasyonPanosu(HANLAR[13], Z0 + q * DILIM_SN, () => 0).length === 3, 'yakında sinyal yokken de üç kayıt');
+    ok(istasyonPanosu(HANLAR[0], Z0, (_, ne) => (ne.startsWith('damar') ? 0 : 1)).every(q => q.hedefTur === 'damar'), 'biten sinyal ve muhafız önerilmez');
+
+    const e = evrenKur(5, true, Z0), a = giris(e, 'a', 'A', () => deneyimli('A')), b = giris(e, 'b', 'B', () => deneyimli('B'));
+    const al = (tur: string) => { const c = a.pano!.find(q => q.hedefTur === tur)!; for (const id of ['a', 'b']) evrenNiyet(e, id, { t: 'kontratAl', kod: c.kod }); return c; };
+    const kd = al('damar'), kb = al('boss');
+    ok(a.kayit.kontratlar!.length === 2, 'kayıtlar alındı');
+    let su = e.sistemler['Sultanhanı'];
+    for (const id of ['a', 'b']) su = gotur(e, id, kd.sistem);
+    const poi = odaPoiListesi(su).find(q => q.tur === 'kusak')!;
+    for (const id of ['a', 'b']) Object.assign(su.gemiler[id], { x: poi.x, z: poi.z, hiz: 0 });
+    for (let i = 0; i < 4; i++) evrenAdim(e, dt);
+    const d = aktifBolge(su, a)!.dunya.damarlar[0], durum = (p: typeof a, kod: string) => p.kayit.kontratlar!.find(q => q.kod === kod)?.durum;
+    d.zincir = 4; evrenAdim(e, dt);
+    ok(durum(a, kd.kod) === 'aktif', 'zincir 4 damar kaydına yetmez');
+    d.zincir = 5; evrenAdim(e, dt);
+    ok(durum(a, kd.kod) === 'tamam' && durum(b, kd.kod) === 'tamam' && durum(a, kb.kod) === 'aktif', 'zincir 5: damar kaydı ekipçe tamam');
+    for (const id of ['a', 'b']) su = gotur(e, id, kb.sistem);
+    const g = odaPoiListesi(su).find(q => q.tur === 'gezegen')!;
+    for (const id of ['a', 'b']) Object.assign(su.gemiler[id], { x: g.x + g.r + 900, z: g.z, hiz: 0 });
+    for (let i = 0; i < 4; i++) evrenAdim(e, dt);
+    const w = aktifBolge(su, a)!.dunya, boss = w.dusmanlar.find(q => q.tur === 'boss')!;
+    ok(w.bossAd === kb.hedefId, 'muhafız kaydın söylediği');
+    hepsiniOldur(w); evrenAdim(e, dt);
+    ok(boss.olu && durum(b, kb.kod) === 'tamam', 'muhafız yenilince boss kaydı tamam');
+    // Süresi dolan sinyalin kaydı düşer, bitmişi durur
+    const ks = { ...istasyonPanosu(HANLAR[0], e.zaman, () => 0)[0], durum: 'aktif' as const, ilerleme: 0 };
+    a.kayit.kontratlar = [{ ...ks }, { ...ks, kod: 'x', durum: 'tamam' }];
+    for (let i = 0; i < 1.2 * D.TICK_HZ; i++) evrenAdim(e, dt);
+    ok(a.kayit.kontratlar!.length === 2, 'süresi dolmadan kalır');
+    e.zaman = ks.bitis! + 1;
+    for (let i = 0; i < 1.2 * D.TICK_HZ; i++) evrenAdim(e, dt);
+    ok(a.kayit.kontratlar!.map(q => q.kod).join() === 'x', 'sönen sinyalin kaydı düşer, tamamlanmışı kalır');
+
+    // Eski kayıt: o sistemde artık olmayan karşılaşmanın bitmemiş kaydı silinir
+    const eski = { ...ks, hedefTur: 'obj' as const, sistem: 'Sultanhanı', hedefId: 'tutulma', bitis: undefined };
+    const k6 = kayitDuzelt({ ...yeniKayit(), kontratlar: [{ ...eski, kod: 'e1' }, { ...eski, kod: 'e2', durum: 'tamam' }, { ...eski, kod: 'e3', hedefId: 'arena' }] });
+    ok(k6.kontratlar!.map(q => q.kod).join() === 'e2,e3', 'yapılamayacak eski kayıt silinir; bitmiş ya da yapılabilir olan kalır');
+}
+
+// ---------------------------------------------------------------- ara görevler ve yıldız atlası
+{
+    for (const q of GOREVLER) {
+        const s = sistemBul(q.sistem)!;
+        ok(s && !s.han && TELSIZ[`g_${q.kod}`] && TELSIZ[`g_${q.kod}_son`], `${q.kod}: yeri ve sözü var`);
+        if (q.is.tur === 'obj') ok(sistemKarsilasmalari(s).includes(q.is.obj), `${q.kod}: karşılaşması o yıldızda gerçekten var`);
+        ok(!s.yildiz.includes('karadelik'), `${q.kod}: ara görev açık bölgeye göndermez`);
+    }
+    ok(sistemBossAdi(sistemBul('VM-78-3')!.tohum) === 'Kızıl Kanca' && sistemMadeni(sistemBul('YL-39-6')!).zengin === 3, 'Kanca ve Kor Damarı yerinde');
+    const k = { ...yeniKayit(), hikaye: adimNo('muhur') };
+    ok(gorevAc(k).join() === 'g_fener,g_kor' && gorevAc(k).length === 0, 'adıma gelince bir kez açılır');
+    const ka = yeniKayit();
+    ok(atlasEkle(ka, 'beyaz') && ka.maden.elmas === 10 && !atlasEkle(ka, 'beyaz') && ka.maden.elmas === 10, 'atlas sınıf başına bir kez verir');
+    const n0 = k.parcalar.length;
+    ok(gorevBitir(k, 'YL-39-6', 'damar', 4) === null && gorevBitir(k, 'YL-39-6', 'damar', 5)?.kod === 'kor' && k.parcalar.length === n0 + 1 && gorevBitir(k, 'YL-39-6', 'damar', 7) === null, 'zincir 5\'te biter, ikinci kez ödül vermez');
+    const g6 = kayitDuzelt({ ...k, atlas: ['beyaz', 'beyaz', 'x', 3], gorev: { kor: 2, fener: 1, yok: 1, golge: 'x' } });
+    ok(g6.atlas.join() === 'beyaz' && JSON.stringify(g6.gorev) === '{"kor":2,"fener":1}', 'görev ve atlas kayıtta; bozuğu süzülür');
+
+    // Eski kayıt beş görevi de açık bulur; iki pilot birlikte bitirir; ölünce görev geri gitmez
+    const e = evrenKur(5, true, Z0), yeni = () => ({ ...deneyimli(), hikaye: adimNo('sir') }), a = giris(e, 'a', 'A', yeni), b = giris(e, 'b', 'B', yeni);
+    ok(Object.keys(a.kayit.gorev).length === 5 && Object.values(a.kayit.gorev).every(q => q === 1), 'perdeyi bitirmiş pilot beş görevi de açık bulur');
+    b.kayit.gorev = { ...b.kayit.gorev, golge: 2 };
+    const kule = () => e.sistemler['VM-91-4'].objektifler.find(o => o.tur === 'kule')!;
+    const bitir = (id: string) => { const su = e.sistemler['VM-91-4'], o = kule(); Object.assign(su.gemiler[id], { x: o.x, z: o.z, hiz: 0 }); evrenAdim(e, dt); o.sure = 0.01; evrenAdim(e, dt); evrenAdim(e, dt); return o; };
+    gotur(e, 'a', 'VM-91-4');
+    const ilk = bitir('a'), elmas = a.kayit.maden.elmas;
+    ok(ilk.durum === 'tamam' && a.kayit.gorev.fener === 2 && elmas === 10 && b.kayit.gorev.fener === 1, 'kuleyi savunan görevi bitirir, ödülü alır');
+    for (let i = 0; i < 300 * 2; i++) { e.zaman += 0.5; if (i % 20 === 0) evrenAdim(e, dt); }
+    e.sistemler['VM-91-4'].gemiler.a.x += 60_000;   // kuleden uzaklaştı
+    gotur(e, 'b', 'VM-91-4');
+    ok(kule() !== ilk && kule().durum === 'bekliyor', 'sonra gelen arkadaşın kulesi yerinde');
+    bitir('b');
+    ok(b.kayit.gorev.fener === 2 && a.kayit.maden.elmas === 10, 'o da bitirir; bitirmiş olana yeniden ödül yok');
+    evrenNiyet(e, 'b', { t: 'god', k: 'olumsuz', a: [] }); evrenNiyet(e, 'b', { t: 'tarama' });
+    ok(b.kayit.atlas.join() === 'beyaz' && b.kayit.maden.elmas === 20, 'ilk tarama atlasa yazar');
+    evrenNiyet(e, 'b', { t: 'god', k: 'kaybet' });
+    for (let i = 0; i < (D.DOGUS_SURESI + 0.3) * D.TICK_HZ; i++) evrenAdim(e, dt);
+    ok(b.hanIcinde && b.kayit.gorev.fener === 2 && b.kayit.atlas.length === 1 && b.kayit.maden.elmas === 0 && b.kayit.dusen?.maden?.elmas === 20, 'ölünce görev ve atlas kalır, ödülü enkazda');
 }
 
 // ---------------------------------------------------------------- keşif: kim nereyi taradı

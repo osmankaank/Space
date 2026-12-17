@@ -5,7 +5,7 @@
 import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
-import { GK, sistemBul, sistemKodu, uzaklik, yakitBedeli, yerCoz, type Sistem } from '../../../shared/oyun/galaksi';
+import { GK, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, yerCoz, type Sistem } from '../../../shared/oyun/galaksi';
 import { ACILIS_ADIM, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
@@ -28,6 +28,10 @@ import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../../vfx/sarsinti';
 import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { Harita } from '../harita/harita';
 import { Laboratuvar } from './laboratuvar';
+import { VarisKarti, varisSatirlari } from './varis';
+import { GOREVLER, type Gorev } from '../../../shared/oyun/gorev';
+import { SINYALLER, sistemSinyali } from '../../../shared/oyun/sinyal';
+import { yildizRengi } from '../harita/galaksiKatman';
 import { tas } from '../harita/panel';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
@@ -129,6 +133,7 @@ export class Pencereler {
     private sureSayac = { savas: 0, yol: 0, han: 0, ocak: 0, sonT: performance.now() };
     private hanSekme: 'tuccar' | 'ocak' | 'birlestir' | 'kontrat' | 'tersane' = 'tuccar';
     private lab: Laboratuvar;
+    private varis = new VarisKarti();
     private birlestirYuva: (string | null)[] = [null, null, null];
     private birlestirAnim = false;
     private inceleEl: HTMLElement | null = null;
@@ -159,13 +164,16 @@ export class Pencereler {
             damarVar: kod => b.bag.damarVar(kod),
             halka: () => { const gx = b.bag.gx, m = gx?.hmz ?? GK.SICRAMA; return gx && { dolu: gx.yk, kap: gx.hkap ?? GK.DEPO, menzil: gx.ss ? m / 2 : m, ilk: m }; },
             pilotlar: () => b.bag.pilotlar.filter(r => r[0] !== b.bag.id),
-            kesif: kod => b.bag.kesif.get(kod) ?? [], eksik: () => this.lab.eksik(), sinyal: () => null,
-            gorevler: () => { const h = this.hikayeHedefi(); return h ? [sistemKodu(h)] : []; },
+            kesif: kod => b.bag.kesif.get(kod) ?? [], eksik: () => this.lab.eksik(), sinyal: s => { const q = b.bag.biten.has(`${s.kod}|sinyal`) ? null : sistemSinyali(s, b.bag.saat()); return q && { ...SINYALLER[q.tur], dk: Math.ceil(q.kalan / 60) }; },
+            gorevler: () => { const h = this.hikayeHedefi(); return [...(h ? [sistemKodu(h)] : []), ...this.acikGorevler().map(q => q.sistem)]; },
+            gorev: kod => this.acikGorevler().find(q => q.sistem === kod) ?? null,
+            atlas: () => b.bag.ben?.kayit.atlas ?? [],
             sicra: kod => b.niyet({ t: 'sicra', kod }),
             ucusHedefi: kod => this.ucusHedefi(kod),
             uc: kod => { const p = b.bag.d?.poi.find(q => q.kod === kod); if (p) { b.git(p.x, p.z); b.scGazAyarla(0.75); } },
             galaksiVar: () => !this.acilista(),
         });
+        b.yon.kok.appendChild(this.varis.el);
         this.lab = new Laboratuvar({
             niyet: n => b.niyet(n), bul: m => this.harita.madenAra(m),
             yenile: () => { if (b.bag.d) this.tuccar(b.bag.d, b.bag.ben); },
@@ -317,6 +325,7 @@ export class Pencereler {
         this.krediAkisi(me);
         this.ganimetSoldur();
         this.harita.guncelle();
+        this.varis.guncelle(sistemBul(d.w.sis), d.gx.yd > 0, !!me?.s || performance.now() - this.hasarZamani < 1500, () => varisSatirlari(sistemBul(d.w.sis)!, this.lab.eksik(), this.b.bag.saat(), this.b.bag.biten, this.acikGorevler().find(q => q.sistem === d.w.sis)?.ad ?? null));
         const han = d.gx.hn === 1;
         const simdi = performance.now();
         const dtS = Math.min(0.5, Math.max(0, (simdi - this.sureSayac.sonT) / 1000));
@@ -704,7 +713,7 @@ export class Pencereler {
         const riskEtiket = gx.rk && gx.yd <= 0 ? '<span class="risk-rozet" title="Bulduğun her şey bir istasyona yanaşana kadar risk altında">RİSKTE</span>' : '';
         const ha = this.b.bag.ben ? adimBul(this.b.bag.ben.kayit.hikaye) : null;
         const hikK = ha && ha.t !== 'son' ? `<span class="hikaye-k" data-hikaye title="${ha.hedef} (K)">K</span>` : '';
-        const baslik = `<div class="gorev-ust"><span class="gorev-yer">${han ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} · ${'●'.repeat(t)}</span>${biyomEtiket}${ssEtiket}${arananEtiket}${riskEtiket}${hikK}</div>`;
+        const baslik = `<div class="gorev-ust"><span class="gorev-yer">${s ? `<span class="yildiz-hap" style="--c:${yildizRengi(s.yildiz)}" title="${MADENLER[sistemMadeni(s).tur].ad}"><i></i>${tas(sistemMadeni(s).tur, 12)}</span>` : ''}${han ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} · ${'●'.repeat(t)}</span>${biyomEtiket}${ssEtiket}${arananEtiket}${riskEtiket}${hikK}</div>`;
 
         // Yakındaki karşılaşmanın düğmeleri (yalnızca içindeyken)
         let objHtml = '';
@@ -814,9 +823,12 @@ export class Pencereler {
         const konHtml = gx.yd <= 0 && aktifKon.length
             ? aktifKon.map(c => `<div class="kucuk${c.durum === 'tamam' ? ' iyi' : ''}">Sinyal Kaydı: <b>${c.baslik}</b> (${c.ilerleme}/${c.gerek})${c.durum === 'tamam' ? ' · <b>İstasyonda teslim et</b>' : ''}</div>`).join('')
             : '';
+        // En yakın açık ara görev, tek satır
+        const ag = gx.yd <= 0 && !gx.hd ? this.acikGorevler()[0] : undefined;
+        const gorevHtml = ag ? `<div class="yakin-is"><b style="color:#ffb347">◈ ${ag.ad}</b><span class="soluk">${ag.sistem === w.sis ? ag.hedef : ag.sistem}</span><span class="ara"></span>${ag.sistem === w.sis ? '' : `<button class="dugme ikincil kucuk-d" data-rota="${ag.sistem}">Haritada</button>`}</div>` : '';
         const lider = gx.tk ? this.b.bag.pilotlar.find(r => r[0] === gx.tk) : null;
         const takip = lider ? `<div class="kucuk soluk">Takip: <b style="color:#7dffb0">${lider[1]}</b>${lider[2] === dg ? '' : ` · ${yerAdi(lider[2])}`}</div>` : '';
-        yama(g, `${baslik}${satir ? `<div class="gorev-satir">${satir}</div>` : ''}${bar ? cubuk(bar[0], 'gb') : ''}${objHtml}${dusenHtml}${yakinIsHtml}${konHtml}${rota}${takip}`);
+        yama(g, `${baslik}${satir ? `<div class="gorev-satir">${satir}</div>` : ''}${bar ? cubuk(bar[0], 'gb') : ''}${objHtml}${dusenHtml}${yakinIsHtml}${gorevHtml}${konHtml}${rota}${takip}`);
         if (bar) cubukYaz(g, 'gb', bar[1], bar[2], bar[3]);
     }
 
@@ -947,6 +959,12 @@ export class Pencereler {
 
     // ---------------------------------------------------------------- Hikâye (H3, K)
 
+    /** Açık ara görevler, yakındaki önce. */
+    private acikGorevler(): Gorev[] {
+        const k = this.b.bag.ben?.kayit, s = sistemBul(sistemKodu(this.b.bag.yerKodu ?? '')), uzak = (q: Gorev) => (s ? uzaklik(s, sistemBul(q.sistem)!) : 0);
+        return k ? GOREVLER.filter(q => k.gorev[q.kod] === 1).sort((a, b) => uzak(a) - uzak(b)) : [];
+    }
+
     /** Hikâye adımının hedefi (hana yanaş ya da hikâye yeri); bitti ise null. */
     private hikayeHedefi(): string | null {
         const a = this.b.bag.ben ? adimBul(this.b.bag.ben.kayit.hikaye) : null;
@@ -971,6 +989,13 @@ export class Pencereler {
         }
         localStorage.setItem(anahtar, a.kod);
         this.hikayeAc();
+    }
+
+    private sicramalar = new Map<string, number>();
+    private sicramaSayisi(a: Sistem, b: Sistem): number {
+        const k = `${a.kod}>${b.kod}`;
+        if (!this.sicramalar.has(k)) this.sicramalar.set(k, (rota(a, b)?.length ?? 1) - 1);
+        return this.sicramalar.get(k)!;
     }
 
     hikayeAc(): void {
@@ -1118,7 +1143,10 @@ export class Pencereler {
                 </div>`
                 + listeHtml;
         } else if (this.hanSekme === 'kontrat') {
-            const pano = ben.kontratlar ?? [];
+            const pano = ben.kontratlar ?? [], zaman = this.b.bag.saat(), burasi = sistemBul(d.w.sis);
+            const yerHap = (kod: string) => { const s = sistemBul(kod); return s ? ` <span class="yildiz-hap" style="--c:${yildizRengi(s.yildiz)}"><i></i></span><span class="kucuk soluk">${s.ad}${burasi && s !== burasi ? ` · ${this.sicramaSayisi(burasi, s)} sıçrama` : ''}</span>` : ''; };
+            const rotaDugmesi = (kod: string) => (kod === d.w.sis ? '' : `<button class="dugme ikincil kucuk-d" data-kon-rota="${kod}">Rota</button>`);
+            const kalan = (c: { bitis?: number }) => (c.bitis ? `<span class="kucuk vurgu">${Math.max(0, Math.ceil((c.bitis - zaman) / 60))} dk</span>` : '');
             const odulRozet = (c: { odulKredi: number; odulOz: number; odulKutu: boolean; odulMuhur?: number }) =>
                 `<span class="vurgu">+${sayi(c.odulKredi)} Kr</span>`
                 + (c.odulOz ? ` · <span style="color:#ffd26a">+${c.odulOz} Öz</span>` : '')
@@ -1130,24 +1158,24 @@ export class Pencereler {
                        const tamam = c.durum === 'tamam';
                        const yz = Math.min(100, Math.round((c.ilerleme / Math.max(1, c.gerek)) * 100));
                        return `<div class="kontrat-kart${tamam ? ' tamam' : ''}">
-                           <div class="satir"><b>${c.baslik}</b><span class="ara"></span>
-                               ${tamam ? `<button class="dugme kucuk-d" data-kon-teslim="${c.kod}">Ödülü Al</button>` : `<span class="kucuk vurgu">${c.ilerleme} / ${c.gerek}</span>`}</div>
+                           <div class="satir"><b>${c.baslik}</b>${yerHap(c.sistem)}<span class="ara"></span>
+                               ${tamam ? `<button class="dugme kucuk-d" data-kon-teslim="${c.kod}">Ödülü Al</button>` : `${kalan(c)}${rotaDugmesi(c.sistem)}`}</div>
                            <div class="kucuk soluk">${c.hedefAd} · ${odulRozet(c)}</div>
                            <div class="zar-ray" style="margin-top:4px"><i style="width:${yz}%"></i></div>
                        </div>`;
                    }).join('')}</div>` : '';
-            const panoHtml = `<div class="etiket-k" style="margin:6px 0 4px">Sistem Sinyal Kayıtları</div>
+            const panoHtml = `<div class="etiket-k" style="margin:6px 0 4px">Yakındaki sinyaller</div>
                 <div class="kontrat-liste">${pano.length ? pano.map(c => {
                     const alindi = aktifKontratlar.some(x => x.kod === c.kod);
                     const dolu = aktifKontratlar.length >= MAX_AKTIF_KONTRAT;
                     const modHtml = c.modlar.map(m => `<span class="kontrat-mod">${m}</span>`).join('');
                     return `<div class="kontrat-kart">
-                        <div class="satir"><b>${c.baslik}</b>${modHtml}<span class="ara"></span>
+                        <div class="satir"><b>${c.baslik}</b>${yerHap(c.sistem)}<span class="ara"></span>${kalan(c)}${rotaDugmesi(c.sistem)}
                             <button class="dugme kucuk-d${alindi ? ' ikincil' : ''}" data-kon-al="${c.kod}" ${alindi || dolu ? 'disabled' : ''}>${alindi ? 'Aktif' : 'Sinyali Aç'}</button></div>
-                        <div class="kucuk soluk">${c.hedefAd} · ${odulRozet(c)}</div>
+                        <div class="kucuk soluk">${c.hedefAd} ${modHtml}</div><div class="kucuk soluk">${odulRozet(c)}</div>
                     </div>`;
                 }).join('') : '<div class="kucuk soluk">Açık sinyal kaydı yok.</div>'}</div>`;
-            govdeHtml = portreBaslik('Sinyal Subayı', 'Sinyal Kayıtları', 'Yüksek riskli sistem karşılaşmalarını aç · ekipçe tamamla.', 'kahya') + aktifHtml + panoHtml;
+            govdeHtml = portreBaslik('Sinyal Subayı', 'Sinyal Kayıtları', 'Dört sıçrama içindeki fırsatlar · ekipçe tamamlanır, her istasyonda teslim edilir.', 'kahya') + aktifHtml + panoHtml;
         } else {
             const u = tersane(d.w.sis) ?? 'demirkor';
             govdeHtml = portreBaslik('Tersane Şefi', `${URETICILER[u].ad} Tersanesi`, URETICILER[u].soz, 'tersane')
@@ -1224,6 +1252,7 @@ export class Pencereler {
             g.querySelectorAll<HTMLElement>('[data-kon-al]').forEach(b => {
                 b.onclick = () => this.b.niyet({ t: 'kontratAl', kod: b.dataset.konAl! });
             });
+            g.querySelectorAll<HTMLElement>('[data-kon-rota]').forEach(b => { b.onclick = () => this.haritadaHedef(sistemBul(b.dataset.konRota!)); });
             g.querySelectorAll<HTMLElement>('[data-kon-teslim]').forEach(b => {
                 b.onclick = () => this.b.niyet({ t: 'kontratTeslim', kod: b.dataset.konTeslim! });
             });

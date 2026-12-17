@@ -267,7 +267,7 @@ export type Olay =
     | ['M', number]
     | ['s', string]
     /** Telsiz: hikaye.ts TELSIZ kodu. */
-    | ['t', string]
+    | ['t', string, string?]
     | ['tarama', string, number, number];
 
 export interface Dunya {
@@ -318,6 +318,8 @@ export interface Dunya {
         oz: Record<string, number>;
         bossYenildi: string | null;
     };
+    /** Göç sinyali: iki kat grup, her lider ekli. */
+    goc: boolean;
     /** Sistemin yıldız sınıfı; galaksi dışı denemede null. */
     sinif: StarType | null;
     /** Yıldız korona arenası mı (ısı mekaniği). */
@@ -495,6 +497,7 @@ export interface SistemAyari {
     yildiz?: boolean;
     /** Acil iniş boş uzay cebi mi (seyrek yağmacı, enkazsız). */
     acil?: boolean;
+    goc?: boolean;
     /** Tek sistem haritasında balon merkezi ve yarıçapı (varsayılan 0, 0, D.ALAN). */
     merkezX?: number;
     merkezZ?: number;
@@ -527,7 +530,7 @@ export function sistemKur(a: SistemAyari): Dunya {
         alanlar: [], ucanlar: [], mermiler: [], damarlar: [], soklar: [],
         istasyon: a.tur === 'istasyon' ? { x: cx, z: cx === 0 && cz === 0 ? D.GIRIS.z - 520 : cz } : null,
         olaylar: [], kazanc: { kredi: 0, maden: {}, parcalar: [], kesilen: {}, oz: {}, bossYenildi: null },
-        sinif: a.sinif ?? null, yildiz: !!a.yildiz, acil: !!a.acil,
+        sinif: a.sinif ?? null, yildiz: !!a.yildiz, acil: !!a.acil, goc: !!a.goc,
         biyom: biyomKur(biyomTur, cx, cz, yariCap, zar, a.seviye),
         sonrakiId: 1, yeniden: [], toplamKesilen: 0,
         zar,
@@ -689,7 +692,7 @@ function normalGrup(w: Dunya, gemilerdenUzak: boolean): void {
         const a = w.zar() * PI2;
         uyeler.push(dusmanYap(w, uz, yer.x + Math.sin(a) * 95, yer.z + Math.cos(a) * 95, { grup, tekrar: true }));
     }
-    liderYap(w, uyeler);
+    liderYap(w, uyeler, w.goc ? 1 : 0);
 }
 
 /** H2: yıldızdan yakıt toplayan gemiyi yaratıklar sezer: radarın kıyısında bir grup doğar ve ona gelir. */
@@ -720,7 +723,7 @@ function elitGrubu(w: Dunya, x: number, z: number, o: DogusAyari = {}): Dusman {
 /** Sistem açılınca düşmanlar haritaya dağılır (§4 + Faz 3 bölgesel ekoloji + uyuyan Landmark Boss). */
 function nufus(w: Dunya, muhafiz: boolean): void {
     const { grup } = kalabalik(w.seviye);
-    const gruplar = grup + (w.oyuncu - 1);
+    const gruplar = (grup + (w.oyuncu - 1)) * (w.goc ? 2 : 1);
     for (let i = 0; i < gruplar; i++) normalGrup(w, false);
     const elit = w.seviye >= 4 ? 2 : w.seviye >= 2 ? 1 : 0;
     for (let i = 0; i < elit; i++) {

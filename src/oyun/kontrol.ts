@@ -26,6 +26,10 @@ import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
 import { adEkle, adOku } from './arayuz/pilotSec';
 import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
+import { varisSatirlari } from './arayuz/varis';
+import { galaksi } from '../../shared/oyun/galaksi';
+import { sistemSinyali } from '../../shared/oyun/sinyal';
+import { KIMLIK, sistemMadeni } from '../../shared/oyun/yildiz';
 import { titrek } from './dekorCizim';
 import { BUYUK, catlakGucu, parlama } from './dusmanCizim';
 import { anahtarYon } from './isik';
@@ -250,6 +254,25 @@ function ok(kosul: unknown, mesaj: string): void {
     for (const t of MADEN_TURLERI) k.maden[t] = 500;
     lz.muhurlu = 1;
     ok(labSatirlari(lz, k).every(s => !s.uygun && s.neden), 'aşırı yüklüde hiçbir iş yapılamaz');
+}
+
+// ---------------------------------------------------------------- telsiz: görev sözü hikâyenin arkasından gelir, kaybolmaz
+{
+    const k = new TelsizKuyruk(), soz: string[] = [];
+    k.ekle('temas'); k.adim(0.1); k.ekle('g_fener'); k.ekle('g_kor');
+    k.kirp(); k.ekle('muhur');   // yeni adım
+    for (let i = 0; i < 600 && k.dolu; i++) { const s = k.adim(0.1); if (s && soz[soz.length - 1] !== s.soz) soz.push(s.soz); }
+    const sira = [TELSIZ.temas, TELSIZ.muhur, TELSIZ.g_fener, TELSIZ.g_kor].flat().map(s => s.soz);
+    ok(soz.join('|') === sira.join('|'), 'önce söylenen biter, sonra hikâye, sonra görevler');
+}
+
+// ---------------------------------------------------------------- varış kartı
+{
+    const Z = 1_797_000_000, l = galaksi(), sn = l.find(s => sistemSinyali(s, Z) && sistemMadeni(s).zengin === 3)!, q = sistemSinyali(sn, Z)!, m = sistemMadeni(sn).tur;
+    const v = varisSatirlari(sn, [m], Z);
+    ok(v.length === 2 && v[0].includes('◆◆◆') && v[0].includes('Laboratuvar') && v[1].includes(`${Math.ceil(q.kalan / 60)} dk`), 'önce istediğin maden, sonra sinyal ve dakikası');
+    ok(varisSatirlari(sn, [], Z, new Set([`${sn.kod}|sinyal`])).join() === KIMLIK[sn.yildiz].soz, 'ikisi de yoksa yalnız yıldızın sözü; biten sinyal yazılmaz');
+    ok(varisSatirlari(sn, [m], Z, new Set(), 'Dilsiz Fener').length === 3, 'en çok üç satır');
 }
 
 // ---------------------------------------------------------------- ekli düşmanın adı

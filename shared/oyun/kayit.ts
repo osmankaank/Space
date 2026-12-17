@@ -3,7 +3,10 @@
 
 import { GK, HANLAR, acikHan, sistemBul } from './galaksi';
 import { gomuluTasZarla, zarAt } from './ganimet';
+import { YILDIZLAR, type StarType } from './sistem';
+import { sistemKarsilasmalari } from './yildiz';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
+import { GOREVLER } from './gorev';
 import { ACILIS_ADIM, ADIMLAR } from './hikaye';
 import type { Kontrat } from './kontrat';
 import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, PLAKA_MADEN, bosKese, kalibreBedeli, type MadenKesesi, type MadenTur } from './maden';
@@ -69,6 +72,10 @@ export interface Kayit {
     /** Hikâye adımı (H3): ADIMLAR'daki sıra. Ölünce geri gitmez. */
     hikaye: number;
     maden: MadenKesesi;
+    /** Ara görevler (gorev.ts): 1 açık, 2 bitti. Ölünce geri gitmez. */
+    gorev: Record<string, 1 | 2>;
+    /** İlk kez taranan yıldız sınıfları. */
+    atlas: StarType[];
     /** Aktif/tamamlanan Sinyal Kayıtları (en çok 3). */
     kontratlar?: Kontrat[];
     /** İstasyon bazlı kalıcı stok durumu (dönem, alınan yuvalar, geri alınabilir satılanlar). */
@@ -143,7 +150,7 @@ export function yeniKayit(ad = 'Pilot'): Kayit {
         halkalar: [{ id: 'h1', tur: 'kervan', dolu: HALKALAR.kervan.kap }],
         takiliHalkalar: ['h1'],
         han: HANLAR[0].kod, yakit: HALKALAR.kervan.kap, aranan: 0,
-        hikaye: 0, maden: bosKese(), kontratlar: [], sonrakiId: 2, istatistik: { kesilen: 0 },
+        hikaye: 0, maden: bosKese(), gorev: {}, atlas: [], kontratlar: [], sonrakiId: 2, istatistik: { kesilen: 0 },
     };
     for (const [tur] of BASLANGIC) parcaEkle(k, tur, 0);
     baslangicDiz(k);
@@ -254,8 +261,12 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         aranan: sayi(h.aranan, 0, 0, 3600),
         hikaye: Math.min(ADIMLAR.length - 1, sayi(h.hikaye, 0, 0, 99) + ((h.surum ?? 1) >= 5 ? 0 : ACILIS_ADIM)),
         maden: keseOku(h.maden),
+        gorev: Object.fromEntries(Object.entries(h.gorev ?? {}).filter(([kod, v]) => GOREVLER.some(q => q.kod === kod) && (v === 1 || v === 2))),
+        atlas: [...new Set(Array.isArray(h.atlas) ? h.atlas : [])].filter(q => YILDIZLAR.some(y => y.kind === q)),
         kontratlar: Array.isArray(h.kontratlar)
-            ? h.kontratlar.filter((c): c is Kontrat => !!c && typeof c.kod === 'string' && typeof c.baslik === 'string' && (c.durum === 'aktif' || c.durum === 'tamam')).slice(0, 3)
+            ? h.kontratlar.filter((c): c is Kontrat => !!c && typeof c.kod === 'string' && typeof c.baslik === 'string' && (c.durum === 'aktif' || c.durum === 'tamam')
+                // Karşılaşması artık o sistemde olmayan eski kayıt hiç bitmezdi
+                && (c.hedefTur !== 'obj' || c.durum === 'tamam' || (!!sistemBul(c.sistem) && (sistemKarsilasmalari(sistemBul(c.sistem)!) as string[]).includes(c.hedefId ?? '')))).slice(0, 3)
             : [],
         sonrakiId: sayi(h.sonrakiId, 1, 1, 1e9),
         istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12) },

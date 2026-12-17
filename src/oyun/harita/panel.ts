@@ -4,6 +4,7 @@
 import { acikHan, sistemUret, uzaklik, type Sistem } from '../../../shared/oyun/galaksi';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../../shared/oyun/maden';
 import { YILDIZLAR } from '../../../shared/oyun/sistem';
+import { ATLAS_MADEN } from '../../../shared/oyun/gorev';
 import { KIMLIK, sistemMadeni } from '../../../shared/oyun/yildiz';
 import type { Suzgec } from './ara';
 import { TEHLIKE_HEX, yildizRengi } from './galaksiKatman';
@@ -34,7 +35,10 @@ export const RAY: RayDugmesi[] = [
 /** Keşif düğmesi üç hâli gezer. */
 export const KESIF_ADI = { ben: 'Gezdiklerim', arkadas: 'Arkadaşlarımın gezdikleri', yeni: 'El değmemiş' } as const;
 
-export interface PanelEk { buradami: boolean; yerImi: boolean; ilkGoren: string | null; rotaYazi: string; duzey: 'galaksi' | 'sistem' }
+export interface PanelEk {
+    sinyal: { ad: string; soz: string; dk: number } | null; gorev: { ad: string; hedef: string } | null;
+    /** Bu sınıf daha önce tarandı mı. */
+    atlas: boolean; buradami: boolean; yerImi: boolean; ilkGoren: string | null; rotaYazi: string; duzey: 'galaksi' | 'sistem' }
 
 export function panelHtml(s: Sistem, v: PanelVerisi, d: PanelEk): string {
     const renk = yildizRengi(s.yildiz), m = MADENLER[v.maden], g = sistemUret(s);
@@ -46,6 +50,9 @@ export function panelHtml(s: Sistem, v: PanelVerisi, d: PanelEk): string {
         <div class="hr-uc"><div><label>Tehlike</label>${nokta(v.tehlike, 5, TEHLIKE_HEX[v.tehlike - 1])}</div><div><label>Ganimet</label>${nokta(v.ganimet, 3, '#ffd36b')}</div>
             <div><label>Uzaklık</label>${d.buradami ? '<b class="duz">Buradasın</b>' : `<b class="duz">${sayi(v.uzak)}</b> <small class="soluk">ışık yılı</small>`}</div></div>
         <div class="hr-kutu" style="--c:${m.renk}">${tas(v.maden, 32)}<div><b>${m.ad}</b> <span class="hr-d">${'◆'.repeat(v.zengin)}<s>${'◆'.repeat(3 - v.zengin)}</s></span><div class="soluk">${m.is}</div></div></div>
+        ${d.gorev ? `<div class="hr-kutu" style="--c:#ffb347"><span class="hr-ic">◈</span><div><b>${d.gorev.ad}</b><div class="soluk">${d.gorev.hedef}</div></div></div>` : ''}
+        ${d.sinyal ? `<div class="hr-kutu" style="--c:#ffd36b"><span class="hr-ic">◎</span><div><b>${d.sinyal.ad}</b> <span class="hr-d">${d.sinyal.dk} dk</span><div class="soluk">${d.sinyal.soz}</div></div></div>` : ''}
+        ${d.atlas ? '' : `<div class="hr-atlas">İlk tarama: +${ATLAS_MADEN} ${m.ad}</div>`}
         ${v.burada.length ? `<div class="hr-pilotlar">${v.burada.map(a => `<span>${esc(a)}</span>`).join('')}</div>` : ''}
         <h3>Burada ne var</h3><ul>${v.karsilasma.map(k => `<li class="${k.bitti ? 'bitti' : ''}">${k.ad}${k.bitti ? ' ✓' : ''}</li>`).join('')}</ul>
         <h3>Düşmanlar</h3><div class="hr-hap">${v.dusman.map(a => `<span>${a}</span>`).join('')}${v.ek.map(a => `<span class="ek">${a}</span>`).join('')}</div>

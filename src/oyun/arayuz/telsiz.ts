@@ -14,16 +14,17 @@ export class TelsizKuyruk {
     private kalan = 0;
     private calan = false;
 
-    /** Kayıt sırada ya da çalarken yeniden eklenmez. */
+    /** Kayıt sırada ya da çalarken yeniden eklenmez. Ara görevlerin sözü (`g_`) hikâyenin arkasında bekler. */
     ekle(kod: string): boolean {
         const satirlar = TELSIZ[kod];
         if (!satirlar || this.sira.some(s => s.kod === kod)) return false;
-        this.sira.push(...satirlar.map(satir => ({ kod, satir })));
+        const i = kod.startsWith('g_') ? -1 : this.sira.findIndex((s, n) => s.kod.startsWith('g_') && !(n === 0 && this.calan));
+        this.sira.splice(i < 0 ? this.sira.length : i, 0, ...satirlar.map(satir => ({ kod, satir })));
         return true;
     }
 
-    /** Söylenen satır kalır, sıradakiler silinir (yeni adım gelince eski sözün hükmü yok). */
-    kirp(): void { this.sira.length = Math.min(this.sira.length, this.calan ? 1 : 0); }
+    /** Söylenen satır ve görev sözleri kalır, hikâyenin sıradakileri silinir (yeni adım gelince eski sözün hükmü yok). */
+    kirp(): void { this.sira = this.sira.filter((s, i) => (i === 0 && this.calan) || s.kod.startsWith('g_')); }
 
     /** Zamanı ilerletir, o an söylenen satırı döner. */
     adim(dt: number): Satir | null {

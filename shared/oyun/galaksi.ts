@@ -350,6 +350,9 @@ function dizinKur(): Map<number, Sistem[]> {
 }
 
 /** Bir sıçramada gidilebilen sistemler; `menzil` takılı Halkanınki. */
+/** Tehlikeden (1-…) düşman seviyesi. */
+export const tehlikeSeviyesi = (t: number): number => Math.max(1, Math.round(1 + (t - 1) * 5));
+
 export function komsular(s: Sistem, menzil: number = GK.SICRAMA): Sistem[] {
     const d = dizinKur(), cx = hucreNo(s.x), cz = hucreNo(s.z), n = Math.ceil(menzil / GK.HUCRE);
     const out: Sistem[] = [];

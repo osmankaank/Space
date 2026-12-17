@@ -247,7 +247,7 @@ Gövde Plakası: Elit ~%1,5, yaratık istasyonu ~%2, boss ~%4.
 | İkmal | İkmal Subayı | parça al (istasyonda 3 parça), parça sat |
 | Laboratuvar | Baş Mühendis | yedi madenle yedi iş (aşağıda), **Gövde Plakası** (altı madenden 15'er), **Ayrıştır** (Öz verir) |
 | Birleştir | Baş Mühendis | aynı ad ve renkten 3 parça + Kredi → bir renk üstü |
-| Sinyal Kaydı | Sinyal Subayı | 3 PoE Haritası tarzı şifreli Sinyal Kaydı: değiştiricili yüksek ödüllü karşılaşmalar; Sinyali Aç ile sistemde belirir |
+| Sinyal Kaydı | Sinyal Subayı | dört sıçrama içindeki üç gerçek fırsat: en yakın sinyal, zengin bir damar, bir bölge muhafızı; Kredi, Öz, parça ve 10 Oniks; ekipçe ilerler, her istasyonda teslim edilir |
 | Tersane | Tersane Şefi | gemiler: şemadan inşa, gemi değiştir, Halka al ve takas et |
 
 - **Ekip İncele:** handa bir ekip arkadaşının gemisini, ızgarasını ve parçalarını salt okunur açar.
@@ -353,6 +353,15 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
   düz artar (1. seviyede %11, sonra en çok %42). Ekler çoğunlukla yıldızın havuzundan gelir; bölge muhafızı 4. seviyeden bir, 11.'den
   iki ek taşır. Mavi 1, mor 4, muhafız 8 maden bırakır. On ek: Çatallı, Korlu, Donduran, Atılgan, Çeken, Kabuklu, Onaran, Önder,
   Patlayan, Bölünen (`shared/oyun/ekler.ts`); her birinin gövde çevresinde kendi ışığı var, hedef kartı tek cümleyle söyler.
+- **Sinyal:** her an yıldızların %1,5'i özel bir yarım saat yaşar; haritada altın halka, adı ve kalan dakikası. **Parlak Damar** (bir
+  kademe zengin, iki kat maden; tam zincirde +10 Öz) · **Göç** (yıldızın çevresinde iki kat sürü, her lider ekli; 20 kesimde +12 Öz,
+  8 maden) · **Yarık Kabarması** (Çöküş Yarığı ×2 ile açılır, 60 sn) · **Yardım Çağrısı** (kuşatılmış kervan; başka bir yıldızın
+  madeninden 15). Saklanmaz: sunucu saati ile sistemin tohumundan hesaplanır (`shared/oyun/sinyal.ts`).
+- **Ara görevler:** 1. perdede yol üstünde beş görev (Dilsiz Fener, Kor Damarı, Gölgede Kalan, Kızıl Kanca, Soğuk Kapsül). Kabul ekranı
+  yok: adımı gelince telsizden söylenir, haritada ◈ olur, yapılınca biter. Ekip birlikte bitirir; sonra gelen arkadaşın işi yeniden
+  kurulur (`shared/oyun/gorev.ts`).
+- **Yıldız atlası:** yedi sınıfın her birinde ilk taramada (Tab) o sınıfın madeninden 10.
+- **Varış kartı:** tünelde varılacak yıldızın adı, sınıfı, tehlikesi ve orada işine yarayan en çok üç satır.
 - **Sistemde üç karşılaşma** olur: sınıfın beşinden üçü; %8'inde (kara delikte %40) bir de Kara Borsa.
 - **Bir kerelik:** biten karşılaşma ve yenilen bölge muhafızı yarım saat geri gelmez. Her sistemin yarım saati başka anda
   döner. Sıradan gruplar eskisi gibi yeniden doğar.

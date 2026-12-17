@@ -66,10 +66,10 @@ export function nadirYap(d: Dusman, n: 1 | 2, ek: EkId[]): void {
 /** Bazı ekler bazı düşmanlarda işe yaramaz: Topçu ve Taşıyıcı mermi atmaz. */
 const OLMAZ: Partial<Record<DusmanTur, readonly EkId[]>> = { topcu: ['catalli'], tasiyici: ['catalli', 'korlu', 'donduran'] };
 
-/** Grubun liderini zarlar: uzmanı varsa o, yoksa ilk üyesi. */
-export function liderYap(w: Dunya, uyeler: readonly Dusman[]): void {
+/** Grubun liderini zarlar: uzmanı varsa o, yoksa ilk üyesi. `enAz`: sinyalde lider kesindir. */
+export function liderYap(w: Dunya, uyeler: readonly Dusman[], enAz: 0 | 1 | 2 = 0): void {
     if (!w.sinif || !uyeler.length) return;
-    const n = nadirZarla(w.zar, w.seviye), d = uyeler.find(q => q.tur !== 'suru' && q.tur !== 'avci') ?? uyeler[0];
+    const n = Math.max(enAz, nadirZarla(w.zar, w.seviye)) as 0 | 1 | 2, d = uyeler.find(q => q.tur !== 'suru' && q.tur !== 'avci') ?? uyeler[0];
     if (n) nadirYap(d, n, ekZarla(w.zar, w.sinif, n, OLMAZ[d.tur]));
 }
 

@@ -17,8 +17,12 @@ export interface Damar {
     pencere: number;
     /** Yıldızın uzman düşmanları. */
     bekci: readonly DusmanTur[];
+    /** Parlak Damar sinyali: iki kat maden, ilk gelen grubun lideri ekli. */
+    bol?: boolean;
     /** Evrenin yarım saatlik kayda yazdığı son maske. */
     yazilan: number;
+    /** Kayıtlara ve görevlere sayılan en uzun zincir. */
+    sayilan: number;
     /** İridyum: kırılan kristalin yeri gemileri çeker. */
     cekim: { x: number; z: number; kalan: number } | null;
 }
@@ -51,7 +55,7 @@ export function damarKur(w: Dunya, tohum: number, tur: MadenTur, zengin: 1 | 2 |
         x += Math.sin(a) * r;
         zz += Math.cos(a) * r;
     }
-    const d: Damar = { tur, zengin, kristal, zincir: 0, pencere: 0, bekci, yazilan: kirik, cekim: null };
+    const d: Damar = { tur, zengin, kristal, zincir: 0, pencere: 0, bekci, yazilan: kirik, sayilan: 0, cekim: null };
     w.damarlar.push(d);
     return d;
 }
@@ -109,11 +113,11 @@ export function kristalKirildi(w: Dunya, k: Dusman, kim: string | null): void {
                 : z >= 7 ? 'elit' : d.bekci[Math.floor(w.zar() * d.bekci.length) % d.bekci.length];
             const q = objDusmanDogur(w, tur, k.x + Math.sin(a) * GELIS_UZAK, k.z + Math.cos(a) * GELIS_UZAK, kim);
             q.inatci = false;
-            if (i === 0 && z >= 5) liderYap(w, [q]);
+            if (i === 0 && (z >= 5 || d.bol === true)) liderYap(w, [q], d.bol && z === 1 ? 1 : 0);
         }
         if (d.tur === 'bakir') objDusmanDogur(w, 'suru', k.x, k.z, kim).inatci = false;
     }
     w.olaylar.push(['b', Math.round(k.x), Math.round(k.z), 60 + 14 * d.zincir, ALAN_KODU.kristal]);
-    madenBirak(w, k.x, k.z, d.tur, Math.round((1 + (ESIK[d.zincir] ?? 0)) * CARPAN[d.zengin]));
+    madenBirak(w, k.x, k.z, d.tur, Math.round((1 + (ESIK[d.zincir] ?? 0)) * CARPAN[d.zengin]) * (d.bol ? 2 : 1));
     if (d.zincir >= 2) for (const g of Object.values(w.gemiler)) if (!g.olu) w.kazanc.oz[g.id] = (w.kazanc.oz[g.id] ?? 0) + 1;
 }
