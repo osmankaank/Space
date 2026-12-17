@@ -400,6 +400,20 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
 - Öz bitince kurtarma yok: sistemin içi bedava (av, Kredi), yıldızdan çekersin ya da ölüp handa doğarsın.
 - Öz'ü yetmeyen hazırlanamaz. Rota Halka'nın yettiği yere kadar yeşil, ötesi turuncu.
 
+**Arkadaşla birlikte**
+- **İşaret:** haritada **İşaretle**, arkadaşının haritasında ve Ekip penceresinde görünür; **Katıl** rotasını oraya çizer. Uzayda orta
+  tık altı saniyelik "buraya bak" ışığıdır.
+- **Kurtarma:** aynı yerde ayakta bir arkadaşın varsa düşünce 20 sn beklersin; biri 160 br yakında 3,5 sn durursa %35 canla
+  kalkarsın, bulduğun yerinde kalır. **Vazgeç** hemen hana döndürür. Tek başına ölüm değişmedi (5 sn).
+- **Takas:** ikisi de aynı açık istasyonda yanaşıkken; parça, Halka, maden, Kredi. Teklif değişince iki onay da düşer, 2 sn onay
+  alınmaz. Ya hepsi işler ya hiçbiri; kayıtlar o an diske yazılır (`shared/oyun/takas.ts`).
+- **Düello:** bir gök cisminin yanında, karşılıklı istekle, 900 br'lik alanda, en çok 2 dk. Can bitince durur; ikisi de önceki
+  hâline döner, kimse bir şey kaybetmez, düşmanlar karışmaz.
+- **Açık bölge:** yalnız kara delik sistemleri, yalnız istasyonda **Açık uçuş** seçenler arasında; birbirini takip edenler vuramaz,
+  varıştan sonra 20 sn koruma var. Açık uçan orada 1,5 kat maden toplar; düşürülen, yolda bulduğu madenin yarısını vurana kaptırır,
+  gerisi ve bütün parçaları kendi enkazında kalır.
+- Pilota hasar ×0,4 ve saniyede en çok can + kalkanın %8'i (`shared/oyun/duello.ts`).
+
 **Pilotlar ve Takip et:** galaksi haritasında pilot işaretleri; Ekip penceresinde başka yerdekiler.
 **Takip et:** lider hazırlanınca aynı yerdeki takipçiler (zincir de) birlikte hazırlanır; yakıtı
 yetmeyen geride kalır ve herkes "ad: yakıt yetmiyor" görür.
@@ -478,7 +492,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 | Hedef | seçili düşmanın adı ve canı | hedef varken |
 | Mini harita | radar: düşmanlar, ekip, yaratık istasyonları, boss, han | açık · sağ üst |
 | Ganimet | düşenler ve Kredi; birkaç saniyede solar | bir şey düşünce |
-| Ekip | ekip arkadaşları, başka yerdekiler, Takip et | biri gelince açılır |
+| Ekip | arkadaşlar, başka yerdekiler, Takip et, Takas, Düello, İncele, açık uçuş | biri gelince açılır |
 | Gemi | ızgara, bağlantılar, Halka yuvası, ambar çekmecesi | kapalı |
 | Harita | tam ekran: galaksi (H) ve sistem (M); rota, Sıçra (J) | kapalı |
 | İstasyon Merkezi | İkmal · Laboratuvar · Birleştir · Sinyal · Tersane, Ekip İncele | handa F ile |

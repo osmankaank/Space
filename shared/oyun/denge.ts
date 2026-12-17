@@ -33,6 +33,11 @@ export const D = {
     KURTARMA_R: 160,
     KURTARMA_SURE: 3.5,
     KURTARMA_CAN: 0.35,
+    /** Pilotun pilota hasarı ve bir saniyede işleyebilecek en çok pay (can + kalkan). */
+    PVP_HASAR: 0.4,
+    PVP_TAVAN: 0.08,
+    DUELLO_R: 900,
+    DUELLO_SURE: 120,
 
     // --- mermiler (br/sn) ---
     LAZER_HIZI: 1200,

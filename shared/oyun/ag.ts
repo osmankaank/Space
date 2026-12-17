@@ -53,6 +53,10 @@ export interface OyuncuSatiri {
     dr: number;
     /** Düşmüşken kurtarılma ilerlemesi (0-1). */
     kt?: number;
+    /** Vurulabiliyorsa gölgesinin düşman id'si: kilit ve mermi onunla anılır. */
+    gh?: number;
+    /** 1: açık uçuyor. */
+    ac?: 1;
     gm: 0 | 1;
     /** Hyperspace hazırlığına kalan sn. */
     sj: number;
@@ -97,6 +101,8 @@ export interface Gx {
     ss?: 0 | 1;
     /** Benden takas ya da düello isteyenler. */
     ist?: Partial<Record<IstekTur, string[]>>;
+    /** Düellom: rakip, kalan sn, başlamasına kalan sn (0: sürüyor), alanın ortası. */
+    du?: { r: string; s: number; g: number; x: number; z: number };
 }
 
 /** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, takip ettiği, haritada işaretlediği sistem]. */
@@ -246,6 +252,8 @@ export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
             kr: k.kayit.kredi, cd,
             dr: dronSayisi(x),
             kt: k.kurtar > 0 ? r2(k.kurtar) : undefined,
+            gh: x.rakip || x.acik ? aktifBolge(su, k)?.dunya.dusmanlar.find(q => q.gemi === x.id && !q.olu)?.id : undefined,
+            ac: k.acikUcus ? 1 : undefined,
             gm: x.olumsuz ? 1 : 0, sj: r1(x.sarj), isi: Math.round(x.isi),
             gid: x.gemiId, ht: x.halkaTur, h2t: x.halka2Tur,
             oz: r2(x.ozOran), vc: r1(x.vCd), va: x.vAktif ? 1 : 0, vd: x.vDurus,

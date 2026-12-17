@@ -21,6 +21,7 @@ import {
     type Sistem, type YerTanim,
 } from './galaksi';
 import { parcaZarla } from './ganimet';
+import { acikBolge, duelloAdim, duelloBitir, duelloKur, golgeEsitle, type Duello } from './duello';
 import { EK_SIRA, liderYap } from './ekler';
 import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, ikinciHalka, type HalkaTur } from './halka';
 import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from './hikaye';
@@ -83,6 +84,10 @@ export type Niyet =
     | { t: 'takas'; is: 'teklif'; teklif: Teklif }
     | { t: 'takas'; is: 'onay'; surum: number }
     | { t: 'takas'; is: 'iptal' }
+    /** Düello isteği; karşı taraf da isterse başlar. */
+    | { t: 'duello'; id: string }
+    /** Açık uçuş: kara delikte, yine açık uçanlarla vuruşulur. Yalnız istasyonda değişir. */
+    | { t: 'acikUcus'; ac: boolean }
     /** Laboratuvar işi; `al`/`koy` yalnız şekil değiştirmede (döndürülmemiş şekil karesi). */
     | { t: 'lab'; is: LabIs; p?: string; al?: [number, number]; koy?: [number, number] }
     /** Kahya Kontrat Panosu (al / teslim). */
@@ -169,8 +174,13 @@ export interface Pilot {
     istek: { tur: IstekTur; id: string; sure: number } | null;
     /** Gönderilmeyi bekleyen takas paketi. */
     takasPaketi: TakasPaketi | null;
+    acikUcus: boolean;
+    /** Varıştan sonra vurulmadığı süre (sn). */
+    koruma: number;
+    /** Açık uçuşun 1,5 katından artan kesir. */
+    madenPay: number;
 }
-export type IstekTur = 'takas';
+export type IstekTur = 'takas' | 'duello';
 
 /** Sistem içindeki tembel yakınlık balonu (gezegen, ay, kuşak, yıldız korona, han, hikâye). */
 export interface Bolge {
@@ -206,6 +216,8 @@ export interface SistemOdasi {
     objektifler: ObjektifDurum[];
     /** Sistem açılırken yanan sinyal; bitene ya da sistem kapanana dek sürer. `kesim`: Göç'te kesilen. */
     sinyal: { tur: SinyalTur; dilim: number; kesim: number } | null;
+    /** Geri sayan (`d` null) ve süren düellolar; `yer`: balonun kodu. */
+    duello: { a: string; b: string; yer: string; geri: number; d: Duello | null }[];
     olaylar: Olay[];
 }
 
@@ -286,6 +298,7 @@ function yeniPilot(id: string, ad: string, kayit: Kayit): Pilot {
         aranan: kayit.aranan ?? 0, superSarj: aktifHalka(kayit.halkalar, kayit.takiliHalkalar)?.superSarj ? 1 : 0,
         pano: null, incele: null, acilis: null,
         isaret: null, dikkatler: [0, 0], kurtar: 0, istek: null, takasPaketi: null,
+        acikUcus: false, koruma: 0, madenPay: 0,
     };
 }
 
@@ -300,7 +313,7 @@ export function sistemAc(e: Evren, sis: Sistem): SistemOdasi {
         kod: sis.kod, sistem: sis, sistemNo: no, t: 0, bos: 0,
         zar: odaZar,
         sys, katilimcilar: {}, gemiler: {}, bolgeler: new Map(),
-        objektifler: [], sinyal: null,
+        objektifler: [], sinyal: null, duello: [],
         olaylar: [],
     };
     const q = bitenMi(e, sis, 'sinyal') ? null : sistemSinyali(sis, e.zaman), sinyalObj = q?.tur === 'yarik' ? 'yarik' : q?.tur === 'yardim' ? 'kervan' : null;
@@ -547,7 +560,14 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
     }
     w.kazanc.oz = {};
     for (const [m, n] of Object.entries(w.kazanc.maden) as [MadenTur, number][]) {
-        for (const id of Object.keys(w.gemiler)) if (su.katilimcilar[id]) madenVer(su.katilimcilar[id], m, n);
+        for (const id of Object.keys(w.gemiler)) {
+            const p = su.katilimcilar[id];
+            if (!p) continue;
+            if (!p.acikUcus || !acikBolge(su.sistem)) { madenVer(p, m, n); continue; }
+            p.madenPay += n * 1.5;
+            madenVer(p, m, Math.floor(p.madenPay));
+            p.madenPay %= 1;
+        }
     }
     w.kazanc.maden = {};
     if (w.kazanc.bossYenildi) {
@@ -800,7 +820,7 @@ function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<st
 
     if (hedef) {
         const hs = sistemBul(hedef);
-        if (!hs || hs.kod === su.kod) return;
+        if (!hs || hs.kod === su.kod || g.rakip) return;
         const bedel = yakitBedeli(uzaklik(su.sistem, hs));
         if (p.kayit.yakit < bedel) { mesajSistem(su, `${p.ad}: Öz yetmiyor (${bedel} gerek)`); return; }
     }
@@ -980,6 +1000,7 @@ export function cikis(e: Evren, id: string): void {
     p.takip = null;
     p.isaret = null;
     p.istek = null;
+    p.acikUcus = false;
     takaslariKapat(e, id);
     if (e.sistemler[p.sistem]) yenenBitir(e.sistemler[p.sistem], p);
     for (const f of Object.values(e.pilotlar)) if (f.takip === id) f.takip = null;
@@ -1024,6 +1045,56 @@ function kurtarmaAdimi(e: Evren, p: Pilot, dt: number): void {
         p.kurtar = 0;
         mesajSistem(su, `${p.ad} yeniden ayakta`);
     } else if (p.olum > D.DOGUS_SURESI && !kurtaranVar(su, p)) p.olum = D.DOGUS_SURESI;   // kurtaracak kimse kalmadı
+}
+
+// ---------------------------------------------------------------- pilotlar arası
+
+/** Varan pilot bu kadar sn vurulmaz ve vuramaz. */
+const KORUMA_SN = 20;
+
+/** Açık bölgede düşürülen, yolda bulduğu madenin yarısını vurana kaptırır; gerisi kendi enkazında kalır. */
+function madenKaptir(su: SistemOdasi, p: Pilot, g: Gemi): void {
+    const vuran = g.sonVuran ? su.katilimcilar[g.sonVuran] : undefined, yolda = p.yedekKayit && yoldakiMaden(p.kayit, p.yedekKayit);
+    g.sonVuran = undefined;
+    if (!vuran || !yolda) return;
+    for (const m of MADEN_TURLERI) {
+        const n = Math.floor((yolda[m] ?? 0) / 2);
+        if (n > 0) { p.kayit.maden[m] -= n; madenVer(vuran, m, n); }
+    }
+    mesajSistem(su, `${vuran.ad}, ${p.ad} gemisini düşürdü`);
+}
+
+/** Düelloya girebilir mi: uzayda, savaş hızında, bir gök cisminin yanında ve boşta. */
+function duelloyaUygun(su: SistemOdasi, p: Pilot | undefined): p is Pilot {
+    const g = p && su.gemiler[p.id], b = p && aktifBolge(su, p);
+    return !!p && p.cevrimici && !!g && !g.olu && !g.rakip && !p.hanIcinde && !p.sicrama && p.yolda <= 0 && g.hiz <= SC.FTL_ESIK && g.scGaz <= 0.05 && !!b && !b.sahne;
+}
+
+function duelloIste(e: Evren, p: Pilot, id: string): void {
+    const su = e.sistemler[p.sistem], q = su?.katilimcilar[id], mesgul = (x: string) => su.duello.some(k => k.a === x || k.b === x);
+    if (!su || q === p || !duelloyaUygun(su, p) || !duelloyaUygun(su, q) || q.yer !== p.yer || mesgul(p.id) || mesgul(q.id)) return;
+    if (q.istek?.tur !== 'duello' || q.istek.id !== p.id) { p.istek = { tur: 'duello', id, sure: ISTEK_SN }; return; }
+    p.istek = q.istek = null;
+    su.duello.push({ a: q.id, b: p.id, yer: p.yer, geri: 3, d: null });
+    mesajSistem(su, `${q.ad} ile ${p.ad} düello ediyor`);
+}
+
+function duelloAdimi(e: Evren, su: SistemOdasi, dt: number): void {
+    su.duello = su.duello.filter(k => {
+        const w = su.bolgeler.get(k.yer)?.dunya, a = su.katilimcilar[k.a], b = su.katilimcilar[k.b];
+        if (!k.d) {
+            if (!w || !duelloyaUygun(su, a) || !duelloyaUygun(su, b) || a.yer !== k.yer || b.yer !== k.yer) return false;
+            if ((k.geri -= dt) <= 0) k.d = duelloKur(w, su.gemiler[k.a], su.gemiler[k.b]);
+            return true;
+        }
+        if (!w) { duelloBitir(null, k.d); return false; }
+        const son = duelloAdim(w, k.d, dt);
+        if (!son) return true;
+        mesajSistem(su, son === 'berabere' ? 'Düello berabere' : `✦ ${e.pilotlar[son]?.ad ?? ''} kazandı`);
+        const g = son === 'berabere' ? null : su.gemiler[son];
+        if (g) su.olaylar.push(['b', Math.round(g.x), Math.round(g.z), 120, ALAN_KODU.savusturma]);
+        return false;
+    });
 }
 
 // ---------------------------------------------------------------- takas
@@ -1097,13 +1168,14 @@ export function evrenAdim(e: Evren, dt: number): void {
         if (!p.cevrimici) continue;
         if (p.yolda > 0) {
             p.yolda -= dt;
-            if (p.yolda <= 0) hyperspaceVaris(e, p);
+            if (p.yolda <= 0) { hyperspaceVaris(e, p); p.koruma = KORUMA_SN; }
         } else if (p.olum >= 0) {
             p.olum = Math.max(0, p.olum - dt);
             kurtarmaAdimi(e, p, dt);
             if (p.olum === 0) handaDog(e, p);
         }
         if (p.istek && (p.istek.sure -= dt) <= 0) p.istek = null;
+        if (p.koruma > 0) p.koruma -= dt;
     }
     takasAdimi(e, dt);
 
@@ -1160,6 +1232,7 @@ export function evrenAdim(e: Evren, dt: number): void {
             if (!g) continue;
             if (g.olu) {
                 p.olum = kurtaranVar(su, p) ? D.KURTARMA_SN : D.DOGUS_SURESI;
+                madenKaptir(su, p, g);
                 p.kurtar = 0;
                 p.sicrama = null;
                 continue;
@@ -1362,6 +1435,12 @@ export function evrenAdim(e: Evren, dt: number): void {
         // 6 Yaratıcı Sistem İçi Objektif adımı (hareketli kervan/ödül avı + etkileşimler + dalgalar)
         objektiflerAdim(e, su, aktifPilotlar.filter(p => karsilasmaAcik(p, su)), dt);
 
+        duelloAdimi(e, su, dt);
+        const acik = acikBolge(su.sistem);
+        if (acik) for (const p of aktifPilotlar) {
+            const g = su.gemiler[p.id];
+            if (g) { g.acik = p.acikUcus && p.koruma <= 0; g.tayfa = tayfaBasi(e, p); }
+        }
         // YALNIZCA içinde pilot bulunan balonları simüle et (uyuyan balonlar 0 CPU!)
         for (const [kod, b] of su.bolgeler) {
             yenenAdim(su, b, dt);
@@ -1371,6 +1450,7 @@ export function evrenAdim(e: Evren, dt: number): void {
                 continue;
             }
             b.bos = 0;
+            if (acik) golgeEsitle(b.dunya);
             adim(b.dunya, dt, true);
             kazancIsle(e, su, b);
             for (const d of b.dunya.damarlar) {
@@ -1423,6 +1503,12 @@ export function pilotListesi(e: Evren): PilotSatiri[] {
     ]);
 }
 
+function duelloDurumu(e: Evren, p: Pilot): Gx['du'] {
+    const su = e.sistemler[p.sistem], k = su?.duello.find(q => q.a === p.id || q.b === p.id), g = su?.gemiler[p.id];
+    if (!k || !g) return undefined;
+    return { r: k.a === p.id ? k.b : k.a, s: Math.ceil(k.d?.kalan ?? D.DUELLO_SURE), g: k.d ? 0 : Math.max(1, Math.ceil(k.geri)), x: Math.round(k.d?.x ?? g.x), z: Math.round(k.d?.z ?? g.z) };
+}
+
 /** Bu pilottan istekte bulunanlar, türüne göre. */
 function istekler(e: Evren, p: Pilot): Gx['ist'] {
     const l = Object.values(e.pilotlar).filter(q => q.cevrimici && q.istek?.id === p.id);
@@ -1451,6 +1537,7 @@ export function galaksiDurumu(e: Evren, p: Pilot): Gx {
         ar: Math.ceil(p.aranan),
         ss,
         ist: istekler(e, p),
+        du: duelloDurumu(e, p),
     };
 }
 
@@ -1995,6 +2082,10 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (p.olum > 0) { p.olum = 0; p.kurtar = 0; }
             return;
         case 'takas': takasNiyeti(e, p, n); return;
+        case 'duello': if (metin(n.id)) duelloIste(e, p, n.id); return;
+        case 'acikUcus':
+            if (p.hanIcinde) { p.acikUcus = n.ac === true; p.madenPay = 0; }
+            return;
         case 'imha': {
             if (p.olum >= 0 || p.hanIcinde || !su || !g || g.olu) return;
             const b = aktifBolge(su, p);

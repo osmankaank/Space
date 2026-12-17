@@ -4,6 +4,7 @@
 import { acikHan, sistemUret, uzaklik, type Sistem } from '../../../shared/oyun/galaksi';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../../shared/oyun/maden';
 import { YILDIZLAR } from '../../../shared/oyun/sistem';
+import { acikBolge } from '../../../shared/oyun/duello';
 import { ATLAS_MADEN } from '../../../shared/oyun/gorev';
 import { KIMLIK, sistemMadeni } from '../../../shared/oyun/yildiz';
 import type { Suzgec } from './ara';
@@ -52,6 +53,7 @@ export function panelHtml(s: Sistem, v: PanelVerisi, d: PanelEk): string {
         <div class="hr-uc"><div><label>Tehlike</label>${nokta(v.tehlike, 5, TEHLIKE_HEX[v.tehlike - 1])}</div><div><label>Ganimet</label>${nokta(v.ganimet, 3, '#ffd36b')}</div>
             <div><label>Uzaklık</label>${d.buradami ? '<b class="duz">Buradasın</b>' : `<b class="duz">${sayi(v.uzak)}</b> <small class="soluk">ışık yılı</small>`}</div></div>
         <div class="hr-kutu" style="--c:${m.renk}">${tas(v.maden, 32)}<div><b>${m.ad}</b> <span class="hr-d">${'◆'.repeat(v.zengin)}<s>${'◆'.repeat(3 - v.zengin)}</s></span><div class="soluk">${m.is}</div></div></div>
+        ${acikBolge(s) ? '<div class="hr-kutu" style="--c:#ff5a5a"><span class="hr-ic">◇</span><div><b>Açık bölge</b><div class="soluk">Açık uçanlar burada birbirini vurabilir; vuran, yolda bulunan madenin yarısını alır.</div></div></div>' : ''}
         ${d.gorev ? `<div class="hr-kutu" style="--c:#ffb347"><span class="hr-ic">◈</span><div><b>${d.gorev.ad}</b><div class="soluk">${d.gorev.hedef}</div></div></div>` : ''}
         ${d.sinyal ? `<div class="hr-kutu" style="--c:#ffd36b"><span class="hr-ic">◎</span><div><b>${d.sinyal.ad}</b> <span class="hr-d">${d.sinyal.dk} dk</span><div class="soluk">${d.sinyal.soz}</div></div></div>` : ''}
         ${d.atlas ? '' : `<div class="hr-atlas">İlk tarama: +${ATLAS_MADEN} ${m.ad}</div>`}
@@ -91,7 +93,7 @@ export function rotaHtml(d: RotaBilgi): string {
     if (!d.hedef || !d.burada) return `<div class="hr-ust"><span class="soluk">Bir yıldıza ya da istasyona tıkla.</span><span class="ara"></span>${TUSLAR}</div>`;
     if (!d.rota || !d.hesap) return `<div class="hr-ust"><span><b>${d.hedef.ad}</b> <span class="soluk">· bu Halkayla buraya yol yok</span></span><span class="ara"></span><button class="dugme ikincil" data-is="birak">Bırak</button></div>`;
     const r = d.rota, h = d.hesap, uzun = r.length > 11, parca = uzun ? [...r.slice(1, 8), null, ...r.slice(-2)] : r.slice(1), yetmez = h.yeter < r.length - 1;
-    const durak = (s: Sistem) => `<em>›</em><button class="hr-dur${r.indexOf(s) > h.yeter ? ' yok' : ''}" data-kod="${s.kod}"><i style="background:${yildizRengi(s.yildiz)}"></i>${s.han ? `<b>${s.ad}</b>` : s.ad}${zenginlikTasi(s)}${d.sinyalli(s) ? '<u style="color:#ffd36b">◎</u>' : ''}</button>`;
+    const durak = (s: Sistem) => `<em>›</em><button class="hr-dur${r.indexOf(s) > h.yeter ? ' yok' : ''}" data-kod="${s.kod}"><i style="background:${yildizRengi(s.yildiz)}"></i>${acikBolge(s) ? '<span style="color:#ff5a5a" title="Açık bölge">◇</span>' : ''}${s.han ? `<b>${s.ad}</b>` : s.ad}${zenginlikTasi(s)}${d.sinyalli(s) ? '<u style="color:#ffd36b">◎</u>' : ''}</button>`;
     const aramalar = r.length > 2 && d.aramalar.length
         ? `<span class="soluk">Yol üstünde ara: ${d.aramalar.map(a => `<button class="hr-cip${a.acik ? ' a' : ''}" data-ara="${a.anahtar}">${a.ad}${a.acik ? ` · ${a.say} durak` : ''}</button>`).join('')}</span>` : '';
     return `<div class="hr-ust"><b class="vurgu">${d.burada.ad}</b>${parca.map(s => (s ? durak(s) : `<em>› ${r.length - 10} durak</em>`)).join('')}<span class="ara"></span>

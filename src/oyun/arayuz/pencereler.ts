@@ -29,6 +29,7 @@ import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
 import { Harita } from '../harita/harita';
 import { Laboratuvar } from './laboratuvar';
 import { TakasPenceresi } from './takasPen';
+import { acikBolge } from '../../../shared/oyun/duello';
 import { HALKALAR } from '../../../shared/oyun/halka';
 import { VarisKarti, varisSatirlari } from './varis';
 import { GOREVLER, type Gorev } from '../../../shared/oyun/gorev';
@@ -718,10 +719,11 @@ export class Pencereler {
             ? `<span class="aranan-rozet">ARANAN ${Math.ceil((gx.ar ?? 0) / 60)} dk</span>${han ? `<button class="dugme kucuk-d" data-kefaret>Cezayı Öde</button>` : ''}`
             : '';
         const ssEtiket = gx.ss ? '<span class="biyom-rozet" style="border-color:#5ee6ff;color:#aef4ff">2× Sıçrama</span>' : '';
+        const acikEtiket = s && me?.ac && acikBolge(s) ? '<span class="aranan-rozet" title="Açık uçanlar birbirini vurabilir">AÇIK BÖLGE</span>' : '';
         const riskEtiket = gx.rk && gx.yd <= 0 ? '<span class="risk-rozet" title="Bulduğun her şey bir istasyona yanaşana kadar risk altında">RİSKTE</span>' : '';
         const ha = this.b.bag.ben ? adimBul(this.b.bag.ben.kayit.hikaye) : null;
         const hikK = ha && ha.t !== 'son' ? `<span class="hikaye-k" data-hikaye title="${ha.hedef} (K)">K</span>` : '';
-        const baslik = `<div class="gorev-ust"><span class="gorev-yer">${s ? `<span class="yildiz-hap" style="--c:${yildizRengi(s.yildiz)}" title="${MADENLER[sistemMadeni(s).tur].ad}"><i></i>${tas(sistemMadeni(s).tur, 12)}</span>` : ''}${han ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} · ${'●'.repeat(t)}</span>${biyomEtiket}${ssEtiket}${arananEtiket}${riskEtiket}${hikK}</div>`;
+        const baslik = `<div class="gorev-ust"><span class="gorev-yer">${s ? `<span class="yildiz-hap" style="--c:${yildizRengi(s.yildiz)}" title="${MADENLER[sistemMadeni(s).tur].ad}"><i></i>${tas(sistemMadeni(s).tur, 12)}</span>` : ''}${han ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} · ${'●'.repeat(t)}</span>${biyomEtiket}${ssEtiket}${arananEtiket}${acikEtiket}${riskEtiket}${hikK}</div>`;
 
         // Yakındaki karşılaşmanın düğmeleri (yalnızca içindeyken)
         let objHtml = '';
@@ -796,6 +798,11 @@ export class Pencereler {
             bar = ['sicrama', SICRAMA_HAZIRLIK - me.sj, SICRAMA_HAZIRLIK, false];
         } else if (w.f === 'sandik') satir = `Düşenleri topla <b>${Math.max(0, Math.ceil(D.SANDIK_SURESI - w.ft))}</b>`;
 
+        if (gx.du) {
+            const r = d.g.find(o => o.id === gx.du!.r)?.ad ?? '';
+            satir = gx.du.g ? `Düello: <b>${r}</b> · ${gx.du.g}` : `Düello: <b>${r}</b> · ${gx.du.s} sn`;
+        }
+
         // İşaret: ok (ekran uzayı) + tek birimli mesafe (canlı tahmin konumundan)
         const isaretSatiri = (ad: string, x: number, z: number): string => {
             const deg = this.b.ekranYon(x, z);
@@ -866,6 +873,9 @@ export class Pencereler {
                 const max = (avci ? D.AVCI : D.GEZGIN).can * seviyeCan(d.w.sv) * (1 + D.OYUNCU_CAN * (Math.max(1, d.g.length) - 1));
                 oran = s.can; metin = `${sayi(s.can * max)} / ${sayi(max)}`;
                 saldirgan = (s.bayrak & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) !== 0;
+            } else {
+                const o = d.g.find(x => x.gh === id);
+                if (o) { ad = o.ad; oran = (o.can + o.kal) / (o.mc + o.mk); metin = `${sayi(o.can + o.kal)} / ${sayi(o.mc + o.mk)}`; saldirgan = true; }
             }
         }
         const adEl = g.querySelector('[data-ad]')!;
@@ -891,6 +901,10 @@ export class Pencereler {
         // Takas: ikisi de istasyonda yanaşıkken. İsteyen varsa düğmesi parlar
         const benHan = d.gx.hn === 1, istT = d.gx.ist?.takas ?? [];
         const takasD = (o: OyuncuSatiri) => (benHan && o.hn === 1 ? `<button class="dugme kucuk-d ${istT.includes(o.id) ? 'istek' : 'ikincil'}" data-takas="${o.id}">${istT.includes(o.id) ? 'Takası kabul et' : 'Takas'}</button>` : '');
+        // Düello: uzayda, aynı yerde. Açık uçuş yalnız istasyonda seçilir
+        const istD = d.gx.ist?.duello ?? [], benim = d.g.find(o => o.id === benId);
+        const duelloD = (o: OyuncuSatiri) => (!benHan && o.hn !== 1 && !d.gx.du && !o.olu && benim && Math.hypot(o.x - benim.x, o.z - benim.z) < 3_000 ? `<button class="dugme kucuk-d ${istD.includes(o.id) ? 'istek' : 'ikincil'}" data-duello="${o.id}">${istD.includes(o.id) ? 'Düelloyu kabul et' : 'Düello'}</button>` : '');
+        const acikHtml = benHan && benim && pl.length > 1 ? `<div class="satir kucuk" style="margin-bottom:8px"><span title="Kara deliklerde açık uçanlar birbirini vurabilir; orada 1,5 kat maden toplar">Açık uçuş <span class="soluk">· kara deliklerde</span></span><span class="ara"></span><button class="dugme kucuk-d ${benim.ac ? 'secili' : 'ikincil'}" data-acik="${benim.ac ? 0 : 1}">${benim.ac ? 'Açık' : 'Kapalı'}</button></div>` : '';
         const isaretHtml = pl.filter(r => r[0] !== benId && r[5]).map(r => `<div class="satir kucuk" style="margin-bottom:6px"><span>⚑ <b>${r[1]}</b> gösteriyor: ${sistemBul(r[5]!)?.ad ?? r[5]}</span><span class="ara"></span><button class="dugme kucuk-d" data-katil="${r[5]}">Katıl</button></div>`).join('');
         const beni = pl.filter(r => r[4] === benId).map(r => r[1]);
         const benKayit = this.b.bag.ben?.kayit;
@@ -902,8 +916,9 @@ export class Pencereler {
         const davet = ['localhost', '127.0.0.1'].includes(location.hostname) || !this.b.bag.davet.length ? this.b.bag.davet : [{ ad: 'Bu adres', url: location.origin }];
         const davetHtml = davet.length ? `<div class="satir" style="margin-bottom:8px"><button class="dugme kucuk-d" data-davet="${davet[0].url}">Davet et</button>
             <span class="kucuk soluk" style="user-select:text">${davet.map(q => `${q.ad}: ${q.url}`).join('<br>')}</span></div>` : '';
-        const html = davetHtml + isaretHtml + (beni.length ? `<div class="kucuk soluk" style="margin-bottom:6px">Seni takip ediyor: <b>${beni.join(', ')}</b></div>` : '')
-            + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span>${takasD(o)}${inceleD(o.id)}${halkaAktarD(o.id)}${takipD(o.id)}</div>
+        const html = davetHtml + acikHtml + isaretHtml + (beni.length ? `<div class="kucuk soluk" style="margin-bottom:6px">Seni takip ediyor: <b>${beni.join(', ')}</b></div>` : '')
+            + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span>${takipD(o.id)}</div>
+            <div class="satir" style="flex-wrap:wrap;gap:4px">${takasD(o)}${duelloD(o)}${inceleD(o.id)}${halkaAktarD(o.id)}</div>
             <div class="satir">${cubuk('can ince', `c-${o.id}`)}</div><div class="satir">${cubuk('kalkan ince', `k-${o.id}`)}</div></div>`).join('')
             + uzakta.map(([id, ad, yer, yolda]) => `<div class="satir" style="margin-bottom:6px"><span>${ad}</span><span class="ara"></span>
                 <button class="dugme ikincil kucuk-d" data-git="${yer}" title="Haritada göster">${yolda ? '→ ' : ''}${yerAdi(yer)}</button>${inceleD(id)}${takipD(id)}</div>`).join('')
@@ -916,6 +931,8 @@ export class Pencereler {
             });
             g.querySelectorAll<HTMLElement>('[data-takip]').forEach(x => { x.onclick = () => this.b.niyet({ t: 'takip', id: x.dataset.takip === tk ? null : x.dataset.takip! }); });
             g.querySelectorAll<HTMLElement>('[data-takas]').forEach(x => { x.onclick = () => { this.b.niyet({ t: 'takas', is: 'iste', id: x.dataset.takas! }); x.textContent = 'İstendi'; }; });
+            g.querySelectorAll<HTMLElement>('[data-duello]').forEach(x => { x.onclick = () => { this.b.niyet({ t: 'duello', id: x.dataset.duello! }); x.textContent = 'İstendi'; }; });
+            g.querySelector<HTMLElement>('[data-acik]')?.addEventListener('click', (e) => this.b.niyet({ t: 'acikUcus', ac: (e.currentTarget as HTMLElement).dataset.acik === '1' }));
             g.querySelectorAll<HTMLElement>('[data-katil]').forEach(x => { x.onclick = () => this.haritadaHedef(sistemBul(x.dataset.katil!)); });
             g.querySelectorAll<HTMLElement>('[data-incele]').forEach(x => { x.onclick = () => this.b.niyet({ t: 'incele', hedefId: x.dataset.incele! }); });
             g.querySelectorAll<HTMLElement>('[data-halka-aktar]').forEach(x => {

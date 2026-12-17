@@ -189,7 +189,7 @@ export class Yazilar {
             const dist = Math.hypot(p.x - ox, p.z - oz);
             if (g.id !== benId && dist > 65_000) continue;
             const ftlTag = g.v > SC.FTL_ESIK && g.id !== benId ? ' · FTL' : '';
-            const html = `<div>${esc(g.ad)}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
+            const html = `<div>${esc(g.ad)}${g.ac ? ' <span style="color:#ff5a5a" title="Açık uçuyor">◇</span>' : ''}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
             yerlestir(`g${g.id}`, 'gemi-etiket', html, p.x, p.z, 26);
         }
 

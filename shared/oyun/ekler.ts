@@ -97,7 +97,7 @@ export function ekZaman(w: Dunya, d: Dusman, dt: number): boolean {
         d.korT = Math.max(0, (d.korT ?? 0) - dt);
         if (d.ek.includes('kabuklu') && d.vurulmaT >= 6) d.kabuk = d.maxCan * KABUK;
         if (d.ek.includes('onaran') && d.vurulmaT >= 2.5) d.can = Math.min(d.maxCan, d.can + d.maxCan * 0.06 * dt);
-        if (d.ek.includes('onder')) for (const o of yakinDusmanlar(w, d.x, d.z, ONDER.r)) if (o !== d && o.tur !== 'kristal') o.coskun = 0.3;
+        if (d.ek.includes('onder')) for (const o of yakinDusmanlar(w, d.x, d.z, ONDER.r)) if (o !== d && o.tur !== 'kristal' && !o.gemi) o.coskun = 0.3;
     }
     if ((d.sersem ?? 0) <= 0) return false;
     d.sersem = d.sersem! - dt;
@@ -155,7 +155,7 @@ export function ekHasar(d: Dusman, miktar: number, s: SilahYapi | null): number 
 /** Ölünce olan. Grup kontrolünden önce çağrılır: bölünenin yavruları gruptan sayılır. */
 export function ekOlum(w: Dunya, d: Dusman): void {
     const ek = d.ek!;
-    if (ek.includes('onder')) for (const o of yakinDusmanlar(w, d.x, d.z, ONDER.r)) if (o !== d && !o.olu && o.tur !== 'boss' && o.tur !== 'kristal') { o.sersem = ONDER.sersem; o.coskun = 0; }
+    if (ek.includes('onder')) for (const o of yakinDusmanlar(w, d.x, d.z, ONDER.r)) if (o !== d && !o.olu && o.tur !== 'boss' && o.tur !== 'kristal' && !o.gemi) { o.sersem = ONDER.sersem; o.coskun = 0; }
     if (ek.includes('patlayan')) w.alanlar.push({
         id: w.sonrakiId++, sekil: 0, x: d.x, z: d.z, r: PATLAMA.r, r2: 0, x2: 0, z2: 0, kalan: PATLAMA.sure, toplam: PATLAMA.sure, hasar: d.hasar * PATLAMA.kat, herkese: d.maxCan * PATLAMA.can,
     });

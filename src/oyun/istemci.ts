@@ -124,6 +124,8 @@ export class Istemci {
         const s = this.suru.get(id);
         if (s) return s;
         const e = d.e.find(x => x[0] === id);
-        return e ? { x: e[2], z: e[3] } : null;
+        if (e) return { x: e[2], z: e[3] };
+        const g = d.g.find(x => x.gh === id);
+        return g ? { x: g.x, z: g.z } : null;
     }
 }

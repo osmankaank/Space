@@ -101,7 +101,7 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number):
         const p = yer(w, yon, ENKAZ_UZAK + uzak, yan);
         return Object.assign(objDusmanDogur(w, tur, p.x, p.z, g.id), { inatci: true });   // uzaklaşanı bırakıp gitmez
     };
-    const temiz = w.dusmanlar.every(d => d.olu);
+    const temiz = w.dusmanlar.every(d => d.olu || d.gemi);
     if (s.asama === 0) {
         enkaz.isik = 0;
         pusu('suru', 0);

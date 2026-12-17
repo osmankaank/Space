@@ -122,6 +122,9 @@ export class Sahne {
     private mayinlar = new Map<number, { m: THREE.Group; matlar: THREE.MeshStandardMaterial[]; wx: number; wz: number }>();
     private kredi!: THREE.InstancedMesh;
     private sonZincir = 0;
+    /** Vurulabilen pilotların gölge id'si → pilot id'si. */
+    private golge = new Map<number, string>();
+    private benId: string | null = null;
     private dikkatler: { x: number; z: number; bitis: number }[] = [];
     private ekler!: EkVfx;
     private ucanKredi: { x: number; z: number; kim: string; t: number; m?: MadenTur }[] = [];
@@ -284,7 +287,7 @@ export class Sahne {
                 if (o[1] === benId) ses.tarama();
                 break;
             case 'a': {
-                const [, kaynak, hedef, kod, n, ek] = o;
+                const [, kaynak, vurulan, kod, n, ek] = o, hedef = this.golge.get(vurulan as number) ?? vurulan;
                 let k: { x: number; z: number } | null;
                 if (kod === SILAH_KODU.dron && typeof kaynak === 'string') {
                     const g = this.gemiler.get(kaynak);
@@ -441,7 +444,7 @@ export class Sahne {
             if (id === benId) return this.gorunenBen;
             return this.gemiler.get(id) ?? this.ist.konum(d, id);
         }
-        return this.buyukler.get(id) ?? this.ist.konum(d, id);
+        return this.buyukler.get(id) ?? this.gemiler.get(this.golge.get(id) ?? '') ?? this.ist.konum(d, id);
     }
 
     // ---------------------------------------------------------------- her kare (Birleşik Floating Origin)
@@ -449,6 +452,7 @@ export class Sahne {
     guncelle(d: DurumPaketi, benId: string | null, ben: TahminDurum | null, dt: number, tSunucu: number): void {
         if (d.w.sis && d.w.sis !== this.kurulanSis && d.gx.yd <= 0) this.sistemKur(d);
 
+        this.golge = new Map(d.g.filter(o => o.gh).map(o => [o.gh!, o.id]));
         // Floating Origin'i kendi gemimizin gerçek 64-bit konumuna kilitle
         const meSat = d.g.find(x => x.id === benId);
         if (ben) { this.ox = ben.x; this.oz = ben.z; }
@@ -479,6 +483,8 @@ export class Sahne {
         const k = 1 - Math.exp(-12 * dt);
         this.gemilerCiz(d, benId, ben, dt, k, tSunucu);
         this.suru.guncelle(this.ist, this.ox, this.oz, this.vurus);
+        this.benId = benId;
+        if (d.gx.du && !d.gx.du.g) this.alan.ekle({ tur: ALAN.sinir, x: d.gx.du.x, z: d.gx.du.z, r: D.DUELLO_R, renk: ALAN_RENK.sinir });
         this.buyuklerCiz(d, k, Math.max(0.001, dt));
         this.enkazlarCiz(d);
         this.yerdekiler(dt, tSunucu);
@@ -857,6 +863,10 @@ export class Sahne {
         for (const [id, b] of this.buyukler) {
             const d = Math.hypot(b.x - x, b.z - z) - (b.boss ? D.BOSS.yaricap : D.ELIT.yaricap);
             if (d < enD) { enD = d; en = id; }
+        }
+        for (const [gh, id] of this.golge) {
+            const g = this.gemiler.get(id), d = g && id !== this.benId ? Math.hypot(g.x - x, g.z - z) - D.GEMI_YARICAP * 1.6 : Infinity;
+            if (d < enD) { enD = d; en = gh; }
         }
         return en;
     }

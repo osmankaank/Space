@@ -18,6 +18,7 @@ import { gomuluTasZarla, parcaZarla, zarAt } from './ganimet';
 import { damarKur, damarMaskesi } from './damar';
 import { EK_SIRA, ekCoz, ekHasar, ekMaskesi, ekZarla, nadirYap, nadirZarla, type EkId } from './ekler';
 import { MADEN_TURLERI, type MadenTur } from './maden';
+import { acikBolge, duelloAdim, duelloKur, pvpHasari, vurabilir } from './duello';
 import { DILIM_SN, sistemDilimi, sistemSinyali } from './sinyal';
 import { bosTeklif, takasUygula, teklifGecerli, type Teklif } from './takas';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
@@ -2591,6 +2592,142 @@ const Z0 = 1_797_000_000;
     { const d = kur(); d.a.aranan = 60; d.ac(); ok(!d.t(), 'Aranan takas yapamaz'); }
     { const d = kur(); d.a.yedekKayit = JSON.parse(JSON.stringify(d.a.kayit)); d.ac(); ok(!d.t(), 'bulduğu riskte olan takas yapamaz'); }
     { const d = kur(); d.n('a', { is: 'iste', id: 'b' }); d.kos(15.5); d.n('b', { is: 'iste', id: 'a' }); ok(!d.t(), 'istek on beş saniyede düşer'); }
+}
+
+// ---------------------------------------------------------------- düello: kayıpsız, kimse karışmaz
+{
+    const silahli = (silah: TurId | null): Kayit => {
+        const k = yeniKayit();
+        if (!silah) return k;
+        kaldir(k, k.parcalar.find(p => p.tur === 'roket')!.id);
+        const s = parcaEkle(k, silah, 0);
+        for (const [x, y] of [[3, 0], [2, 1], [3, 1], [1, 1], [4, 0]]) for (const r of [0, 1, 2, 3]) if (!k.izgara.some(z => z.p === s.id)) yerlestir(k, { p: s.id, x, y, r });
+        return k;
+    };
+    const kur = (silah: TurId | null, boss?: string) => {
+        const w = sistemKur({ tohum: 5, seviye: 1, tur: 'savas', bos: !boss, boss, merkezX: 9000, merkezZ: 9000, yariCap: 3200 });
+        const a = gemiEkle(w, 'a', 'A', yapiOf(silahli(silah))), b = gemiEkle(w, 'b', 'B', yapiOf(yeniKayit()));
+        Object.assign(a, { x: 9000, z: 9000 }); Object.assign(b, { x: 9150, z: 9000 });
+        return { w, a, b };
+    };
+    const golge = (w: Dunya, id: string) => w.dusmanlar.find(q => q.gemi === id)!;
+    for (const silah of [null, 'yildirim', 'sok', 'dron', 'mayin'] as const) {
+        const { w, a, b } = kur(silah), yaban = objDusmanDogur(w, 'suru', 9000, 9900);
+        Object.assign(yaban, { saldirgan: false, ofke: null });
+        a.can = 2000; a.cd.x = 3;
+        const onceA = [a.can, a.kalkan, JSON.stringify(a.cd)], onceB = [b.can, b.kalkan], d = duelloKur(w, a, b);
+        kilitle(w, a, golge(w, 'b').id); saldir(w, a, true);
+        ok(a.kilit === golge(w, 'b').id && w.dusmanlar.filter(q => q.gemi).length === 2, `${silah ?? 'lazer'}: rakip seçilir`);
+        kilitle(w, a, golge(w, 'a').id);
+        ok(a.kilit === golge(w, 'b').id, 'kendi gölgesi seçilemez');
+        let t = 0, son: string | null = null, kendine = 0;
+        while (!son && t < 125) {
+            beceri(w, a, 1); w.olaylar.length = 0;
+            if (silah === 'mayin') a.hedef = { x: b.x + Math.cos(t) * 40, z: b.z + Math.sin(t) * 40 };
+            adim(w, dt); son = duelloAdim(w, d, dt); t += dt;
+            for (const o of w.olaylar) if (o[0] === 'v' && o[1] === 'a') kendine++;
+        }
+        ok(son === 'a' && !a.olu && !b.olu && kendine === 0, `${silah ?? 'lazer'}: vuran kazanır, kimse ölmez, kendine hasar yok (${t.toFixed(0)} sn)`);
+        ok(t > 8, 'kimse sekiz saniyeden çabuk indirilmez');
+        ok([a.can, a.kalkan, JSON.stringify(a.cd)].join() === onceA.join() && [b.can, b.kalkan].join() === onceB.join() && !a.rakip && !b.rakip && !w.dusmanlar.some(q => q.gemi && !q.olu) && !yaban.olu && yaban.can === yaban.maxCan, 'bitince ikisi de önceki hâline döner, gölge kalmaz, yandaki düşmana dokunulmaz');
+    }
+    {
+        const g = kur(null).a, tav = (g.yapi.maxCan + g.yapi.maxKalkan) * D.PVP_TAVAN;
+        let top = 0;
+        for (let i = 0; i < 20; i++) top += pvpHasari(g, 1e6);
+        ok(top <= tav * 1.5 + 1, 'bir anda can ve kalkanın %12\'sinden çok gitmez');
+        g.pvpPay = undefined;
+        ok(Math.abs(pvpHasari(g, 100) - 40) < 1e-9, 'pilota hasar ×0,4');
+    }
+    // Uzaklaşan, kaçan ve süre
+    { const { w, a, b } = kur(null), d = duelloKur(w, a, b); b.x += 1_000; let s: string | null = null, t = 0; while (!s && t < 10) { s = duelloAdim(w, d, dt); t += dt; } ok(s === 'a' && t > 2.9 && t < 3.3, 'alandan üç saniye uzak kalan kaybeder'); }
+    { const { w, a, b } = kur(null), d = duelloKur(w, a, b); delete w.gemiler.b; ok(duelloAdim(w, d, dt) === 'a' && !b.rakip && b.can === b.yapi.maxCan, 'çıkan kaybeder, o da önceki hâlinde'); }
+    { const { w, a, b } = kur(null), d = duelloKur(w, a, b); let s: string | null = null, t = 0; while (!s && t < 130) { s = duelloAdim(w, d, dt); t += dt; } ok(s === 'berabere' && Math.abs(t - 120) < 1, 'iki dakikada berabere'); }
+    // Düşman karışmaz; muhafız ölünce gölgeler kalır
+    {
+        const { w, a, b } = kur(null, 'Kızıl Kanca'), boss = w.dusmanlar.find(q => q.tur === 'boss')!, av = objDusmanDogur(w, 'avci', 9100, 9200, 'a');
+        duelloKur(w, a, b);
+        ok(av.ofke === null && av.donus, 'düelloya giren avdan düşer');
+        don(w, 3);
+        ok(a.can === a.yapi.maxCan && !w.dusmanlar.some(q => q.ofke === 'a' && !q.gemi), 'düşman düellodakine kızmaz, vurmaz');
+        boss.can = 1; const c = gemiEkle(w, 'c', 'C', yapiOf(yeniKayit())); c.olumsuz = true;
+        Object.assign(c, { x: boss.x, z: boss.z + 200 }); kilitle(w, c, boss.id); saldir(w, c, true);
+        for (let i = 0; i < 60 && !boss.olu; i++) adim(w, dt);
+        ok(boss.olu && w.dusmanlar.filter(q => q.gemi && !q.olu).length === 2 && !a.olu, 'muhafız ölünce düello sürer');
+        hepsiniOldur(w); ok(!golge(w, 'a').olu, 'temizlik gölgeyi silmez');
+    }
+    // Savuşturma düelloda da çalışır
+    { const { w, a, b } = kur(null); duelloKur(w, a, b); kilitle(w, a, golge(w, 'b').id); saldir(w, a, true); b.vPencere = 2; let oldu = false; don(w, 1.5, () => { oldu ||= b.vPencere === 0; }); ok(oldu, 'Saka\'nın savuşturması rakibin vuruşunda da tutar'); }
+}
+{
+    const e = evrenKur(5, true, Z0), a = giris(e, 'a', 'A', () => deneyimli('A')), b = giris(e, 'b', 'B', () => deneyimli('B')), su = e.sistemler['Sultanhanı'], ga = su.gemiler.a, gb = su.gemiler.b;
+    const kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); }, iste = (id: string, kim: string) => evrenNiyet(e, id, { t: 'duello', id: kim });
+    iste('a', 'b'); iste('b', 'a'); kos(0.1);
+    ok(!su.duello.length, 'istasyonda düello başlamaz');
+    const poi = odaPoiListesi(su).find(q => q.tur === 'kusak')!;
+    const koy2 = (g: Gemi, x: number) => Object.assign(g, { x: poi.x + x, z: poi.z + 1_000, hiz: 0, vx: 0, vz: 0, hedef: null, scGaz: 0 });
+    koy2(ga, 3_000); koy2(gb, 3_200); kos(0.2);
+    for (const q of su.bolgeler.values()) hepsiniOldur(q.dunya);
+    iste('a', 'b');
+    ok(galaksiDurumu(e, b).ist?.duello?.join() === 'a' && !su.duello.length, 'istek karşıda görünür');
+    iste('b', 'a'); kos(0.1);
+    ok(su.duello.length === 1 && galaksiDurumu(e, a).du?.r === 'b' && galaksiDurumu(e, a).du!.g > 0 && !ga.rakip, 'karşılıklı istekle geri sayım');
+    kos(3.1);
+    ok(ga.rakip === 'b' && gb.rakip === 'a' && !!sistemGemileri(su).find(q => q.id === 'b')!.gh && galaksiDurumu(e, a).du!.s > 115, 'üç saniyede başlar, rakip seçilebilir');
+    const kayit0 = JSON.stringify(a.kayit.parcalar), kr = a.kayit.kredi;
+    gb.can = 1; gb.yenildi = true; kos(0.1);
+    ok(!su.duello.length && !ga.rakip && !gb.rakip && gb.can > 1 && su.olaylar.some(o => o[0] === 's' && String(o[1]).includes('A kazandı')) && JSON.stringify(a.kayit.parcalar) === kayit0 && a.kayit.kredi === kr && !b.kayit.dusen, 'bitince kazanan söylenir, kimse bir şey kaybetmez');
+    iste('a', 'b'); iste('b', 'a'); kos(3.3); cikis(e, 'b'); kos(0.1);
+    ok(!su.duello.length && !ga.rakip, 'çıkış düelloyu bitirir');
+}
+
+// ---------------------------------------------------------------- açık bölge: kara delikte, seçenler arasında
+{
+    const kd = galaksi().filter(s => s.yildiz === 'karadelik' && !s.han && !sistemSinyali(s, Z0)).sort((x, y) => uzaklik(HANLAR[0], x) - uzaklik(HANLAR[0], y))[0];
+    ok(uzaklik(HANLAR[0], kd) < 6_000 && acikBolge(kd) && !acikBolge(HANLAR[0]), 'kara delik açık bölge');
+    const kur = (aAcik: boolean, bAcik: boolean, takip: boolean, kod: string) => {
+        const e = evrenKur(5, true, Z0), a = giris(e, 'a', 'A', () => deneyimli('A')), b = giris(e, 'b', 'B', () => deneyimli('B'));
+        evrenNiyet(e, 'a', { t: 'acikUcus', ac: aAcik }); evrenNiyet(e, 'b', { t: 'acikUcus', ac: bAcik });
+        gotur(e, 'a', kod); const su = gotur(e, 'b', kod);
+        if (takip) evrenNiyet(e, 'b', { t: 'takip', id: 'a' });
+        const poi = odaPoiListesi(su).find(q => q.tur === 'gezegen')!, ga = su.gemiler.a, gb = su.gemiler.b;
+        const yerles = () => { Object.assign(ga, { x: poi.x + poi.r + 1_500, z: poi.z, hiz: 0, vx: 0, vz: 0, hedef: null }); Object.assign(gb, { x: ga.x + 150, z: ga.z, hiz: 0, vx: 0, vz: 0, hedef: null }); };
+        const kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); };
+        yerles(); kos(0.2);
+        return { e, a, b, ga, gb, su, kos, yerles, w: () => aktifBolge(su, a)!.dunya };
+    };
+    {
+        const d = kur(true, true, false, kd.kod);
+        ok(!vurabilir(d.w(), d.ga, d.gb) && !d.w().dusmanlar.some(q => q.gemi), 'varıştan sonra yirmi saniye kimse vurulmaz');
+        d.kos(20.5); d.yerles(); d.kos(0.2);
+        ok(vurabilir(d.w(), d.ga, d.gb) && d.w().dusmanlar.filter(q => q.gemi).length === 2, 'sonra açık uçanlar birbirini vurabilir');
+        evrenNiyet(d.e, 'a', { t: 'acikUcus', ac: false });
+        ok(d.a.acikUcus, 'uzaydayken değiştirilemez');
+    }
+    const dene = (aa: boolean, ba: boolean, takip: boolean, kod: string) => { const d = kur(aa, ba, takip, kod); d.kos(20.5); d.yerles(); d.kos(1.1); return vurabilir(d.w(), d.ga, d.gb); };
+    ok(!dene(true, false, false, kd.kod) && !dene(false, true, false, kd.kod) && !dene(true, true, true, kd.kod) && !dene(true, true, false, 'YL-25-3'), 'yalnız kara delikte, ikisi de açıkken ve aynı tayfada değilken');
+    {
+        const d = kur(true, true, false, kd.kod);
+        d.kos(20.5); d.yerles(); d.kos(0.2);
+        for (const q of d.su.bolgeler.values()) hepsiniOldur(q.dunya);
+        d.b.kayit.maden.yakut += 10; const mor = parcaEkle(d.b.kayit, 'nisangah', 3), once = d.a.kayit.maden.yakut, golge = d.w().dusmanlar.find(q => q.gemi === 'b')!;
+        d.gb.olumsuz = false; d.gb.can = 1; d.gb.kalkan = 0;
+        evrenNiyet(d.e, 'a', { t: 'kilit', id: golge.id }); evrenNiyet(d.e, 'a', { t: 'saldir', ac: true });
+        for (let i = 0; i < 60 && !d.gb.olu; i++) evrenAdim(d.e, dt);
+        evrenAdim(d.e, dt);
+        ok(d.gb.olu && d.a.kayit.maden.yakut === once + 5, 'vuran, yolda bulunan madenin yarısını alır');
+        evrenNiyet(d.e, 'b', { t: 'vazgec' }); d.kos(0.2);
+        ok(d.b.hanIcinde && d.b.kayit.dusen!.maden!.yakut === 5 && d.b.kayit.dusen!.parcalar.some(q => q.id === mor.id) && !d.a.kayit.parcalar.some(q => q.tur === 'nisangah'), 'gerisi ve parçalar sahibinin enkazında');
+    }
+    // Açık uçan kara delikte 1,5 kat maden alır; kapalı uçan almaz
+    {
+        const d = kur(true, false, false, kd.kod), a0 = d.a.kayit.maden.oniks, b0 = d.b.kayit.maden.oniks;
+        for (let i = 0; i < 4; i++) { madenBirak(d.w(), d.ga.x, d.ga.z, 'oniks', 1); d.kos(0.1); }
+        ok(d.a.kayit.maden.oniks - a0 === 6 && d.b.kayit.maden.oniks - b0 === 4, 'açık uçan 1,5 kat toplar, kapalı uçan bugünkü gibi');
+        evrenNiyet(d.e, 'a', { t: 'god', k: 'kaybet' }); d.kos(0.1); evrenNiyet(d.e, 'a', { t: 'vazgec' }); d.kos(0.2);
+        ok(d.a.hanIcinde && d.a.acikUcus, 'hana dönünce seçim durur');
+        cikis(d.e, 'a'); ok(!giris(d.e, 'a', 'A', () => deneyimli('A')).acikUcus, 'çıkışta sıfırlanır');
+    }
 }
 
 // ---------------------------------------------------------------- keşif: kim nereyi taradı
