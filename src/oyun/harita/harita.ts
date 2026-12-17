@@ -147,7 +147,7 @@ export class Harita {
         }
         const sis = d?.w.sis ?? '', hd = d?.gx.hd ?? null, basladi = !!hd && hd !== this.hazirlik;
         this.hazirlik = hd;
-        if (sis !== this.sonSistem) { this.sonSistem = sis; this.secili = this.sonOdak = null; }
+        if (sis !== this.sonSistem) { this.sonSistem = sis; this.secili = this.p.acik ? this.burada() : null; this.sonOdak = null; }
         const govde = me ? me.can + me.kal : 0, vuruldu = govde < this.sonGovde - 1;
         this.sonGovde = govde;
         if (!this.p.acik || !this.r) return;
