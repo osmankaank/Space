@@ -17,6 +17,7 @@ import {
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
 import { URETICILER, tersane } from '../../../shared/oyun/uretici';
+import { sistemMadeni } from '../../../shared/oyun/yildiz';
 import { BUYUK_ADI, DUSMAN_ADI } from '../adlar';
 import { anahtarOku, type Baglanti } from '../baglanti';
 import type { Istemci } from '../istemci';
@@ -153,6 +154,7 @@ export class Pencereler {
         this.gemi = new GemiPenceresi(this.p.gemi, n => b.niyet(n), () => b.yon.olcek);
         this.harita = new Harita(this.p.harita, {
             d: () => b.bag.d, benId: () => b.bag.id, ad: () => b.bag.ad, olcek: () => b.yon.olcek, biten: () => b.bag.biten,
+            damarVar: kod => b.bag.damarVar(kod),
             halka: () => { const gx = b.bag.gx, m = gx?.hmz ?? GK.SICRAMA; return gx && { dolu: gx.yk, kap: gx.hkap ?? GK.DEPO, menzil: gx.ss ? m / 2 : m, ilk: m }; },
             pilotlar: () => b.bag.pilotlar.filter(r => r[0] !== b.bag.id),
             kesif: kod => b.bag.kesif.get(kod) ?? [], eksik: () => [], sinyal: () => null,
@@ -414,6 +416,7 @@ export class Pencereler {
         this.radarCz += (hz - this.radarCz) * 0.22;
 
         const k = (S / 2) / this.radarR;
+        const sistem = sistemBul(d.w.sis), madenRenk = sistem ? MADENLER[sistemMadeni(sistem).tur].renk : '';
         const px = (x: number) => S / 2 + (x - this.radarCx) * k;
         const pz = (z: number) => S / 2 + (z - this.radarCz) * k;
 
@@ -437,13 +440,13 @@ export class Pencereler {
         const hedefKod = me?.hp ?? this.yerHedef;
         for (const p of d.poi) {
             const sx = px(p.x), sz = pz(p.z);
-            if (sx < -24 || sx > S + 24 || sz < -24 || sz > S + 24) continue;
+            if (sx < -24 || sx > S + 24 || sz < -24 || sz > S + 24 || (p.tur === 'kusak' && p.kod === d.w.yer)) continue;   // içindeyken kristaller görünür
             if (this.radarR < 40_000 && p.localR * k > 4) {
                 g.strokeStyle = p.tur === 'han' ? 'rgba(79,214,255,0.22)' : 'rgba(120,180,240,0.18)';
                 g.beginPath(); g.arc(sx, sz, p.localR * k, 0, Math.PI * 2); g.stroke();
             }
             g.fillStyle = p.tur === 'yildiz' ? '#ffd48a' : p.tur === 'han' ? '#4fd6ff'
-                : p.tur === 'hikaye' ? '#ffd24a' : p.tur === 'dusen' ? '#ff7a3a' : p.tur === 'ay' ? '#8fd8ff' : p.tur === 'kusak' ? '#b8a27a' : '#9ab4d4';
+                : p.tur === 'hikaye' ? '#ffd24a' : p.tur === 'dusen' ? '#ff7a3a' : p.tur === 'ay' ? '#8fd8ff' : p.tur === 'kusak' ? (this.b.bag.damarVar(p.kod) ? madenRenk : '#b8a27a') : '#9ab4d4';
             const r = Math.max(p.tur === 'yildiz' ? 4.5 : p.tur === 'han' || p.tur === 'hikaye' || p.tur === 'dusen' ? 3.8 : p.tur === 'gezegen' ? 3 : 2, Math.min(18, p.r * k));
             g.beginPath(); g.arc(sx, sz, r, 0, Math.PI * 2); g.fill();
             if (p.kod === hedefKod) {
@@ -489,7 +492,7 @@ export class Pencereler {
             }
             for (const e of d.e) {
                 if (iyon && Math.hypot(e[2] - bx, e[3] - bz) > 900) continue;
-                g.fillStyle = e[1] === 8 ? '#ffc857'
+                g.fillStyle = e[1] === 12 ? madenRenk : e[1] === 8 ? '#ffc857'
                     : e[1] === 2 || (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) ? '#ff4d5e' : '#ffd66e';
                 const r = e[1] === 2 ? 5.5 : e[1] === 8 ? 4.2 : 3.2;
                 g.beginPath(); g.arc(px(e[2]), pz(e[3]), r, 0, Math.PI * 2); g.fill();
@@ -821,7 +824,7 @@ export class Pencereler {
             const e = d.e.find(x => x[0] === id);
             const s = this.b.ist.suru.get(id);
             if (e) {
-                ad = (e[1] === 2 && d.w.ba) || BUYUK_ADI[e[1]];
+                ad = e[1] === 12 && d.dm ? `${MADENLER[MADEN_TURLERI[d.dm[0] - 1]].ad} kristali` : (e[1] === 2 && d.w.ba) || BUYUK_ADI[e[1]];
                 oran = e[5] / e[6]; metin = `${sayi(e[5])} / ${sayi(e[6])}`;
                 saldirgan = (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) !== 0;
             } else if (s) {

@@ -23,7 +23,7 @@ export type Suzgec = { tur: 'maden'; maden: MadenTur } | { tur: 'sinyal' | 'gore
 
 export function suzgecUyar(f: Suzgec, b: HaritaBilgi): (s: Sistem) => boolean {
     switch (f.tur) {
-        case 'maden': return s => !s.han && KIMLIK[s.yildiz].maden === f.maden;
+        case 'maden': return s => KIMLIK[s.yildiz].maden === f.maden;
         case 'sinyal': return b.sinyal;
         case 'gorev': return s => b.gorev.has(s.kod);
         case 'arkadas': { const k = new Set(b.pilotlar.map(r => sistemKodu(r[2]))); return s => k.has(s.kod); }

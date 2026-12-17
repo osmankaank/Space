@@ -58,6 +58,7 @@ export const SESLER = {
     kalkan_kir: ses('savas', 500, 1, 0.03, d('kalkan_kir', 2, 0.85), alt(0.45)),
     kritik: ses('savas', 95, 2, 0.05, d('kritik', 3, 0.50), alt(0.24, 0, 1.2)),
     siyirma: ses('savas', 90, 2, 0.08, d('siyirma', 3, 0.42)),
+    kristal_kir: ses('savas', 60, 3, 0.04, d('kritik', 3, 0.42), alt(0.28)),
     can_kritik: ses('savas', 4000, 1, 0.02, d('can_kritik', 1, 0.85), alt(0.30)),
     // patlama
     patlama_kucuk: ses('savas', 60, 5, 0.08, d('patlama_kucuk', 4, 0.52), alt(0.34)),

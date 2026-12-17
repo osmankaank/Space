@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const KOK = fileURLToPath(new URL('../public/assets/model/', import.meta.url));
 /** Üçgen, doku kenarı, dosya (MB). Oyuncu gemileri ve boss ayrıntılı, düşman hafif, sürü en hafif. */
-const SINIR = (ad) => (/_uzak$|^gezgin$/.test(ad) ? [1_900, 512, 0.6] : /^(demirkor|ayaz)/.test(ad) ? [25_500, 2048, 3] : ad === 'dev' ? [14_500, 2048, 3] : [8_500, 1024, 1.6]);
+const SINIR = (ad) => (/_uzak$|^gezgin$/.test(ad) ? [1_900, 512, 0.6] : /^(demirkor|ayaz)/.test(ad) ? [25_500, 2048, 3] : ad === 'kristal' ? [1_500, 512, 0.6] : ad === 'dev' ? [14_500, 2048, 3] : [8_500, 1024, 1.6]);
 
 /** WebP başlığından genişlik (VP8, VP8L, VP8X). */
 function webpEn(b) {
@@ -26,7 +26,7 @@ for (const yol of process.argv.length > 2 ? process.argv.slice(2) : readdirSync(
     const mn = [0, 1, 2].map(i => Math.min(...parca.map(p => j.accessors[p.attributes.POSITION].min[i])));
     const mx = [0, 1, 2].map(i => Math.max(...parca.map(p => j.accessors[p.attributes.POSITION].max[i])));
     const dugum = (d) => j.nodes.filter(q => d.test(q.name));
-    for (const d of ['motor', 'namlu']) kotu(!dugum(new RegExp(`^${d}_`)).length, `${d}_* düğümü yok`);
+    if (ad !== 'kristal') for (const d of ['motor', 'namlu']) kotu(!dugum(new RegExp(`^${d}_`)).length, `${d}_* düğümü yok`);
     kotu(Math.abs(mx[2] - mn[2] - 1) > 0.02, `boy ${(mx[2] - mn[2]).toFixed(3)}, 1 olmalı (burun +Z)`);
     kotu([0, 1, 2].some(i => Math.abs(mx[i] + mn[i]) > 0.03), `merkez ortada değil: ${mn.map(v => v.toFixed(2))} / ${mx.map(v => v.toFixed(2))}`);
     kotu(dugum(/^motor_/).some(q => (q.translation?.[2] ?? 0) > -0.2), 'motor önde: burun ters');

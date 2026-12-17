@@ -19,7 +19,7 @@ export const tas = (m: MadenTur, boy = 14): string => {
     return `<svg class="tas" width="${boy}" height="${boy}" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 20,9 16.5,21 7.5,21 4,9" fill="${c}" fill-opacity=".28" stroke="${c}" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 9h16M12 2l-3.5 7 3.5 12 3.5-12z" fill="none" stroke="${c}" stroke-width="1.1" stroke-opacity=".8"/></svg>`;
 };
 /** Damar zenginliği, maden renginde. */
-const zenginlikTasi = (s: Sistem): string => { const m = sistemMadeni(s); return s.han ? '' : `<u style="color:${MADENLER[m.tur].renk}">${'◆'.repeat(m.zengin)}</u>`; };
+const zenginlikTasi = (s: Sistem): string => { const m = sistemMadeni(s); return `<u style="color:${MADENLER[m.tur].renk}">${'◆'.repeat(m.zengin)}</u>`; };
 
 export interface RayDugmesi { ad: string; renk: string; ic: string; f: Suzgec | 'tehlike' }
 export const RAY: RayDugmesi[] = [
@@ -45,7 +45,7 @@ export function panelHtml(s: Sistem, v: PanelVerisi, d: PanelEk): string {
         <div class="hr-soz" style="color:${renk}">${v.soz}</div>
         <div class="hr-uc"><div><label>Tehlike</label>${nokta(v.tehlike, 5, TEHLIKE_HEX[v.tehlike - 1])}</div><div><label>Ganimet</label>${nokta(v.ganimet, 3, '#ffd36b')}</div>
             <div><label>Uzaklık</label>${d.buradami ? '<b class="duz">Buradasın</b>' : `<b class="duz">${sayi(v.uzak)}</b> <small class="soluk">ışık yılı</small>`}</div></div>
-        ${acikHan(s) ? '' : `<div class="hr-kutu" style="--c:${m.renk}">${tas(v.maden, 32)}<div><b>${m.ad}</b> <span class="hr-d">${'◆'.repeat(v.zengin)}<s>${'◆'.repeat(3 - v.zengin)}</s></span><div class="soluk">${m.is}</div></div></div>`}
+        <div class="hr-kutu" style="--c:${m.renk}">${tas(v.maden, 32)}<div><b>${m.ad}</b> <span class="hr-d">${'◆'.repeat(v.zengin)}<s>${'◆'.repeat(3 - v.zengin)}</s></span><div class="soluk">${m.is}</div></div></div>
         ${v.burada.length ? `<div class="hr-pilotlar">${v.burada.map(a => `<span>${esc(a)}</span>`).join('')}</div>` : ''}
         <h3>Burada ne var</h3><ul>${v.karsilasma.map(k => `<li class="${k.bitti ? 'bitti' : ''}">${k.ad}${k.bitti ? ' ✓' : ''}</li>`).join('')}</ul>
         <h3>Düşmanlar</h3><div class="hr-hap">${v.dusman.map(a => `<span>${a}</span>`).join('')}</div>

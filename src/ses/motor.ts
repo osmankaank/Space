@@ -90,7 +90,7 @@ export class SesMotoru {
         this.c?.kisma.gain.setTargetAtTime(acik ? KISMA : 1, this.c.ctx.currentTime, acik ? 0.05 : 0.1);
     }
 
-    cal(ad: SesAd, yer?: { x: number; z: number }, guc = 1): void {
+    cal(ad: SesAd, yer?: { x: number; z: number }, guc = 1, perde = 1): void {
         const c = this.c, t: SesTanim = SESLER[ad];
         if (!c || c.ctx.state !== 'running' || this.ayar.sessiz || !this.ayar[t.hat]) return;
         const dx = yer ? yer.x - this.kulak.x : 0, d = yer ? Math.hypot(dx, yer.z - this.kulak.z) : 0, k = guc * konumKazanci(d);
@@ -109,6 +109,7 @@ export class SesMotoru {
         for (const kt of t.katman) {
             const kaynak = kt.dosya ? this.dosya(c, kt, t.perdeOyna) : this.sentez(c, kt);
             if (!kaynak) continue;
+            if (kaynak.ilk instanceof AudioBufferSourceNode) kaynak.ilk.playbackRate.value *= perde;
             bekleyen++;
             kaynak.ilk.onended = bitti;
             kaynak.son.connect(cikis);

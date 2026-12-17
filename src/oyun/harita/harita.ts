@@ -25,6 +25,8 @@ export interface HaritaBag {
     /** Öbür çevrimiçi pilotlar. */
     pilotlar(): PilotSatiri[];
     biten(): ReadonlySet<string>;
+    /** Kuşağın kristali kaldı mı (yer kodu). */
+    damarVar(kod: string): boolean;
     kesif(kod: string): readonly string[];
     /** Görevi olan sistemler. */
     gorevler(): string[];
@@ -216,7 +218,7 @@ export class Harita {
                 uyar: this.suz ? suzgecUyar(this.suz, bilgi) : null, sinyal: s => this.bag.sinyal(s),
             };
         }, this.kutular);
-        this.sistem = new SistemGorunum(this.el.tuval, this.el.katman, this.kutular);
+        this.sistem = new SistemGorunum(this.el.tuval, this.el.katman, this.kutular, this.bag.damarVar);
         const b = this.burada();
         if (b) { this.sonOdak = b; this.galaksi.odakla(b, 3, true); }
         this.galaksi.rotaCiz();

@@ -34,6 +34,7 @@ export const BUYUK: Record<number, BuyukTanim> = {
     9: { model: 'kapan', boy: 64, ton: [3.2, 1.2, 0.18] },              // Kapan: kızıl
     10: { model: 'yuva', boy: 92, ton: [1.2, 0.6, 9] },                 // Taşıyıcı: mavi keseler
     11: { model: 'kalkanli', boy: 84, onAci: D.AYNA_ACI, ayna: true },   // Yansıtıcı: ayna gibi
+    12: { model: 'kristal', boy: 92 },                                  // Damar kristali
 };
 
 export interface BuyukGovde { g: THREE.Group; malzeme: THREE.MeshStandardMaterial[]; isik: number; vurus: { value: number }; tanim: BuyukTanim }
@@ -59,6 +60,23 @@ export function catlakGucu(ofkeli: boolean, can: number, t: number, id: number, 
 export function buyukIsik(b: BuyukGovde, bayrak: number, can: number, t: number, id: number): void {
     const guc = b.isik * catlakGucu((bayrak & DUSMAN_BAYRAK.ofkeli) !== 0, can, t, id, parlamaAz());
     for (const m of b.malzeme) m.emissiveIntensity = guc;
+}
+
+/** Parlayan kristalin ışığı, 0..1: süre azaldıkça söner, son 1,5 sn'de (saniyede üçten az) çakar. */
+export function parlama(kalan: number, sure: number, sakin: boolean): number {
+    if (kalan <= 0) return 0;
+    const g = 0.35 + 0.65 * Math.min(1, kalan / sure);
+    return kalan < 1.5 && !sakin ? g + 0.45 * Math.sin((1.5 - kalan) * 18) ** 2 : g;
+}
+
+const BEYAZ = new THREE.Color(0xffffff);
+/** Kristalin ışığı madenin renginde: sönükte kısık, parlayanda güçlü. */
+export function kristalIsik(b: BuyukGovde, renk: THREE.Color, parlak: number): void {
+    for (const m of b.malzeme) {
+        m.color.copy(renk).lerp(BEYAZ, 0.1).multiplyScalar(parlak ? 0.6 : 0.32);
+        m.emissive.copy(renk);
+        m.emissiveIntensity = parlak ? parlak * 1.9 : 0.25;
+    }
 }
 
 // ---------------------------------------------------------------- sürü

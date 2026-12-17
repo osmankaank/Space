@@ -51,6 +51,8 @@ export class Baglanti {
     pilotlar: PilotSatiri[] = [];
     /** Bu yarım saatte bitenler: `KOD|ne`. */
     biten: ReadonlySet<string> = new Set();
+    /** Kuşağın bu yarım saatte kristali kaldı mı (`kod`: SISTEM/b1). */
+    damarVar(kod: string): boolean { return !this.biten.has(`${kod.split('/')[0]}|damar/${kod}`); }
     /** Sistem → onu tarayanlar; ilki ilk gören. */
     readonly kesif = new Map<string, string[]>();
     private saatFarki = (Date.now() - performance.now()) / 1000;

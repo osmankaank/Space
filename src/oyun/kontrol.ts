@@ -23,7 +23,7 @@ import { adEkle, adOku } from './arayuz/pilotSec';
 import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { titrek } from './dekorCizim';
-import { BUYUK, catlakGucu } from './dusmanCizim';
+import { BUYUK, catlakGucu, parlama } from './dusmanCizim';
 import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
 import { MODEL, modelKur, type ModelAd } from './modeller';
@@ -222,10 +222,20 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(gorunurPencereler('temas') === gorunurPencereler('temas'), 'aynı adım aynı küme: her karede yeniden çizilmez');
     const yer = (kod: string, x: number, tur: ScPoi['tur'] = 'gezegen'): ScPoi => ({ kod, ad: kod, tur, x, z: 0, localR: 0, exR: 0, kutleR: 0, r: 1 });
     const yerler = [yer('kusak', 500, 'kusak'), yer('a', 1_000), yer('b', 2_000), yer('c', 3_000), yer('uzak', 90_000), yer('d', 14_000)];
-    const sec = (o: object) => etiketSec(yerler, { x: 0, z: 0, hedef: 'uzak', ftl: false, savasta: false, ...o }).join();
+    const sec = (o: object) => etiketSec(yerler, { x: 0, z: 0, hedef: 'uzak', ftl: false, savasta: false, damar: new Set<string>(), ...o }).join();
+    ok(sec({ damar: new Set(['kusak']) }) === 'uzak,kusak,a', 'kristali kalan kuşağın adı yazılır, boşalanın yazılmaz');
     ok(sec({}) === 'uzak,a,b' && sec({ ftl: true }) === 'uzak,a,b,c', 'hedef + en yakın 2, hızlı uçuşta 3');
     ok(sec({ hedef: 'a' }) === 'a,b,c', 'hedef iki kez sayılmaz');
     ok(sec({ savasta: true }) === 'uzak' && sec({ hedef: null, savasta: true }) === '' && sec({ hedef: null, x: 60_000 }) === '', 'savaşta yalnız hedef, 12.000 br ötesi yazılmaz');
+}
+
+// ---------------------------------------------------------------- parlayan kristal
+{
+    const l = Array.from({ length: 121 }, (_, i) => 6 - i * 0.05).slice(0, 120), sakin = l.map(k => parlama(k, 6, true)), v = l.map(k => parlama(k, 6, false));
+    ok(v.every(g => g > 0.35) && sakin.every((g, i) => i === 0 || g < sakin[i - 1]), 'parlama süre boyunca seçilir, giderek söner');
+    const donus = (d: number[]) => d.filter((g, i) => i > 1 && (g - d[i - 1]) * (d[i - 1] - d[i - 2]) < 0).length;
+    ok(donus(v.slice(0, 90)) === 0 && donus(v.slice(90)) >= 4 && donus(sakin) === 0, 'son bir buçuk saniyede çakar; parlamaları azalt açıkken çakmaz');
+    ok(parlama(0, 6, false) === 0, 'süre bitince söner');
 }
 
 // ---------------------------------------------------------------- ölü gemilerin ışığı

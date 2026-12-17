@@ -112,6 +112,7 @@ class Oyun {
             this.vfx.triggerShockwave((YON_A.x + 1) / 2, (YON_A.y + 1) / 2, sok * pay, 0.35 + 0.25 * sok);
         };
         this.yazilar = new Yazilar();
+        this.yazilar.damarVar = kod => this.bag.damarVar(kod);
 
         const yon = new PencereYoneticisi();
         await modelLibrary.preloadModels([...DO_PRELOAD, ...MODEL_YOLLARI]);

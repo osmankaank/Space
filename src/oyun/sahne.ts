@@ -12,7 +12,7 @@ import { ALAN, ALAN_RENK, AlanVfx, alanIstegi } from './alanVfx';
 import { YildizIsigi } from './isik';
 import { uzayPaleti } from './uzayArka';
 import { DO_GEMI, doModel } from './do';
-import { SuruCizim, Y_SURU, buyukIsik, buyukKur, type BuyukGovde } from './dusmanCizim';
+import { SuruCizim, Y_SURU, buyukIsik, buyukKur, kristalIsik, parlama, type BuyukGovde } from './dusmanCizim';
 import { fitTo } from './cizim';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
@@ -28,12 +28,13 @@ import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared
 import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
 import { SC } from '../../shared/oyun/supercruise';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
+import { parlamaSuresi } from '../../shared/oyun/damar';
 import { KivilcimHavuzu } from '../vfx/KivilcimHavuzu';
 import type { VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
 import { GemiTepki } from './gemiTepki';
 import { SupercruiseVfx } from './supercruiseVfx';
 import { OLUM_BEKLE, PatlamaVfx } from './patlamaVfx';
-import { Donma } from '../vfx/sarsinti';
+import { Donma, parlamaAz } from '../vfx/sarsinti';
 import { ses } from './ses';
 import { DekorCizim } from './dekorCizim';
 import { ObjektifCizim } from './objektifCizim';
@@ -118,6 +119,7 @@ export class Sahne {
     private parcalar = new Map<number, THREE.Object3D>();
     private mayinlar = new Map<number, { m: THREE.Group; matlar: THREE.MeshStandardMaterial[]; wx: number; wz: number }>();
     private kredi!: THREE.InstancedMesh;
+    private sonZincir = 0;
     private ucanKredi: { x: number; z: number; kim: string; t: number; m?: MadenTur }[] = [];
     private mermiler!: MermiCizim;
     /** Kamerayı sarsan olaylar: dünya konumu, travma, ekranı büken dalga. main.ts bağlar. */
@@ -196,7 +198,7 @@ export class Sahne {
                     const c = (src as THREE.MeshStandardMaterial).clone();
                     c.emissive = new THREE.Color(0xffffff);   // ışıma örneğin kendi renginde (aşağıda)
                     c.emissiveIntensity = 1.15;
-                    c.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor;'); };
+                    c.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'); };
                     km = c;
                 } else km = src;
             });
@@ -324,6 +326,13 @@ export class Sahne {
                 const [, x, z, r, kod] = o;
                 const sicrama = kod === ALAN_KODU.sicrama;
                 const yer = { x, z };
+                if (kod === ALAN_KODU.kristal) {
+                    const maden = MADEN_TURLERI[(d.dm?.[0] ?? 1) - 1], zincir = Math.round((r - 60) / 14), renk = MADEN_RENK[maden].getHex();
+                    this.patlama.kristal(x, z, renk, zincir);
+                    if (maden === 'iridyum') this.patlama.dalga(x, z, 420, renk, 2, true);   // çekiyor
+                    ses.cal('kristal_kir', yer, 1, 1 + 0.06 * zincir);
+                    break;
+                }
                 if (kod === ALAN_KODU.sok) ses.sok(yer);
                 else if (kod === ALAN_KODU.boss) ses.cal('alan_patla', yer);
                 else if (kod === ALAN_KODU.savusturma) { ses.cal('isabet_kalkan', yer, 1.3); ses.kritik(yer); }
@@ -352,6 +361,7 @@ export class Sahne {
             case 'v': if (o[6]) this.kritik.set(o[1], { t: performance.now(), arkadan: o[6] === 2 }); break;
             case 'o': {
                 const [, id, x, z, kod] = o;
+                if (kod === OLUM_KODU.kristal) break;   // kırılışı 'b' olayında
                 const kucuk = kod === OLUM_KODU.suru || kod === OLUM_KODU.avci;
                 if (kucuk && this.suruPatlama-- <= 0) break;
                 const boss = kod === OLUM_KODU.boss;
@@ -602,6 +612,9 @@ export class Sahne {
     }
 
     private buyuklerCiz(d: DurumPaketi, k: number): void {
+        const zincir = d.dm?.[2] ?? 0;
+        if (this.sonZincir > 1 && !zincir) ses.cal('siyirma');   // zincir koptu
+        this.sonZincir = zincir;
         const gorulen = this._seenNum, simdi = performance.now();
         gorulen.clear();
         for (const [id, tur, x, z, yon, can, maxCan, bayrak] of d.e) {
@@ -624,7 +637,12 @@ export class Sahne {
             b.g.position.set(b.x - this.ox, Y, b.z - this.oz);
             b.g.rotation.y = b.yon;
             b.vurus.value = this.vurus.deger(id, simdi);
-            buyukIsik(b.govde, bayrak, can / Math.max(1, maxCan), simdi / 1000, id);
+            if (tur === 12 && d.dm) {
+                const maden = MADEN_TURLERI[d.dm[0] - 1], renk = MADEN_RENK[maden];
+                const guc = bayrak & DUSMAN_BAYRAK.parlak ? parlama(d.dm[3], parlamaSuresi(maden), parlamaAz()) : 0;
+                kristalIsik(b.govde, renk, guc);
+                if (guc) this.isaretler.ganimet(x - this.ox, z - this.oz, 260, 34, guc * 1.1, renk.getHex());
+            } else buyukIsik(b.govde, bayrak, can / Math.max(1, maxCan), simdi / 1000, id);
         }
         for (const [id, b] of this.buyukler) {
             if (gorulen.has(id)) continue;

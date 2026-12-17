@@ -5,8 +5,11 @@
 
 import * as THREE from 'three';
 import { DUSMAN_BAYRAK, type DurumPaketi } from '../../shared/oyun/ag';
+import { sistemBul } from '../../shared/oyun/galaksi';
+import { MADENLER, MADEN_TURLERI } from '../../shared/oyun/maden';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
-import { BUYUK_ADI, DUSMAN_ADI } from './adlar';
+import { sistemMadeni } from '../../shared/oyun/yildiz';
+import { BUYUK_ADI, DUSMAN_ADI, damarAdi } from './adlar';
 import { etiketSec } from './arayuz/kademe';
 import { GEZEGEN_BUYUTME } from './gezegenCizim';
 import type { Istemci, SuruG } from './istemci';
@@ -24,6 +27,8 @@ interface EtiketKaydi { el: HTMLElement; html: string; cls: string; x: number; y
 
 export class Yazilar {
     readonly kok: HTMLElement;
+    /** Kuşağın kristali kaldı mı (Baglanti.damarVar). */
+    damarVar: (kod: string) => boolean = () => false;
     private akis: HTMLElement;
     private sayilar: Sayi[] = [];
     private sira = 0;
@@ -181,9 +186,10 @@ export class Yazilar {
 
         // Görünür POI etiketleri (gök kamerası üzerinden)
         const gokKam = sahne.gokKamera;
-        const yazilan = etiketSec(d.poi, { x: ox, z: oz, hedef: hedefPoi, ftl: (me?.v ?? 0) > SC.FTL_ESIK, savasta: kilitId !== null });
+        const damar = new Set(d.poi.filter(p => p.tur === 'kusak' && this.damarVar(p.kod)).map(p => p.kod)), maden = damar.size ? sistemMadeni(sistemBul(d.w.sis)!) : null;
+        const yazilan = etiketSec(d.poi, { x: ox, z: oz, hedef: hedefPoi, ftl: (me?.v ?? 0) > SC.FTL_ESIK, savasta: kilitId !== null, damar });
         for (const p of d.poi) {
-            if (!yazilan.includes(p.kod) || ((p.tur === 'hikaye' || p.tur === 'han') && p.kod === d.w.yer)) continue;   // içinde durduğum yer
+            if (!yazilan.includes(p.kod) || ((p.tur === 'hikaye' || p.tur === 'han' || p.tur === 'kusak') && p.kod === d.w.yer)) continue;   // içinde durduğum yer
             const dist = Math.hypot(p.x - ox, p.z - oz);
             // Yakındaki karşılaşmanın yazısı aşağıda, durumuyla birlikte
             if (dist < 300 || (dist < KARSILASMA_YAKIN && d.obj?.some(o => o.id === p.kod))) continue;
@@ -191,7 +197,8 @@ export class Yazilar {
             if (!onde) continue;
             const kilit = p.kod === hedefPoi;
             const mesafe = mesafeYaz(dist);
-            const html = kilit ? `<div>◆ ${esc(p.ad)} · ${mesafe}</div>` : `<div>${esc(p.ad)} · ${mesafe}</div>`;
+            const ad = maden && damar.has(p.kod) ? `<span style="color:${MADENLER[maden.tur].renk}">${damarAdi(maden.tur, maden.zengin)}</span>` : esc(p.ad);
+            const html = `<div>${kilit ? '◆ ' : ''}${ad} · ${mesafe}</div>`;
             // Ad, gövdenin üstüne değil altına
             const yari = p.tur === 'gezegen' || p.tur === 'ay' ? p.r * GEZEGEN_BUYUTME * window.innerHeight / (gokKam.top * 2) : 20;
             this.etiketKoy(`poi_${p.kod}`, kilit ? 'gemi-etiket kritik' : 'gemi-etiket pasif ufak', html, sx, sy + yari + 14);
@@ -211,6 +218,12 @@ export class Yazilar {
         for (const [id, tur, , , , can, maxCan, bayrak] of d.e) {
             const p = sahne.konum(id, d, benId);
             if (!p) continue;
+            if (tur === 12) {
+                // Kristal: parlayanın üstünde zincirin geleceği sayı; can çubuğu yalnız vurulunca
+                const parlak = (bayrak & DUSMAN_BAYRAK.parlak) !== 0, vuruldu = can < maxCan || id === kilitId;
+                if (parlak || vuruldu) yerlestir(`e${id}`, 'gemi-etiket pasif', `${parlak ? `<div style="color:${MADENLER[MADEN_TURLERI[d.dm![0] - 1]].renk}">×${d.dm![2] + 1}</div>` : ''}${vuruldu ? cubuk('tehlike', can / maxCan) : ''}`, p.x, p.z, 48);
+                continue;
+            }
             const ad = (tur === 2 && d.w.ba) || BUYUK_ADI[tur];
             const asagi = tur === 2 ? 110 : tur === 8 ? 72 : tur === 5 ? 60 : 48;
             yerlestir(`e${id}`, tur === 2 || tur === 8 ? 'gemi-etiket dusman' : huy(bayrak), `<div>${ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, asagi);

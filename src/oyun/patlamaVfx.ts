@@ -209,6 +209,15 @@ export class PatlamaVfx {
         Object.assign(l, { x, z, t: 0, omur: 0.28 + Math.min(0.5, boy * 0.0016), guc: isik * (parlamaAz() ? 0.25 : 1) });
     }
 
+    /** Kırılan kristal: madenin renginde kıymık; zincir uzadıkça çoğalır. */
+    kristal(x: number, z: number, renk: number, zincir: number): void {
+        this.dalga(x, z, 60 + 14 * zincir, renk, 0.4);
+        this.havuz.sac(this.sayi(22 + 9 * zincir), (i): Kivilcim => {
+            const a = rast(0, 6.283), v = rast(60, 210 + 18 * zincir);
+            return { x, y: Y + rast(0, 16), z, vx: Math.sin(a) * v, vy: rast(10, 90), vz: Math.cos(a) * v, omur: rast(0.35, 0.95), boy: rast(0.9, 2.2), uzama: 0.03, surtunme: 2.2, renk: i % 4 ? renk : 0xffffff, guc: 1.7, tur: 0 };
+        });
+    }
+
     // ---------------------------------------------------------------- dalgalar
 
     /** Genişleyip sönen tek cephe (`ice`: dışarıdan merkeze çöker); kalabalıkta hepsi birlikte incelir. */

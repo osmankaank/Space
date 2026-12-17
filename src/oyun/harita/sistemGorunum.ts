@@ -3,8 +3,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { sistemUret, type Sistem } from '../../../shared/oyun/galaksi';
+import { MADENLER } from '../../../shared/oyun/maden';
 import { sistemKonumlari, zarci, type StarSystem } from '../../../shared/oyun/sistem';
 import type { ScPoi } from '../../../shared/oyun/supercruise';
+import { sistemMadeni } from '../../../shared/oyun/yildiz';
+import { damarAdi } from '../adlar';
 import { ADET } from '../gezegenCizim';
 import { EtiketKatmani, type Aday, type Izdus } from './etiketKatmani';
 import { leke, yildizRengi } from './galaksiKatman';
@@ -55,7 +58,7 @@ export class SistemGorunum {
     private boy = 1;
     private kirli = true;
 
-    constructor(tuval: HTMLElement, katman: HTMLElement, private kutular: () => [number, number, number, number][]) {
+    constructor(tuval: HTMLElement, katman: HTMLElement, private kutular: () => [number, number, number, number][], private damarVar: (kod: string) => boolean) {
         this.sahne.add(this.kok);
         this.yazi = new EtiketKatmani(katman);
         this.kamera.position.set(-6, 168, 226);
@@ -156,6 +159,7 @@ export class SistemGorunum {
             for (let i = 0; i < 900; i++) { const a = z() * Math.PI * 2, d = R + (z() + z() - 1) * 2.6; poz.push(Math.cos(a) * d, (z() - 0.5) * 0.8, Math.sin(a) * d); }
             this.kok.add(noktalar(poz, 0xb8a27a, 1.6, 0.55));
             const merkez = new THREE.Object3D();
+            merkez.userData.kusak = true;
             this.govde(kod(q.id), merkez, 1.5, q.ad.split(' — ')[0], '');
         }
         this.kok.add(cember(yaricapHarita(258_000), 0x4fd6ff, 0.14));
@@ -252,6 +256,11 @@ export class SistemGorunum {
         for (const [kod, q] of this.govdeler) {
             const v = q.g.position, secili = c?.hedef === kod, ay = !!q.g.userData.anne;
             if (secili) isaret('hedef', v, 'hedef');
+            if (q.g.userData.kusak && this.damarVar(kod)) {
+                const m = sistemMadeni(s), ad = damarAdi(m.tur, m.zengin);
+                ekle(kod, v, secili ? 'secili' : 'yakin', `<span style="color:${MADENLER[m.tur].renk}">${ad}</span>`, ad.length, secili ? -50 : 1, kod);
+                continue;
+            }
             ekle(kod, v, secili ? 'secili' : ay ? '' : 'yakin', q.ad + (q.alt ? ` <em>${q.alt}</em>` : ''), q.ad.length + (q.alt ? q.alt.length * 0.9 + 1 : 0), secili ? -50 : ay ? 6 : 2, kod);
         }
         const han = c?.poi.find(p => p.tur === 'han') ?? (this.sys?.hanPos ? { kod: `${s.kod}`, x: this.sys.hanPos.x, z: this.sys.hanPos.z } : null);
