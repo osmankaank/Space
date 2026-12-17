@@ -8,14 +8,22 @@
 //   7. `iz_surme`: İz Sürme (Adlı Elit devriyesi + radar izi + Sinyal Kaydı düşürür)
 //   8. `karaborsa`: Gizli Kara Borsa (3 Lanetli Destek + kaçak Halka)
 
-import type { Sistem } from './galaksi';
+import { karis, type Sistem } from './galaksi';
 import { HALKALAR } from './halka';
 import type { Nadirlik, TurId } from './parca';
-import type { StarSystem } from './sistem';
+import { zarci, type StarSystem } from './sistem';
+import { sistemKarsilasmalari } from './yildiz';
 
 export type ObjTur =
     | 'kasa' | 'kervan' | 'kruvazor' | 'yarik' | 'arena' | 'kule' | 'iz_surme' | 'karaborsa'
     | 'kopan_kargo' | 'sessiz_gecis' | 'tutulma';
+
+export const OBJ_ADI: Record<ObjTur, string> = {
+    kasa: 'Eski Kapsül', kervan: 'Kervan Konvoyu', kruvazor: 'Dev Kruvazör Enkazı', yarik: 'Çöküş Yarığı', arena: 'Halka Arenası', kule: 'Sinyal Kulesi',
+    iz_surme: 'İz Sürme', karaborsa: 'Gizli Kara Borsa', kopan_kargo: 'Kopan Kargo', sessiz_gecis: 'Sessiz Geçiş', tutulma: 'Tutulma Enkazı',
+};
+/** Sıra zarın parçası: yeni tür sona eklenir. */
+export const OBJ_TURLERI = Object.keys(OBJ_ADI) as ObjTur[];
 
 export type DugumTur =
     | 'rezonator' | 'jenerator' | 'cekirdek' | 'kargo' | 'halka_enkaz' | 'kule_govde'
@@ -52,6 +60,8 @@ export interface ObjektifDurum {
     /** true: Tab Tarama Darbesi veya 12k br yakınlaşma ile açılır. */
     gizli: boolean;
     durum: 'bekliyor' | 'aktif' | 'durak' | 'tamam' | 'basarisiz';
+    /** Bittiği evrenin belleğine yazıldı mı. */
+    yazildi?: boolean;
     /** 0..1 ilerleme. */
     ilerleme: number;
     /** Geri sayım veya aktif süre (sn). */
@@ -119,7 +129,12 @@ export type SemaKodu = (typeof SEMA_LISTESI)[number];
 const PI2 = Math.PI * 2;
 const AV_ADLARI = ['Kızıl Kanca', 'Obsidyen Hayalet', 'Sürgün Kaptan', 'Fırtına Veziri', 'Vektör Avcısı'];
 
-export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDurum[] {
+/** `turler` verilmezse yıldızın sınıfından. Her tür kendi zarını kullanır: listenin içeriği öbürlerinin yerini değiştirmez. */
+export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, turler: readonly ObjTur[] = sistemKarsilasmalari(sis)): ObjektifDurum[] {
+    return turler.flatMap(t => hepsiniKur(sys, sis, zarci(karis(sis.tohum, OBJ_TURLERI.indexOf(t), 0x91e1))).filter(o => o.tur === t));
+}
+
+function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDurum[] {
     const out: ObjektifDurum[] = [];
     const sv = Math.max(1, Math.round(1 + (sis.tehlike - 1) * 5));
     const canOlcek = 1 + (sv - 1) * 0.4;
@@ -156,7 +171,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_kasa`,
             tur: 'kasa',
-            ad: 'Eski Kapsül',
+            ad: OBJ_ADI.kasa,
             x: p.x, z: p.z,
             gizli: !erken,
             durum: 'bekliyor',
@@ -183,7 +198,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_kervan`,
             tur: 'kervan',
-            ad: 'Kervan Konvoyu',
+            ad: OBJ_ADI.kervan,
             x: Math.round(bas.x + 1800),
             z: Math.round(bas.z + 1800),
             gizli: false,
@@ -224,7 +239,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_kruvazor`,
             tur: 'kruvazor',
-            ad: 'Dev Kruvazör Enkazı',
+            ad: OBJ_ADI.kruvazor,
             x: p.x, z: p.z,
             gizli: false,
             durum: 'bekliyor',
@@ -240,7 +255,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_yarik`,
             tur: 'yarik',
-            ad: 'Çöküş Yarığı',
+            ad: OBJ_ADI.yarik,
             x: p.x, z: p.z,
             gizli: false,
             durum: 'bekliyor',
@@ -256,7 +271,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_arena`,
             tur: 'arena',
-            ad: 'Halka Arenası',
+            ad: OBJ_ADI.arena,
             x: p.x, z: p.z,
             gizli: false,
             durum: 'bekliyor',
@@ -275,7 +290,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_kule`,
             tur: 'kule',
-            ad: 'Sinyal Kulesi',
+            ad: OBJ_ADI.kule,
             x: p.x, z: p.z,
             gizli: false,
             durum: 'bekliyor',
@@ -349,7 +364,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_karaborsa`,
             tur: 'karaborsa',
-            ad: 'Gizli Kara Borsa',
+            ad: OBJ_ADI.karaborsa,
             x: p.x, z: p.z,
             gizli: true,
             durum: 'bekliyor',
@@ -380,7 +395,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_kopan`,
             tur: 'kopan_kargo',
-            ad: 'Kopan Kargo',
+            ad: OBJ_ADI.kopan_kargo,
             x: p.x, z: p.z,
             gizli: false,
             durum: 'bekliyor',
@@ -416,7 +431,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_sessiz`,
             tur: 'sessiz_gecis',
-            ad: 'Sessiz Geçiş',
+            ad: OBJ_ADI.sessiz_gecis,
             x: p.x, z: p.z,
             gizli: false,
             durum: 'bekliyor',
@@ -442,7 +457,7 @@ export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, zar: () => n
         out.push({
             id: `${sis.kod}_tutulma`,
             tur: 'tutulma',
-            ad: 'Tutulma Enkazı',
+            ad: OBJ_ADI.tutulma,
             x: p.x, z: p.z,
             gizli: false,
             durum: 'bekliyor',

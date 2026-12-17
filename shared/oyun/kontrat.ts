@@ -133,25 +133,28 @@ export function hanKontratlari(
     return out.slice(0, 3);
 }
 
-/** Elit veya Bölge Muhafızı kesildiğinde düşebilecek PoE Haritası tarzı Sinyal Kaydı üretir. */
+/** Elit veya Bölge Muhafızı kesildiğinde düşebilecek PoE Haritası tarzı Sinyal Kaydı üretir; sistemde yapılacak karşılaşma kalmadıysa null. */
 export function sinyalKaydiDusur(
-    sisKod: string,
-    sisAd: string,
+    sis: Sistem,
+    objeler: readonly ObjektifDurum[],
     sv: number,
     zar: () => number,
-): Kontrat {
+): Kontrat | null {
+    const sisKod = sis.kod;
     const turler: readonly { tur: 'yarik' | 'arena' | 'kule' | 'iz_surme'; ad: string; mod: string[] }[] = [
         { tur: 'yarik', ad: 'Çöküş Yarığı', mod: ['Yoğun İhlal', '×2 ganimet'] },
         { tur: 'arena', ad: 'Halka Arenası', mod: ['+1 Elit', 'Aşırı Yük ●'] },
         { tur: 'kule', ad: 'Sinyal Kulesi', mod: ['3 Yönlü Kuşatma', '×2 Öz'] },
         { tur: 'iz_surme', ad: 'İz Sürme', mod: ['Adlı Hedef', 'Şema Şansı'] },
     ];
-    const sec = turler[Math.floor(zar() * turler.length) % turler.length];
+    const adaylar = turler.filter(t => objeler.some(o => o.tur === t.tur && o.durum !== 'tamam' && o.durum !== 'basarisiz'));
+    if (!adaylar.length) return null;
+    const sec = adaylar[Math.floor(zar() * adaylar.length) % adaylar.length];
     const olcek = 1 + (Math.max(1, sv) - 1) * 0.35;
     return {
         kod: `drop:${sisKod}:${sec.tur}:${Math.floor(zar() * 1e6)}`,
         han: sisKod,
-        baslik: `Şifreli Sinyal · ${sec.ad} (${sisAd})`,
+        baslik: `Şifreli Sinyal · ${sec.ad} (${sis.ad})`,
         sistem: sisKod,
         hedefTur: 'obj',
         hedefId: sec.tur,

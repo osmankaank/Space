@@ -173,7 +173,8 @@ export type SunucuMesaji =
     | { t: 'hos'; id: string; ad: string; god: boolean; davet: { ad: string; url: string }[] }
     | BenPaketi
     | IncelePaketi
-    | { t: 'pl'; p: PilotSatiri[] }
+    /** `z`: sunucu saati (sn); `b`: bu yarım saatte bitenler (`KOD|ne`). */
+    | { t: 'pl'; p: PilotSatiri[]; z: number; b: string[] }
     | DurumPaketi
     | { t: 'pong'; c: number }
     /** Sorulan adların kayıtları, aynı sırayla; kaydı olmayan null. */

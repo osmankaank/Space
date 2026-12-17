@@ -475,6 +475,8 @@ export interface SistemAyari {
     biyom?: BiyomTur;
     /** true: karşılaşma balonu (başlangıçta 0 ortam düşmanı / Landmark Boss doğmaz). */
     bos?: boolean;
+    /** false: bölge muhafızı bu yarım saatte yenildi, doğmaz. */
+    muhafiz?: boolean;
 }
 
 export function sistemKur(a: SistemAyari): Dunya {
@@ -508,7 +510,7 @@ export function sistemKur(a: SistemAyari): Dunya {
             }
         } else {
             // Faz 3: şablon 3-enkaz kaldırıldı; bölgesel ekoloji + uyuyan Landmark Boss.
-            nufus(w);
+            nufus(w, a.muhafiz ?? true);
         }
     }
     return w;
@@ -684,7 +686,7 @@ function elitGrubu(w: Dunya, x: number, z: number, o: DogusAyari = {}): Dusman {
 }
 
 /** Sistem açılınca düşmanlar haritaya dağılır (§4 + Faz 3 bölgesel ekoloji + uyuyan Landmark Boss). */
-function nufus(w: Dunya): void {
+function nufus(w: Dunya, muhafiz: boolean): void {
     const { grup } = kalabalik(w.seviye);
     const gruplar = grup + (w.oyuncu - 1);
     for (let i = 0; i < gruplar; i++) normalGrup(w, false);
@@ -710,6 +712,7 @@ function nufus(w: Dunya): void {
             saldirgan: false, inatci: true, uyuyor: true,
         });
     }
+    if (!muhafiz) return;
     // Uyuyan Landmark Boss: merkezden ~1.800 br uzakta bekler, yaklaşınca (<620 br) veya hasar alınca uyanır.
     const lp = girisUzakYer(Math.min(w.yariCap * 0.56, 1800));
     dusmanYap(w, 'boss', lp.x, lp.z, {

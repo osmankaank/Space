@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { D } from '../../shared/oyun/denge.js';
 import { kayitDuzelt, pilotOzeti, type Kayit, type PilotOzeti } from '../../shared/oyun/kayit.js';
 import {
-    aktifBolge, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, type Pilot,
+    aktifBolge, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, pilotListesi, type Pilot,
 } from '../../shared/oyun/evren.js';
 import {
     LISTE_ARALIK, SURU_ARALIK, adTemizle, benPaketi, bosSuruKaresi, sistemDurumPaketi, sistemGemileri, suruKodla,
@@ -80,7 +80,7 @@ export class OyunServer {
         this.port = a.port ?? 3003;
         this.kayitlar = a.kayitlar ?? KLASOR;
         this.statik = a.statik;
-        this.evren = evrenKur(Date.now() >>> 0, a.god ?? process.env.OYUN_GOD !== '0');
+        this.evren = evrenKur(Date.now() >>> 0, a.god ?? process.env.OYUN_GOD !== '0', Date.now() / 1000);
     }
 
     /** Kapı açılınca çözülür. */
@@ -296,7 +296,8 @@ export class OyunServer {
         }
         // Kim nerede (galaksi haritası, Ekip): saniyede bir, herkese aynı liste.
         if (this.tickNo % D.TICK_HZ === 0) {
-            const pl = JSON.stringify({ t: 'pl', p: pilotListesi(e) } satisfies SunucuMesaji);
+            e.zaman = Date.now() / 1000;   // bilgisayar uykudan uyanınca saat geri kalmasın
+            const pl = JSON.stringify({ t: 'pl', p: pilotListesi(e), z: e.zaman, b: bitenler(e) } satisfies SunucuMesaji);
             for (const b of this.aktif.values()) this.gonder(b, pl);
         }
     }
