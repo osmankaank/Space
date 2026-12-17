@@ -384,6 +384,7 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
   değiştirir, sıçrama sayısı artmaz. Galaksiden sıçrayınca hep varış yerine gelinir.
 - **Sıçra ya da J:** sistemin her yerinden; 5 sn hazırlık (ateş edilmez, ekip mavi halkayı görür), tekrar J keser. Her J rotada sıradakine sıçrar.
 - **Witchspace:** hazırlığın sonunda yıldızlar çizgiye döner, 5,8 sn tünel, varışta parlama. Yolculukta gemi vurulamaz.
+  Hazırlık başlayınca harita kapanır. Sisteme en dıştan girilir: en dış gezegenin ve aylarının ötesinde, burun içeri.
 - **Hanlar barışçıl:** düşman yok, ateş edilmez. Açık bir hana varmak yanaşmaktır: kayıt yazılır,
   Halka dolar, Han Merkezi açılır, burası doğuş yerin olur.
 - **Bağlantı koparsa:** handaysan çıkarsın; dışarıdaysan gemin yerinde kalır, dönünce oradasın; yolculuktaysan varırsın.
@@ -422,7 +423,7 @@ yetmeyen geride kalır ve herkes "ad: yakıt yetmiyor" görür.
 hesaplanır). Sarmal Yol dıştan içe 183 sıçrama.
 
 **Harita** (`src/oyun/harita/`, Elite'in haritası örnek): tam ekran; açıkken ana sahne çizilmez ama oyun sürer, can ve
-kalkan haritada da görünür, düşünce ve tünele girince kapanır. Uzaktan renkli ışıma ve toz şeritleri; yakında sıçrama
+kalkan haritada da görünür; düşünce, sıçrama hazırlığı başlayınca ve tünele girince kapanır. Uzaktan renkli ışıma ve toz şeritleri; yakında sıçrama
 menzili çemberi, menzildeki bağlar, düzleme inen saplar ve adlar. Sağda seçili sistemin bilgisi (maden, karşılaşma,
 düşman, muhafız, gök cisimleri), solda süzgeç (maden, sinyal, görev, arkadaş, keşif, yer imi), üstte arama.
 **Keşif:** Tab'la taranan sistem ortak kayda geçer, panelde "İlk gören" yazar (`data/galaksi/kesif.json`).
