@@ -14,6 +14,7 @@ import {
 } from './biyom';
 import { damarAdim, kristalKirildi, type Damar } from './damar';
 import { D, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
+import { coskunHasar, coskunHiz, ekAdim, ekHasar, ekMermiBitti, ekOlum, ekTak, ekVurus, ekZaman, liderYap, muhafizEkleri, nadirYap, type EkId } from './ekler';
 import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
 import type { HalkaTur } from './halka';
 import { ASIRI_ONIKS, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
@@ -159,6 +160,21 @@ export interface Dusman {
     parlak?: boolean;
     /** Kapan pusu gizliliği (yaklaşınca veya vurulunca bozulur). */
     gizli?: boolean;
+    /** Lider: 1 mavi, 2 mor. Muhafızda yazılmaz. */
+    n?: 1 | 2;
+    ek?: EkId[];
+    /** Atılgan'ın sıradaki atılışına kalan ve hazırladığı şerit. */
+    ekT?: number;
+    atilma?: { alan: number; kalan: number; x2: number; z2: number };
+    /** Korlu'nun yeniden yakabilmesine kalan. */
+    korT?: number;
+    /** Sersemliğe kalan: kıpırdamaz, %25 fazla hasar alır. */
+    sersem?: number;
+    /** Önder'in coşkusuna kalan. */
+    coskun?: number;
+    kabuk?: number;
+    /** Son vuruştan bu yana (Kabuklu, Onaran). */
+    vurulmaT?: number;
 }
 
 export interface Enkaz {
@@ -196,6 +212,8 @@ export interface KirmiziAlan {
     hasar: number;
     /** Hazırlayan düşman: Roket ya da Şok ona isabet ederse alan söner. Boss'unki bozulmaz, yazılmaz. */
     sahip?: number;
+    /** Patlayan: düşmanlara da bu kadar işler. */
+    herkese?: number;
 }
 
 /** Düz giden düşman mermisi: yolundaki ilk gemiyi vurur, kayada söner. */
@@ -665,12 +683,13 @@ function normalGrup(w: Dunya, gemilerdenUzak: boolean): void {
     const { boy } = kalabalik(w.seviye);
     const n = Math.round(boy[0] + w.zar() * (boy[1] - boy[0]));
     const grup = grupNo++;
-    grupKur(w, yer.x, yer.z, Math.max(1, n), { grup, tekrar: true });
+    const uyeler = grupKur(w, yer.x, yer.z, Math.max(1, n), { grup, tekrar: true });
     if (w.dusmanlar.length < D.DUSMAN_TAVAN && w.zar() < 0.65) {
         const uz = biyomArketipiSec(w);
         const a = w.zar() * PI2;
-        dusmanYap(w, uz, yer.x + Math.sin(a) * 95, yer.z + Math.cos(a) * 95, { grup, tekrar: true });
+        uyeler.push(dusmanYap(w, uz, yer.x + Math.sin(a) * 95, yer.z + Math.cos(a) * 95, { grup, tekrar: true }));
     }
+    liderYap(w, uyeler);
 }
 
 /** H2: yıldızdan yakıt toplayan gemiyi yaratıklar sezer: radarın kıyısında bir grup doğar ve ona gelir. */
@@ -694,6 +713,7 @@ function elitGrubu(w: Dunya, x: number, z: number, o: DogusAyari = {}): Dusman {
         const a = w.zar() * PI2;
         dusmanYap(w, 'suru', x + Math.sin(a) * 110, z + Math.cos(a) * 110, { ...o, grup, saldirgan: false });
     }
+    liderYap(w, [e]);
     return e;
 }
 
@@ -727,9 +747,10 @@ function nufus(w: Dunya, muhafiz: boolean): void {
     if (!muhafiz) return;
     // Uyuyan Landmark Boss: merkezden ~1.800 br uzakta bekler, yaklaşınca (<620 br) veya hasar alınca uyanır.
     const lp = girisUzakYer(Math.min(w.yariCap * 0.56, 1800));
-    dusmanYap(w, 'boss', lp.x, lp.z, {
+    const b = dusmanYap(w, 'boss', lp.x, lp.z, {
         saldirgan: false, inatci: true, uyuyor: true,
-    });
+    }), ek = muhafizEkleri(w);
+    if (ek.length) ekTak(b, ek);
 }
 
 /** GOD / performans denemesi: oyuncunun çevresine halka hâlinde n saldırgan Gezgin. */
@@ -746,6 +767,14 @@ export function elitDogur(w: Dunya, merkez: { x: number; z: number }): Dusman {
     const a = w.zar() * PI2;
     return elitGrubu(w, merkez.x + Math.sin(a) * 820, merkez.z + Math.cos(a) * 820);
 }
+
+/** GOD: yakına verilen ekleri taşıyan bir Avcı. */
+export function ekliDogur(w: Dunya, g: Gemi, ek: EkId[]): void {
+    nadirYap(dusmanYap(w, 'avci', g.x + 380, g.z, { saldirgan: true, ofke: g.id }), ek.length > 1 ? 2 : 1, ek.slice(0, 2));
+}
+
+/** Noktanın çevresindeki sağ düşmanlar (izgara adım başında kurulur). */
+export const yakinDusmanlar = (w: Dunya, x: number, z: number, r: number): Dusman[] => izgara(w).yakin(x, z, r, []).filter(d => !d.olu);
 
 function bossDogur(w: Dunya): void {
     const gs = canliGemiler(w);
@@ -883,6 +912,7 @@ function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: Si
             return false;
         });
     }
+    if (d.ek || d.sersem) gercekMiktar = ekHasar(d, gercekMiktar, s);
     d.can -= gercekMiktar;
     w.olaylar.push(['v', d.id, Math.round(gercekMiktar), Math.round(d.x), Math.round(d.z), g?.id ?? '', kritik ? 1 : arkadan ? 2 : 0]);
     if (g) kizdir(w, d, g.id);
@@ -920,7 +950,9 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
     for (const x of Object.values(w.gemiler)) if (!x.olu) w.kazanc.oz[x.id] = (w.kazanc.oz[x.id] ?? 0) + ozMiktar;
     // Hedef ölünce saldırı biter; başkasına kendiliğinden kilitlenilmez (§3).
     for (const x of Object.values(w.gemiler)) if (x.kilit === d.id) { x.kilit = null; x.saldiri = false; }
-    const sk = seviyeKredi(w.seviye);
+    const sk = seviyeKredi(w.seviye) * (d.n ? d.n * 2 : 1);
+    if (d.ek) ekOlum(w, d);
+    if (w.sinif && (d.n || d.tur === 'boss')) madenBirak(w, d.x, d.z, KIMLIK[w.sinif].maden, d.tur === 'boss' ? 8 : d.n === 2 ? 4 : 1);
     if (d.tur === 'suru' || d.tur === 'avci') {
         const s = DEGER[d.tur];
         barEkle(w, s.puan);
@@ -1358,7 +1390,9 @@ function silahlar(w: Dunya, g: Gemi, dt: number): void {
 /** Yoldaki vuruşları ilerlet; varanı işle (Sektirici, Patlatıcı, Delici burada). */
 /** Düşmanın ateşi (§4): nişan alır, yelpaze açar; mermi artık kimseyi izlemez. */
 function atesEt(w: Dunya, d: Dusman, h: Hedef, hasar: number): void {
-    const a = D.ATIS[d.tur === 'suru' || d.tur === 'avci' || d.tur === 'elit' || d.tur === 'bekci' || d.tur === 'boss' ? d.tur : 'diger'];
+    hasar *= coskunHasar(d);
+    const t0 = D.ATIS[d.tur === 'suru' || d.tur === 'avci' || d.tur === 'elit' || d.tur === 'bekci' || d.tur === 'boss' ? d.tur : 'diger'];
+    const a = d.ek?.includes('catalli') ? { ...t0, yelpaze: t0.yelpaze + 2, aci: t0.aci || Math.PI / 16 } : t0;
     // Sahte iz hareket etmez: yalnız gerçek gemi önlenir
     const g = w.gemiler[h.id], gercek = g && g.x === h.x && g.z === h.z;
     const vx = gercek ? g.vx : 0, vz = gercek ? g.vz : 0, dx = h.x - d.x, dz = h.z - d.z;
@@ -1385,14 +1419,17 @@ function mermiler(w: Dunya, dt: number): void {
             if (t < enT && hipot(m.x + dx * t - g.x, m.z + dz * t - g.z) <= m.r + D.GEMI_YARICAP) { en = g; enT = t; }
         }
         const sonT = en ? enT : 1;
-        if (isikKesildiMi(w.biyom, m.x, m.z, m.x + dx * sonT, m.z + dz * sonT)) { w.olaylar.push(['Z', m.id, 0]); return false; }
-        if (en) {
-            w.olaylar.push(['Z', m.id, 1]);
+        const kaya = isikKesildiMi(w.biyom, m.x, m.z, m.x + dx * sonT, m.z + dz * sonT);
+        m.x += dx * sonT; m.z += dz * sonT;
+        if (!kaya && !en && (m.omur -= dt) > 0) return true;
+        if (kaya || en) w.olaylar.push(['Z', m.id, kaya ? 0 : 1]);
+        const d = w.dusmanlar.find(q => q.id === m.sahip);
+        if (en && !kaya) {
+            if (d?.ek && en.vPencere <= 0) ekVurus(d, en);
             gemiyeHasar(w, en.id, m.hasar, m.sahip);
-            return false;
         }
-        m.x += dx; m.z += dz;
-        return (m.omur -= dt) > 0;
+        if (d?.ek) ekMermiBitti(w, d, m);
+        return false;
     });
 }
 
@@ -1493,7 +1530,8 @@ function dusmanlar(w: Dunya, dt: number): void {
         if (d.olu || d.tur === 'kristal') continue;
         d.cd -= dt;
         if (d.yavas > 0) { d.yavas -= dt; if (d.yavas <= 0) d.yavasOran = 0; }
-        const hiz = d.hiz * (1 - d.yavasOran);
+        if ((d.ek || d.sersem || d.coskun) && ekZaman(w, d, dt)) continue;
+        const hiz = d.hiz * (1 - d.yavasOran) * coskunHiz(d);
         let vx = 0, vz = 0;
 
         // Uyuyan anıt düşman / Landmark Boss: yaklaşana kadar sabit bekler
@@ -1541,7 +1579,8 @@ function dusmanlar(w: Dunya, dt: number): void {
                     d.uzak = dd > D.VAZGEC_UZAK ? d.uzak + dt : 0;
                     if (d.uzak > D.VAZGEC_SURE || hipot(d.x - d.evX, d.z - d.evZ) > D.VAZGEC_EV) vazgec(d);
                 }
-                if (!d.donus) {
+                const hg = d.ek && w.gemiler[h.id];
+                if (!d.donus && !(hg && ekAdim(w, d, hg, dd, dt))) {
                     // Arketip taktik hareketi ve saldırıları
                     const s = DEGER[d.tur];
                     const mesafe = s.mesafe + h.r;
@@ -1783,7 +1822,10 @@ function alanlar(w: Dunya, dt: number): void {
         a.kalan -= dt;
         if (a.kalan > 0) { kalan.push(a); continue; }
         w.olaylar.push(['b', Math.round(a.x), Math.round(a.z), Math.round(a.sekil === 1 ? a.r2 : a.r), ALAN_KODU.boss]);
-        for (const g of canliGemiler(w)) if (alanIcinde(a, g.x, g.z)) gemiyeHasar(w, g.id, a.hasar, -1);
+        const d = a.sahip === undefined ? undefined : w.dusmanlar.find(q => q.id === a.sahip);
+        for (const g of canliGemiler(w)) if (alanIcinde(a, g.x, g.z)) { if (d?.ek) ekVurus(d, g); gemiyeHasar(w, g.id, a.hasar, -1); }
+        if (a.herkese) for (const q of w.dusmanlar) if (q.tur !== 'kristal' && alanIcinde(a, q.x, q.z)) dusmanaHasar(w, q, a.herkese, null, null);
+        if (d?.ek && d.tur === 'topcu') ekMermiBitti(w, d, a);
     }
     w.alanlar = kalan;
 }

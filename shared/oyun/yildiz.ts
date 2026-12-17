@@ -2,6 +2,7 @@
 // düşman, ganimet, karşılaşma, damar ve harita hep buradan okur. Saklanmaz, adresten hesaplanır.
 import type { DusmanTur } from './dunya';
 import { karis, zenginlik, type Sistem } from './galaksi';
+import type { EkId } from './ekler';
 import type { Egilim } from './ganimet';
 import type { MadenTur } from './maden';
 import type { ObjTur } from './objektif';
@@ -13,18 +14,20 @@ export interface YildizKimligi {
     soz: string;
     /** Uzman düşmanlar: biyomun havuzuna eklenir, iki kat ağırlıkla. */
     dusman: readonly DusmanTur[];
+    /** Liderin ve muhafızın ekleri çoğunlukla buradan. */
+    ek: readonly EkId[];
     egilim: Egilim;
     karsilasma: readonly [ObjTur, ObjTur, ObjTur, ObjTur, ObjTur];
 }
 
 export const KIMLIK: Record<StarType, YildizKimligi> = {
-    sari: { maden: 'kukurt', soz: 'Kervanların durağı', dusman: ['kalkanli', 'avci'], egilim: {}, karsilasma: ['kervan', 'kule', 'iz_surme', 'kasa', 'arena'] },
-    turuncu: { maden: 'bakir', soz: 'Yuvaların yıldızı', dusman: ['yuva', 'tasiyici'], egilim: { destek: 1.4 }, karsilasma: ['kervan', 'kopan_kargo', 'kule', 'yarik', 'kruvazor'] },
-    kizil_dev: { maden: 'yakut', soz: 'Yanan yer, yanan mermi', dusman: ['topcu', 'mayinci'], egilim: { silah: 2 }, karsilasma: ['kruvazor', 'yarik', 'iz_surme', 'kopan_kargo', 'arena'] },
-    beyaz: { maden: 'elmas', soz: 'Sert kabuk, soğuk mermi', dusman: ['kalkanli', 'yansitici'], egilim: { kalkan: 2.5, zirh: 2.5 }, karsilasma: ['kasa', 'sessiz_gecis', 'tutulma', 'kule', 'iz_surme'] },
-    mavi: { maden: 'kobalt', soz: 'Hızlı ve keskin', dusman: ['baglayici', 'avci'], egilim: { motor: 2.5, silah: 1.5 }, karsilasma: ['arena', 'iz_surme', 'kruvazor', 'sessiz_gecis', 'kasa'] },
-    notron: { maden: 'iridyum', soz: 'Her şeyi kendine çeker', dusman: ['kapan', 'baglayici'], egilim: { hasarTetik: 4, kritikTetik: 4 }, karsilasma: ['sessiz_gecis', 'kopan_kargo', 'kasa', 'kule', 'tutulma'] },
-    karadelik: { maden: 'oniks', soz: 'Dönüşü olmayan yer', dusman: ['kapan', 'elit'], egilim: { yukseltici: 4, kalite: 4, kopru: 4 }, karsilasma: ['yarik', 'tutulma', 'arena', 'iz_surme', 'kruvazor'] },
+    sari: { maden: 'kukurt', soz: 'Kervanların durağı', dusman: ['kalkanli', 'avci'], ek: ['onder', 'patlayan'], egilim: {}, karsilasma: ['kervan', 'kule', 'iz_surme', 'kasa', 'arena'] },
+    turuncu: { maden: 'bakir', soz: 'Yuvaların yıldızı', dusman: ['yuva', 'tasiyici'], ek: ['bolunen', 'onder'], egilim: { destek: 1.4 }, karsilasma: ['kervan', 'kopan_kargo', 'kule', 'yarik', 'kruvazor'] },
+    kizil_dev: { maden: 'yakut', soz: 'Yanan yer, yanan mermi', dusman: ['topcu', 'mayinci'], ek: ['korlu', 'patlayan'], egilim: { silah: 2 }, karsilasma: ['kruvazor', 'yarik', 'iz_surme', 'kopan_kargo', 'arena'] },
+    beyaz: { maden: 'elmas', soz: 'Sert kabuk, soğuk mermi', dusman: ['kalkanli', 'yansitici'], ek: ['kabuklu', 'donduran'], egilim: { kalkan: 2.5, zirh: 2.5 }, karsilasma: ['kasa', 'sessiz_gecis', 'tutulma', 'kule', 'iz_surme'] },
+    mavi: { maden: 'kobalt', soz: 'Hızlı ve keskin', dusman: ['baglayici', 'avci'], ek: ['atilgan', 'catalli'], egilim: { motor: 2.5, silah: 1.5 }, karsilasma: ['arena', 'iz_surme', 'kruvazor', 'sessiz_gecis', 'kasa'] },
+    notron: { maden: 'iridyum', soz: 'Her şeyi kendine çeker', dusman: ['kapan', 'baglayici'], ek: ['ceken', 'kabuklu'], egilim: { hasarTetik: 4, kritikTetik: 4 }, karsilasma: ['sessiz_gecis', 'kopan_kargo', 'kasa', 'kule', 'tutulma'] },
+    karadelik: { maden: 'oniks', soz: 'Dönüşü olmayan yer', dusman: ['kapan', 'elit'], ek: ['onaran', 'ceken', 'catalli'], egilim: { yukseltici: 4, kalite: 4, kopru: 4 }, karsilasma: ['yarik', 'tutulma', 'arena', 'iz_surme', 'kruvazor'] },
 };
 
 const pay = (s: Sistem, a: number, b: number) => karis(s.tohum, a, b) / 4294967296;

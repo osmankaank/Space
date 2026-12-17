@@ -15,10 +15,11 @@ import { ADLI_BOSSLAR, hanKontratlari, sinyalKaydiDusur, sistemBossAdi } from '.
 import { OBJ_TURLERI, sistemObjektifleriKur } from './objektif';
 import { gomuluTasZarla, parcaZarla, zarAt } from './ganimet';
 import { damarKur, damarMaskesi } from './damar';
+import { EK_SIRA, ekCoz, ekHasar, ekMaskesi, ekZarla, nadirYap, nadirZarla, type EkId } from './ekler';
 import { MADEN_TURLERI, type MadenTur } from './maden';
 import { DILIM_SN } from './sinyal';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
-import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type TurId } from './parca';
+import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type SilahYapi, type TurId } from './parca';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { URETICILER, hanUreticisi } from './uretici';
@@ -1041,6 +1042,23 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         const ortMs = (performance.now() - t0) / 100;
         console.log(`8 sistem tek-harita SC: tick ort ${ortMs.toFixed(2)} ms (bütçe 10 ms)`);
         ok(ortMs < 10, `8 sistem SC tick bütçesi (${ortMs.toFixed(2)} ms)`);
+    }
+    // Aynı bütçe, hepsi kuşakta: her balonda damar, muhafız ve dört ekli düşman
+    {
+        const ep = evrenKur(98), yerler: { x: number; z: number }[] = [];
+        for (let i = 0; i < 8; i++) {
+            giris(ep, `k${i}`, `K${i}`, () => ({ ...deneyimli(`K${i}`), han: HANLAR[i].kod }));
+            const s = ep.sistemler[HANLAR[i].kod];
+            yerler.push(odaPoiListesi(s).find(q => q.tur === 'kusak')!);
+            Object.assign(s.gemiler[`k${i}`], { x: yerler[i].x, z: yerler[i].z, hiz: 0, olumsuz: true });
+        }
+        for (let t = 0; t < 4; t++) evrenAdim(ep, dt);
+        for (let i = 0; i < 8; i++) for (let n = 0; n < 4; n++) evrenNiyet(ep, `k${i}`, { t: 'god', k: 'ek', a: [EK_SIRA[(i + n) % 10], EK_SIRA[(i + n + 5) % 10]] });
+        const t0 = performance.now();
+        for (let t = 0; t < 200; t++) evrenAdim(ep, dt);
+        const ort = (performance.now() - t0) / 200;
+        console.log(`8 kuşak, damar ve ekli düşman: tick ort ${ort.toFixed(2)} ms (bütçe 10 ms)`);
+        ok(ort < 10 && Object.values(ep.sistemler).filter(s => [...s.bolgeler.values()].some(b => b.dunya.damarlar.length)).length === 8, `kuşakta tick bütçesi (${ort.toFixed(2)} ms)`);
     }
 
     // Ganimet: yolda zenginlik 0, yoldan uzakta 1.
@@ -2201,6 +2219,95 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(!git2().dunya.damarlar[0].kristal.some(q => q), 'kuşağa dönünce boş');
     e.zaman += DILIM_SN; su.bolgeler.delete(poi.kod);
     ok(git2().dunya.damarlar[0].kristal.every(q => q), 'yarım saat sonra yeniden dolu');
+}
+
+// ---------------------------------------------------------------- ekli düşmanlar
+{
+    const sik = (sv: number) => { const z = zarci(5), c = [0, 0, 0]; for (let i = 0; i < 20_000; i++) c[nadirZarla(z, sv)]++; return c.map(q => q / 20_000); };
+    const [, m1, r1] = sik(1), [, m21, r21] = sik(21);
+    ok(r1 === 0 && Math.abs(m1 - 0.11) < 0.01 && Math.abs(m21 - 0.30) < 0.015 && Math.abs(r21 - 0.12) < 0.01, `seyrek başlar, düz artar (${m1.toFixed(2)} → ${m21.toFixed(2)})`);
+    ok(ekCoz(ekMaskesi(['korlu', 'onder'])).join() === 'korlu,onder' && EK_SIRA.length === 10 && new Set(EK_SIRA).size === 10, 'ek maskesi gidip gelir');
+    const z = zarci(8);
+    let yildizdan = 0, ayni = 0;
+    for (let i = 0; i < 4000; i++) { const l = ekZarla(z, 'beyaz', 2); if (l[0] === l[1]) ayni++; if (KIMLIK.beyaz.ek.includes(l[0])) yildizdan++; }
+    ok(yildizdan / 4000 > 0.65 && ayni === 0, 'ekler çoğunlukla yıldızın havuzundan, aynısı iki kez gelmez');
+    let lider = 0, grup = 0;
+    for (let tohum = 1; tohum <= 12; tohum++) {
+        const w = sistemKur({ tohum, seviye: 12, tur: 'savas', sinif: 'kizil_dev' }), muhafiz = w.dusmanlar.find(q => q.tur === 'boss')!;
+        for (const gr of new Set(w.dusmanlar.filter(q => q.tur !== 'boss').map(q => q.grup))) { const n = w.dusmanlar.filter(q => q.grup === gr && q.n).length; ok(n <= 1, 'grupta en çok bir lider'); grup++; lider += n; }
+        ok(muhafiz.ek?.join() === 'korlu' && !muhafiz.n, 'muhafızın eki yalnız yıldızın havuzundan; Patlayan ona verilmez');
+    }
+    ok(lider / grup > 0.2 && lider / grup < 0.45, `12. seviyede grupların ${Math.round(lider / grup * 100)}%'inde lider`);
+    ok(sistemKur({ tohum: 4, seviye: 1, tur: 'savas', sinif: 'sari' }).dusmanlar.find(q => q.tur === 'boss')!.ek === undefined, 'ilk seviyelerin muhafızı eksiz');
+
+    // Güçlenme, ağ ve ödül
+    const dur = (ek: EkId[], tur: Dusman['tur'] = 'avci', x = 400) => { const s = bosSistem(5), d = koy(s.w, tur, s.g.x + x, s.g.z); d.ofke = 'a'; nadirYap(d, ek.length as 1 | 2, ek); s.g.olumsuz = true; return { ...s, d }; };
+    const vur = (w: Dunya, g: Gemi, d: Dusman) => { g.x = d.x; g.z = d.z + 200; kilitle(w, g, d.id); saldir(w, g, true); for (let i = 0; i < 60 && !d.olu; i++) { w.olaylar.length = 0; adim(w, dt); } };
+    {
+        const { w, g, d } = dur(['korlu', 'onder'], 'suru');
+        ok(Math.abs(d.maxCan - D.GEZGIN.can * 4) < 1 && Math.abs(d.hasar - D.GEZGIN.hasar * 1.3) < 0.01, 'iki ekli Gezgin: can ×4, hasar ×1,3');
+        w.gemiler.a = g;
+        ok(!suruCoz(suruKodla(w).buffer as ArrayBuffer)!.id.includes(d.id), 'ekli Gezgin sürü karesinde değil');
+    }
+    const odul = (n: 0 | 1 | 2) => { const { w, g } = bosSistem(1), d = koy(w, 'avci', g.x + 200, g.z); w.sinif = 'kizil_dev'; g.olumsuz = true; if (n) nadirYap(d, n, n === 1 ? ['onaran'] : ['onaran', 'ceken']); d.can = 1; let maden = 0, kredi = 0; kilitle(w, g, d.id); saldir(w, g, true); for (let i = 0; i < 60; i++) { adim(w, dt); } maden = (w.kazanc.maden.yakut ?? 0) + w.krediler.filter(q => q.m === 'yakut').reduce((a, q) => a + q.deger, 0); kredi = w.kazanc.kredi + w.krediler.filter(q => !q.m).reduce((a, q) => a + q.deger, 0); return [maden, kredi]; };
+    const [o0, o1, o2] = [odul(0), odul(1), odul(2)];
+    ok(o0[0] === 0 && o1[0] === 1 && o2[0] === 4 && Math.abs(o1[1] / o0[1] - 2) < 0.15 && Math.abs(o2[1] / o0[1] - 4) < 0.15, `lider maden ve Kredi bırakır (${o1.join('/')}, ${o2.join('/')})`);
+
+    // Saldırı ve hareket
+    {
+        const { w, d } = dur(['atilgan']); d.ekT = 0; don(w, 0.1);
+        const s = w.alanlar.find(q => q.sekil === 2 && q.sahip === d.id)!;
+        ok(s && s.kalan > 0.7, 'Atılgan önce şeridini gösterir');
+        don(w, 1);
+        ok(hipot(d.x - s.x2, d.z - s.z2) < 40 && d.sersem! > 0.5, 'ucuna varır ve sersemler');
+    }
+    { const { w, d } = dur(['atilgan']); d.ekT = 0; don(w, 0.1); const x0 = d.x; w.alanlar.length = 0; don(w, 1); ok(Math.abs(d.x - x0) < 200, 'şeridi bozulan Atılgan atılamaz'); }
+    { const { w, g } = dur(['ceken'], 'avci', 300), x0 = g.x; don(w, 1); ok(g.x - x0 > 45 && g.x - x0 < 65, `Çeken saniyede 55 br çeker (${Math.round(g.x - x0)})`); }
+    { const { w, d } = dur(['catalli'], 'avci', 200); d.cd = 0; don(w, 0.06); ok(w.mermiler.length === 3, 'Çatallı üçlü yelpaze atar'); }
+    { const { w, d } = dur(['korlu'], 'avci', 200); d.cd = 0; let yanan = 0; don(w, 3, () => { yanan = Math.max(yanan, w.alanlar.filter(q => q.r === 85).length); }); ok(yanan >= 1 && yanan <= 3, 'Korlu mermi bittiği yeri yakar, yanan yer kendini yakmaz'); }
+    { const { w, d, g } = dur(['donduran'], 'avci', 200); g.olumsuz = false; d.cd = 0; don(w, 0.8); ok((g.bagliT ?? 0) > 0.5, 'Donduran vuruşu yavaşlatır'); }
+
+    // Savunma, aura ve ölüm
+    {
+        const { w, d } = dur(['kabuklu']), tam = d.kabuk!;
+        ok(Math.abs(tam - d.maxCan * 0.35) < 1, 'kabuk canın %35\'i');
+        const v = tam / 10, yakin = (x: number, y: number) => Math.abs(x - y) < 1e-6;
+        ok(yakin(ekHasar(d, v, null), v * 0.3) && yakin(d.kabuk!, tam - v), 'kabuk varken gövdeye vuruşun %30\'u işler, kabuk tamamını yer');
+        ekHasar(d, v, { tur: 'roket' } as SilahYapi);
+        ok(yakin(d.kabuk!, tam - 4 * v), 'Roket kabuğu üç kat soyar');
+        don(w, 6.5);
+        ok(d.kabuk === tam, 'altı saniye vurulmazsa yenilenir');
+        ekHasar(d, tam * 2, null);
+        ok(d.kabuk === 0 && ekHasar(d, 100, null) === 100, 'kabuk bitince gövde açıkta');
+    }
+    { const { w, d } = dur(['onaran']); d.can = d.maxCan * 0.5; d.vurulmaT = 0; don(w, 2); ok(d.can === d.maxCan * 0.5, 'Onaran hemen onarmaz'); don(w, 1.5); ok(d.can > d.maxCan * 0.53 && d.can < d.maxCan * 0.6, 'sonra saniyede %6'); }
+    {
+        const { w, g, d } = dur(['onder']), y = koy(w, 'avci', d.x + 100, d.z);
+        y.ofke = 'a'; don(w, 0.1);
+        ok((y.coskun ?? 0) > 0 && !(d.coskun ?? 0), 'Önder yandaşını coşturur');
+        d.can = 1; vur(w, g, d);
+        ok(y.sersem! > 2, 'ölünce yandaşı sersemler');
+    }
+    {
+        const { w, g, d } = dur(['patlayan']), y = koy(w, 'suru', d.x + 80, d.z);
+        y.hiz = 0; d.can = 1; vur(w, g, d);
+        ok(w.alanlar.some(q => q.r === 190 && q.herkese), 'Patlayan yerinde alan bırakır');
+        const c0 = y.can; don(w, 1.6);
+        ok(y.can < c0, 'patlama düşmana da işler');
+    }
+    {
+        const { w, g, d } = dur(['bolunen']); d.can = 1; const n0 = w.dusmanlar.length;
+        vur(w, g, d); don(w, 0.1);
+        ok(w.dusmanlar.length === n0 + 1 && w.dusmanlar.filter(q => q.tur === 'suru').every(q => !q.ek), 'Bölünen iki Gezgin bırakır, onlar bölünmez');
+    }
+    // Ağ: ekli küçük düşman büyük listede, GOD koyar
+    {
+        const e = evrenKur(5), p = giris(e, 'm', 'M', () => deneyimli('M')), su = e.sistemler['Sultanhanı'], poi = odaPoiListesi(su).find(q => q.tur === 'kusak')!;
+        for (let i = 0; i < 4; i++) { Object.assign(su.gemiler.m, { x: poi.x, z: poi.z, hiz: 0, olumsuz: true }); evrenAdim(e, dt); }
+        evrenNiyet(e, 'm', { t: 'god', k: 'ek', a: ['korlu', 'onder'] });
+        const satir = sistemDurumPaketi(su, sistemGemileri(su), p, galaksiDurumu(e, p), false).e.find(q => q[1] === 14)!;
+        ok(satir && satir[8] === 2 && ekCoz(satir[9]!).join() === 'korlu,onder', 'GOD ek; rengi ve ekleri istemciye gider');
+    }
 }
 
 // ---------------------------------------------------------------- keşif: kim nereyi taradı

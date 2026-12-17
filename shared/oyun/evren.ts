@@ -11,7 +11,7 @@ import { biyomSec } from './biyom';
 import { DAMAR_BITTI, damarKur, damarMaskesi } from './damar';
 import { D, seviyeKredi } from './denge';
 import {
-    ALAN_KODU, adim, beceri, bossuCagir, dunyaKaydir, elitDogur, gemiOlustur, gemiOldu, gemiYapisi,
+    ALAN_KODU, adim, beceri, bossuCagir, dunyaKaydir, ekliDogur, elitDogur, gemiOlustur, gemiOldu, gemiYapisi,
     gemiyeHasar, git, hepsiniOldur, kilitle, objDusmanDogur, objGanimetBirak, saldir, sezenGrup,
     sistemKur, suruYagdir,
     type Dunya, type Gemi, type Olay,
@@ -21,6 +21,7 @@ import {
     type Sistem, type YerTanim,
 } from './galaksi';
 import { parcaZarla } from './ganimet';
+import { EK_SIRA } from './ekler';
 import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, ikinciHalka, type HalkaTur } from './halka';
 import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from './hikaye';
 import {
@@ -2263,6 +2264,7 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
         }
         case 'elit': if (w && g) elitDogur(w, g); break;
         case 'boss': if (w) bossuCagir(w); break;
+        case 'ek': { const l = EK_SIRA.filter(q => a.includes(q)); if (w && g && l.length) ekliDogur(w, g, l); break; }   // ek <ek> [ek]
         case 'olumsuz': if (g) g.olumsuz = !g.olumsuz; break;
         case 'hiz': if (g) g.hizCarpani = g.hizCarpani > 1 ? 1 : 3; break;
         case 'sarj': if (g) g.cd = {}; break;

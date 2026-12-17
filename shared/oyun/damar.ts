@@ -3,6 +3,7 @@
 // zincir uzadıkça daha çok ve daha sert düşman gelir. Bırakıp gitmek her an serbest.
 import { seviyeHasar } from './denge';
 import { ALAN_KODU, madenBirak, objDusmanDogur, type Dunya, type Dusman, type DusmanTur } from './dunya';
+import { liderYap } from './ekler';
 import type { MadenTur } from './maden';
 import { zarci } from './sistem';
 
@@ -106,7 +107,9 @@ export function kristalKirildi(w: Dunya, k: Dusman, kim: string | null): void {
             const a = w.zar() * Math.PI * 2;
             const tur: DusmanTur = i > 0 || (z < 4 && d.tur !== 'oniks') ? (z >= 3 || (z >= 2 && w.seviye >= 2) ? 'avci' : 'suru')
                 : z >= 7 ? 'elit' : d.bekci[Math.floor(w.zar() * d.bekci.length) % d.bekci.length];
-            objDusmanDogur(w, tur, k.x + Math.sin(a) * GELIS_UZAK, k.z + Math.cos(a) * GELIS_UZAK, kim).inatci = false;
+            const q = objDusmanDogur(w, tur, k.x + Math.sin(a) * GELIS_UZAK, k.z + Math.cos(a) * GELIS_UZAK, kim);
+            q.inatci = false;
+            if (i === 0 && z >= 5) liderYap(w, [q]);
         }
         if (d.tur === 'bakir') objDusmanDogur(w, 'suru', k.x, k.z, kim).inatci = false;
     }

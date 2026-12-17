@@ -6,6 +6,7 @@ import { biyomPaketle, type BiyomPaket } from './biyom';
 import type { Damar } from './damar';
 import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
 import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
+import { ekMaskesi } from './ekler';
 import type { HalkaTur } from './halka';
 import type { Kayit, PilotOzeti } from './kayit';
 import type { Kontrat } from './kontrat';
@@ -96,8 +97,8 @@ export interface Gx {
 /** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, takip ettiği]. */
 export type PilotSatiri = [string, string, string, 0 | 1, string | null];
 
-/** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı, 12 damar kristali), x, z, yön, can, maxCan, bayrak]. */
-export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12, number, number, number, number, number, number];
+/** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı, 12 damar kristali, 13 ekli Gezgin, 14 ekli Avcı), x, z, yön, can, maxCan, bayrak, lider rengi?, ek maskesi?, kabuk 0-1?]. */
+export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14, number, number, number, number, number, number, (0 | 1 | 2)?, number?, number?];
 
 export const BUYUK_TUR_KOD: Partial<Record<Dusman['tur'], 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12>> = {
     elit: 1, boss: 2, kalkanli: 3, topcu: 4, yuva: 5, mayinci: 6, baglayici: 7, bekci: 8,
@@ -262,9 +263,10 @@ export function sistemDurumPaketi(
     const e: BuyukDusman[] = [];
     if (w) {
         for (const d of w.dusmanlar) {
-            const tk = BUYUK_TUR_KOD[d.tur];
+            const tk = d.n && d.tur === 'suru' ? 13 : d.n && d.tur === 'avci' ? 14 : BUYUK_TUR_KOD[d.tur];
             if (d.olu || !tk || !gorunur(w, d)) continue;
             e.push([d.id, tk, Math.round(d.x), Math.round(d.z), r2(d.yon), Math.round(d.can), Math.round(d.maxCan), dusmanBayragi(d)]);
+            if (d.ek) e[e.length - 1].push(d.n ?? 0, ekMaskesi(d.ek), r2((d.kabuk ?? 0) / d.maxCan / 0.35));
         }
     }
     const ol: Olay[] = [...su.olaylar, ...(w ? olaySuz(w.olaylar, p.id) : [])];
@@ -321,18 +323,18 @@ export function benPaketi(p: Pilot): BenPaketi {
 // ---------------------------------------------------------------- göreli ikili küçük düşman karesi
 
 /** Düşman bayrağı bitleri: yavaş, saldırgan huy, öfkeli, Avcı, parlayan kristal. */
-export const DUSMAN_BAYRAK = { yavas: 1, saldirgan: 2, ofkeli: 4, avci: 8, parlak: 16 } as const;
+export const DUSMAN_BAYRAK = { yavas: 1, saldirgan: 2, ofkeli: 4, avci: 8, parlak: 16, sersem: 32 } as const;
 
 export function dusmanBayragi(d: Dusman): number {
     return (d.yavas > 0 ? DUSMAN_BAYRAK.yavas : 0) | (d.saldirgan ? DUSMAN_BAYRAK.saldirgan : 0)
-        | (d.ofke && !d.donus ? DUSMAN_BAYRAK.ofkeli : 0) | (d.tur === 'avci' ? DUSMAN_BAYRAK.avci : 0) | (d.parlak ? DUSMAN_BAYRAK.parlak : 0);
+        | (d.ofke && !d.donus ? DUSMAN_BAYRAK.ofkeli : 0) | (d.tur === 'avci' ? DUSMAN_BAYRAK.avci : 0) | (d.parlak ? DUSMAN_BAYRAK.parlak : 0) | ((d.sersem ?? 0) > 0 ? DUSMAN_BAYRAK.sersem : 0);
 }
 
 export const SURU_KARE = 1;
 const BASLIK = 15;     // u8 tür, f32 zaman, f32 originX, f32 originZ, u16 adet
 const SATIR = 10;      // u32 id, i16 dx, i16 dz, u8 can, u8 bayrak
 
-const kucukMu = (d: Dusman) => d.tur === 'suru' || d.tur === 'avci';
+const kucukMu = (d: Dusman) => (d.tur === 'suru' || d.tur === 'avci') && !d.n;   // ekli olan büyük listede
 const clampI16 = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v)));
 
 /** Göreli ikili sürü paketi: her balon kendi (merkezX, merkezZ) ofsetine göre Int16 kodlar → asla taşmaz. */
