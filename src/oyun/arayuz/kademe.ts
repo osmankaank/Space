@@ -7,7 +7,7 @@ const KADEME = new Map<string, ReadonlySet<string>>(Object.entries({
     enkaz: [],
     bagla: ['durum', 'gemi'],
     temas: ['durum', 'gemi', 'eylem', 'hedef'],
-    isik: ['durum', 'gemi', 'eylem', 'hedef', 'gorev', 'mini', 'yildiz'],
+    isik: ['durum', 'gemi', 'eylem', 'hedef', 'gorev', 'mini', 'harita'],
 }).map(([kod, liste]) => [kod, new Set(liste)]));
 
 /** Adımda görünen pencereler; null: kısıt yok (açılış bitti). */

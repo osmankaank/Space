@@ -182,7 +182,7 @@ const AY_GORUNUM: Record<Moon['kind'], Gorunum> = {
     volkanik: { ...GORUNUM.volkanik, yog: 0.35 },
     iyon: { ...GORUNUM.buzul, atmos: [0.16, 0.85, 0.95], yog: 1.1 },
 };
-const ADET: Record<string, number> = {
+export const ADET: Record<string, number> = {
     kayalik: 3, corak: 3, volkanik: 3, buzul: 3, okyanus: 3, gaz: 3,
     ay_kayalik: 2, ay_buzul: 2, ay_iyon: 1, ay_volkanik: 2,
 };

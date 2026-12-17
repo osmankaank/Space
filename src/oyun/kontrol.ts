@@ -2,8 +2,9 @@
 // Çalıştır: cd server && npx tsx ../src/oyun/kontrol.ts
 
 import * as THREE from 'three';
-import { BOLGE_ADI, type Bolge } from '../../shared/oyun/galaksi';
+import { BOLGE_ADI, HANLAR, sistemBul, uzaklik, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
 import { TELSIZ } from '../../shared/oyun/hikaye';
+import type { MadenTur } from '../../shared/oyun/maden';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
 import type { ScPoi } from '../../shared/oyun/supercruise';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
@@ -26,6 +27,13 @@ import { BUYUK, catlakGucu } from './dusmanCizim';
 import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
 import { MODEL, modelKur, type ModelAd } from './modeller';
+import { OBJ_ADI } from '../../shared/oyun/objektif';
+import { ara, suzgecUyar, type HaritaBilgi } from './harita/ara';
+import { etiketYerlestir } from './harita/etiket';
+import { panelVerisi } from './harita/panelVerisi';
+import { RotaDurumu } from './harita/rotaDurumu';
+import { yaricapHarita } from './harita/sistemGorunum';
+import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
 
 let sayac = 0;
@@ -210,7 +218,7 @@ function ok(kosul: unknown, mesaj: string): void {
 {
     const acik = (k: string) => { const s = gorunurPencereler(k); return s ? [...s].sort().join() : 'hepsi'; };
     ok(acik('uyanis') === '' && acik('enkaz') === '' && acik('bagla') === 'durum,gemi', 'boş ekranla başlar, önce Gemi penceresi gelir');
-    ok(acik('temas') === 'durum,eylem,gemi,hedef' && acik('isik') === 'durum,eylem,gemi,gorev,hedef,mini,yildiz' && acik('yagma') === 'hepsi', 'gerisi ihtiyaç doğdukça');
+    ok(acik('temas') === 'durum,eylem,gemi,hedef' && acik('isik') === 'durum,eylem,gemi,gorev,harita,hedef,mini' && acik('yagma') === 'hepsi', 'gerisi ihtiyaç doğdukça');
     ok(gorunurPencereler('temas') === gorunurPencereler('temas'), 'aynı adım aynı küme: her karede yeniden çizilmez');
     const yer = (kod: string, x: number, tur: ScPoi['tur'] = 'gezegen'): ScPoi => ({ kod, ad: kod, tur, x, z: 0, localR: 0, exR: 0, kutleR: 0, r: 1 });
     const yerler = [yer('kusak', 500, 'kusak'), yer('a', 1_000), yer('b', 2_000), yer('c', 3_000), yer('uzak', 90_000), yer('d', 14_000)];
@@ -259,6 +267,61 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     ok(/^[0-9a-f]{32}$/.test(a) && anahtarOku(depo, 'Ali') === a && anahtarOku(depo, 'Veli') === a, 'tarayıcının anahtarı bir kez üretilir');
     ok(!anahtarYaz(depo, 'ALİ', 'yanlış kod') && anahtarYaz(depo, 'ALİ', ` ${'C'.repeat(32)} `) && anahtarOku(depo, 'ali') === 'c'.repeat(32) && anahtarOku(depo, 'Veli') === a, 'başka tarayıcıdan gelen kod yalnız o pilotu açar');
     ok(wa({ protocol: 'https:', hostname: 'oyun.example.com', host: 'oyun.example.com', port: '' }) === 'wss://oyun.example.com', 'tünelde güvenli bağlantı');
+}
+
+// ---------------------------------------------------------------- harita: rota, etiket, panel, arama, yer imi
+{
+    let yer = 'Sultanhanı', oz = 100;
+    const rd = new RotaDurumu(() => yer, () => ({ dolu: oz, kap: 100, menzil: 1000 }));
+    rd.sec(sistemBul('Ağzıkara Han'));
+    ok(rd.rota!.length === 7 && rd.hesap()!.gerek === 77 && rd.hesap()!.yeter === 6, 'altı sıçrama, 77 Öz, depo yeter');
+    oz = 20; ok(rd.guncelle() && rd.hesap()!.yeter === 1 && !rd.guncelle(), 'yakıt değişince bir kez haber verir');
+    const ilk = rd.siradaki()!.kod; yer = ilk;
+    ok(rd.guncelle() && rd.rota![0].kod === ilk && rd.rota!.length === 6, 'sıçrayınca rota ilerler');
+    yer = 'Alay Han'; rd.guncelle(); ok(rd.rota![0].kod === 'Alay Han', 'rota dışına çıkınca yeniden çizilir');
+    yer = 'Ağzıkara Han'; rd.guncelle(); ok(rd.hedef === null && rd.siradaki() === null, 'varınca hedef düşer');
+
+    // Yol üstünde ara: duraklar değişir, sıçrayınca seçim korunur
+    yer = 'Sultanhanı'; oz = 100;
+    rd.sec(sistemBul('Ağzıkara Han'));
+    const beyaz = (s: Sistem) => s.yildiz === 'beyaz', say = () => rd.rota!.slice(1, -1).filter(beyaz).length;
+    ok(say() === 1 && rd.yolUstu(beyaz) === 2 && say() === 2 && rd.rota!.length === 7, 'yol üstünde arama durakları değiştirir');
+    yer = rd.siradaki()!.kod; rd.guncelle();
+    ok(rd.rota!.length === 6 && say() >= 1 && rd.yolUstu(null) <= 2, 'sıçrayınca seçilmiş duraklar kalır');
+}
+{
+    const ad = (x: number, y: number, oncelik: number) => ({ x, y, en: 60, oncelik });
+    const y1 = etiketYerlestir([ad(100, 100, 2), ad(104, 102, 1), ad(400, 100, 3)], [], 9);
+    ok(y1.every(q => q) && (Math.abs(y1[0]!.y - y1[1]!.y) >= 15 || Math.abs(y1[0]!.x - y1[1]!.x) >= 60), 'üst üste düşen iki etiket ayrı yerlere konur');
+    ok(etiketYerlestir([ad(100, 100, 1)], [[0, 0, 300, 300]], 9)[0] === null, 'panelin altına etiket yazılmaz');
+    const on = etiketYerlestir(Array.from({ length: 50 }, (_, i) => ad(i * 80 % 1600, 50 * Math.floor(i / 20) + 40, i)), [], 10);
+    ok(on.filter(q => q).length === 10 && on[0] !== null, 'en öncelikli on tanesi');
+}
+{
+    interface PanelVerisi {
+        ad: string; sinif: string; soz: string; yer: string; tehlike: 1 | 2 | 3 | 4 | 5; ganimet: 1 | 2 | 3; uzak: number;
+        maden: MadenTur; zengin: 1 | 2 | 3; karsilasma: { ad: string; bitti: boolean }[]; dusman: string[];
+        muhafiz: string; essiz: string[]; gezegen: number; ay: number; kusak: number; burada: string[];
+    }
+    ok(panelVerisi(HANLAR[0], HANLAR[0], [], new Set()).uzak === 0, 'bulunduğun yer sıfır uzaklıkta');
+}
+{
+    const bos: HaritaBilgi = { pilotlar: [['k', 'Kaan', 'YM-00-8', 0, null]], gorev: new Set(), sinyal: () => false, kesif: () => [], yerImi: new Set(), ben: 'Ali' };
+    const bul = (m: string) => ara(m, HANLAR[0], bos).map(q => q.s.kod);
+    ok(bul('elmas').slice(0, 3).join() === 'YL-25-3,YL-29-6,YL-18-1' && bul('BEYAZ cüce')[0] === 'YL-25-3', 'zengin damar biraz uzakta olsa da öne çıkar');
+    ok(bul('AĞZI')[0] === 'Ağzıkara Han' && bul('yl-18').every(k => k.startsWith('YL-18')) && bul('kaan')[0] === 'YM-00-8', 'han, adres ve arkadaş adıyla bulunur');
+    ok(bul('').length === 0 && bul('zzzz').length === 0, 'boş ya da bilinmeyen arama boş döner');
+    const f = (s: Parameters<typeof suzgecUyar>[0]) => suzgecUyar(s, { ...bos, kesif: k => (k === 'YM-00-8' ? ['Kaan'] : k === 'YL-18-1' ? ['Ali', 'Kaan'] : []) });
+    const [ym, yl, yok] = ['YM-00-8', 'YL-18-1', 'YL-25-3'].map(k => sistemBul(k)!);
+    ok(f({ tur: 'arkadas' })(ym) && !f({ tur: 'arkadas' })(yl) && f({ tur: 'maden', maden: 'elmas' })(yok), 'arkadaş ve maden süzgeci');
+    ok([ym, yl, yok].map(f({ tur: 'kesif', kim: 'ben' })).join() === 'false,true,false' && [ym, yl, yok].map(f({ tur: 'kesif', kim: 'arkadas' })).join() === 'true,false,false' && [ym, yl, yok].map(f({ tur: 'kesif', kim: 'yeni' })).join() === 'false,false,true', 'keşif: gezdiğim, yalnız arkadaşımın gezdiği, el değmemiş');
+    const m = new Map<string, string>(), depo = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
+    ok(yerImiDegistir(depo, 'Ali', 'YL-25-3').join() === 'YL-25-3' && yerImiOku(depo, 'ALİ').length === 1 && !yerImiOku(depo, 'Veli').length && !yerImiDegistir(depo, 'Ali', 'YL-25-3').length, 'yer imi pilota özel, ikinci basış kaldırır');
+    m.set('oyun.yerimi.ali', 'bozuk'); ok(!yerImiOku(depo, 'Ali').length, 'bozuk yer imi listesi haritayı düşürmez');
+}
+{
+    const y = [0, 32_000, 50_000, 143_000, 260_000].map(yaricapHarita);
+    ok(y[0] === 20 && y.every((v, i) => !i || v > y[i - 1]) && y[4] <= 130 && y[2] - y[1] >= 6, 'sistem haritası: iç gezegenler üst üste binmez, dış boşluk ekranı yemez');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

@@ -7,7 +7,7 @@ import { biyomKur, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from '.
 import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
-import { GK, HANLAR, HUCRE_SAYISI, acikHan, galaksi, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
+import { GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, aktifBolge, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, tehlikeSeviyesi, type Evren, type SistemOdasi } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, bile, birlestir, cubukDegistir, dov, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, semaEkle, sok, yakitAyarla, yeniKayit, yerlestir, type Kayit } from './kayit';
@@ -35,6 +35,15 @@ const hipot = Math.hypot;
 const hepsiKur = (su: SistemOdasi): void => { su.objektifler = sistemObjektifleriKur(su.sys, su.sistem, OBJ_TURLERI); };
 const TURLER_GOVDE: TurId[] = ['kalkan', 'motor', 'zirh'];
 const dt = 1 / D.TICK_HZ;
+
+// ---------------------------------------------------------------- galaksi parça parça da aynı (başta: sonra zaten üretilmiş olur)
+{
+    let parca = 1;
+    while (!galaksiIlerlet(2)) parca++;
+    const l = galaksi(), kod: string[] = [];
+    for (let cx = 0; cx < HUCRE_SAYISI; cx++) for (let cz = 0; cz < HUCRE_SAYISI; cz++) for (const q of hucreSistemleri(cx, cz)) kod.push(q.kod);
+    ok(parca > 5 && l.length === 64_407 && l.every((q, i) => q.kod === kod[i]), `galaksi ${parca} parçada, aynı sırayla üretilir`);
+}
 
 // ---------------------------------------------------------------- ızgara, yuvalar, bağlantılar
 {
@@ -2052,6 +2061,17 @@ for (const tur of ['bekci', 'boss'] as const) {
     ok(D.ELIT_PARCA === 0.05 && D.KUCUK_PARCA === 0.0015 && D.BOSS_PARCA === 0.125 && D.PLAKA_BOSS === 0.02, 'düşme şansları aynen');
     const uzman = (sinif: StarType, t: string) => { let n = 0; for (let i = 0; i < 40; i++) n += sistemKur({ tohum: i, seviye: 8, tur: 'savas', biyom: 'kayalik', sinif }).dusmanlar.filter(d => d.tur === t).length; return n; };
     ok(uzman('turuncu', 'yuva') > 0 && uzman('sari', 'yuva') === 0 && uzman('kizil_dev', 'topcu') > uzman('sari', 'topcu'), 'uzman düşman yıldızdan gelir');
+}
+
+// ---------------------------------------------------------------- rota Halka'ya uyar, duraklar seçilir
+{
+    for (const m of [850, 1000, 1150, 1350]) for (let i = 0; i < 17; i++) { const r = rota(HANLAR[i], HANLAR[i + 1], m); ok(r && r.every((s, k) => !k || uzaklik(r[k - 1], s) <= m), `menzil ${m}: ${HANLAR[i].kod} → ${HANLAR[i + 1].kod} gerçekten sıçranır`); }
+    const r0 = rota(HANLAR[0], HANLAR[1])!, beyaz = (s: Sistem) => s.yildiz === 'beyaz', d0 = durakSec(r0, beyaz), kac = (r: readonly Sistem[]) => r.slice(1, -1).filter(beyaz).length;
+    ok(d0.length === r0.length && d0[0] === r0[0] && d0[6] === r0[6] && d0.every((s, i) => !i || uzaklik(d0[i - 1], s) <= GK.SICRAMA), 'durak değişir, sıçrama sayısı ve uçlar değişmez');
+    ok(kac(r0) === 1 && kac(d0) === 2 && rotaYakiti(d0, 100).gerek - rotaYakiti(r0, 100).gerek === 5, 'bir Beyaz Cüce fazlası yalnız 5 Öz');
+    const uc = rota(HANLAR[0], HANLAR[1], 1000, 2000)!;
+    ok(uzaklik(uc[0], uc[1]) <= 2000 && uc.slice(2).every((s, k) => uzaklik(uc[k + 1], s) <= 1000) && uc.length <= r0.length, 'aşırı yüklü Halka yalnız ilk sıçramayı uzatır');
+    ok(rotaYakiti([HANLAR[0], HANLAR[1], HANLAR[0]], 1e9, 40).yeter === 1, 'yoldaki istasyon Halkanın kendi kapasitesi kadar doldurur');
 }
 
 // ---------------------------------------------------------------- uzayda verilen Halka çoğalmaz

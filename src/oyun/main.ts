@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
-import { sistemBul } from '../../shared/oyun/galaksi';
+import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
 import { adimBul } from '../../shared/oyun/hikaye';
 import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
@@ -69,7 +69,6 @@ class Oyun {
     private wasOrtuyor = false;
     private sonMotorUyari = 0;
     private sonKilitUyari = 0;
-    private sonAnaCiz = 0;
     private sonBeceri = [0, 0, 0, 0, 0];
     private secimTiki = false;
     private takilma = new Takilma();
@@ -116,6 +115,9 @@ class Oyun {
 
         const yon = new PencereYoneticisi();
         await modelLibrary.preloadModels([...DO_PRELOAD, ...MODEL_YOLLARI]);
+        // Harita ilk açılışta donmasın: galaksi boş anlarda parça parça üretilir
+        const uret = () => { if (!galaksiIlerlet(4)) (window.requestIdleCallback ?? setTimeout)(uret); };
+        uret();
         this.sahne.init(this.atlas);
         const vt = new URLSearchParams(location.search).get('vitrin');
         if (vt) this.vitrin = (await import('./vitrin')).vitrinKur(sceneManager.scene, vt.split(','), Y);
@@ -312,6 +314,7 @@ class Oyun {
         });
         eventBus.on<{ key: string }>(GameEvents.INPUT_KEY_DOWN, ({ key }) => {
             const k = key.toLowerCase();
+            if (this.pen.harita.tus(k)) return;
             if (k === 'l') { this.yorungeler = !this.yorungeler; return; }
             if (k === 'k') { this.pen.hikayeAc(); return; }
             if (k === 'j') { if (!this.pen.acilista()) this.sicra(); return; }
@@ -393,8 +396,8 @@ class Oyun {
                 this.gazKirli = false;
             } else {
                 // Kesintisiz Seçenek A gaz tuşları: Shift artır, S azalt (W ve Ctrl asla kullanılmaz)
-                if (inputManager.isKeyDown('shift')) this.gazAyarla(this.tahmin.gaz + dt * 0.72);
-                if (inputManager.isKeyDown('s')) this.gazAyarla(this.tahmin.gaz - dt * 0.95);
+                if (inputManager.isKeyDown('shift') && !this.pen.harita.acik) this.gazAyarla(this.tahmin.gaz + dt * 0.72);
+                if (inputManager.isKeyDown('s') && !this.pen.harita.acik) this.gazAyarla(this.tahmin.gaz - dt * 0.95);
             }
 
             this.ist.ilerlet(dt);
@@ -428,7 +431,7 @@ class Oyun {
             this.ipucuGuncelle(dt, d, me);
             this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);
 
-            if (me && !me.olu && me.v <= SC.FTL_ESIK && me.gaz <= 0.05) {
+            if (me && !me.olu && me.v <= SC.FTL_ESIK && me.gaz <= 0.05 && !this.pen.harita.acik) {
                 for (const [key, i] of Object.entries(BECERI_TUSU)) {
                     if (inputManager.isKeyDown(key) && simdi - this.sonBeceri[i] > BECERI_TEKRAR && !(key === 'r' && this.pen.gemi.tutuyor())) this.beceri(i, true);
                 }
@@ -456,10 +459,8 @@ class Oyun {
             if (simdi - this.sonMini > 80) { this.sonMini = simdi; this.pen.miniCiz(); }
             if (simdi - this.sonPing > 2000) { this.sonPing = simdi; this.bag.pingAt(); }
 
-            // Galaksi haritası açıkken iki WebGL bağlamı GPU için yarışmasın: ana sahneyi ~15 FPS'ye indir.
-            const galaksiAcik = this.pen.galaksiAcik();
-            if (!galaksiAcik || simdi - this.sonAnaCiz >= 66) {
-                this.sonAnaCiz = simdi;
+            // Harita tam ekran: altındaki sahne çizilmez
+            if (!this.pen.harita.acik) {
                 r.info.reset();
                 const aspect = sceneManager.camera.aspect;
                 this.olcer.basla();

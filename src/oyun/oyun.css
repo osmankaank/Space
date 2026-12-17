@@ -411,48 +411,8 @@ tspan.kotu { fill: var(--tehlike); }
 .gp-ipucu .baslik { font-size: 13px; margin-bottom: 1px; }
 .gp-ipucu .ac { margin-top: 2px; color: var(--yazi); }
 
-/* ---------------------------------------------------------------- galaksi haritası (H) */
-.gh-sahne { position: relative; width: 800px; height: 500px; border-radius: 8px; overflow: hidden; background: #010208; }
-.gh-sahne canvas { display: block; width: 800px; height: 500px; cursor: grab; }
-.gh-sahne canvas:active { cursor: grabbing; }
-.gh-katman { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.gh-han { position: absolute; left: 0; top: 0; color: #ffe2a8; font-size: 10.5px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 6px #000; }
-.gh-han i {
-  position: absolute; left: -4.5px; top: -4.5px; width: 9px; height: 9px; box-sizing: border-box;
-  border: 1.5px solid currentColor; border-radius: 2px; transform: rotate(45deg); background: rgba(2, 4, 10, 0.7);
-}
-.gh-han.bas i { background: currentColor; box-shadow: 0 0 8px currentColor; }
-.gh-han.dusmus { color: #b86bff; }
-.gh-han span { position: absolute; left: 9px; top: -7px; }
-.gh-han.adsiz span { display: none; }
-.gh-cokus {
-  position: absolute; left: 0; top: 0; translate: -50% -50%; color: #cfa6ff; font-size: 12px; letter-spacing: 0.35em;
-  text-transform: uppercase; text-shadow: 0 0 4px #000, 0 0 14px rgba(150, 80, 255, 0.8);
-}
-.gh-secim {
-  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; box-sizing: border-box;
-  border: 1.5px solid var(--vurgu); border-radius: 50%; display: none;
-}
-.gh-isaret { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11px; text-shadow: 0 0 3px #000, 0 0 6px #000; }
-.gh-isaret::before {
-  content: ''; position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; box-sizing: border-box;
-  border: 2px solid currentColor; border-radius: 50%; box-shadow: 0 0 8px currentColor;
-}
-.gh-isaret.hedef { color: #7dffb0; }
-.gh-isaret.hedef::before { left: -11px; top: -11px; width: 22px; height: 22px; border-style: dashed; box-shadow: none; }
-.gh-isaret.burada { color: #4fd6ff; }
-.gh-isaret.burada span { position: absolute; left: 12px; top: -20px; font-weight: 600; letter-spacing: 0.04em; }
-.gh-isaret.pilot { color: #ffd36b; }
-.gh-isaret.pilot::before { left: -5px; top: -5px; width: 10px; height: 10px; background: currentColor; }
-.gh-isaret.pilot span { position: absolute; left: 10px; top: 1px; font-weight: 600; }
-.gh-isaret.pilot.lider { color: #7dffb0; }
-/* Hikâye (H3): turuncu, hedef ve yerler aynı renk. */
-.gh-isaret.hikaye { color: #ffb347; }
-.gh-isaret.hikaye::before { left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(45deg); border-radius: 2px; }
-.gh-isaret.hikaye span { position: absolute; left: 12px; top: 6px; font-weight: 600; }
 .hikaye-s { color: #ffb347; margin-top: 4px; }
 .hikaye-s .ikon { vertical-align: -2px; }
-.sistem-svg .hikaye-yer { fill: #2a1a08; stroke: #ffb347; stroke-width: 2; }
 .hikaye-s[data-hikaye] { cursor: pointer; }
 
 /* ---- Hikâye anı (tam ekran; arayuz/hikayeAni.ts). Frostpunk'ın olay ekranı gibi: görsel, öz tozu, nefes alan
@@ -537,7 +497,6 @@ tspan.kotu { fill: var(--tehlike); }
   .ha-sahne.yuklendi img { animation: ha-resim 0.4s both; }
   .ha-isik, .ha-gren, .ha-sus svg { animation: none; }
 }
-.gh-alt { margin-top: 8px; min-height: 26px; gap: 8px; }
 
 .gp-degerler { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .gp-degerler > div { padding: 6px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
@@ -637,21 +596,6 @@ tspan.kotu { fill: var(--tehlike); }
 
 /* ---------------------------------------------------------------- yıldız haritası */
 
-/* Sistem haritası: bulunduğun sistemin yıldızı, hanı ve gezegenleri */
-.sistem-svg { display: block; }
-.sistem-svg .yorunge { stroke: rgba(132, 148, 171, 0.3); stroke-width: 1.5; stroke-dasharray: 3 4; }
-.sistem-svg .yer { cursor: pointer; }
-.sistem-svg .yer.burada { cursor: default; }
-.sistem-svg .yer text { fill: var(--yazi); font-size: 11px; text-anchor: middle; font-family: var(--yazi-tipi); }
-.sistem-svg .yer .tur { fill: var(--soluk); font-size: 8.5px; letter-spacing: 0.08em; }
-.sistem-svg .yer .burada-y { fill: var(--vurgu); font-size: 10px; }
-.sistem-svg .yer .pilot-y { fill: #ffd36b; font-size: 10px; font-weight: 600; }
-.sistem-svg .yer .halka { fill: none; stroke-width: 2; }
-.sistem-svg .yer.burada .halka { stroke: var(--vurgu); }
-.sistem-svg .yer.secili .halka { stroke: #7dffb0; stroke-dasharray: 4 3; animation: don 3s linear infinite; transform-box: fill-box; transform-origin: center; }
-.sistem-svg .yer.gidiyor .halka { stroke: #8fd8ff; stroke-dasharray: 2 3; }
-.sistem-svg .yer:not(.burada):hover text:not(.tur) { fill: #7dffb0; }
-@keyframes don { to { stroke-dashoffset: -28; } }
 .oylar { display: flex; gap: 4px; justify-content: center; }
 
 /* ---------------------------------------------------------------- kartlar (sandık, tüccar, sonuç) */

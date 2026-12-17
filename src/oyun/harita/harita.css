@@ -1,0 +1,126 @@
+/* Tam ekran harita. Sınıflar hr- ile başlar; renkler oyun.css'in değişkenleri. */
+
+.pencere.tam { left: 0; top: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: #010208; box-shadow: none; backdrop-filter: none; }
+.pencere.tam > .p-baslik { display: none; }
+.pencere.tam > .p-govde { position: absolute; inset: 0; padding: 0; overflow: hidden; }
+.pencere.tam canvas { display: block; position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; }
+.pencere.tam canvas:active { cursor: grabbing; }
+.pencere.tam kbd { font: inherit; font-size: 10px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .65; }
+.hr-katman { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.hr-perde, .hr-darbe { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.hr-perde { background: #000; }
+.hr-darbe { box-shadow: inset 0 0 120px 30px rgba(255, 60, 60, .65); }
+
+.hr-et { position: absolute; left: 0; top: 0; font-size: 11px; line-height: 15px; white-space: nowrap; color: #7f93ab; text-shadow: 0 0 3px #000, 0 0 7px #000; will-change: transform; }
+.hr-et u { text-decoration: none; font-size: 9px; letter-spacing: 1px; }
+.hr-et em { font-style: normal; opacity: .65; font-weight: 400; }
+.hr-et.yakin { color: #c8d8ea; }
+.hr-et.han { color: #ffe2a8; font-size: 12px; font-weight: 600; }
+.hr-et.dusmus { color: var(--n3); }
+.hr-et.burada { color: var(--vurgu); font-size: 13px; font-weight: 600; }
+.hr-et.secili { color: #fff; font-size: 12px; font-weight: 600; }
+.hr-et.pilot, .hr-et.dusen, .hr-et.sinyal { color: #ffd36b; font-weight: 600; }
+.hr-et.pilot.lider { color: #7dffb0; }
+.hr-et.gorev { color: #ffb347; font-weight: 600; }
+.hr-im { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.hr-im::before { content: ''; position: absolute; border: 1.5px solid currentColor; border-radius: 50%; }
+.hr-im.burada { color: var(--vurgu); }
+.hr-im.burada::before { left: -13px; top: -13px; width: 26px; height: 26px; box-shadow: 0 0 14px rgba(79, 214, 255, .5); }
+.hr-im.burada i { position: absolute; left: -7px; top: -44px; border: 7px solid transparent; border-top: 13px solid var(--vurgu); filter: drop-shadow(0 0 6px var(--vurgu)); }
+.hr-im.secili { color: #fff; }
+.hr-im.secili::before { left: -17px; top: -17px; width: 34px; height: 34px; border-style: dashed; }
+.hr-im.hedef { color: #7dffb0; }
+.hr-im.hedef::before { left: -11px; top: -11px; width: 22px; height: 22px; box-shadow: 0 0 12px rgba(125, 255, 176, .5); }
+.hr-im.pilot { color: #ffd36b; }
+.hr-im.pilot::before { left: -6px; top: -6px; width: 12px; height: 12px; background: rgba(255, 211, 107, .35); }
+.hr-im.pilot.lider { color: #7dffb0; }
+.hr-im.h { color: #ffe2a8; }
+.hr-im.hd { color: var(--n3); }
+.hr-im.h::before, .hr-im.hd::before { left: -3px; top: -3px; width: 6px; height: 6px; }
+.hr-im.han { color: var(--vurgu); }
+.hr-im.han::before { left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 3px; transform: rotate(45deg); background: #0b1a2a; }
+.hr-im.gorev { color: #ffb347; }
+.hr-im.dusen { color: #ff8a4a; }
+.hr-im.gorev::before, .hr-im.dusen::before { left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 2px; transform: rotate(45deg); box-shadow: 0 0 10px rgba(255, 179, 71, .6); }
+.hr-im.yerimi { color: #ffd36b; font-size: 13px; line-height: 0; text-indent: 9px; }
+.hr-im.yerimi::before { display: none; }
+.hr-im.sinyal { color: #ffd36b; }
+.hr-im.sinyal::before { left: -10px; top: -10px; width: 20px; height: 20px; box-shadow: 0 0 0 5px rgba(255, 211, 107, .16), 0 0 16px rgba(255, 211, 107, .55); animation: hr-nabiz 1.8s ease-in-out infinite; }
+@keyframes hr-nabiz { 50% { transform: scale(1.25); opacity: .55; } }
+.hr-im.cokus { color: #d9b8ff; letter-spacing: .5em; font-size: 15px; text-shadow: 0 0 12px #7a3cff; white-space: nowrap; }
+.hr-im.cokus::before { display: none; }
+
+.hr-sol { position: absolute; left: 22px; top: 16px; display: flex; gap: 18px; align-items: center; }
+.hr-sol > b { letter-spacing: .24em; font-size: 15px; font-weight: 600; }
+.hr-sekme { display: flex; background: var(--cam); border: 1px solid var(--kenar); border-radius: 9px; overflow: hidden; }
+.hr-sekme button { border: 0; background: none; color: var(--soluk); padding: 6px 12px; cursor: pointer; }
+.hr-sekme button.a { color: #04101c; background: var(--vurgu); }
+.hr-sag { position: absolute; right: 16px; top: 16px; display: flex; gap: 12px; align-items: center; }
+.hr-durum { display: grid; gap: 4px; width: 150px; }
+.hr-durum span { display: block; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.hr-durum i { display: block; height: 100%; border-radius: 4px; transition: width .15s; }
+
+.hr-ara { position: absolute; left: 50%; top: 14px; margin-left: -220px; width: 440px; }
+.hr-ara input { width: 100%; background: var(--cam); border: 1px solid var(--kenar); border-radius: 10px; color: var(--yazi); font: inherit; padding: 9px 40px 9px 14px; outline: 0; user-select: text; }
+.hr-ara input:focus { border-color: var(--vurgu); }
+.hr-ara > kbd { position: absolute; right: 12px; top: 9px; }
+.hr-sonuc { margin-top: 5px; background: var(--cam-koyu); border: 1px solid var(--kenar); border-radius: 10px; padding: 5px; }
+.hr-sonuc button { display: flex; width: 100%; align-items: center; border: 0; background: none; color: var(--yazi); font-size: 13px; text-align: left; padding: 6px 9px; border-radius: 7px; cursor: pointer; }
+.hr-sonuc button.a, .hr-sonuc button:hover { background: rgba(79, 214, 255, .13); }
+.hr-sonuc em { margin-left: auto; font-style: normal; color: var(--soluk); }
+.hr-sonuc > div { padding: 6px 9px; }
+.hr-dd { width: 38px; font-size: 10px; letter-spacing: 1px; }
+.hr-dd u, .hr-dur u { text-decoration: none; }
+
+.hr-ray { position: absolute; left: 14px; top: 64px; bottom: 100px; margin: auto 0; height: fit-content; display: flex; flex-direction: column; gap: 5px; background: var(--cam); border: 1px solid var(--kenar); border-radius: var(--kose); padding: 6px; }
+.hr-ray button { width: 36px; height: 34px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--c); display: grid; place-items: center; font-size: 15px; cursor: pointer; }
+.hr-ray button:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
+.hr-ray button.a { background: color-mix(in srgb, var(--c) 20%, transparent); border-color: var(--c); }
+.hr-ray button:nth-child(7), .hr-ray button:nth-child(12) { margin-bottom: 9px; }
+[data-duzey="sistem"] .hr-ray { display: none; }
+
+.hr-panel { position: absolute; right: 16px; top: 64px; width: 340px; max-height: calc(100% - 180px); overflow: auto; background: var(--cam); border: 1px solid var(--kenar); border-radius: var(--kose); padding: 16px; backdrop-filter: blur(7px); }
+.hr-bas { display: flex; gap: 12px; align-items: center; }
+.hr-bas h2 { font-size: 19px; font-weight: 600; letter-spacing: .02em; }
+.hr-imi { margin-left: auto; background: none; border: 0; color: var(--soluk); font-size: 19px; cursor: pointer; }
+.hr-imi.a { color: #ffd36b; }
+.hr-yildiz { flex: none; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, #fff 0 16%, var(--c) 46%, transparent 72%); box-shadow: 0 0 22px color-mix(in srgb, var(--c) 55%, transparent); }
+.hr-soz { margin: 9px 0 11px; }
+.hr-uc { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; margin-bottom: 11px; }
+.hr-uc label { display: block; color: var(--soluk); font-size: 10.5px; letter-spacing: .06em; margin-bottom: 2px; }
+.hr-uc b { letter-spacing: 1px; }
+.hr-uc b.duz { letter-spacing: 0; }
+.hr-uc s, .hr-d s { text-decoration: none; opacity: .18; }
+.hr-kutu { border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 8%, transparent); border-radius: 10px; padding: 9px 11px; margin-bottom: 9px; display: flex; gap: 11px; align-items: center; }
+.hr-kutu b { font-size: 15px; }
+.hr-d { color: var(--c); font-size: 12px; letter-spacing: 2px; margin-left: 5px; }
+.hr-pilotlar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; color: #ffd36b; }
+.hr-panel h3 { margin: 13px 0 5px; font-size: 11px; letter-spacing: .09em; color: var(--vurgu); font-weight: 600; text-transform: uppercase; }
+.hr-panel h3 small { color: var(--soluk); letter-spacing: 0; text-transform: none; font-weight: 400; }
+.hr-panel ul { list-style: none; }
+.hr-panel li { padding: 2px 0; }
+.hr-panel li.bitti { color: var(--soluk); }
+.hr-panel li::before { content: ''; display: inline-block; width: 6px; height: 6px; border: 1px solid var(--vurgu); transform: rotate(45deg); margin-right: 9px; vertical-align: 2px; }
+.hr-hap { display: flex; flex-wrap: wrap; gap: 5px; }
+.hr-hap span, .hr-pilotlar span { border: 1px solid var(--kenar); border-radius: 20px; padding: 1px 9px; font-size: 11.5px; }
+.hr-gzl { display: flex; align-items: center; }
+.hr-gz { border-radius: 50%; flex: none; }
+.hr-gzl i { flex: 1; height: 1px; background: var(--kenar); min-width: 8px; }
+.hr-ilk { margin-top: 10px; }
+.hr-dugmeler { display: flex; gap: 6px; margin-top: 15px; }
+
+.hr-rota { position: absolute; left: 16px; right: 16px; bottom: 14px; margin: 0 auto; max-width: 1060px; background: var(--cam); border: 1px solid var(--kenar); border-radius: var(--kose); padding: 11px 15px; backdrop-filter: blur(7px); }
+.hr-ust, .hr-alt { display: flex; align-items: center; gap: 4px 9px; flex-wrap: wrap; }
+.hr-alt { margin-top: 8px; font-size: 12px; gap: 4px 18px; }
+.hr-ust em { font-style: normal; color: var(--soluk); }
+.hr-dur { display: flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--yazi); font-size: 12px; white-space: nowrap; cursor: pointer; border-radius: 6px; padding: 2px 4px; }
+.hr-dur:hover { background: rgba(79, 214, 255, .13); }
+.hr-dur i { width: 9px; height: 9px; border-radius: 50%; }
+.hr-dur u { font-size: 9px; letter-spacing: 1px; }
+.hr-dur b { color: #ffe2a8; }
+.hr-dur.yok { color: #ffa23a; }
+.hr-cip { border: 1px solid var(--kenar); border-radius: 20px; background: none; color: var(--yazi); font-size: 12px; padding: 1px 9px; margin-left: 4px; cursor: pointer; }
+.hr-cip.a { border-color: #7dffb0; color: #7dffb0; }
+.hr-tuslar { font-size: 11.5px; }
+@media (max-width: 1100px) { .hr-tuslar { display: none; } }
+@media (max-width: 900px) { .hr-sol > b, .hr-durum { display: none; } .hr-ara { margin-left: -130px; width: 260px; } .hr-panel { width: 270px; } }

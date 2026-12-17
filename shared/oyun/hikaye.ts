@@ -83,10 +83,10 @@ export const ADIMLAR: Adim[] = [
             { gorsel: ['sultanhani', 'Sultanhanı; arkasında sönük 1. Kadim Kapı'], soz: 'Sultanhanı. Sarmal Yol\'un dış ucu; ardında sönük 1. Kadim Kapı.' },
             { gorsel: ['pervin', 'Pervin, Sultanhanı hancısı'], kim: 'Pervin', soz: 'Üç aydır içeriden kervan gelmiyor. Dün gece kendi göğümüzde bir kervan pusuya düşürüldü. Git bak.' },
         ],
-        hedef: 'Yağmalanmış kervana git, Yağmacı\'yı yen · Yıldız haritası (M)', t: 'yen', yer: 'Sultanhanı/yagma',
+        hedef: 'Yağmalanmış kervana git, Yağmacı\'yı yen · Harita (M)', t: 'yen', yer: 'Sultanhanı/yagma',
     },
     { kod: 'sonmus', perde: 1, baslik: 'Sönmüş Devreler', hedef: 'Sultanhanı\'na yanaş · bulduğun yanaşana kadar riskte', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus' },
-    { kod: 'muhur', perde: 1, baslik: 'Ağzıkara Mührü', hedef: 'Ağzıkara Han\'a yanaş · Galaksi haritası (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
+    { kod: 'muhur', perde: 1, baslik: 'Ağzıkara Mührü', hedef: 'Ağzıkara Han\'a yanaş · Harita (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
     { kod: 'iz', perde: 1, baslik: 'Kervanbaşının İzi', hedef: 'Sessiz Kervan\'ı bul (VN-83-2), Özyiyen\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
     {
         kod: 'yuk', perde: 1, baslik: 'Mühürlü Yük',

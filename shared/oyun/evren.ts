@@ -1693,7 +1693,8 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (!h || !su || h.sistem.kod === su.kod || h.yer.sira !== 0) return;
             const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
             const menzil = ho.menzil * (p.superSarj || ho.superSarj ? 2 : 1);
-            if (uzaklik(su.sistem, h.sistem) > menzil) return;
+            const uzak = uzaklik(su.sistem, h.sistem);
+            if (uzak > menzil) { mesajSistem(su, `${p.ad}: Halkanın menzili yetmiyor (${Math.round(uzak)} / ${menzil} ışık yılı)`); return; }
             hazirlan(e, p, h.sistem.kod);
             return;
         }

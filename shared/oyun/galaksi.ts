@@ -249,14 +249,21 @@ export function hucreSistemleri(cx: number, cz: number): Sistem[] {
     return out;
 }
 
-let butun: Sistem[] | null = null;
-/** Bütün üretilen sistemler (~55 bin, ~0,3 sn; ilk çağrıda hesaplanır). */
-export function galaksi(): Sistem[] {
-    if (butun) return butun;
-    butun = [];
-    for (let cx = 0; cx < HUCRE_SAYISI; cx++) for (let cz = 0; cz < HUCRE_SAYISI; cz++) {
-        for (const s of hucreSistemleri(cx, cz)) butun.push(s);
+const butun: Sistem[] = [];
+let sutun = 0;
+/** Galaksinin üretimini en çok ~`ms` ilerletir; bittiyse true. Boşta çağrılırsa harita ilk açılışta donmaz. */
+export function galaksiIlerlet(ms: number): boolean {
+    const son = performance.now() + ms;
+    while (sutun < HUCRE_SAYISI) {
+        for (let cz = 0; cz < HUCRE_SAYISI; cz++) butun.push(...hucreSistemleri(sutun, cz));
+        sutun++;
+        if (performance.now() >= son) break;
     }
+    return sutun >= HUCRE_SAYISI;
+}
+/** Bütün üretilen sistemler (64.407, ~0,3 sn; hazır değilse kalanı hemen hesaplanır). */
+export function galaksi(): Sistem[] {
+    galaksiIlerlet(Infinity);
     return butun;
 }
 
@@ -342,14 +349,14 @@ function dizinKur(): Map<number, Sistem[]> {
     return dizin;
 }
 
-/** Bir sıçramada (GK.SICRAMA) gidilebilen sistemler. */
-export function komsular(s: Sistem): Sistem[] {
-    const d = dizinKur(), cx = hucreNo(s.x), cz = hucreNo(s.z), n = Math.ceil(GK.SICRAMA / GK.HUCRE);
+/** Bir sıçramada gidilebilen sistemler; `menzil` takılı Halkanınki. */
+export function komsular(s: Sistem, menzil: number = GK.SICRAMA): Sistem[] {
+    const d = dizinKur(), cx = hucreNo(s.x), cz = hucreNo(s.z), n = Math.ceil(menzil / GK.HUCRE);
     const out: Sistem[] = [];
     for (let a = cx - n; a <= cx + n; a++) {
         for (let b = cz - n; b <= cz + n; b++) {
             if (a < 0 || b < 0 || a >= HUCRE_SAYISI || b >= HUCRE_SAYISI) continue;
-            for (const t of d.get(a * HUCRE_SAYISI + b) ?? []) if (t !== s && uzaklik(s, t) <= GK.SICRAMA) out.push(t);
+            for (const t of d.get(a * HUCRE_SAYISI + b) ?? []) if (t !== s && uzaklik(s, t) <= menzil) out.push(t);
         }
     }
     return out;
@@ -359,12 +366,13 @@ export function komsular(s: Sistem): Sistem[] {
  * Az sıçramalı yol (eşitse kısa olanı), başı ve sonu dahil; yoksa null. Maliyet: sıçrama sayısı
  * + 0,1 × yol/menzil. Ağırlıklı A* (tahmin ×1,3): kervan yolunda en iyiden en çok 1 sıçrama
  * fazla, en uzun yolda ~60 ms (ağırlıksız ~0,5 sn sürüyordu, 2026-12-09 ölçümü).
+ * `ilk`: yalnız ilk sıçramanın menzili (aşırı yüklü Halka).
  */
-export function rota(a: Sistem, b: Sistem, sinir = 80_000): Sistem[] | null {
+export function rota(a: Sistem, b: Sistem, menzil: number = GK.SICRAMA, ilk = menzil, sinir = 80_000): Sistem[] | null {
     if (a.kod === b.kod) return [a];
     // ~%1,4 sistemin hiç komşusu yok: aramadan bilinir (yoksa bütün galaksiyi tarardı).
-    if (!komsular(a).length || !komsular(b).length) return null;
-    const J = GK.SICRAMA;
+    if (!komsular(a, ilk).length || !komsular(b, ilk).length) return null;
+    const J = menzil;
     const tahmin = (s: Sistem) => { const d = uzaklik(s, b); return 1.3 * (Math.ceil(d / J - 1e-9) + 0.1 * d / J); };
     const g = new Map<string, number>([[a.kod, 0]]);
     const once = new Map<string, Sistem>();
@@ -406,7 +414,7 @@ export function rota(a: Sistem, b: Sistem, sinir = 80_000): Sistem[] | null {
         if (kapali.has(s.kod)) continue;
         kapali.add(s.kod);
         const gs = g.get(s.kod)!;
-        for (const t of komsular(s)) {
+        for (const t of komsular(s, s.kod === a.kod ? ilk : menzil)) {
             if (kapali.has(t.kod)) continue;
             const yeni = gs + 1 + 0.1 * uzaklik(s, t) / J;
             if (yeni >= (g.get(t.kod) ?? Infinity)) continue;
@@ -416,6 +424,26 @@ export function rota(a: Sistem, b: Sistem, sinir = 80_000): Sistem[] | null {
         }
     }
     return null;
+}
+
+/**
+ * Rotanın ara duraklarını `uygun` sistemlerle değiştirir: sıçrama sayısı aynı kalır, her durakta en az ek yakıtlı
+ * komşu seçilir. Uygunu olmayan durak yerinde kalır.
+ */
+export function durakSec(r: readonly Sistem[], uygun: (s: Sistem) => boolean, menzil: number = GK.SICRAMA): Sistem[] {
+    const out = [...r];
+    for (let i = 1; i < out.length - 1; i++) {
+        if (uygun(out[i])) continue;
+        const a = out[i - 1], b = out[i + 1];
+        let en: Sistem | null = null, enB = Infinity;
+        for (const s of komsular(a, menzil)) {
+            if (s.han || out.includes(s) || uzaklik(s, b) > menzil || !uygun(s)) continue;
+            const bedel = yakitBedeli(uzaklik(a, s)) + yakitBedeli(uzaklik(s, b));
+            if (bedel < enB) { enB = bedel; en = s; }
+        }
+        if (en) out[i] = en;
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------- sistemin içi: yerler, yakıt, ganimet (G3)
@@ -492,13 +520,13 @@ export function hikayeKonumu(sys: StarSystem, yerKod: string): V2 {
 export const yakitBedeli = (ly: number) => Math.max(2, Math.ceil((ly / 100) * 1.5 - 1e-9));
 
 /** Rotanın toplam yakıtı ve depodakinin kaç sıçramaya yettiği; yoldaki açık handa depo dolar (G3). */
-export function rotaYakiti(r: Sistem[], depo: number): { gerek: number; yeter: number } {
+export function rotaYakiti(r: readonly Sistem[], depo: number, kap: number = GK.DEPO): { gerek: number; yeter: number } {
     let gerek = 0, yeter = 0, kalan = depo;
     for (let i = 1; i < r.length; i++) {
         const b = yakitBedeli(uzaklik(r[i - 1], r[i]));
         gerek += b;
         if (yeter !== i - 1 || kalan < b) continue;
-        kalan = acikHan(r[i]) ? GK.DEPO : kalan - b;
+        kalan = acikHan(r[i]) ? kap : kalan - b;
         yeter = i;
     }
     return { gerek, yeter };

@@ -5,10 +5,10 @@
 import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
-import { GK, sistemBul, sistemKodu, sistemUret, sistemYerleri, uzaklik, yakitBedeli, yerCoz, type YerTanim } from '../../../shared/oyun/galaksi';
-import { ACILIS_ADIM, PERDE_ADI, adimBul, hikayeYeri } from '../../../shared/oyun/hikaye';
+import { GK, sistemBul, sistemKodu, uzaklik, yakitBedeli, yerCoz, type Sistem } from '../../../shared/oyun/galaksi';
+import { ACILIS_ADIM, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
-import { SISTEM_YARICAPI, YILDIZLAR } from '../../../shared/oyun/sistem';
+import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
 import { SC, mesafeYaz, scHizC } from '../../../shared/oyun/supercruise';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
@@ -23,7 +23,7 @@ import { ses } from '../ses';
 import { sceneManager } from '../../rendering/SceneManager';
 import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../../vfx/sarsinti';
 import { efektYogunlukAyarla, efektYogunlukGetir } from '../patlamaVfx';
-import { GalaksiPenceresi, ganimetNokta } from './galaksi';
+import { Harita } from '../harita/harita';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
 import { gorunurPencereler } from './kademe';
@@ -89,7 +89,7 @@ function cubukYaz(kok: HTMLElement, ad: string, v: number, max: number, yazi = t
 export class Pencereler {
     private p: Record<string, Pencere> = {};
     readonly gemi: GemiPenceresi;
-    readonly galaksi: GalaksiPenceresi;
+    readonly harita: Harita;
     private gorulenParca: Set<string> | null = null;
     private sonKredi: number | null = null;
     private krediBirikim = 0;
@@ -103,7 +103,7 @@ export class Pencereler {
     private anBekliyor = false;
     private sonGovde = 0;
     private hasarZamani = -Infinity;
-    /** Sistemin içinde seçilen yer (G3, Yıldız haritası): J oraya götürür. */
+    /** Sistemin içinde haritadan seçilen yer. */
     yerHedef: string | null = null;
     /** Takip ettiğim pilotun en son görülen yeri: aynı sistemde başka yere geçince oraya hedef seçilir. */
     private liderIzi = '';
@@ -140,9 +140,7 @@ export class Pencereler {
         ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 296 }, true, { genislik: 220 });
         ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: 'p', genislik: 280 });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: 'g' });
-        ekle('yildiz', 'Yıldız haritası', 'yildiz', { orta: 0, ust: 150 }, false, { tus: 'm' });
-        ekle('galaksi', 'Galaksi haritası', 'galaksi', { orta: 0, ust: 70 }, false, { tus: 'h', genislik: 822 });
-        // Tüccar yıldız haritasının (ust 150, ~340 boy) altında durur.
+        ekle('harita', 'Harita', 'galaksi', {}, false, { tus: 'h', tam: true });
         ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: 'f', genislik: 520 });
         ekle('ayarlar', 'Ayarlar', 'ayarlar', { orta: 0, ust: 160 }, false, { tus: 'o', genislik: 300 });
         if (b.bag.god) ekle('god', 'GOD', 'god', { sol: 12, ust: 150 }, false, { tus: 'f2', genislik: 260, sinif: 'god-pen' });
@@ -150,29 +148,23 @@ export class Pencereler {
         y.kisitla(gorunurPencereler('uyanis'));   // pilot gelene kadar boş ekran
 
         this.gemi = new GemiPenceresi(this.p.gemi, n => b.niyet(n), () => b.yon.olcek);
-        this.p.yildiz.onAc = () => this.yildiz();
-        this.galaksi = new GalaksiPenceresi(this.p.galaksi, () => b.yon.olcek, {
-            burasi: () => (b.bag.yerKodu ? sistemKodu(b.bag.yerKodu) : null),
-            sicra: (kod) => { b.niyet({ t: 'sicra', kod }); if (kod) this.p.galaksi.kapat(); },
-            hazirlik: () => b.bag.gx?.hd ?? null,
-            pilotlar: () => (b.bag.d ? b.bag.pilotlar.filter(r => r[0] !== b.bag.id) : []),
-            takip: () => b.bag.gx?.tk ?? null,
-            yakit: () => b.bag.gx?.yk ?? null,
-            hikaye: () => this.hikayeHedefi(),
+        this.harita = new Harita(this.p.harita, {
+            d: () => b.bag.d, benId: () => b.bag.id, ad: () => b.bag.ad, olcek: () => b.yon.olcek, biten: () => b.bag.biten,
+            halka: () => { const gx = b.bag.gx, m = gx?.hmz ?? GK.SICRAMA; return gx && { dolu: gx.yk, kap: gx.hkap ?? GK.DEPO, menzil: gx.ss ? m / 2 : m, ilk: m }; },
+            pilotlar: () => b.bag.pilotlar.filter(r => r[0] !== b.bag.id),
+            kesif: () => [], eksik: () => [], sinyal: () => null,
+            gorevler: () => { const h = this.hikayeHedefi(); return h ? [sistemKodu(h)] : []; },
+            sicra: kod => b.niyet({ t: 'sicra', kod }),
+            ucusHedefi: kod => this.ucusHedefi(kod),
+            uc: kod => { const p = b.bag.d?.poi.find(q => q.kod === kod); if (p) { b.git(p.x, p.z); b.scGazAyarla(0.75); } },
+            galaksiVar: () => !this.acilista(),
         });
-        this.p.galaksi.onAc = () => this.galaksi.ac();
-        if (this.p.galaksi.acik) this.galaksi.ac();   // açık kaydedilmişse onAc çağrılmaz
         this.iskeletler();
     }
 
-    /** Galaksi haritası penceresi açık mı (ana sahne GPU kısıtlaması için). */
     gemiAcik(): boolean { return this.p.gemi.acik; }
     istasyonAcik(): boolean { return this.p.tuccar.acik; }
     acilista(): boolean { return !this.b.bag.ben || !!gorunurPencereler(adimBul(this.b.bag.ben.kayit.hikaye).kod); }
-
-    galaksiAcik(): boolean {
-        return this.p.galaksi?.acik ?? false;
-    }
 
     /** GOD penceresi sunucunun izniyle sonradan eklenir (hos mesajı gelince). */
     godAc(): void {
@@ -237,7 +229,7 @@ export class Pencereler {
                 return;
             }
             const rota = el.closest<HTMLElement>('[data-rota]');
-            if (rota) { this.galaksi.hedefSec(sistemBul(rota.dataset.rota!)); this.p.galaksi.ac(); return; }
+            if (rota) { this.haritadaHedef(sistemBul(rota.dataset.rota!)); return; }
             if (el.closest('[data-kefaret]')) this.b.niyet({ t: 'kefaret' });
         });
 
@@ -305,7 +297,6 @@ export class Pencereler {
         this.hedef(d, me);
         this.ekip(d);
         this.yerHedefGuncelle(d);
-        this.yildiz();
         this.tuccar(d, ben);
         const govde = me ? me.can + me.kal : 0;
         if (govde < this.sonGovde) this.hasarZamani = performance.now();
@@ -313,7 +304,7 @@ export class Pencereler {
         this.hikaye(ben);
         this.krediAkisi(me);
         this.ganimetSoldur();
-        this.galaksi.guncelle();
+        this.harita.guncelle();
         const han = d.gx.hn === 1;
         const simdi = performance.now();
         const dtS = Math.min(0.5, Math.max(0, (simdi - this.sureSayac.sonT) / 1000));
@@ -799,7 +790,7 @@ export class Pencereler {
             }
             if (best) yakinIsHtml = isaretSatiri(best.ad, best.x, best.z);
         }
-        const r = this.galaksi.rota, h = this.galaksi.hedef, yh = this.galaksi.yakitHesabi();
+        const r = this.harita.rota.rota, h = this.harita.rota.hedef, yh = this.harita.rota.hesap();
         const yakit = yh ? ` · Öz ${yh.gerek}${yh.yeter < r!.length - 1 ? ` <span class="uyari-k">(depoda ${yh.depo})</span>` : ''}` : '';
         const rota = gx.yd > 0 ? '' : this.yerHedef
             ? `<div class="kucuk">Hedef: <b class="vurgu">${yerAdi(this.yerHedef).split(' · ').pop()}</b></div>`
@@ -872,7 +863,7 @@ export class Pencereler {
             + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span>${inceleD(o.id)}${halkaAktarD(o.id)}${takipD(o.id)}</div>
             <div class="satir">${cubuk('can ince', `c-${o.id}`)}</div><div class="satir">${cubuk('kalkan ince', `k-${o.id}`)}</div></div>`).join('')
             + uzakta.map(([id, ad, yer, yolda]) => `<div class="satir" style="margin-bottom:6px"><span>${ad}</span><span class="ara"></span>
-                <button class="dugme ikincil kucuk-d" data-git="${yer}" title="Oraya git: sistemin içindeyse Yıldız haritası, değilse Galaksi haritasında rota">${yolda ? '→ ' : ''}${yerAdi(yer)}</button>${inceleD(id)}${takipD(id)}</div>`).join('')
+                <button class="dugme ikincil kucuk-d" data-git="${yer}" title="Haritada göster">${yolda ? '→ ' : ''}${yerAdi(yer)}</button>${inceleD(id)}${takipD(id)}</div>`).join('')
             || '<span class="soluk kucuk">Tek başınasın. Arkadaşın aynı sunucuya bağlanınca burada görünür.</span>';
         if (yama(g, html)) {
             g.querySelector<HTMLElement>('[data-davet]')?.addEventListener('click', async (e) => {
@@ -888,8 +879,8 @@ export class Pencereler {
             g.querySelectorAll<HTMLElement>('[data-git]').forEach(x => {
                 x.onclick = () => {
                     const yer = x.dataset.git!;
-                    if (sistemKodu(yer) === sistemKodu(d.w.yer)) { this.yerHedef = yer === d.w.yer ? null : yer; this.p.yildiz.ac(); }
-                    else { this.galaksi.hedefSec(sistemBul(yer)); this.p.galaksi.ac(); }
+                    if (sistemKodu(yer) === d.w.sis) { if (yer !== d.w.yer) this.ucusHedefi(yer); this.harita.ac('sistem', sistemBul(d.w.sis)); }
+                    else this.haritadaHedef(sistemBul(yer));
                 };
             });
         }
@@ -900,13 +891,7 @@ export class Pencereler {
         }
     }
 
-    // ---------------------------------------------------------------- Yıldız haritası
-
-    private yildiz(): void {
-        const d = this.b.bag.d;
-        if (!this.p.yildiz.acik || !d) return;
-        this.sistemHaritasi(this.p.yildiz.govde, d);
-    }
+    // ---------------------------------------------------------------- uçuş ve sıçrama hedefi
 
     /** Seçili yer geçersizleşince (sistemden çıkıldı) bırakılır; lider sistemde başka yere geçince hedef olur. */
     private yerHedefGuncelle(d: DurumPaketi): void {
@@ -920,116 +905,23 @@ export class Pencereler {
         }
     }
 
-    /**
-     * Yıldız Haritası (M): şematik yörünge görünümü (yıldız, gezegenler, aylar, kuşaklar, han, hikâye sinyali).
-     * Tıklanan yer Nav Hedefi olarak kilitlenir — ışınlanma YOKTUR, Shift/C ile düz hat uçulur.
-     */
-    private sistemHaritasi(g: HTMLElement, d: DurumPaketi): void {
-        const dg = d.w.yer;
-        const s = sistemBul(d.w.sis);
-        if (!s) { yama(g, ''); return; }
-        const hy = this.hikayeHedefi(), hyer = hy && hikayeYeri(hy) && sistemKodu(hy) === s.kod ? yerCoz(hy)?.yer : null;
-        const tumYerler: YerTanim[] = [...sistemYerleri(s), ...(hyer ? [hyer] : [])];
-        const anaYerler = tumYerler.filter(y => y.tur !== 'ay');
-        const gs = sistemUret(s);
-        const yt = YILDIZLAR.find(y => y.kind === s.yildiz) ?? YILDIZLAR[0];
-        const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-        const pl = this.b.bag.pilotlar.filter(r => r[0] !== this.b.bag.id && sistemKodu(r[2]) === s.kod);
-        const me = d.g.find(x => x.id === this.b.bag.id);
-        const seciliKod = me?.hp ?? this.yerHedef;
-        // Han gezegeninin yanında: 1. gezegendeyse yıldızın hemen ardında, dıştaysa gezegeninin sırasında
-        const ana = gs.hanOrbit ? Number(gs.hanOrbit.parent.slice(1)) : 1, disHan = ana > 1;
-        if (disHan) anaYerler.splice(anaYerler.findIndex(y => y.sira === ana), 0, ...anaYerler.splice(anaYerler.findIndex(y => y.tur === 'han'), 1));
-        const W = 520, H = 215, cy = 76, x0 = disHan ? 92 : 138, sag = W - 40;
-        const diger = anaYerler.filter(y => y.tur !== 'yildiz' && (disHan || y.tur !== 'han'));
-        let di = 0;
-        const xs = anaYerler.map((y) => (
-            y.tur === 'yildiz' ? 42
-            : y.tur === 'han' && !disHan ? 92
-            : x0 + (di++) * ((sag - x0) / Math.max(1, diger.length - 1))
-        ));
-        let svg = `<line class="yorunge" x1="42" y1="${cy}" x2="${W - 22}" y2="${cy}"/>`;
-        svg += `<circle cx="42" cy="${cy}" r="26" fill="${hex(yt.renk)}" style="filter:drop-shadow(0 0 10px ${hex(yt.renk)})"/>`;
+    private ucusHedefi(kod: string | null): void {
+        this.yerHedef = kod;
+        this.b.niyet({ t: 'gaz', hedef: kod });
+    }
 
-        anaYerler.forEach((y, i) => {
-            const x = xs[i], burada = y.kod === dg, secili = y.kod === seciliKod;
-            let sekil: string, r = 26;
-            if (y.tur === 'gezegen') {
-                const p = gs.planets[y.sira - 1];
-                r = 7 + Math.max(0, Math.min(1, ((p?.radius ?? 1400) - 1100) / 1800)) * 8;
-                sekil = `${p?.halka ? `<ellipse cx="${x}" cy="${cy}" rx="${r * 1.9}" ry="${r * 0.5}" fill="none" stroke="${hex(p.renk)}" stroke-opacity="0.6"/>` : ''}
-                    <circle cx="${x}" cy="${cy}" r="${r}" fill="${hex(p?.renk ?? 0x8899aa)}" stroke="${hex(p?.renk2 ?? 0x445566)}" stroke-width="2"/>`;
-                p?.moons.forEach((m, mi) => {
-                    const my = cy + r + 38 + mi * 28, mKod = `${s.kod}/${m.id}`, mSec = mKod === seciliKod, mBur = mKod === dg;
-                    svg += `<line x1="${x}" y1="${cy + r + 2}" x2="${x}" y2="${my - 6}" stroke="rgba(120,180,240,0.28)" stroke-dasharray="2 2"/>
-                        <g class="yer${mBur ? ' burada' : ''}${mSec ? ' secili' : ''}" data-yer="${mKod}">
-                            <circle cx="${x}" cy="${my}" r="5.5" fill="${hex(m.renk)}" stroke="${hex(m.renk2)}" stroke-width="1.5"/>
-                            ${mSec || mBur ? `<circle class="halka" cx="${x}" cy="${my}" r="9"/>` : ''}
-                            <text class="tur" x="${x}" y="${my + 14}">${m.ad.split(' — ')[0]}</text>
-                        </g>`;
-                });
-            } else if (y.tur === 'han') {
-                r = 10;
-                sekil = `<rect x="${x - 7}" y="${cy - 7}" width="14" height="14" transform="rotate(45 ${x} ${cy})" fill="#0b1a2a" stroke="#4fd6ff" stroke-width="2"/>`;
-            } else if (y.tur === 'kusak') {
-                r = 9;
-                sekil = `<circle cx="${x}" cy="${cy}" r="8" fill="none" stroke="#b8a27a" stroke-width="2" stroke-dasharray="3 2"/>`;
-            } else if (y.tur === 'hikaye') {
-                r = 10;
-                sekil = `<path class="hikaye-yer" d="M${x} ${cy - 10} L${x + 4} ${cy - 4} L${x + 10} ${cy} L${x + 4} ${cy + 4} L${x} ${cy + 10} L${x - 4} ${cy + 4} L${x - 10} ${cy} L${x - 4} ${cy - 4} Z"/>`;
-            } else sekil = `<circle cx="${x}" cy="${cy}" r="26" fill="transparent"/>`;
-
-            const [ad1, ad2] = y.tur === 'gezegen' ? y.ad.split(' — ') : [y.ad.split(' ')[0], y.tur === 'yildiz' ? 'KORONA' : ''];
-            const kim = pl.filter(q => q[2] === y.kod).map(q => q[1]);
-            const ust = [...(burada ? ['Buradasın'] : []), ...kim].join(' · ');
-            svg += `<g class="yer${burada ? ' burada' : ''}${secili ? ' secili' : ''}" data-yer="${y.kod}">
-                ${sekil}
-                ${burada || secili ? `<circle class="halka" cx="${x}" cy="${cy}" r="${r + 6}"/>` : ''}
-                ${ust ? `<text class="${burada ? 'burada-y' : 'pilot-y'}" x="${x}" y="${cy - r - 12}">${ust}</text>` : ''}
-                <text x="${x}" y="${cy + (y.tur === 'yildiz' ? 40 : r + 15)}">${ad1}</text>
-                ${ad2 ? `<text class="tur" x="${x}" y="${cy + r + 26}">${ad2.toLocaleUpperCase('tr')}</text>` : ''}
-            </g>`;
-        });
-
-        const t = Math.max(1, Math.min(5, Math.round(s.tehlike))), z = ganimetNokta(s);
-        const hedef = seciliKod ? tumYerler.find(y => y.kod === seciliKod) : null;
-        const alt = hedef
-            ? `<span>Nav Hedefi: <b style="color:#7dffb0">${hedef.ad}</b> <span class="soluk">· Shift / C ile düz hat uç</span></span><span class="ara"></span>
-               <button class="dugme ikincil kucuk-d" data-birak>Bırak</button><button class="dugme kucuk-d" data-rota-uc>Rota Çiz & Uç</button>`
-            : `<span class="soluk">Gezegen, ay veya kuşak seç → Shift / C ile kesintisiz düz hat uç (ışınlanma yok · Öz yakmaz).</span>`;
-        const html = `<div class="kucuk soluk" style="margin-bottom:2px">${s.ad} · ${yt.ad} · tehlike ${'●'.repeat(t)} · ganimet ${'●'.repeat(z)} · ${mesafeYaz(SISTEM_YARICAPI * 2)}</div>
-            <svg class="sistem-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>
-            <div class="satir kucuk" style="gap:6px;min-height:26px">${alt}</div>`;
-        if (yama(g, html)) {
-            g.querySelectorAll<SVGGElement>('[data-yer]').forEach(el => {
-                el.addEventListener('click', () => {
-                    const k = el.dataset.yer!;
-                    const yeni = k === seciliKod ? null : k;
-                    this.yerHedef = yeni;
-                    this.b.niyet({ t: 'gaz', hedef: yeni });
-                });
-            });
-            g.querySelector<HTMLElement>('[data-birak]')?.addEventListener('click', () => {
-                this.yerHedef = null;
-                this.b.niyet({ t: 'gaz', hedef: null });
-            });
-            g.querySelector<HTMLElement>('[data-rota-uc]')?.addEventListener('click', () => {
-                const poi = seciliKod ? d.poi.find(q => q.kod === seciliKod) : null;
-                if (poi) {
-                    this.b.git(poi.x, poi.z);
-                    this.b.scGazAyarla(0.75);
-                    this.p.yildiz.kapat();
-                }
-            });
-        }
+    /** Başka bir sistemi hedef seçip haritada açar. */
+    private haritadaHedef(s: Sistem | null): void {
+        this.harita.hedefSec(s);
+        this.harita.ac('galaksi', s);
     }
 
     /** J: YALNIZ yıldızlar arası Witchspace Hyperspace hedefi. */
     sicraHedefi(): { kod: string } | { neden: string } {
         const yer = this.b.bag.yerKodu, gx = this.b.bag.gx;
         if (!yer || !gx) return { neden: '' };
-        const s = this.galaksi.siradaki(), b = sistemBul(yer);
-        if (!s || !b) return { neden: 'Önce Galaksi haritasından (H) bir hedef sistem seç (sistem içi: Shift / C)' };
+        const s = this.harita.rota.siradaki(), b = sistemBul(sistemKodu(yer));
+        if (!s || !b) return { neden: 'Önce haritadan (H) bir yıldız seç (sistem içi: Shift / C)' };
         const bedel = yakitBedeli(uzaklik(b, s));
         if (gx.yk < bedel) return { neden: `Öz yetmiyor: ${bedel} gerek, depoda ${gx.yk.toFixed(1)}. İstasyonda Krediyle veya yıldız koronasında çok yavaş dolar.` };
         return { kod: s.kod };
@@ -1071,18 +963,14 @@ export class Pencereler {
         else if (a.telsiz) this.telsiz.soyle(a.telsiz);
     }
 
-    /** Hikâye hedefini göster: sistemin içindeyse Yıldız haritası, değilse Galaksi haritasında rota. */
+    /** Hikâye hedefini haritada göster: bu sistemdeyse uçuş hedefi, değilse rota. */
     private hikayeGoster(): void {
         const yerK = this.b.bag.yerKodu, yer = this.hikayeHedefi();
         if (!yerK || !yer) return;
         if (sistemKodu(yer) === sistemKodu(yerK)) {
-            this.yerHedef = yer === yerK ? null : yer;
-            this.b.niyet({ t: 'gaz', hedef: this.yerHedef });
-            this.p.yildiz.ac();
-        } else {
-            this.galaksi.hedefSec(sistemBul(yer));
-            this.p.galaksi.ac();
-        }
+            this.ucusHedefi(yer === yerK ? null : yer);
+            this.harita.ac('sistem', sistemBul(sistemKodu(yer)));
+        } else this.haritadaHedef(sistemBul(yer));
     }
 
     // ---------------------------------------------------------------- kart (Tüccar)
@@ -1517,7 +1405,7 @@ export class Pencereler {
             <div class="kucuk soluk" style="line-height:1.6">Sol tık: uç / düşman seç · Basılı tut: sürükleyerek uç<br>
                 Boşluk: seçili lazer · Q W E R: silahlar · <b>V</b>: gemi yeteneği · Esc: hedefi bırak<br>
                 <b>Shift / S</b>: hızlı uçuş · <b>C</b>: %75 seyir · <b>X</b>: yavaşla (0)<br>
-                <b>M</b>: Yıldız haritası · <b>H</b>: Galaksi · <b>J</b>: Sıçra<br>
+                <b>H</b>: Galaksi haritası · <b>M</b>: Sistem haritası · <b>J</b>: Sıçra<br>
                 G: Gemi · P: Ekip · K: Hikâye · L: Yörünge · O: Ayarlar${this.b.bag.god ? ' · F2: GOD' : ''} · Teker: yakınlaş</div>`;
         const r = g.querySelector<HTMLInputElement>('[data-olcek]')!;
         r.oninput = () => { this.b.yon.olcekAyarla(Number(r.value) / 100); yaz(g.querySelector('[data-olcek-y]'), `${r.value}%`); };

@@ -27,6 +27,8 @@ export interface PencereAyari {
     /** Rıhtımda yalnızca gerekince görünür (Sandık, Tüccar, Sonuç). */
     durumsal?: boolean;
     sinif?: string;
+    /** Tam ekran: başlıksız, taşınmaz, hep en üstte; açık hâli kaydedilmez. */
+    tam?: boolean;
 }
 
 interface Kayitli { x: number; y: number; acik: boolean; sabit: boolean }
@@ -47,7 +49,7 @@ export class Pencere {
         this.acik = ayar.acik;
         this.gorunur = !ayar.durumsal;
         const el = this.el = document.createElement('section');
-        el.className = `pencere ${ayar.sinif ?? ''}`;
+        el.className = `pencere ${ayar.tam ? 'tam' : ''} ${ayar.sinif ?? ''}`;
         el.dataset.id = ayar.id;
         if (ayar.genislik) el.style.width = `${ayar.genislik}px`;
         el.innerHTML = `
@@ -98,6 +100,9 @@ export class Pencere {
         this.y_.kaydet();
     }
 
+    /** Aşamalı ekranda bu pencere var mı. */
+    kullanilir(): boolean { return this.y_.izinli(this); }
+
     degistir(): void {
         if (this.acik) this.kapat(); else this.ac();
     }
@@ -113,6 +118,7 @@ export class Pencere {
     /** Ekranın içine çek (ekran küçülünce, ölçek değişince). */
     /** tamami: bütün pencere ekranda kalsın (açılırken); değilse alt kenardan taşmasına izin var. */
     sigdir(tamami = false): void {
+        if (this.ayar.tam) return;
         const [vw, vh] = this.y_.alan();
         const w = this.el.offsetWidth, h = this.el.offsetHeight;
         this.x = Math.max(0, Math.min(vw - w, this.x));
@@ -187,7 +193,7 @@ export class PencereYoneticisi {
         const p = new Pencere(ayar, this);
         const k = this.kayitli[ayar.id];
         // Durumsal pencere (Sandık, Tüccar, Sonuç) durumu gelince açılır; kayıttan açılmaz.
-        if (k) { p.acik = k.acik && !ayar.durumsal; p.sabit = k.sabit; }
+        if (k) { p.acik = k.acik && !ayar.durumsal && !ayar.tam; p.sabit = k.sabit; }
         // DOM'a girmeden: kapalı pencere açılışta bir an görünüp sönmesin.
         p.el.classList.toggle('kapali', !p.acik);
         this.pencereler.set(ayar.id, p);
@@ -201,7 +207,8 @@ export class PencereYoneticisi {
     /** Kayıtlı yer varsa oraya, yoksa varsayılana. */
     private yerlestir(p: Pencere): void {
         const k = this.kayitli[p.ayar.id];
-        if (k) { p.x = k.x; p.y = k.y; } else this.varsayilanYer(p);
+        if (p.ayar.tam) p.x = p.y = 0;
+        else if (k) { p.x = k.x; p.y = k.y; } else this.varsayilanYer(p);
         p.sigdir();
         p.yerlesti = true;
         p.ciz();
@@ -221,7 +228,7 @@ export class PencereYoneticisi {
     }
 
     one(p: Pencere): void {
-        p.el.style.zIndex = String(++this.z);
+        p.el.style.zIndex = String(p.ayar.tam ? 150_000 : ++this.z);   // harita rıhtımı da örter
     }
 
     /** Kenarlara ve diğer açık pencerelere mıknatıs gibi yapışma. */
@@ -256,7 +263,7 @@ export class PencereYoneticisi {
         for (const p of this.pencereler.values()) {
             p.acik = p.ayar.acik;
             p.sabit = false;
-            this.varsayilanYer(p);
+            if (!p.ayar.tam) this.varsayilanYer(p);
             p.sigdir();
             p.ciz();
         }
@@ -284,7 +291,7 @@ export class PencereYoneticisi {
     }
 
     /** Ses ve sarsıntı ayarı her zaman açılabilir. */
-    private izinli(p: Pencere): boolean {
+    izinli(p: Pencere): boolean {
         return !this.kisit || ['ayarlar', 'god'].includes(p.ayar.id) || this.kisit.has(p.ayar.id);
     }
 
