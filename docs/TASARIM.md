@@ -234,9 +234,9 @@ Gövde Plakası: Elit ~%1,5, yaratık istasyonu ~%2, boss ~%4.
 |---|---|---|
 | **Zar** | parçanın ana değeri düşerken %85-115 arası zarlanır | ipucunda tek sayı |
 | **Gömülü Taş** | silah içinde 0-2 destekle düşer; o destekler dokunmadan bağlı sayılır. Aşırı Yük ile 3 olabilir | silahın üstünde taş noktaları |
-| **Kalibrasyon** | 0-20; her puan ana değeri biraz artırır (~%1). Laboratuvar'da Kalibre Et ile artar | köşede küçük sayı |
+| **Kalibrasyon** | 0-20; her puan ana değeri biraz artırır (~%1). Laboratuvar'da Kükürt'le artar | köşede küçük sayı |
 | **Eşsiz** | 8 tane, yalnız boss düşürür. Her biri ızgaranın ya da uzayın bir kuralını büker (ör. bağlantı çapraz da sayılır) | kendine özgü çerçeve |
-| **Aşırı Yüklü** | Laboratuvar'da Aşırı Yükle: geri alınmaz kuantum kumarı, 4 eşit şanslı sonuç; aralarında 3. Gömülü Taş ve şeklin bir kare küçülmesi var. Aşırı Yüklü parça bir daha Laboratuvar'a giremez | aşırı yük simgesi |
+| **Aşırı Yüklü** | Laboratuvar'da 10 Oniks'le: geri alınmaz kuantum kumarı, 4 eşit şanslı sonuç; aralarında 3. Gömülü Taş ve şeklin bir kare küçülmesi var. Aşırı Yüklü parça bir daha Laboratuvar'a giremez | aşırı yük simgesi |
 
 **Nerede ne yapılır**
 - Her yerde (savaşta da; oyun durmaz): parça tak, çıkar, taşı, döndür; Gövde Plakası ile kare aç.
@@ -245,7 +245,8 @@ Gövde Plakası: Elit ~%1,5, yaratık istasyonu ~%2, boss ~%4.
 | Sekme | Kim | Ne |
 |---|---|---|
 | İkmal | İkmal Subayı | parça al (istasyonda 3 parça), parça sat |
-| Laboratuvar | Baş Mühendis | **Ayrıştır** (parçayı ayrıştırır, Öz verir) · **Kalibre Et** (Öz harcar, Kalibrasyon +1) · **Rezonansla** (Öz harcar, Zar yeniden atılır) · **Birleştir** (aynı ad ve renkten 3 parça + Kredi → bir renk üstü) · **Aşırı Yükle** |
+| Laboratuvar | Baş Mühendis | yedi madenle yedi iş (aşağıda), **Gövde Plakası** (altı madenden 15'er), **Ayrıştır** (Öz verir) |
+| Birleştir | Baş Mühendis | aynı ad ve renkten 3 parça + Kredi → bir renk üstü |
 | Sinyal Kaydı | Sinyal Subayı | 3 PoE Haritası tarzı şifreli Sinyal Kaydı: değiştiricili yüksek ödüllü karşılaşmalar; Sinyali Aç ile sistemde belirir |
 | Tersane | Tersane Şefi | gemiler: şemadan inşa, gemi değiştir, Halka al ve takas et |
 
@@ -341,6 +342,13 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
 | Nötron | İridyum | Kapan, Bağlayıcı | Tetikleyiciler ×4 |
 | Kara Delik | Oniks | Kapan, Elit | evrensel destek ×4 |
 
+- **Damar:** her asteroit kuşağında yedi kristal durur; yıldızın madenini verir. **Parlayan kristali vur:** kırılan kristal en
+  yakın iki komşusunu 6 sn parlatır, parlayanı kırmak zinciri uzatır. Kristal 1 maden, zincirin 3., 5. ve 7.'sinde +1, +2, +3;
+  ikinci halkadan sonra her kristal 1 Öz. Her kırık yıldızın huyuyla tepki verir ve düşman çağırır. Sistemlerin %64'ünde ◆, %29'unda
+  ◆◆ (×1,5), %6'sında ◆◆◆ (×2,5). Kırılan kristal yarım saat geri gelmez. Denge `tools/denge.mts` ile ölçülür.
+- **Maden ne işe yarar:** Kükürt kalibrasyon +2 · Bakır türü değiştirir · Yakut rengi bir üste çıkarır · Elmas verimi yeniler ·
+  Kobalt dahilileri yeniler · İridyum şeklin bir karesini taşır · Oniks aşırı yükler. Maden de hana yanaşana kadar risktedir,
+  ölünce enkazda kalır; yerdeki madeni balondaki herkes alır. Yetmeyen maden Laboratuvar'dan **Haritada bul** ile aranır.
 - **Sistemde üç karşılaşma** olur: sınıfın beşinden üçü; %8'inde (kara delikte %40) bir de Kara Borsa.
 - **Bir kerelik:** biten karşılaşma ve yenilen bölge muhafızı yarım saat geri gelmez. Her sistemin yarım saati başka anda
   döner. Sıradan gruplar eskisi gibi yeniden doğar.
@@ -368,13 +376,14 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
 - **Bağlantı koparsa:** handaysan çıkarsın; dışarıdaysan gemin yerinde kalır, dönünce oradasın; yolculuktaysan varırsın.
 
 **Öz (yakıt; sert sınır)**
-- Öz Halka'da taşınır (Kervan Halkası 100). **Yalnız iki yerde harcanır:** sıçramada (her 100 ışık yılı
-  1,5 Öz, en az 2) ve Ocak'ta (Bile, Döv). Hızlı Uçuş ve sistemin içi Öz harcamaz.
-- **Üç yerden dolar:**
+- Öz Halka'da taşınır (Kervan Halkası 100). **Yalnız sıçramada harcanır** (her 100 ışık yılı 1,5 Öz, en az 2).
+  Hızlı Uçuş, sistemin içi ve Laboratuvar Öz harcamaz.
+- **Dört yerden dolar:**
   - **Han:** yanaşınca Kredi'yle dolar, birimi 1,5 Kredi × hanın seviyesi. Kredi yetmezse yettiği kadar.
   - **Yıldızdan yavaş çekim:** han olmayan sistemin yıldızı yanında saniyede 0,06 (son çare). Çekerken
     yaratıklar sezer: her 20 sn'de radarın kıyısında bir grup doğar ve gelir. Sayaç yerde birikir, sıfırlanmaz.
-  - **Ocak'ta Sök:** parça sökülür, Öz verir.
+  - **Laboratuvar'da Ayrıştır:** parça gider, Öz verir.
+  - **Kristal zinciri:** ikinci kristalden sonra her biri 1 Öz.
 - Öz bitince kurtarma yok: sistemin içi bedava (av, Kredi), yıldızdan çekersin ya da ölüp handa doğarsın.
 - Öz'ü yetmeyen hazırlanamaz. Rota Halka'nın yettiği yere kadar yeşil, ötesi turuncu.
 
