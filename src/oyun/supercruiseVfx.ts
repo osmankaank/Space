@@ -1,7 +1,7 @@
 // Hızlı uçuşun pruva dalgası: alt-ışıkta görünmez, hızlandıkça parlar; ucundan plazma kıvılcımları kopar.
 
 import * as THREE from 'three';
-import { SC } from '../../shared/oyun/supercruise';
+import { UC, hizliOran } from '../../shared/oyun/ucus';
 import type { VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
 
 const MAX_SPARKS = 72;
@@ -218,7 +218,7 @@ export class SupercruiseVfx {
         }
 
         // Hilal → Yarım Elips 'U' Pruva Dalgası + Arkaya Süzülen Plazma Kıvılcımları
-        const rawFtl = THREE.MathUtils.clamp((ben.hiz - SC.FTL_ESIK * 0.80) / (SC.V_MAX * 0.85 - SC.FTL_ESIK * 0.80), 0, 1);
+        const rawFtl = hizliOran(ben.hiz, UC.ISIK);
         const ftlVis = rawFtl > 0 ? Math.pow(rawFtl, 0.58) : 0;
         this.bowGroup.visible = ftlVis > 0.01;
         if (this.bowGroup.visible) {

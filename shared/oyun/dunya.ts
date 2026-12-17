@@ -66,9 +66,13 @@ export interface Gemi {
     sarj: number;
     /** Yıldız korona ısısı (0..100). */
     isi: number;
-    /** Kesintisiz uçuş (Seçenek A): anlık hız (br/sn), Supercruise gaz (0..1), yön, kütleçekim (0..1), Öz imzası (0..100). */
+    /** Uçuş (ucus.ts): anlık hız (br/sn), itki (0 ya da 1), seyir, tuşlarla verilen yön, gidiş yönü, gök cisminin tutuşu (0..1), Öz imzası (0..100). */
     hiz: number;
     scGaz: number;
+    seyir: 0 | 1;
+    surus: { x: number; z: number } | null;
+    /** 1: peşinde düşman var ya da vuruşuyor; itki sınırlı. */
+    kavga: 0 | 1;
     scYon: number;
     cekim: number;
     imza: number;
@@ -574,7 +578,7 @@ export function gemiOlustur(id: string, ad: string, yapi: Yapi, x: number, z: nu
         can: yapi.maxCan, kalkan: yapi.maxKalkan, kalkanBekle: 0,
         yapi, kilit: null, saldiri: false, cd: {}, dron: {}, alinan: 0,
         olu: false, olumsuz: false, hizCarpani: 1, anlikHiz: yapi.hiz, vx: 0, vz: 0, sarj: 0, isi: 0,
-        hiz: 0, scGaz: 0, scYon: yon, cekim: 0, imza: 20, taramaT: 0, hedefPoi: null, icBolge: null,
+        hiz: 0, scGaz: 0, seyir: 0, surus: null, kavga: 0, scYon: yon, cekim: 0, imza: 20, taramaT: 0, hedefPoi: null, icBolge: null,
         gizli: false, jetSure: 0, superSarj: 0,
         gemiId: yapi.gemiId ?? 1, halkaTur: 'kervan', halka2Tur: null, ozOran: 1,
         vCd: 0, vAktif: false, vSure: 0, vPencere: 0, vDurus: 0, kalkanEmilen: 0, sahteIz: null, halkaMontajT: 0, kaliciDronT: 0,
@@ -1128,6 +1132,8 @@ export function gemiOldu(w: Dunya, g: Gemi): void {
     g.isi = 0;
     g.hiz = 0;
     g.scGaz = 0;
+    g.seyir = 0;
+    g.surus = null;
     w.olaylar.push(['o', -1, Math.round(g.x), Math.round(g.z), OLUM_KODU.gemi]);
     // Yedek gemi yok: evren pilotu son yanaştığı handa doğurur.
     w.olaylar.push(['s', `${g.ad} düştü`]);
@@ -2152,7 +2158,7 @@ export function git(w: Dunya, g: Gemi, x: number, z: number, sinirsiz = false): 
 /** Seç (DarkOrbit): seçmek saldırmak değildir. Başka hedef seçmek saldırıyı durdurur. */
 export function kilitle(w: Dunya, g: Gemi, id: number | null): void {
     if (id === null) { g.kilit = null; g.saldiri = false; return; }
-    if (g.hiz > D.FTL_ESIK || g.scGaz > 0.05) return;
+    if (g.hiz > D.FTL_ESIK) return;
     const d = w.dusmanlar.find(x => x.id === id && !x.olu);
     if (!d || d.id === g.kilit || (d.gemi && !(w.gemiler[d.gemi] && vurabilir(w, g, w.gemiler[d.gemi])))) return;
     g.kilit = d.id;
@@ -2161,7 +2167,7 @@ export function kilitle(w: Dunya, g: Gemi, id: number | null): void {
 
 /** Boşluk (§3): seçili hedefe saldırıyı aç ya da kapat. Kapatınca hedef seçili kalır. */
 export function saldir(w: Dunya, g: Gemi, ac: boolean): void {
-    if (g.olu || g.hiz > D.FTL_ESIK || g.scGaz > 0.05) { g.saldiri = false; return; }
+    if (g.olu || g.hiz > D.FTL_ESIK) { g.saldiri = false; return; }
     g.saldiri = ac && kilitli(w, g) !== null;
 }
 

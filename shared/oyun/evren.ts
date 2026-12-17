@@ -47,7 +47,8 @@ import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { URETICILER, tersane } from './uretici';
 import { TAKAS_KILIT, bosTeklif, takasUygula, teklifGecerli, type Takas, type TakasPaketi, type TakasYani, type Teklif } from './takas';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
-import { SC, hikayeAlani, kutleLimiti, sistemPoiListesi, ucusAdimi, type ScPoi } from './supercruise';
+import { SC, sistemPoiListesi, type ScPoi } from './supercruise';
+import { UC, kuyular, ucusAdimi, ucusCarpani, varisR } from './ucus';
 
 /** Hyperspace sıçrama hazırlığı (sn). */
 export const SICRAMA_HAZIRLIK = 5;
@@ -99,8 +100,8 @@ export type Niyet =
     | { t: 'god'; k: string; a?: string[] }
     /** Yıldızlar arası Hyperspace sıçrama (sistem kodu); null hazırlığı keser. */
     | { t: 'sicra'; kod: string | null }
-    /** Kesintisiz Supercruise gazı (0..1), yön (rad) ve Nav Hedefi kilidi (Seçenek A). */
-    | { t: 'gaz'; gaz?: number; yon?: number; hedef?: string | null }
+    /** İtki (basılı tutulur), seyir (kendiliğinden sürer, seçili yere döner) ve uçuş hedefi. */
+    | { t: 'gaz'; itki?: boolean; seyir?: boolean; hedef?: string | null }
     /** Sistem tarama darbesi (Tab): Öz imzası +35, gizli objektifleri açar / Ödül Avı çekme kancası. */
     | { t: 'tarama' }
     /** Acil kendini imha (Öz 0 kilitlenmesini önler; son handa doğuş). */
@@ -750,6 +751,10 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
     }
 }
 
+/** Yakında peşinde düşman ya da son 10 sn'de vuruştuğu pilot var: itki kaçış değil, konum almadır. */
+const kavgada = (b: Bolge | null, g: Gemi): boolean => !!g.rakip || (g.pvpT ?? 0) > 0
+    || !!b?.dunya.dusmanlar.some(d => !d.olu && !d.donus && d.ofke === g.id && Math.hypot(d.x - g.x, d.z - g.z) < D.VAZGEC_UZAK);
+
 /** Pilotun mevcut aktif savaş/etkileşim balonunu döndürür. */
 export function aktifBolge(su: SistemOdasi, p: Pilot): Bolge | null {
     const g = su.gemiler[p.id];
@@ -1222,7 +1227,7 @@ export function evrenAdim(e: Evren, dt: number): void {
         if (su.kod === HANLAR[0].kod) for (const { id, acilis } of aktifPilotlar) {
             if (acilis) poiList.push({ kod: `${su.kod}/acilis@${id}`, ad: 'Dış Karanlık', tur: 'hikaye', x: acilis.x, z: acilis.z, localR: 3200, exR: 0, kutleR: 0, r: 600, sahip: id });
         }
-        const poiByKod = new Map(poiList.map(q => [q.kod, q]));
+        const poiByKod = new Map(poiList.map(q => [q.kod, q])), kuyu = kuyular(su.sys, su.sistem);
 
         // Mevcut balonları gök cisimlerinin çok yavaş yörünge kaymasıyla birlikte kaydır
         for (const b of su.bolgeler.values()) {
@@ -1274,7 +1279,7 @@ export function evrenAdim(e: Evren, dt: number): void {
             }
             if (g.halkaMontajT > 0) {
                 g.halkaMontajT = Math.max(0, g.halkaMontajT - dt);
-                g.hedef = null; g.scGaz = 0; g.hiz = 0; g.saldiri = false;
+                g.hedef = g.surus = null; g.scGaz = g.seyir = 0; g.hiz = 0; g.saldiri = false;
             }
             // Kündekâr Öz Yakımı (Overchannel): 0.8 Öz/sn yakar, Öz <= 5 olunca otomatik kapanır
             if (g.gemiId === 3 && g.vAktif) {
@@ -1290,14 +1295,16 @@ export function evrenAdim(e: Evren, dt: number): void {
             const cekiHiz = g.cekilenKargo ? 0.78 : 1;
             const tutulmaHiz = (g.tutulmaYuk ?? 0) > 0 ? Math.max(0.55, 1 - 0.12 * (g.tutulmaYuk ?? 0)) : 1;
             const oncekiHizC = g.hizCarpani;
-            if (sabit) { g.hedef = null; g.scGaz = 0; g.hiz = 0; }
+            if (sabit) { g.hedef = null; g.scGaz = g.seyir = 0; g.hiz = 0; }
             else g.hizCarpani = oncekiHizC * sakaHiz * cekiHiz * tutulmaHiz * ((g.bagliT ?? 0) > 0 ? 0.55 : 1);
             g.anlikHiz = g.yapi.hiz * g.hizCarpani;
 
-            const cekimDirenc = Math.min(0.65, ho.cekimDirenc + (g.gemiId === 2 ? 0.35 : 0));
-            // Birleşik Seçenek A uçuş adımı (Halka SC hız & kütleçekimi direnci ile)
-            const hk = aktifHikayeKodu(p);
-            if (!sabit) ucusAdimi(su.sys, g, dt, bak, ho.scHiz, cekimDirenc, hk ? hikayeAlani(poiList.filter(q => q.kod === hk)) : null);
+            g.kavga = kavgada(curBolge, g) ? 1 : 0;
+            if (!sabit) {
+                const hk = aktifHikayeKodu(p), hy = hk ? poiByKod.get(hk) : undefined;
+                const hp = g.hedefPoi ? poiByKod.get(g.hedefPoi) ?? pilotPoiListesi(su, p).find(q => q.kod === g.hedefPoi) : undefined;
+                ucusAdimi(hy ? kuyular(su.sys, su.sistem, hy) : kuyu, g, dt, { ...ucusCarpani(p.kayit), kavga: !!g.kavga, hedef: hp ? { x: hp.x, z: hp.z, r: varisR(hp) } : null, bak });
+            }
             g.hizCarpani = oncekiHizC;
 
             // Çekici ışın aktifken silahlar kilitlenir; FTL'e geçilirse ışın kopar
@@ -1311,14 +1318,14 @@ export function evrenAdim(e: Evren, dt: number): void {
             // Sistem içi Hızlı Uçuş Öz yakmaz ve Öz bitince durmaz; Aşırı Yük Halkası tam gazda yine ısınır.
             // Öz imzası: Halka + gaz + hız + tarama (Gölge -%50 imza pasifi).
             if (g.taramaT > 0) g.taramaT = Math.max(0, g.taramaT - dt);
-            if (ho.isiUretir && g.scGaz >= 0.95) g.isi = Math.min(100, g.isi + 10 * dt);
-            const hizOran = Math.max(0, Math.min(1, (g.hiz - SC.FTL_ESIK) / Math.max(1, SC.V_MAX * ho.scHiz - SC.FTL_ESIK)));
+            if (ho.isiUretir && g.hiz > UC.ISIK) g.isi = Math.min(100, g.isi + 10 * dt);
+            const hizOran = Math.max(0, Math.min(1, (g.hiz - SC.FTL_ESIK) / Math.max(1, UC.V_MAX * ho.scHiz - SC.FTL_ESIK)));
             const hamImza = ho.imza + g.scGaz * 42 + hizOran * 28 + (g.taramaT > 0 ? SC.TARAMA_IMZA : 0);
             g.imza = Math.min(100, Math.round(g.gemiId === 2 ? hamImza * 0.5 : hamImza));
             gemiHalkaSenkron(p, g);
 
-            // FTL hızında silahlar otomatik kilitlenir
-            if (g.hiz > SC.FTL_ESIK || g.scGaz > 0.05) {
+            // Hızlı uçuşta hedef bırakılır; itki sürerken yalnız ateş susar (dunya.ts)
+            if (g.hiz > SC.FTL_ESIK) {
                 g.saldiri = false;
                 g.kilit = null;
             }
@@ -1408,7 +1415,7 @@ export function evrenAdim(e: Evren, dt: number): void {
             }
             g.icBolge = enYakinKod;
             // Varılan hedef rotadan kalkar (yavaşlamış ve yerin içinde)
-            const varis = enYakinKod === g.hedefPoi && g.hiz <= SC.FTL_ESIK ? poiByKod.get(enYakinKod ?? '') : undefined;
+            const varis = enYakinKod === g.hedefPoi && g.hiz <= SC.FTL_ESIK && !g.scGaz ? poiByKod.get(enYakinKod ?? '') : undefined;
             if (varis && enYakinD < Math.max(2_400, varis.localR * 0.6)) g.hedefPoi = null;
             p.yer = enYakinKod ?? su.kod;
             // Açılış sahnesinden kaçan, boş ekranda kaybolmasın: istasyon gösterilir; sahneye dönünce enkaz yine öne çıkar
@@ -2107,27 +2114,13 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         }
         case 'gaz': {
             if (!su || !g || g.olu) return;
-            if (sayi(n.gaz)) {
-                const istenen = Math.max(0, Math.min(1, n.gaz));
-                const kl = istenen > 0 ? kutleLimiti(su.sys, g.x, g.z, 1, 0, hikayeAlani(pilotPoiListesi(su, p))) : null;
-                if (istenen > 0 && kl?.kutleKilit) {
-                    g.scGaz = 0;
-                } else {
-                    g.scGaz = istenen;
-                    if (istenen > 0.05) { g.saldiri = false; g.kilit = null; }
-                }
-            }
-            if (sayi(n.yon)) {
-                g.scYon = n.yon;
-                g.hedef = null;
-            }
-            if (n.hedef !== undefined) {
-                if (n.hedef === null) g.hedefPoi = null;
-                else if (metin(n.hedef)) {
-                    const poiler = pilotPoiListesi(su, p);
-                    if (poiler.some(q => q.kod === n.hedef)) g.hedefPoi = n.hedef;
-                }
-            }
+            if (n.hedef === null) g.hedefPoi = null;
+            else if (metin(n.hedef) && pilotPoiListesi(su, p).some(q => q.kod === n.hedef)) g.hedefPoi = n.hedef;
+            if (typeof n.seyir === 'boolean') {
+                g.seyir = n.seyir ? 1 : 0;
+                g.scGaz = g.seyir;
+                if (n.seyir) g.hedef = null;
+            } else if (typeof n.itki === 'boolean') { g.scGaz = n.itki ? 1 : 0; g.seyir = 0; }
             return;
         }
         case 'tarama': {
@@ -2254,7 +2247,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             // Kervansaray'ın 2. yuvasıyla yer değişimi anlıktır; diğer gemiler açık uzayda 10 sn montaj kilidi alır
             const kervansaraySwap = p.kayit.gemi === 5 && p.kayit.takiliHalkalar.includes(n.id);
             if (!p.hanIcinde && !kervansaraySwap) {
-                if (g.hiz > SC.FTL_ESIK || g.scGaz > 0.05) { mesajSistem(su, 'Supercruise hızında Halka değiştirilemez (X ile dur)'); return; }
+                if (g.hiz > SC.FTL_ESIK || g.scGaz > 0.05) { mesajSistem(su, 'Supercruise hızında Halka değiştirilemez (Shift\'i bırak)'); return; }
                 g.halkaMontajT = 10;
             }
             if (halkaTak(p.kayit, yuvaIdx, n.id)) {
@@ -2414,6 +2407,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         case 'git': {
             if (!su || !g || g.olu || !sayi(n.x) || !sayi(n.z)) return;
             g.hedef = { x: n.x, z: n.z };
+            g.seyir = 0;
             if (g.scGaz > 0 || g.hiz > SC.FTL_ESIK) {
                 const dx = n.x - g.x, dz = n.z - g.z;
                 if (dx * dx + dz * dz > 16) g.scYon = Math.atan2(dx, dz);

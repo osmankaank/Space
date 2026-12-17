@@ -26,7 +26,7 @@ import type { DusenYuk } from '../../shared/oyun/kayit';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
 import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
-import { SC } from '../../shared/oyun/supercruise';
+import { hizliOran } from '../../shared/oyun/ucus';
 import { ekCoz } from '../../shared/oyun/ekler';
 import { EkVfx } from './ekVfx';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
@@ -465,7 +465,7 @@ export class Sahne {
             const yon = ben?.yon ?? meSat?.yon ?? 0;
             this.gokDunya.velX = Math.sin(yon) * hiz;
             this.gokDunya.velZ = Math.cos(yon) * hiz;
-            this.gokDunya.ftlOran = Math.max(0, Math.min(1, (hiz - SC.FTL_ESIK * 0.85) / (SC.V_MAX - SC.FTL_ESIK * 0.85)));
+            this.gokDunya.ftlOran = hizliOran(hiz);
             this.gok.guncelle(this.gokDunya, this.ox, this.oz, dt);
             this.isikGuncelle(this.sys);
         }
@@ -577,7 +577,7 @@ export class Sahne {
             c.g.position.set(c.x - this.ox, Y, c.z - this.oz);
             c.g.rotation.y = yon;
             const hiz = benim && ben ? ben.hiz : s.v;
-            const ftlO = Math.max(0, Math.min(1, (hiz - SC.FTL_ESIK * 0.8) / (SC.V_MAX - SC.FTL_ESIK)));
+            const ftlO = hizliOran(hiz);
             gemi3DGuncelle(c.rec, dt, t, s.oz ?? 1, ftlO, s.sj > 0, s.va === 1);
             const tepki = c.tepki.adim(dt, c.vx, c.vz, yon);
             const sonuk = benim && this.motorSonuk, surukle = sonuk ? 1 : 0;

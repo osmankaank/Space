@@ -10,7 +10,8 @@ import { ACILIS_ADIM, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
-import { SC, mesafeYaz, scHizC } from '../../../shared/oyun/supercruise';
+import { SC, mesafeYaz } from '../../../shared/oyun/supercruise';
+import { hizYaz, hizliOran } from '../../../shared/oyun/ucus';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
     BIRLESTIRME_BEDELI, CUBUK_TUSLARI, ESSIZLER, NADIRLIK, TURLER,
@@ -54,11 +55,11 @@ export interface Baglam {
     /** Q-R (1-4): o kutudaki silahı ateşle; ateşlemezse nedenini söyler. */
     beceri(i: number): void;
     git(x: number, z: number): void;
-    scGazAyarla(gaz: number): void;
+    /** C: kendiliğinden hızlanır, seçili yere döner, varınca kapanır. */
+    seyir(ac: boolean): void;
     /** Tahmin edilen kendi konumum. */
     benimKonum(): {
         x: number; z: number; yon?: number; hiz?: number; gaz?: number; cekim?: number;
-        kutleKilit?: boolean; yakinGovde?: string | null; kilitMesafe?: number;
     } | null;
     olcum(): { fps: number; gpu: number; cagri: number; ucgen: number };
     /** Dünya konumunun ekran-uzayı yönü (derece; 0 = yukarı, saat yönünde). */
@@ -170,7 +171,7 @@ export class Pencereler {
             isaretle: kod => b.niyet({ t: 'isaret', kod }),
             sicra: kod => b.niyet({ t: 'sicra', kod }),
             ucusHedefi: kod => this.ucusHedefi(kod),
-            uc: kod => { const p = b.bag.d?.poi.find(q => q.kod === kod); if (p) { b.git(p.x, p.z); b.scGazAyarla(0.75); } },
+            uc: kod => { this.ucusHedefi(kod); b.seyir(true); },
             galaksiVar: () => !this.acilista(),
         });
         b.yon.kok.appendChild(this.varis.el);
@@ -265,8 +266,8 @@ export class Pencereler {
                 <div class="kucuk soluk" data-sc-cekim>Serbest uzay</div>
             </div>
             <div class="sc-orta">
-                <div class="satir kucuk"><span class="soluk">Gaz (Shift / S · C %75 · X 0)</span><span class="ara"></span><b data-sc-gaz>%0</b></div>
-                <div class="sc-gaz-ray" data-sc-ray title="Sürükle veya tıkla: hız ayarı">
+                <div class="satir kucuk"><span class="soluk">Shift: hızlan · C: hedefe git</span><span class="ara"></span><b data-sc-gaz>%0</b></div>
+                <div class="sc-gaz-ray" data-sc-ray>
                     <div class="sc-mavi-bolge"></div>
                     <div class="sc-gaz-dolgu" data-sc-dolgu></div>
                 </div>
@@ -275,17 +276,9 @@ export class Pencereler {
                 </div>
             </div>
             <div class="sc-sag">
-                <button class="dugme ikincil kucuk-d" data-sc-x title="Gazı 0'a indirip normal uçuşa dön (X)">X · Yavaşla</button>
+                
             </div>`;
         this.b.yon.kok.appendChild(this.scHud);
-        const ray = this.scHud.querySelector<HTMLElement>('[data-sc-ray]')!;
-        const gazOku = (e: PointerEvent) => {
-            const rr = ray.getBoundingClientRect();
-            this.b.scGazAyarla(Math.max(0, Math.min(1, (e.clientX - rr.left) / Math.max(1, rr.width))));
-        };
-        ray.onpointerdown = (e) => { ray.setPointerCapture(e.pointerId); gazOku(e); };
-        ray.onpointermove = (e) => { if (e.buttons & 1) gazOku(e); };
-        this.scHud.querySelector<HTMLElement>('[data-sc-x]')!.onclick = () => this.b.scGazAyarla(0);
 
         this.ayarlar();
         this.godIskelet();
@@ -348,16 +341,10 @@ export class Pencereler {
         yaz(this.scHud.querySelector('[data-sc-mod]'), ftl ? 'HIZLI UÇUŞ' : gaz > 0.02 ? 'HIZLANIŞ' : 'ROTA');
         yaz(
             this.scHud.querySelector('[data-sc-hiz]'),
-            ftl ? `${scHizC(hiz).toFixed(1).replace('.', ',')}c` : `${Math.round(hiz)} br/sn`,
+            hizYaz(hiz),
         );
         const cekEl = this.scHud.querySelector<HTMLElement>('[data-sc-cekim]')!;
-        if (loc?.kutleKilit) {
-            yaz(cekEl, `Yakın alan · ${loc.yakinGovde ?? 'Gök cismi'} (${mesafeYaz(loc.kilitMesafe ?? 0)})`);
-            cekEl.classList.add('uyari-k');
-        } else {
-            yaz(cekEl, cekim > 0.25 ? 'Yavaşlıyor' : 'Serbest uzay');
-            cekEl.classList.toggle('uyari-k', cekim > 0.45);
-        }
+        yaz(cekEl, cekim > 0.25 ? 'Yavaşlıyor' : 'Serbest uzay');
         yaz(this.scHud.querySelector('[data-sc-gaz]'), `%${Math.round(gaz * 100)}`);
         doldur(this.scHud.querySelector('[data-sc-dolgu]'), gaz);
 
@@ -415,7 +402,7 @@ export class Pencereler {
             const dd = Math.hypot(p.x - bx, p.z - bz);
             if (dd < enYakinD) enYakinD = dd;
         }
-        const ftlF = Math.max(0, Math.min(1, (hiz - 320) / (SC.V_MAX * 0.55)));
+        const ftlF = Math.max(0, Math.min(1, hizliOran(hiz)));
         const acikF = Math.max(0, Math.min(1, (enYakinD - 6_500) / 35_000));
         const oran = Math.max(ftlF, gaz * 0.65, acikF * 0.85);
         // Logaritmik ölçekleme: yakında detaylı taktik görünüm, hızlandıkça akıcı genişleme
@@ -976,7 +963,7 @@ export class Pencereler {
         const yer = this.b.bag.yerKodu, gx = this.b.bag.gx;
         if (!yer || !gx) return { neden: '' };
         const s = this.harita.rota.siradaki(), b = sistemBul(sistemKodu(yer));
-        if (!s || !b) return { neden: 'Önce haritadan (H) bir yıldız seç (sistem içi: Shift / C)' };
+        if (!s || !b) return { neden: 'Önce haritadan (H) bir yıldız seç (sistemin içinde: Shift)' };
         const bedel = yakitBedeli(uzaklik(b, s));
         if (gx.yk < bedel) return { neden: `Öz yetmiyor: ${bedel} gerek, depoda ${gx.yk.toFixed(1)}. İstasyonda Krediyle veya yıldız koronasında çok yavaş dolar.` };
         return { kod: s.kod };
@@ -1420,7 +1407,7 @@ export class Pencereler {
             <div class="etiket-k" style="margin-top:10px">Tuşlar</div>
             <div class="kucuk soluk" style="line-height:1.6">Sol tık: uç / düşman seç · Basılı tut: sürükleyerek uç<br>
                 Boşluk: seçili lazer · Q W E R: silahlar · <b>V</b>: gemi yeteneği · Esc: hedefi bırak<br>
-                <b>Shift / S</b>: hızlı uçuş · <b>C</b>: %75 seyir · <b>X</b>: yavaşla (0)<br>
+                <b>Shift</b>: basılı tut, hızlan · <b>C</b>: hedefe kendiliğinden git<br>
                 <b>H</b>: Galaksi haritası · <b>M</b>: Sistem haritası · <b>J</b>: Sıçra<br>
                 G: Gemi · P: Ekip · K: Hikâye · L: Yörünge · O: Ayarlar${this.b.bag.god ? ' · F2: GOD' : ''} · Teker: yakınlaş</div>`;
         const r = g.querySelector<HTMLInputElement>('[data-olcek]')!;

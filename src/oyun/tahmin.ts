@@ -1,13 +1,13 @@
-// Birleşik Kesintisiz Uçuş Tahmini (Seçenek A):
-//   - Sunucuyla birebir aynı `ucusAdimi(sys, g, dt, bak)` fonksiyonunu çağırır.
-//   - Hem alt-ışık DarkOrbit tıkla-uç hem kesintisiz Shift/S/C/X Supercruise 60–144 FPS akıcı çalışır.
+// Kendi gemimin tahmini: sunucuyla aynı `ucusAdimi`, 60–144 FPS. Gelen her paket küçük farkı yumuşakça kapatır.
 
 import type { DurumPaketi, OyuncuSatiri } from '../../shared/oyun/ag';
-import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
+import { sistemBul, sistemUret, type Sistem } from '../../shared/oyun/galaksi';
 import { gemiTanim } from '../../shared/oyun/parca';
-import { generateSystem, sistemKonumlari, type StarSystem } from '../../shared/oyun/sistem';
-import { SC, hikayeAlani, kutleLimiti, ucusAdimi, type KutleAlani, type UcusGemi } from '../../shared/oyun/supercruise';
+import { sistemKonumlari, type StarSystem } from '../../shared/oyun/sistem';
+import { SC, type ScPoi } from '../../shared/oyun/supercruise';
+import { kuyular, ucusAdimi, varisR, type Tavan, type UcusGemi } from '../../shared/oyun/ucus';
 
+/** Son emirden sonra bu kadar ms sunucunun eski hedefi dinlenmez. */
 const TAZE = 350;
 
 const fark = (a: number, b: number) => {
@@ -24,31 +24,36 @@ export interface TahminDurum {
     hiz: number;
     vx: number;
     vz: number;
+    /** İtki (0 ya da 1) ve seyir. */
     gaz: number;
+    seyir: boolean;
     cekim: number;
     hareket: boolean;
-    kutleKilit: boolean;
-    yakinGovde: string | null;
-    kilitMesafe: number;
 }
 
 export class Tahmin {
     private g: UcusGemi | null = null;
     private id: string | null = null;
     private sys: StarSystem | null = null;
-    private sisKod = '';
+    private sis: Sistem | null = null;
     private sonEmir = 0;
     private sonGazEmir = 0;
-    private kutleKilit = false;
-    private yakinGovde: string | null = null;
-    private kilitMesafe = 0;
-    /** Hikâye yerinin kütle alanı: sunucuyla aynı yerde frenlenir. */
-    private alan: KutleAlani | null = null;
+    private hikaye: ScPoi | null = null;
+    private hedefYer: ScPoi | null = null;
+    private kavga = false;
+    private carpan = { scHiz: 1, direnc: 0 };
     /** Önceki paket: kopmada gerçek hız vektörü iki konumun farkından kurulur. */
     private once = { x: 0, z: 0, t: 0 };
+    /** Son adımdaki hız tavanı ve onu tutan (hız barı). */
+    tavan: Tavan = { v: 0, neden: null, kod: null };
 
     sifirla(): void {
         this.g = null;
+    }
+
+    /** Takılı Halka'nın uçuşa etkisi (ucusCarpani). */
+    halka(c: { scHiz: number; direnc: number }): void {
+        this.carpan = c;
     }
 
     duzelt(d: DurumPaketi, s: OyuncuSatiri | undefined): void {
@@ -58,21 +63,23 @@ export class Tahmin {
             this.sonGazEmir = 0;
             return;
         }
-        if (this.sisKod !== d.w.sis || !this.sys) {
-            const sis = sistemBul(d.w.sis);
-            this.sys = sis ? sistemUret(sis) : generateSystem(d.w.tohum);
-            this.sisKod = d.w.sis;
+        if (this.sis?.kod !== d.w.sis) {
+            this.sis = sistemBul(d.w.sis);
+            this.sys = this.sis && sistemUret(this.sis);
             this.g = null;
         }
-        this.alan = hikayeAlani(d.poi);
+        this.hikaye = d.poi.find(q => q.tur === 'hikaye' && q.kutleR > 0) ?? null;
+        this.hedefYer = d.poi.find(q => q.kod === s.hp) ?? null;
+        this.kavga = !!s.kv;
         const sh = s.h ? { x: s.h[0], z: s.h[1] } : null;
         const once = this.once, gecen = d.w.t - once.t;
         this.once = { x: s.x, z: s.z, t: d.w.t };
+        const gm = gemiTanim(s.gid ?? 1), yapi = { hiz: s.hz, ivme: gm.ivme, donus: gm.donus };
         if (!this.g || this.id !== s.id) {
             this.g = {
                 x: s.x, z: s.z, yon: s.yon, hedef: sh,
-                hiz: s.v, vx: Math.sin(s.yon) * s.v, vz: Math.cos(s.yon) * s.v, scGaz: s.gaz, scYon: s.yon, cekim: s.ck,
-                olu: false, hizCarpani: 1, yapi: { hiz: s.hz },
+                hiz: s.v, vx: Math.sin(s.yon) * s.v, vz: Math.cos(s.yon) * s.v, scGaz: s.gaz, seyir: s.sy ?? 0, surus: null, scYon: s.yon, cekim: s.ck,
+                olu: false, hizCarpani: 1, yapi,
             };
             this.id = s.id;
             this.sonEmir = 0;
@@ -80,92 +87,76 @@ export class Tahmin {
             return;
         }
         const g = this.g;
-        const gm = gemiTanim(s.gid ?? 1);
-        g.yapi = { hiz: s.hz, ivme: gm.ivme, donus: gm.donus };
-        g.cekim = s.ck;
+        g.yapi = yapi;
         const simdi = performance.now();
         const hata = Math.hypot(s.x - g.x, s.z - g.z);
-        const kopma = Math.max(350, g.hiz * 0.35);
+        if (simdi - this.sonGazEmir > TAZE) { g.scGaz = s.gaz; g.seyir = s.sy ?? 0; }
 
-        if (hata > kopma) {
+        if (hata > Math.max(350, g.hiz * 0.35)) {
             g.x = s.x; g.z = s.z; g.yon = s.yon; g.scYon = s.yon; g.hiz = s.v; g.hedef = sh;
             // Saldırırken burun gidiş yönü değildir: hız konum farkından; ışınlanmada (fark çok büyük) sıfır.
             const vx = (s.x - once.x) / gecen, vz = (s.z - once.z) / gecen, dogru = gecen > 0 && gecen < 0.5 && Math.hypot(vx, vz) < s.v * 1.5 + 50;
             g.vx = dogru ? vx : 0; g.vz = dogru ? vz : 0;
-            if (simdi - this.sonGazEmir > TAZE) g.scGaz = s.gaz;
             return;
         }
         if (simdi - this.sonEmir > TAZE) g.hedef = sh;
-        if (simdi - this.sonGazEmir > TAZE) g.scGaz = s.gaz;
 
         const ftl = g.hiz > SC.FTL_ESIK || g.scGaz > 0;
         const k = ftl ? 0.16 : (g.hedef ? (hata > 120 ? 0.1 : 0) : sh ? 0 : 0.15);
         g.x += (s.x - g.x) * k;
         g.z += (s.z - g.z) * k;
         if (ftl) g.hiz += (s.v - g.hiz) * 0.2;
-        if (!g.hedef && !ftl) g.yon += fark(g.yon, s.yon) * 0.2;
+        if (ftl || !g.hedef) g.yon += fark(g.yon, s.yon) * 0.2;
+        // Yön verilmiyorken burun scYon'a döner: itki sunucuda birkaç derece başka yöne başladıysa o da düzelir
+        if (ftl && !g.hedef && !g.surus && !g.seyir) g.scYon += fark(g.scYon, s.yon) * 0.2;
     }
 
     git(x: number, z: number): void {
-        if (!this.g) return;
-        this.g.hedef = { x: Math.round(x), z: Math.round(z) };
-        if (this.g.scGaz > 0 || this.g.hiz > SC.FTL_ESIK) {
-            const dx = x - this.g.x, dz = z - this.g.z;
-            if (dx * dx + dz * dz > 16) this.g.scYon = Math.atan2(dx, dz);
+        const g = this.g;
+        if (!g) return;
+        g.hedef = { x: Math.round(x), z: Math.round(z) };
+        g.seyir = 0;
+        if (g.scGaz > 0 || g.hiz > SC.FTL_ESIK) {
+            const dx = x - g.x, dz = z - g.z;
+            if (dx * dx + dz * dz > 16) g.scYon = Math.atan2(dx, dz);
         }
         this.sonEmir = performance.now();
     }
 
-    gazAyarla(gaz?: number, yon?: number): void {
+    itki(ac: boolean): void {
         if (!this.g) return;
-        if (gaz !== undefined && Number.isFinite(gaz)) {
-            this.g.scGaz = Math.max(0, Math.min(1, gaz));
-            this.sonGazEmir = performance.now();
-        }
-        if (yon !== undefined && Number.isFinite(yon)) {
-            this.g.scYon = yon;
-            this.g.hedef = null;
-            this.sonEmir = performance.now();
-        }
+        this.g.scGaz = ac ? 1 : 0;
+        this.g.seyir = 0;
+        this.sonGazEmir = performance.now();
+    }
+
+    seyir(ac: boolean): void {
+        if (!this.g) return;
+        this.g.seyir = ac ? 1 : 0;
+        this.g.scGaz = this.g.seyir;
+        if (ac) { this.g.hedef = null; this.sonEmir = performance.now(); }
+        this.sonGazEmir = performance.now();
     }
 
     ilerlet(dt: number, tSunucu: number, bak: { x: number; z: number } | null): void {
-        if (!this.g || !this.sys) return;
+        if (!this.g || !this.sys || !this.sis) return;
         sistemKonumlari(this.sys, tSunucu);
-        const kl = ucusAdimi(this.sys, this.g, dt, bak, 1, 0, this.alan);
-        this.kutleKilit = kl.kutleKilit;
-        this.yakinGovde = kl.yakinGovde;
-        this.kilitMesafe = kl.kilitMesafe;
-    }
-
-    kilitBilgi(): { kilit: boolean; govde: string | null; mesafe: number } {
-        if (this.g && this.sys) {
-            const kl = kutleLimiti(this.sys, this.g.x, this.g.z, 1, 0, this.alan);
-            this.kutleKilit = kl.kutleKilit;
-            this.yakinGovde = kl.yakinGovde;
-            this.kilitMesafe = kl.kilitMesafe;
-        }
-        return { kilit: this.kutleKilit, govde: this.yakinGovde, mesafe: this.kilitMesafe };
+        const h = this.hedefYer;
+        this.tavan = ucusAdimi(kuyular(this.sys, this.sis, this.hikaye), this.g, dt, {
+            ...this.carpan, kavga: this.kavga, hedef: h && { x: h.x, z: h.z, r: varisR(h) }, bak,
+        });
     }
 
     durum(): TahminDurum | null {
         const g = this.g;
         if (!g) return null;
         return {
-            x: g.x, z: g.z, yon: g.yon, hiz: g.hiz, vx: g.vx, vz: g.vz, gaz: g.scGaz, cekim: g.cekim,
-            hareket: g.hedef !== null || g.scGaz > 0.001 || g.hiz > 20,
-            kutleKilit: this.kutleKilit,
-            yakinGovde: this.yakinGovde,
-            kilitMesafe: this.kilitMesafe,
+            x: g.x, z: g.z, yon: g.yon, hiz: g.hiz, vx: g.vx, vz: g.vz, gaz: g.scGaz, seyir: !!g.seyir, cekim: g.cekim,
+            hareket: g.hedef !== null || g.scGaz > 0 || g.hiz > 20,
         };
     }
 
-    get gaz(): number {
-        return this.g?.scGaz ?? 0;
-    }
-
-    get ftlOran(): number {
-        if (!this.g) return 0;
-        return Math.max(0, Math.min(1, (this.g.hiz - SC.FTL_ESIK * 0.85) / (SC.V_MAX - SC.FTL_ESIK * 0.85)));
+    get hiz(): number {
+        return this.g?.hiz ?? 0;
     }
 }

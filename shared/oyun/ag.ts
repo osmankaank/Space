@@ -33,9 +33,11 @@ export interface OyuncuSatiri {
     hz: number;
     /** Anlık gerçek hız (br/sn; > 520 = Supercruise FTL). */
     v: number;
-    /** Supercruise gaz oranı (0..1). */
+    /** İtki (0 ya da 1), seyir açık mı, kavgada mı (itki sınırlı). */
     gaz: number;
-    /** Kütleçekim fren oranı (0..1). */
+    sy?: 1;
+    kv?: 1;
+    /** Gök cisminin tutuşu (0..1). */
     ck: number;
     /** Öz imzası (0..100). */
     im: number;
@@ -243,7 +245,9 @@ export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
             can: Math.round(x.can), kal: Math.round(x.kalkan), mc: x.yapi.maxCan, mk: x.yapi.maxKalkan,
             hz: Math.round(x.anlikHiz),
             v: Math.round(x.hiz),
-            gaz: r2(x.scGaz),
+            gaz: x.scGaz,
+            sy: x.seyir || undefined,
+            kv: x.kavga || undefined,
             ck: r2(x.cekim),
             im: x.imza,
             hp: x.hedefPoi,

@@ -45,6 +45,14 @@ import { RotaDurumu } from './harita/rotaDurumu';
 import { haritaYeri, kiyisinda, yaricapHarita } from './harita/sistemYerlesim';
 import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
+import { Itki } from './kontroller';
+import { Tahmin } from './tahmin';
+import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
+import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris } from '../../shared/oyun/evren';
+import { halkaEkle, halkaTak } from '../../shared/oyun/kayit';
+import { UC, ucusCarpani } from '../../shared/oyun/ucus';
+import { adimNo } from '../../shared/oyun/hikaye';
+import type { HalkaTur } from '../../shared/oyun/halka';
 
 let sayac = 0;
 function ok(kosul: unknown, mesaj: string): void {
@@ -415,6 +423,38 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     ok(Math.abs(Math.hypot(d.x - g1.x, d.z - g1.z) - g1.r - 2.2) < 0.01, 'gezegenin dibindeki şey kıyısında durur');
     const k = [{ kod: 'kule', x: 100, y: 100, en: 24, boy: 24, simge: true }, { kod: 'delta', x: 104, y: 96, en: 80, boy: 15, simge: false }];
     ok(isabet(k, 108, 106) === 'kule' && isabet(k, 170, 104) === 'delta' && isabet(k, 300, 300) === null, 'önce simge, sonra yazı');
+}
+
+// ---------------------------------------------------------------- itki ve tahmin
+{
+    const es = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b), it = new Itki();
+    ok(es(it.adim(true, true), { itki: true }) && it.adim(true, true) === null && es(it.adim(true, false), { itki: false }) && it.adim(false, true) === null, 'itki yalnız değişince yollanır, harita açılınca bırakılır');
+
+    /** Tahmin ile sunucu 5 sn itkiyle uçar; düzeltme yok; fark saniye olarak (o hızda kaç sn'lik yol). `burun`: ortada sunucudaki burun bu kadar döner, paketler tahmini düzeltir. */
+    const uc = (tur: HalkaTur, burun = 0): { fark: number; burun: number } => {
+        const e = evrenKur(3), p = giris(e, 'a', 'A', () => ({ ...yeniKayit('A'), hikaye: adimNo('sonmus') })), su = e.sistemler['Sultanhanı'], g = su.gemiler.a, t = new Tahmin(), once = performance.now;
+        halkaTak(p.kayit, 0, halkaEkle(p.kayit, tur).id);
+        Object.assign(g, { x: 150_000, z: -200_000, yon: 0, scYon: 0 });
+        const paket = () => sistemDurumPaketi(su, sistemGemileri(su), p, galaksiDurumu(e, p), false);
+        let simdi = 0;
+        performance.now = () => simdi;
+        try {
+            evrenAdim(e, 0.05);
+            let d = paket();
+            t.halka(ucusCarpani(p.kayit)); t.duzelt(d, d.g[0]);
+            evrenNiyet(e, 'a', { t: 'gaz', itki: true }); t.itki(true);
+            for (let i = 1; i <= 100; i++) {
+                evrenAdim(e, 0.05);
+                for (let j = 0; j < 10; j++) { simdi += 5; t.ilerlet(0.005, d.w.t + simdi / 1000, null); }
+                if (burun && i === 50) { g.yon += burun; g.scYon += burun; }
+                if (burun && i > 50) { d = paket(); t.duzelt(d, d.g[0]); }
+            }
+            const s = t.durum()!;
+            return { fark: Math.hypot(s.x - g.x, s.z - g.z) / g.hiz, burun: s.yon - g.yon };
+        } finally { performance.now = once; }
+    };
+    for (const tur of ['kervan', 'derin', 'sessiz', 'asiri'] as const) { const f = uc(tur).fark; ok(f < UC.ADIM, `${tur}: tahmin sunucuyla aynı yerde (${(f * 1000).toFixed(1)} ms)`); }
+    const b = uc('kervan', 0.6); ok(Math.abs(b.burun) < 0.02, `hızlı uçuşta burun da sunucuya oturur (${b.burun.toFixed(3)} rad)`);
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

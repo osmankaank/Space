@@ -26,7 +26,7 @@ import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, K
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { URETICILER, hanUreticisi } from './uretici';
-import { SC, kutleLimiti, mesafeYaz, scYakitYakimi, sistemPoiListesi, ucusAdimi as eskiUcus } from './supercruise';
+import { SC, mesafeYaz, sistemPoiListesi } from './supercruise';
 import { UC, hizOrani, hizYaz, hizliOran, kuyular, ucusAdimi, varisR, type Kuyu, type UcusGemi, type UcusOrtam } from './ucus';
 
 let sayac = 0;
@@ -823,44 +823,22 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     // Yakıt (Öz): sert sınırlar; Öz yalnız yıldızlar arası sıçramada harcanır, sistem içi Hızlı Uçuş 0 yakar.
     ok(GK.YAKIT_DOLUM === 0.06 && GK.YAKIT_SEZME === 20 && GK.YAKIT_FIYAT === 1.5, 'sert Öz sabitleri');
     ok(yakitBedeli(1) === 2 && yakitBedeli(100) === 2 && yakitBedeli(1000) === 15, 'yakıt bedeli: 1,5/100 ly, min 2');
-    ok(SC.YAKIM_TABAN === 0 && scYakitYakimi(0, 180) === 0 && scYakitYakimi(1, 20_000) === 0 && scYakitYakimi(0.4, 2_000) === 0, 'sistem içi Hızlı Uçuş Öz yakmaz (0)');
-
-    // Kütleçekim çukuru & Kütle Kilidi: gezegen yanında Supercruise yasak, açık uzayda tam FTL (24.000).
-    const p0 = sysA.planets[0];
-    const kIc = kutleLimiti(sysA, p0.pos.x + 1200, p0.pos.z);
-    const kAcik = kutleLimiti(sysA, 220_000, 220_000);
-    ok(kIc.kutleKilit && kIc.lim < SC.FTL_ESIK && kIc.cekimOran === 1 && !kAcik.kutleKilit && kAcik.lim === SC.V_MAX && kAcik.cekimOran === 0, 'gezegen yanında kütle kilidi, açık uzay tam FTL');
-
-    // Sunucu/istemci ucusAdimi birebir eşlik testi (Seçenek A kesintisiz uçuş).
-    const simUcus = (adimSn: number) => {
-        const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0, hedef: null, hiz: 180, scGaz: 0.75, scYon: 0.4, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 180 } };
-        for (let i = 0; i < Math.round(2 / adimSn); i++) eskiUcus(sysA, g, adimSn);
-        return g;
-    };
-    const uSv = simUcus(dt), uCl = simUcus(1 / 60);
-    ok(uSv.hiz > 8_000 && Math.hypot(uSv.x - uCl.x, uSv.z - uCl.z) < 250, 'ucusAdimi sunucu/istemci tutarlı ve açık uzayda FTL\'ye çıkar');
 
     // Uçuş ağırlığı: gemi hıza yavaşça çıkar, varışta aşmaz, iki adım boyunda aynı yerde durur.
+    const SAKIN: UcusOrtam = { scHiz: 1, direnc: 0, kavga: false, hedef: null, bak: null };
     const ucur = (adimSn: number) => {
-        const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0, hedef: { x: 140_600, z: 140_000 } as { x: number; z: number } | null, hiz: 0, scGaz: 0, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181, ivme: 6, donus: 8 } };
+        const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0, hedef: { x: 140_600, z: 140_000 } as { x: number; z: number } | null, hiz: 0, scGaz: 0, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, seyir: 0 as const, surus: null, yapi: { hiz: 181, ivme: 6, donus: 8 } };
         let enX = 0, t85 = -1, t = 0;
-        for (; t < 12 && g.hedef; t += adimSn) { eskiUcus(sysA, g, adimSn); enX = Math.max(enX, g.x); if (t85 < 0 && g.hiz >= 181 * 0.85) t85 = t; }
+        for (; t < 12 && g.hedef; t += adimSn) { ucusAdimi([], g, adimSn, SAKIN); enX = Math.max(enX, g.x); if (t85 < 0 && g.hiz >= 181 * 0.85) t85 = t; }
         return { x: g.x, enX, t85 };
     };
     const u20 = ucur(1 / 20), u144 = ucur(1 / 144);
     ok(u20.t85 > 0.15 && u20.t85 < 0.45, `gemi hıza birden değil ~0,3 sn'de çıkar (${u20.t85.toFixed(2)})`);
     ok(u20.enX <= 140_600.5 && u144.enX <= 140_600.5, 'varışta hedefi aşmaz');
     ok(u20.x === 140_600 && u144.x === 140_600, 'sunucu (20 Hz) ve istemci (144 Hz) aynı noktada durur');
-    const cp = { x: 140_000, z: 140_000, vx: 181, vz: 0, yon: 0, hedef: null, hiz: 0, scGaz: 0, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181 } };
-    eskiUcus(sysA, cp, 1);
+    const cp = { x: 140_000, z: 140_000, vx: 181, vz: 0, yon: 0, hedef: null, hiz: 0, scGaz: 0, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, seyir: 0 as const, surus: null, yapi: { hiz: 181 } };
+    ucusAdimi([], cp, 1, SAKIN);
     ok(cp.x === 140_000, 'hızı dışarıdan sıfırlanan gemi (çapa, sıçrama, ölüm) kaymaz');
-    {
-        // Hızlı uçuştan çıkış: hız vektörü burun yönünde devralınır, gemi bir anda çakılıp kalmaz
-        const g = { x: 140_000, z: 140_000, vx: 0, vz: 0, yon: 0.4, hedef: null, hiz: SC.FTL_ESIK * 2, scGaz: 0, scYon: 0.4, cekim: 0, olu: false, hizCarpani: 1, yapi: { hiz: 181, ivme: 6, donus: 8 } };
-        let once = g.hiz, enBuyuk = 0;
-        for (let i = 0; i < 200; i++) { eskiUcus(sysA, g, dt); if (once > 20) enBuyuk = Math.max(enBuyuk, (once - g.hiz) / once); once = g.hiz; }
-        ok(g.hiz === 0 && enBuyuk < 0.6, `hızlı uçuştan çıkış yumuşak, sonunda tam durur (en sert adım %${Math.round(enBuyuk * 100)})`);
-    }
     {
         // Bağlayıcı'nın yavaşlatması gerçek uçuş yolunda da işler; anlık tavan hız istemciye gider
         const e = evrenKur(5), p = giris(e, 'bg', 'BG', () => deneyimli('BG')), g = e.sistemler[p.sistem].gemiler.bg;
@@ -904,32 +882,28 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     evrenNiyet(e, 'ali', { t: 'sicra', kod: 'Sultanhanı/1' });
     ok(!p.sicrama, 'sistem içi sıçrama yok — kesintisiz Shift/Supercruise kullanılır');
 
-    // Han yakınında Kütle Kilidi: Supercruise açılamaz; dışarı çıkınca FTL + risk, Öz yanmaz.
+    // İstasyonun dibinde de Shift karşılık verir; dışarı çıkınca hızlanır, Öz yanmaz.
     const yk0 = p.kayit.yakit;
     const hanX = suH.sys.hanPos!.x, hanZ = suH.sys.hanPos!.z;
-    const p0H = suH.sys.planets.find(q => q.id === suH.sys.hanOrbit!.parent)!;
-    const kacisYon = Math.atan2(hanX - p0H.pos.x, hanZ - p0H.pos.z); // Han ve gezegeninden dışa doğru açık uzaya
-    evrenNiyet(e, 'ali', { t: 'gaz', gaz: 1, yon: kacisYon });
-    ok(gAli.scGaz === 0, 'Han/gök cismi yanında Supercruise Kütle Kilidi ile engellenir');
-    // Normal uçuşla Han kütle kilidinin dışına çık (> HAN_YANAS_R)
-    gAli.x = hanX + Math.sin(kacisYon) * (SC.HAN_YANAS_R + 400);
-    gAli.z = hanZ + Math.cos(kacisYon) * (SC.HAN_YANAS_R + 400);
-    evrenNiyet(e, 'ali', { t: 'gaz', gaz: 1, yon: kacisYon });
+    gAli.scYon = gAli.yon = Math.atan2(hanX, hanZ);
+    evrenNiyet(e, 'ali', { t: 'gaz', itki: true });
+    kos(0.5);
+    ok(gAli.hiz > gAli.anlikHiz * 1.5, `istasyonun dibinde de Shift hızlandırır (${Math.round(gAli.hiz)})`);
     evrenNiyet(e, 'ali', { t: 'tarama' });
     kos(8);
     ok(!p.hanIcinde && p.yedekKayit !== null, 'handan düz uçuşla çıkınca risk otomatik başlar');
     ok(gAli.hiz > SC.FTL_ESIK && p.kayit.yakit === yk0 && gAli.imza > 70, `kesintisiz FTL Öz yakmaz: hız ${Math.round(gAli.hiz)}, Öz ${yk0.toFixed(1)}→${p.kayit.yakit.toFixed(1)}, imza ${gAli.imza}`);
     // Öz 0 iken de Hızlı Uçuş açılır ve sürer (Öz yalnız yıldızlar arası sıçramada harcanır).
     yakitAyarla(p.kayit, 0);
-    evrenNiyet(e, 'ali', { t: 'gaz', gaz: 1 });
+    evrenNiyet(e, 'ali', { t: 'gaz', itki: true });
     evrenAdim(e, dt);
     ok(gAli.scGaz === 1 && p.kayit.yakit === 0, 'Öz 0 iken de Hızlı Uçuş açılır ve kesilmez');
     yakitAyarla(p.kayit, yk0);
 
-    // FTL'deyken silah ateşlenmez; gazı kesince (X) alt-ışığa düşer.
-    evrenNiyet(e, 'ali', { t: 'gaz', gaz: 0 });
-    kos(3.5);
-    ok(gAli.hiz <= SC.FTL_ESIK, `gaz 0 yapınca alt-ışığa kesintisiz iner (${Math.round(gAli.hiz)})`);
+    // FTL'deyken silah ateşlenmez; Shift bırakılınca normale iner.
+    evrenNiyet(e, 'ali', { t: 'gaz', itki: false });
+    kos(2.5);
+    ok(gAli.hiz <= SC.FTL_ESIK, `bırakınca normale iner (${Math.round(gAli.hiz)})`);
 
     // 2. gezegenin yakınına uç → 2. gezegen balonu tembel olarak uyanır, düşmanları oluşur; uzaklaşınca uyur!
     const p2 = suH.sys.planets[1];
@@ -956,15 +930,12 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         ok(pa.hanIcinde && !!avB && avB.dunya.faz === 'savas' && avP.kutleR === 0
             && canli().filter(d => hanaUzak(d.x, d.z) <= 6_500).length >= 2,
             'Sultanhanı: han çıkışının hemen dışında av sahası ve düşman grupları');
-        // Normal hızla av sahasına uç; han kütle kilidi bitince gazı biraz aç.
+        // Normal hızla av sahasına uç.
         const gA = suA.gemiler.av;
         evrenNiyet(ea, 'av', { t: 'git', x: avP.x, z: avP.z });
         const radarda = () => aktifBolge(suA, pa) === avB && canli().some(d => hipot(d.x - gA.x, d.z - gA.z) <= D.RADAR);
-        let sn = 0, gazAcik = false;
-        for (; sn < 20 && !radarda(); sn += dt) {
-            if (!gazAcik && hanaUzak(gA.x, gA.z) > SC.HAN_YANAS_R + 50) { gazAcik = true; evrenNiyet(ea, 'av', { t: 'gaz', gaz: 0.15 }); }
-            evrenAdim(ea, dt);
-        }
+        let sn = 0;
+        for (; sn < 20 && !radarda(); sn += dt) evrenAdim(ea, dt);
         ok(radarda() && !pa.hanIcinde, `handan çıkınca ${sn.toFixed(1)} sn içinde av sahası düşmanları radarda`);
         for (let i = 0; i < 10 * D.TICK_HZ; i++) evrenAdim(ea, dt);
         ok(canli().every(d => hanaUzak(d.x, d.z) > SC.HAN_CIKIS_R), 'av sahası düşmanları han güvenli alanına girmez');
@@ -1052,7 +1023,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
                 gp.x = suP.sys.hanPos.x + Math.sin(a) * (SC.HAN_YANAS_R + 800);
                 gp.z = suP.sys.hanPos.z + Math.cos(a) * (SC.HAN_YANAS_R + 800);
             }
-            evrenNiyet(ep, pId, { t: 'gaz', gaz: 0.75, yon: i * 0.8 });
+            evrenNiyet(ep, pId, { t: 'gaz', itki: true });
         }
         const t0 = performance.now();
         for (let i = 0; i < 100; i++) evrenAdim(ep, dt);
@@ -1969,24 +1940,7 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     ok(JSON.stringify(sh.planets) === JSON.stringify(generateSystem(HANLAR[0].tohum, HANLAR[0].yildiz, true).planets), 'gezegenler değişmez');
     const yg = hikayeKonumu(sh, 'Sultanhanı/yagma'), yu = hipot(yg.x - sh.hanPos!.x, yg.z - sh.hanPos!.z);
     ok(yu > 20_000 && yu < 40_000 && hipot(yg.x, yg.z) < SISTEM_YARICAPI * 1.1, `yağma yeri hanın yakınında, sistemin içinde (${Math.round(yu)} br)`);
-    let takilan = '';
-    // İstasyon gezegenin çevresinde döner, yağma yeri de onunla: gezegen yolu hiç kesmez, aylar ancak arada bir önünden geçer
-    let kapali = 0, gezegen = '';
-    for (let sa = 0; sa < 48; sa += 0.25) {
-        sistemKonumlari(sh, sa * 3600);
-        const y = hikayeKonumu(sh, 'Sultanhanı/yagma'), h = sh.hanPos!, uz = hipot(y.x - h.x, y.z - h.z);
-        for (let u = SC.HAN_YANAS_R + 50; u < uz; u += 200) {
-            const k = kutleLimiti(sh, h.x + (y.x - h.x) * u / uz, h.z + (y.z - h.z) * u / uz);
-            if (!k.kutleKilit) continue;
-            if (k.yakinGovde === dis.ad) gezegen = `${sa}. saat`;
-            kapali++; break;
-        }
-    }
     ok(hipot(yg.x - acilisNoktasi(sh, 0).x, yg.z - acilisNoktasi(sh, 0).z) > SC.SLEEP_R, 'yağma yeri açılışın görüş alanında değil');
-    ok(!gezegen && kapali < 192 * 0.1, `sunucu günlerce açık kalsa da istasyondan yağmaya yol açık (${gezegen} %${(kapali / 1.92).toFixed(0)} kapalı)`);
-    sistemKonumlari(sh, 0);
-    for (let u = SC.HAN_YANAS_R + 50; u < yu && !takilan; u += 200) { const k = kutleLimiti(sh, sh.hanPos!.x + (yg.x - sh.hanPos!.x) * u / yu, sh.hanPos!.z + (yg.z - sh.hanPos!.z) * u / yu); if (k.kutleKilit) takilan = `${k.yakinGovde}, ${Math.round(u)} br`; }
-    ok(!takilan, `istasyondan yağmaya düz yol bir gök cismine takılmaz (${takilan})`);
 }
 
 // ---------------------------------------------------------------- denetçi bulguları (2026-12-16)
@@ -2025,18 +1979,6 @@ for (const tur of ['bekci', 'boss'] as const) {
     const h = w.mermiler.map(m => m.hasar), orta = h[(h.length - 1) / 2];
     ok(Math.abs(orta - d.hasar * 1.5) < 0.01 && Math.abs(h.reduce((a, b) => a + b, 0) - d.hasar * 2.1) < 0.01, `${tur}: yelpazenin ortası tam vurur (${h.map(q => (q / d.hasar).toFixed(2)).join(' ')})`);
 }
-{
-    // Hızlı uçuşta hedefi bırakma uzaklığı kare hızına bağlı değil: sunucu ile istemci aynı yerde döner
-    const s = evrenKur(5); giris(s, 'a', 'A', () => deneyimli('A')); const sys = s.sistemler['Sultanhanı'].sys;
-    const birak = (adim: number) => {
-        const q = { x: 150_000, z: -150_000, yon: 0, hedef: { x: 150_000, z: -110_000 } as { x: number; z: number } | null, hiz: 12_000, scGaz: 0.6, scYon: 0, cekim: 0, olu: false, hizCarpani: 1, vx: 0, vz: 12_000, yapi: { hiz: 180 } };
-        let son = 0; for (let i = 0; i < 60 / adim && q.hedef; i++) { son = hipot(q.hedef.x - q.x, q.hedef.z - q.z); eskiUcus(sys, q, adim); }
-        return son / q.hiz;
-    };
-    const x = birak(1 / 20), z = birak(1 / 144);
-    ok(x <= 0.081 && x > 0.029 && z <= 0.081 && z > 0.072, `hedef 20 Hz'de ve 144 Hz'de aynı uzaklıkta bırakılır (${x.toFixed(3)}, ${z.toFixed(3)} sn kala)`);
-}
-
 {
     // Açılış: ilk görev bitmeden gidilemeyen karşılaşma ne panoda ne taramada; kaçırılan hediye yanaşınca verilir
     const e = evrenKur(43), p = giris(e, 'm', 'M', () => yeniKayit('M')), s = e.sistemler['Sultanhanı'], g = () => s.gemiler.m, olay: string[] = [];
@@ -3075,18 +3017,17 @@ const Z0 = 1_797_000_000;
         return kod();
     };
     for (const b of ['topla', 'uzaklas', 'bekle', 'kop', 'sicra'] as const) ok(yagmaSonu(b) === 'sonmus', `yağma biter: ${b}`);
-    // Hızlı uçuşla gelen gemi enkazın kütle alanında frenlenir, içinden geçip gitmez
+    // Seyirle gelen gemi seçili yerde durur, içinden geçip gitmez
     const eh = evrenKur(92), ph = giris(eh, 'h', 'H', () => ({ ...yeniKayit('H'), hikaye: adimNo('yagma') })), sh = eh.sistemler['Sultanhanı'], gh = sh.gemiler.h;
     const yer = hikayeKonumu(sh.sys, 'Sultanhanı/yagma'), hn = sh.sys.hanPos!, uz = hipot(yer.x - hn.x, yer.z - hn.z);
     gh.olumsuz = true; gh.x = hn.x + (yer.x - hn.x) * 3_000 / uz; gh.z = hn.z + (yer.z - hn.z) * 3_000 / uz;
-    evrenNiyet(eh, 'h', { t: 'git', x: yer.x, z: yer.z }); evrenNiyet(eh, 'h', { t: 'gaz', gaz: 1, hedef: 'Sultanhanı/yagma' });
+    evrenNiyet(eh, 'h', { t: 'gaz', seyir: true, hedef: 'Sultanhanı/yagma' });
     ok(gh.hedefPoi === 'Sultanhanı/yagma', 'hedef seçildi');
     let enHiz = 0, enYakin = Infinity;
     for (let i = 0; i < 12 * D.TICK_HZ; i++) { evrenAdim(eh, dt); enHiz = Math.max(enHiz, gh.hiz); enYakin = Math.min(enYakin, hipot(yer.x - gh.x, yer.z - gh.z)); if (enHiz > 5_000 && gh.hiz < 200) break; }
+    for (let i = 0; i < 3 * D.TICK_HZ; i++) evrenAdim(eh, dt);
     ok(enHiz > 5_000 && gh.scGaz === 0 && enYakin > 200 && hipot(yer.x - gh.x, yer.z - gh.z) < 2_000, `yağma yerine varınca durur (${Math.round(hipot(yer.x - gh.x, yer.z - gh.z))} br)`);
     ok(gh.hedefPoi === null, 'varılan hedef rotadan kalkar');
-    evrenNiyet(eh, 'h', { t: 'gaz', gaz: 1 });
-    ok(gh.scGaz === 0 && ph.kayit.hikaye === adimNo('yagma'), 'enkazın içinde hızlı uçuş kilitli');
     const ilk = aktifBolge(sh, ph)!.sahne!.dekor[0];
     gh.x = ilk.x; gh.z = ilk.z; gh.hiz = 9_000; evrenAdim(eh, dt);
     ok(ilk.isik === 0, 'yanından hızla geçen kaydı okumaz');
@@ -3171,6 +3112,29 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     ok(Math.abs(hizOrani(181) - 0.21) < 0.01 && Math.abs(hizOrani(UC.ISIK) - 0.53) < 0.01 && hizOrani(UC.V_MAX) === 1 && hizOrani(0) === 0, 'normal uçuş barda görünür');
     ok(hizYaz(181) === '1,8 km/sn' && hizYaz(0) === '0 km/sn' && hizYaz(2_000) === '1,0c' && hizYaz(14_356) === '7,2c', 'hız okunur birimde');
     ok(hizliOran(UC.ISIK, UC.ISIK) === 0 && hizliOran(UC.V_MAX, UC.ISIK) === 1 && hizliOran(1_900, UC.ISIK) === 0, 'hilal 1c\'den önce yok');
+}
+
+// ---------------------------------------------------------------- itki: hedef durur, ateş susar, kavgada sınırlı
+{
+    const e = evrenKur(31), p = giris(e, 'a', 'A', () => deneyimli('A')), su = e.sistemler['Sultanhanı'], g = su.gemiler.a, av = hanAvPoi(su)!;
+    let atis = 0;
+    const kos = (sn: number) => { atis = 0; for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) { for (const b of su.bolgeler.values()) b.dunya.olaylar.length = 0; evrenAdim(e, dt); for (const b of su.bolgeler.values()) atis += b.dunya.olaylar.filter(o => o[0] === 'a' && o[1] === 'a').length; } };
+    Object.assign(g, { x: av.x, z: av.z, olumsuz: true }); kos(0.2);
+    const w = aktifBolge(su, p)!.dunya; w.dusmanlar.length = 0;
+    const d = koy(w, 'suru', g.x + 300, g.z, 1e9); d.ofke = 'a'; d.inatci = true;
+    evrenNiyet(e, 'a', { t: 'kilit', id: d.id }); evrenNiyet(e, 'a', { t: 'saldir', ac: true }); kos(1);
+    ok(atis > 0, 'önce ateş ediyor');
+    evrenNiyet(e, 'a', { t: 'gaz', itki: true }); kos(0.5);
+    ok(g.kilit === d.id && atis === 0 && g.kavga === 1 && g.hiz > g.anlikHiz && g.hiz <= g.anlikHiz * 1.2 + 1, `kavgada itki: hedef durur, ateş susar, hız ×1,2 (${Math.round(g.hiz)})`);
+    evrenNiyet(e, 'a', { t: 'gaz', itki: false }); d.x = g.x + 300; d.z = g.z; kos(1.5);
+    ok(atis > 0, 'bırakınca ateş kaldığı yerden sürer');
+    w.dusmanlar.length = 0; g.kilit = null;
+    evrenNiyet(e, 'a', { t: 'gaz', itki: true }); kos(1.5);
+    ok(g.kavga === 0 && g.hiz > SC.FTL_ESIK, 'kavga bitince hızlanır');
+    for (const i of [1, 'x', null, {}]) evrenNiyet(e, 'a', { t: 'gaz', itki: i } as unknown as Niyet);
+    ok(g.scGaz === 1, 'bozuk itki niyeti yok sayılır');
+    evrenNiyet(e, 'a', { t: 'gaz', seyir: true, hedef: 'Sultanhanı/2' }); ok(g.seyir === 1 && g.hedefPoi === 'Sultanhanı/2', 'seyir seçili yere');
+    kos(40); ok(g.seyir === 0 && g.scGaz === 0 && aktifBolge(su, p)?.kod === 'Sultanhanı/2' && p.kayit.yakit === HALKALAR.kervan.kap, 'seyir varınca kapanır, Öz yakmaz');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);
