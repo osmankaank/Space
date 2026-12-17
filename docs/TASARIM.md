@@ -355,11 +355,12 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
   tehlikesidir. Hızlı uçuşla hana varan gemi istasyona kendiliğinden süzülür.
 - **Sultanhanı** en dış gezegenin yıldıza bakan yanındadır; öteki hanlar ilk gezegenin yanında.
 - Yerler yalnız yakınında pilot varken çalışır (boş uzay sunucuya yük değil).
-- **Yıldız haritası (M):** sistemi gösterir, hedef seçtirir; ışınlanma yok.
+- **Harita, sistem düzeyi (M):** sistemi gösterir, hedef seçtirir; ışınlanma yok.
 
 **Sıçrama (Witchspace)**
-- **Galaksi haritası (H):** sisteme ya da hana tıkla, rota çizilir. Bir sıçrama en çok 1.000 ışık yılı;
-  uzak hedefe birkaç sıçramalık rota. Galaksiden sıçrayınca hep varış yerine gelinir.
+- **Harita, galaksi düzeyi (H):** yıldıza ya da hana tıkla, **Rota çiz**. Bir sıçrama takılı Halkanın menzili kadar
+  (Kervan 1.000 ışık yılı); uzak hedefe birkaç sıçramalık rota. **Yol üstünde ara** durakları istediğin yıldızlarla
+  değiştirir, sıçrama sayısı artmaz. Galaksiden sıçrayınca hep varış yerine gelinir.
 - **Sıçra ya da J:** sistemin her yerinden; 5 sn hazırlık (ateş edilmez, ekip mavi halkayı görür), tekrar J keser. Her J rotada sıradakine sıçrar.
 - **Witchspace:** hazırlığın sonunda yıldızlar çizgiye döner, 5,8 sn tünel, varışta parlama. Yolculukta gemi vurulamaz.
 - **Hanlar barışçıl:** düşman yok, ateş edilmez. Açık bir hana varmak yanaşmaktır: kayıt yazılır,
@@ -384,8 +385,11 @@ yetmeyen geride kalır ve herkes "ad: yakıt yetmiyor" görür.
 **Ölçek:** galaksi yarıçapı 50.000 ışık yılı, 500 ışık yıllık hücreler, 64.407 sistem (~0,3 sn'de
 hesaplanır). Sarmal Yol dıştan içe 183 sıçrama.
 
-**Galaksi haritası görünüşü** (Elite'in haritası örnek): uzaktan renkli ışıma ve toz şeritleri,
-yaklaştıkça yıldızlar kendi renginde; düzlemde sektör ızgarası, yıldızlardan düzleme inen çizgiler.
+**Harita** (`src/oyun/harita/`, Elite'in haritası örnek): tam ekran; açıkken ana sahne çizilmez ama oyun sürer, can ve
+kalkan haritada da görünür, düşünce ve tünele girince kapanır. Uzaktan renkli ışıma ve toz şeritleri; yakında sıçrama
+menzili çemberi, menzildeki bağlar, düzleme inen saplar ve adlar. Sağda seçili sistemin bilgisi (maden, karşılaşma,
+düşman, muhafız, gök cisimleri), solda süzgeç (maden, sinyal, görev, arkadaş, keşif, yer imi), üstte arama.
+**Keşif:** Tab'la taranan sistem ortak kayda geçer, panelde "İlk gören" yazar (`data/galaksi/kesif.json`).
 
 ## 6. Co-op
 
@@ -437,7 +441,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 - Başlığından sürüklenir; ekran kenarlarına ve diğer pencerelere yapışır.
 - Başlığın solundaki **yuvarlak simge**: tek tık rıhtıma küçültür, basılı tutup sürükleyince taşır.
 - **Raptiye** pencereyi yerine kilitler. Yerleşim kaydedilir; Ayarlar'da "Yerleşimi sıfırla".
-- Arayüz büyüklüğü %80-%150. Kısayollar: G Gemi, F İstasyon, M Yıldız haritası, H Galaksi haritası, P Ekip, O Ayarlar, F2 GOD.
+- Arayüz büyüklüğü %80-%150. Kısayollar: G Gemi, F İstasyon, H ve M Harita, P Ekip, O Ayarlar, F2 GOD.
 - **Rıhtım:** üst kenarda ince şerit; açık pencerenin simgesi parlak. Yeni bir şey olunca simgede nokta yanar.
 - **Aşamalı ekran** (`arayuz/kademe.ts`): yeni pilot boş ekranla başlar; Durum ve Gemi ilk parçayla, Eylem ve Hedef ilk
   düşmanla, haritalar yola çıkınca, gerisi Sultanhanı'na yanaşınca gelir. Ses ve sarsıntı ayarı (O) hep açıktır.
@@ -454,8 +458,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 | Ganimet | düşenler ve Kredi; birkaç saniyede solar | bir şey düşünce |
 | Ekip | ekip arkadaşları, başka yerdekiler, Takip et | biri gelince açılır |
 | Gemi | ızgara, bağlantılar, Halka yuvası, ambar çekmecesi | kapalı |
-| Yıldız haritası | bulunduğun sistem: yıldız, han, gezegenler, kim nerede; hedef seç | kapalı |
-| Galaksi haritası | galaksi, rota, pilotlar; Sıçra (J) | kapalı |
+| Harita | tam ekran: galaksi (H) ve sistem (M); rota, Sıçra (J) | kapalı |
 | İstasyon Merkezi | İkmal · Laboratuvar · Birleştir · Sinyal · Tersane, Ekip İncele | handa F ile |
 | Ayarlar | arayüz büyüklüğü, pilot değiştir, tuşlar | kapalı |
 | GOD | geliştirici test paneli | sadece geliştirmede |
