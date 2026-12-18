@@ -17,7 +17,6 @@ import { fitTo } from './cizim';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
 import { modelKur } from './modeller';
-import { GOK_ILERI } from './cisimler';
 import { IsaretVfx } from './isaretVfx';
 import { KalkanVfx } from './kalkanVfx';
 import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '../../shared/oyun/sistem';
@@ -494,12 +493,6 @@ export class Sahne {
         this.scVfx.guncelle(ben ?? (meSat ? { x: meSat.x, z: meSat.z, yon: meSat.yon, hiz: meSat.v, cekim: meSat.ck } : null), this.ox, this.oz, tSunucu);
         this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, this.isaretler, !!meSat?.s || (ben?.hiz ?? 0) > 240);
         this.dekor.guncelle(d, this.ox, this.oz, tSunucu, Y, this.isaretler);
-        for (const p of d.poi) {
-            // Gökte gövdesi olmayan yerler (han, karşılaşma) etiketin üstünde küçük bir yıldızla durur
-            if (p.tur !== 'han' && p.tur !== 'hikaye') continue;
-            const x = p.x - this.ox, z = p.z - this.oz, u = Math.hypot(x, z);
-            if (u > 900 && u < 95_000) this.isaretler.uzakYer(this.v.set(x, 0, z).addScaledVector(GOK_ILERI, 60_000), p.tur === 'han' ? 0x7fdcff : 0xffd88a);
-        }
         this.alan.bitir(this.ox, this.oz, tSunucu);
         this.isaretler.bitir(this.ox, this.oz, dt, tSunucu, this.ekran.set(innerWidth, innerHeight));
     }

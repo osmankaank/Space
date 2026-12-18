@@ -16,13 +16,19 @@ export const gorunurPencereler = (adimKod: string): ReadonlySet<string> | null =
 /** Bundan uzaktaki yerin adı yazılmaz (hedef dışında). */
 const YAZI_UZAK = 12_000;
 
-/** Adı yazılacak yerler: hedef ve en yakın 2 (hızlı uçuşta 3); savaşta yalnız hedef. `damar`: kristali kalan kuşaklar. */
-export function etiketSec(poi: readonly ScPoi[], d: { x: number; z: number; hedef: string | null; ftl: boolean; savasta: boolean; damar: ReadonlySet<string> }): string[] {
+/** Bu uzaklıktaki karşılaşmanın adı yazılır. */
+const KARSILASMA_UZAK = 30_000;
+
+/** Adı yazılacak yerler: hedef, istasyon, hikâye yeri, 30.000 br içindeki karşılaşmalar ve en yakın iki gök cismi;
+ *  savaşta yalnız hedef. `damar`: kristali kalan kuşaklar. */
+export function etiketSec(poi: readonly ScPoi[], d: { x: number; z: number; hedef: string | null; gorevYeri: string | null; savasta: boolean; damar: ReadonlySet<string> }): string[] {
     const uzak = (p: ScPoi) => Math.hypot(p.x - d.x, p.z - d.z);
     const hedef = poi.filter(p => p.kod === d.hedef);
-    const yakin = d.savasta ? [] : poi
-        .filter(p => (p.tur !== 'kusak' || d.damar.has(p.kod)) && p.kod !== d.hedef && uzak(p) <= YAZI_UZAK)
+    if (d.savasta) return hedef.map(p => p.kod);
+    const hep = poi.filter(p => p.kod !== d.hedef && (p.tur === 'han' || p.kod === d.gorevYeri || (p.kod.includes('/olay_') && uzak(p) <= KARSILASMA_UZAK)));
+    const cisim = poi
+        .filter(p => (p.tur === 'gezegen' || p.tur === 'ay' || p.tur === 'yildiz' || (p.tur === 'kusak' && d.damar.has(p.kod))) && p.kod !== d.hedef && uzak(p) <= YAZI_UZAK)
         .sort((a, b) => uzak(a) - uzak(b))
-        .slice(0, d.ftl ? 3 : 2);
-    return [...hedef, ...yakin].map(p => p.kod);
+        .slice(0, 2);
+    return [...hedef, ...cisim, ...hep].map(p => p.kod);
 }

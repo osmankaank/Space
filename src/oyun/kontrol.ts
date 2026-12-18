@@ -22,6 +22,7 @@ import { Takilma, ipucuSec } from './arayuz/ipucu';
 import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
+import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
 import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
 import { adEkle, adOku } from './arayuz/pilotSec';
 import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
@@ -245,11 +246,16 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(gorunurPencereler('temas') === gorunurPencereler('temas'), 'aynı adım aynı küme: her karede yeniden çizilmez');
     const yer = (kod: string, x: number, tur: ScPoi['tur'] = 'gezegen'): ScPoi => ({ kod, ad: kod, tur, x, z: 0, localR: 0, exR: 0, kutleR: 0, r: 1 });
     const yerler = [yer('kusak', 500, 'kusak'), yer('a', 1_000), yer('b', 2_000), yer('c', 3_000), yer('uzak', 90_000), yer('d', 14_000)];
-    const sec = (o: object) => etiketSec(yerler, { x: 0, z: 0, hedef: 'uzak', ftl: false, savasta: false, damar: new Set<string>(), ...o }).join();
+    const sec = (o: object) => etiketSec(yerler, { x: 0, z: 0, hedef: 'uzak', gorevYeri: null, savasta: false, damar: new Set<string>(), ...o }).join();
     ok(sec({ damar: new Set(['kusak']) }) === 'uzak,kusak,a', 'kristali kalan kuşağın adı yazılır, boşalanın yazılmaz');
-    ok(sec({}) === 'uzak,a,b' && sec({ ftl: true }) === 'uzak,a,b,c', 'hedef + en yakın 2, hızlı uçuşta 3');
-    ok(sec({ hedef: 'a' }) === 'a,b,c', 'hedef iki kez sayılmaz');
-    ok(sec({ savasta: true }) === 'uzak' && sec({ hedef: null, savasta: true }) === '' && sec({ hedef: null, x: 60_000 }) === '', 'savaşta yalnız hedef, 12.000 br ötesi yazılmaz');
+    ok(sec({}) === 'uzak,a,b' && sec({ hedef: 'a' }) === 'a,b,c', 'hedef + en yakın iki gök cismi, hedef iki kez sayılmaz');
+    ok(sec({ savasta: true }) === 'uzak' && sec({ hedef: null, savasta: true }) === '' && sec({ hedef: null, x: 60_000 }) === '', 'savaşta yalnız hedef, 12.000 br ötesindeki gök cismi yazılmaz');
+    const yp = (kod: string, tur: ScPoi['tur'], x = 0) => ({ kod, tur, x, z: 0, ad: kod, localR: 4_000, exR: 0, kutleR: 0, r: 500 }) as ScPoi, io = { gorevYeri: 'S/yagma', damarVar: (k: string) => k === 'S/b1' };
+    ok(['han', 'hikaye', 'hikaye', 'kusak', 'kusak', 'yildiz', 'gezegen', 'ay'].map((t, i) => poiIkonu(yp(['S', 'S/yagma', 'S/olay_kule', 'S/b1', 'S/b2', 'S/yildiz', 'S/1', 'S/1m1'][i], t as ScPoi['tur']), io)).join() === 'istasyon,gorev,olay,damar,,yildiz,gezegen,ay', 'her yerin tek simgesi; kristali biten kuşağın yok');
+    const l = [yp('S', 'han', 200_000), yp('S/yagma', 'hikaye', 150_000), yp('S/olay_kule', 'hikaye', 25_000), yp('S/olay_kasa', 'hikaye', 40_000), yp('S/1', 'gezegen', 5_000), yp('S/2', 'gezegen', 9_000), yp('S/3', 'gezegen', 11_000)];
+    ok(etiketSec(l, { x: 0, z: 0, hedef: null, gorevYeri: 'S/yagma', savasta: false, damar: new Set() }).sort().join() === 'S,S/1,S/2,S/olay_kule,S/yagma', 'istasyon ve hikâye hep, karşılaşma 30.000 br\'ye dek, iki gök cismi');
+    ok(etiketSec(l, { x: 0, z: 0, hedef: 'S/3', gorevYeri: 'S/yagma', savasta: true, damar: new Set() }).join() === 'S/3', 'savaşta yalnız hedef');
+    ok(['istasyon', 'gorev', 'ara', 'olay', 'damar', 'yildiz', 'gezegen', 'ay', 'parti', 'ben'].every(q => ikonSvg(q as YerIkon, 18).startsWith('<svg')), 'her simge çizilir');
 }
 
 // ---------------------------------------------------------------- Laboratuvar satırları

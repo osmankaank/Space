@@ -138,11 +138,6 @@ export class IsaretVfx {
         this.kilitli = null;
     }
 
-    /** Uzaktaki yer: gök katmanında (x, y, z) noktasında küçük yıldız. */
-    uzakYer(v: THREE.Vector3, renk: number): void {
-        this.gok.ekle(TUR.parilti, v.x, v.y, v.z, 26, 0, 0, 1, renk);
-    }
-
     /** Oyun düzleminde sönen iz. */
     iz(x: number, z: number, guc: number, renk: number): void {
         this.oyun.ekle(TUR.parilti, x, 12, z, 34, 0, 0, guc, renk);

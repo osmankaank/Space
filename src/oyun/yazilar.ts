@@ -12,6 +12,7 @@ import { sistemMadeni } from '../../shared/oyun/yildiz';
 import { ekCoz } from '../../shared/oyun/ekler';
 import { DUSMAN_ADI, damarAdi, dusmanBasligi } from './adlar';
 import { etiketSec } from './arayuz/kademe';
+import { ikonSvg, poiIkonu } from './arayuz/yerIkon';
 import { GEZEGEN_BUYUTME } from './gezegenCizim';
 import type { Istemci, SuruG } from './istemci';
 import type { Sahne } from './sahne';
@@ -30,6 +31,8 @@ export class Yazilar {
     readonly kok: HTMLElement;
     /** Kuşağın kristali kaldı mı (Baglanti.damarVar). */
     damarVar: (kod: string) => boolean = () => false;
+    /** Hikâye adımının yeri: adı her uzaklıkta yazılır. */
+    gorevYeri: string | null = null;
     private dikkatler: { kim: string; x: number; z: number; bitis: number }[] = [];
     private akis: HTMLElement;
     private sayilar: Sayi[] = [];
@@ -204,18 +207,21 @@ export class Yazilar {
         // Görünür POI etiketleri (gök kamerası üzerinden)
         const gokKam = sahne.gokKamera;
         const damar = new Set(d.poi.filter(p => p.tur === 'kusak' && this.damarVar(p.kod)).map(p => p.kod)), maden = damar.size ? sistemMadeni(sistemBul(d.w.sis)!) : null;
-        const yazilan = etiketSec(d.poi, { x: ox, z: oz, hedef: hedefPoi, ftl: (me?.v ?? 0) > SC.FTL_ESIK, savasta: kilitId !== null, damar });
+        const yazilan = etiketSec(d.poi, { x: ox, z: oz, hedef: hedefPoi, gorevYeri: this.gorevYeri, savasta: kilitId !== null, damar });
         for (const p of d.poi) {
             if (!yazilan.includes(p.kod) || ((p.tur === 'hikaye' || p.tur === 'han' || p.tur === 'kusak') && p.kod === d.w.yer)) continue;   // içinde durduğum yer
             const dist = Math.hypot(p.x - ox, p.z - oz);
             // Yakındaki karşılaşmanın yazısı aşağıda, durumuyla birlikte
             if (dist < 300 || (dist < KARSILASMA_YAKIN && d.obj?.some(o => o.id === p.kod))) continue;
             const [sx, sy, onde] = this.ekran(gokKam, p.x, p.z, ox, oz, 0);
+            // İstasyon ve hikâye yeri ekranın dışındaysa kenarda oku durur
+            if ((p.tur === 'han' || p.kod === this.gorevYeri) && p.kod !== hedefPoi) this.kenarOk(`k_${p.kod}`, p, sx, sy, dist);
             if (!onde) continue;
             const kilit = p.kod === hedefPoi;
             const mesafe = mesafeYaz(dist);
             const ad = maden && damar.has(p.kod) ? `<span style="color:${MADENLER[maden.tur].renk}">${damarAdi(maden.tur, maden.zengin)}</span>` : esc(p.ad);
-            const html = `<div>${kilit ? '◆ ' : ''}${ad} · ${mesafe}</div>`;
+            const ik = poiIkonu(p, { gorevYeri: this.gorevYeri, damarVar: k => damar.has(k) });
+            const html = `<div>${ik ? ikonSvg(ik, 14) : ''}${ad} · ${mesafe}</div>`;
             // Ad, gövdenin üstüne değil altına
             const yari = p.tur === 'gezegen' || p.tur === 'ay' ? p.r * GEZEGEN_BUYUTME * window.innerHeight / (gokKam.top * 2) : 20;
             this.etiketKoy(`poi_${p.kod}`, kilit ? 'gemi-etiket kritik' : 'gemi-etiket pasif ufak', html, sx, sy + yari + 14);

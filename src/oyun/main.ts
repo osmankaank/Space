@@ -168,7 +168,7 @@ class Oyun {
             if (!this.boot.classList.contains('hidden') && this.bag.durum === 'acik') this.bootCiz();
         };
         this.bag.onSuru = (k) => this.ist.suruKaresi(k);
-        this.bag.onBen = (b) => { this.tahmin.halka(ucusCarpani(b.kayit)); this.sinema.adim(adimBul(b.kayit.hikaye).kod); this.pen.benDegisti(b); };
+        this.bag.onBen = (b) => { this.tahmin.halka(ucusCarpani(b.kayit)); this.yazilar.gorevYeri = adimBul(b.kayit.hikaye).yer || null; this.sinema.adim(adimBul(b.kayit.hikaye).kod); this.pen.benDegisti(b); };
         this.bag.onIncele = (p) => this.pen.inceleGoster(p);
         this.bag.onTakas = (p) => this.pen.takas.paket(p);
 

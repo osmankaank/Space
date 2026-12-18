@@ -10,6 +10,7 @@ import { EtiketKatmani, type Aday, type Izdus } from './etiketKatmani';
 import { OLCEK, cizgi, katmanlariKur, ortakKur, type Katmanlar } from './galaksiKatman';
 import type { RotaDurumu } from './rotaDurumu';
 import { YAKIN_ALAN, YakinKatman } from './yakin';
+import { ikonSvg } from '../arayuz/yerIkon';
 
 const ROTA_RENK = '#7dffb0', YAKITSIZ_RENK = '#ffa23a';
 const YAZI_ARALIK = 110;   // ms: yazıların yeri bu sıklıkta yeniden bulunur
@@ -243,7 +244,7 @@ export class GalaksiGorunum {
         if (secili !== burada) isaret('secili', secili, 'secili');
         if (secili && secili !== burada) yazi('secili-y', secili, 'secili', secili.ad, secili.ad.length * 1.1, -95);
         isaret('hedef', rota.hedef, 'hedef');
-        for (const kod of bilgi.gorev) { const s = sistemBul(kod); isaret(`gorev${kod}`, s, 'gorev'); }
+        for (const kod of bilgi.gorev) { const s = sistemBul(kod); isaret(`gorev${kod}`, s, 'gorev', ikonSvg('gorev', 16)); }
         if (uzak < 60) for (const kod of bilgi.yerImi) { const s = sistemBul(kod); if (s && s !== burada) isaret(`imi${kod}`, s, 'yerimi', '☆'); }
         const gruplar = new Map<string, string[]>();
         for (const r of bilgi.pilotlar) { const k = sistemKodu(r[2]); gruplar.set(k, [...(gruplar.get(k) ?? []), r[1] + (r[3] ? ' →' : '')]); }
@@ -251,7 +252,7 @@ export class GalaksiGorunum {
         for (const [kod, adlar] of gruplar) {
             const s = sistemBul(kod), sinif = `pilot${lider && sistemKodu(lider[2]) === kod ? ' lider' : ''}`, ad = adlar.join(', ');
             if (!s) continue;
-            isaret(`p${kod}`, s, sinif);
+            isaret(`p${kod}`, s, sinif, ikonSvg('parti', 15));
             yazi(`p${kod}-y`, s, sinif, esc(ad), ad.length * 1.1, -90);
         }
         for (const r of bilgi.pilotlar) {
@@ -265,7 +266,7 @@ export class GalaksiGorunum {
             for (const s of komsular({ x: h.x / OLCEK, y: h.y / OLCEK, z: h.z / OLCEK } as Sistem, YAKIN_ALAN)) {
                 if (s === burada || s === secili || (uyar && !uyar(s) && !s.han)) continue;
                 const sn = sinyal(s), m = sistemMadeni(s), tas = s.han ? '' : ` <u style="color:${MADENLER[m.tur].renk}">${'◆'.repeat(m.zengin)}</u>`;
-                if (sn) isaret(`sn${s.kod}`, s, 'sinyal');
+                if (sn) isaret(`sn${s.kod}`, s, 'sinyal', ikonSvg('olay', 16));
                 const uz = Math.hypot(s.x * OLCEK - k.x, s.y * OLCEK - k.y, s.z * OLCEK - k.z);
                 const oncelik = (er.has(s.kod) ? 0 : 1.2) + uz * 0.6 - (s.han ? 3 : 0) - (sn ? 6 : 0) - (m.zengin - 1) * 0.5;
                 if (sn) yazi(s.kod, s, 'sinyal', `${sn.ad} <em>${sn.dk} dk</em>`, sn.ad.length + 6, oncelik);

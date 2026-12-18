@@ -47,6 +47,7 @@ import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
 import type { Pencere, PencereYoneticisi } from './pencere';
+import { ikonSvg, poiIkonu } from './yerIkon';
 
 export interface Baglam {
     bag: Baglanti;
@@ -301,12 +302,12 @@ export class Pencereler {
     }
 
     private hizGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
-        const kod = me?.hp ?? this.yerHedef, q = kod ? d.poi.find(p => p.kod === kod) : undefined;
+        const kod = me?.hp ?? this.yerHedef, q = kod ? d.poi.find(p => p.kod === kod) : undefined, ben = this.b.bag.ben;
         const siradaki = this.harita.rota.siradaki();
         this.hizBari.guncelle({
             ...this.b.tavan(),
             hiz: loc?.hiz ?? me?.v ?? 0,
-            hedef: q ? { ikon: q.tur === 'hikaye' ? 'gorev' : 'hedef', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
+            hedef: q ? { ikon: poiIkonu(q, { gorevYeri: ben ? adimBul(ben.kayit.hikaye).yer || null : null, damarVar: k => this.b.bag.damarVar(k) }) ?? 'gezegen', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
             sicrama: siradaki && { ad: siradaki.ad, kalan: this.harita.rota.rota!.length - 1 },
         });
     }
@@ -651,12 +652,11 @@ export class Pencereler {
 
         if (!ben) return;
         // Satırlarda canlı sayı yok: içerik ancak görev değişince yeniden kurulur, düğmeye basış kaybolmaz
-        const IK = { gorev: 'hikaye', ara: 'gorev', olay: 'hedef' } as const;
         yama(this.p.gorev.govde, gorevSatirlari(ben.kayit, w.sis).map(q => {
             const dugme = !q.yer || q.biten ? '' : sistemKodu(q.yer) === w.sis
                 ? `<button class="dugme kucuk-d" data-goster="${q.yer}">Göster</button>`
                 : `<button class="dugme ikincil kucuk-d" data-rota="${sistemKodu(q.yer)}">Rota</button>`;
-            return `<div class="gr${q.biten ? ' biten' : ''}"><span class="gr-ik ${q.tur}">${ikon(IK[q.tur], 18)}</span><div class="gr-yazi"${q.tur === 'gorev' ? ' data-hikaye title="Sahneyi yeniden göster (K)"' : ''}><b>${q.baslik}</b><small>${q.alt}</small></div>${dugme}</div>`;
+            return `<div class="gr${q.biten ? ' biten' : ''}"><span class="gr-ik">${ikonSvg(q.tur, 20)}</span><div class="gr-yazi"${q.tur === 'gorev' ? ' data-hikaye title="Sahneyi yeniden göster (K)"' : ''}><b>${q.baslik}</b><small>${q.alt}</small></div>${dugme}</div>`;
         }).join('') || '<div class="kucuk soluk">Açık görev yok</div>');
     }
 

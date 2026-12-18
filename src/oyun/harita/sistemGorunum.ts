@@ -12,6 +12,7 @@ import { ADET } from '../gezegenCizim';
 import { EtiketKatmani, type Aday, type Izdus } from './etiketKatmani';
 import { leke, yildizRengi } from './galaksiKatman';
 import { haritaYeri, kiyisinda, yaricapHarita } from './sistemYerlesim';
+import { ikonSvg } from '../arayuz/yerIkon';
 
 export interface SistemCanli {
     poi: readonly ScPoi[];
@@ -257,17 +258,17 @@ export class SistemGorunum {
             ekle(kod, v, secili ? 'secili' : ay ? '' : 'yakin', q.ad + (q.alt ? ` <em>${q.alt}</em>` : ''), q.ad.length + (q.alt ? q.alt.length * 0.9 + 1 : 0), secili ? -50 : ay ? 6 : 2, kod);
         }
         const han = c?.poi.find(p => p.tur === 'han') ?? (this.sys?.hanPos ? { kod: `${s.kod}`, x: this.sys.hanPos.x, z: this.sys.hanPos.z } : null);
-        if (s.han && han) { const v = c ? this.yakininda(han.x, han.z) : yer3(han.x, han.z); if (c?.hedef === han.kod) isaret('hedef', v, 'hedef'); isaret('han', v, 'han', '', c ? han.kod : undefined); ekle('han-y', v, 'han', s.ad, s.ad.length * 1.1, -20, c ? han.kod : undefined); }
+        if (s.han && han) { const v = c ? this.yakininda(han.x, han.z) : yer3(han.x, han.z); if (c?.hedef === han.kod) isaret('hedef', v, 'hedef'); isaret('han', v, 'han', ikonSvg('istasyon', 18), c ? han.kod : undefined); ekle('han-y', v, 'han', s.ad, s.ad.length * 1.1, -20, c ? han.kod : undefined); }
         for (const p of c?.poi ?? []) {
             if (p.tur !== 'hikaye') continue;
             const v = this.yakininda(p.x, p.z);
             if (c!.hedef === p.kod) isaret('hedef', v, 'hedef');
-            isaret(`o${p.kod}`, v, 'gorev', '', p.kod);
+            isaret(`o${p.kod}`, v, 'gorev', ikonSvg(p.kod.includes('/olay_') ? 'olay' : 'gorev', 18), p.kod);
             ekle(p.kod, v, 'gorev', p.ad, p.ad.length, -10, p.kod);
         }
         for (const p of c?.pilotlar ?? []) {
             const v = this.yakininda(p.x, p.z);
-            isaret(`p${p.ad}`, v, p.ben ? 'burada' : 'pilot', p.ben ? '<i></i>' : '');
+            isaret(`p${p.ad}`, v, p.ben ? 'burada' : 'pilot', p.ben ? '<i></i>' : ikonSvg('parti', 16));
             ekle(`p${p.ad}-y`, v, p.ben ? 'burada' : 'pilot', p.ben ? 'Buradasın' : p.ad, (p.ben ? 9 : p.ad.length) * 1.1, p.ben ? -40 : -30);
         }
         this.yazi.yerlestir(l, this.izdus, this.kutular(), 60);

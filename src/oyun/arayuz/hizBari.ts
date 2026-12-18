@@ -3,14 +3,14 @@
 
 import { mesafeYaz } from '../../../shared/oyun/supercruise';
 import { UC, hizOrani, hizYaz, type Tavan } from '../../../shared/oyun/ucus';
-import { ikon } from './ikonlar';
+import { ikonSvg, type YerIkon } from './yerIkon';
 
 export interface BarGirdi {
     hiz: number;
     tavan: Tavan;
     /** Hızı tutan gök cisminin rengi. */
     renk: string | null;
-    hedef: { ikon: string; ad: string; uzak: number } | null;
+    hedef: { ikon: YerIkon; ad: string; uzak: number } | null;
     /** Rotadaki sıradaki yıldız ve kalan sıçrama. */
     sicrama: { ad: string; kalan: number } | null;
 }
@@ -55,7 +55,7 @@ export class HizBari {
         this.tarali.style.left = this.top.style.left = `${b.tavan * 100}%`;
         this.top.className = `hb-top ${neden}`;
         this.top.style.setProperty('--govde', d.renk ?? '#a86a43');
-        const html = neden === 'hedef' ? ikon(d.hedef?.ikon ?? 'hedef', 15) : '';
+        const html = neden === 'hedef' && d.hedef ? ikonSvg(d.hedef.ikon, 15) : '';
         if (html !== this.topHtml) this.top.innerHTML = this.topHtml = html;
     }
 }

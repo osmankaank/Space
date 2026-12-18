@@ -47,6 +47,9 @@
 .hr-im.sinyal { color: #ffd36b; }
 .hr-im.sinyal::before { left: -10px; top: -10px; width: 20px; height: 20px; box-shadow: 0 0 0 5px rgba(255, 211, 107, .16), 0 0 16px rgba(255, 211, 107, .55); animation: hr-nabiz 1.8s ease-in-out infinite; }
 @keyframes hr-nabiz { 50% { transform: scale(1.25); opacity: .55; } }
+/* Ortak simge dili (yerIkon.ts): bu işaretlerin çerçevesi yok, simgenin kendisi */
+.hr-im.han::before, .hr-im.gorev::before, .hr-im.sinyal::before, .hr-im.pilot::before { display: none; }
+.hr-im > svg.im { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); filter: drop-shadow(0 0 4px rgba(0, 0, 0, .85)); }
 .hr-im.cokus { color: #d9b8ff; letter-spacing: .5em; font-size: 15px; text-shadow: 0 0 12px #7a3cff; white-space: nowrap; }
 .hr-im.cokus::before { display: none; }
 
