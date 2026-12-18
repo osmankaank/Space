@@ -25,6 +25,10 @@ import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type SilahYapi, type TurId } from './parca';
 import { PARTI_BEKLE, partiBul } from './parti';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
+import {
+    EG_BAYRAK, EGITIM_BEKLE, egitimAdim, egitimBitir, egitimKur, egitimPaketle,
+    cekirdekNoktasi, kervanNoktasi, kusakNoktasi, yorungeNoktasi,
+} from './egitim';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { URETICILER, hanUreticisi } from './uretici';
 import { SC, mesafeYaz, sistemPoiListesi } from './supercruise';
@@ -2832,6 +2836,30 @@ const Z0 = 1_797_000_000;
 
     const m = deneyimli('M'), mi = m.takiliHalkalar[0]!;
     ok(!halkaAktar(m, deneyimli('N'), mi) && m.halkalar.length === 1, 'takılı Halka verilmez');
+}
+
+// ---------------------------------------------------------------- eğitim durum makinesi (PoE 2 Riverbank · 5 bölge, zorunlu sessiz bekleme)
+{
+    const eg = egitimKur(100, 200);
+    ok(eg.durum === 'aktif' && eg.bekle === 0 && eg.bayrak === 0 && eg.basX === 100 && eg.basZ === 200, 'eğitim aktif başlar');
+    egitimBitir(eg, EGITIM_BEKLE.uyanis);
+    ok(eg.durum === 'bekle' && eg.bekle === 8 && egitimPaketle(eg)[0] === 'bekle', 'adım bitince zorunlu 8 sn bekleme başlar');
+    egitimAdim(eg, 4);
+    ok(eg.durum === 'bekle' && eg.bekle === 4, 'bekleme bitmeden aktif olmaz');
+    egitimAdim(eg, 4.1);
+    ok(eg.durum === 'aktif' && eg.bekle === 0 && egitimPaketle(eg)[0] === 'aktif', 'bekleme dolunca sonraki adım aktif olur');
+    ok(EGITIM_BEKLE.uyanis >= 8 && EGITIM_BEKLE.ilk_temas >= 10 && EGITIM_BEKLE.taktik >= 12 && EGITIM_BEKLE.damar >= 12 && EGITIM_BEKLE.bekci >= 10, 'tüm zorunlu sessiz süreler plandaki en az değerlerde');
+
+    // 5 fiziksel bölge mesafeleri: 1.800 / 32.000 / 55.000 / 60.000 br
+    const yls = sistemUret(sistemBul(BASLANGIC)!);
+    sistemKonumlari(yls, 0);
+    const b1 = acilisNoktasi(yls), b2 = kervanNoktasi(yls), b3 = yorungeNoktasi(yls), b4 = kusakNoktasi(yls), b5 = cekirdekNoktasi(yls);
+    const d12 = hipot(b2.x - b1.x, b2.z - b1.z), d23 = hipot(b3.x - b1.x, b3.z - b1.z);
+    const d34 = hipot(b4.x - b3.x, b4.z - b3.z), d45 = hipot(b5.x - b4.x, b5.z - b4.z);
+    ok(Math.abs(d12 - 1_800) < 50 && Math.abs(d23 - 32_000) < 500 && Math.abs(d34 - 55_000) < 500 && Math.abs(d45 - 60_000) < 500,
+        `5 bölge arası mesafeler (${Math.round(d12)} / ${Math.round(d23)} / ${Math.round(d34)} / ${Math.round(d45)} br)`);
+    ok([b1, b2, b3, b4, b5].every(q => hipot(q.x, q.z) > yls.star.koronaR + 5_000 && hipot(q.x, q.z) < SISTEM_YARICAPI * 1.1), 'tüm bölgeler yıldız dışında, sistem içinde');
+    ok(EG_BAYRAK.kalkan > 0 && EG_BAYRAK.motor > 0 && EG_BAYRAK.arkadan > 0 && EG_BAYRAK.bekciGanimet > 0, 'alt hedef bayrakları tanımlı');
 }
 
 // ---------------------------------------------------------------- oynanan açılış: 14 adım, atlama ve kayıt surum 8
