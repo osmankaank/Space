@@ -1,12 +1,15 @@
-// Oynanan hikâye sahneleri: bir balonun dekor gemileri, sıralı olayları ve telsizi.
-// Yerler balonun merkezine ve yönüne göre sabittir (rastgele yok). Sahne durumu balonla yaşar:
-// balon silinip yeniden kurulursa sahne pilotun hikâye adımından sürer.
+// Oynanan hikâye sahneleri: dekor gemileri, 5 bölgeli PoE 2 açılış karşılaşmaları ve telsiz.
+// Yerler balonun merkezine ve yönüne göre sabittir. Açılışta tüm adımlar `EgitimDurum` beklemesi
+// (`durum === 'bekle'`) bitmeden yeni düşman doğurmaz ve sıradaki adımı tetiklemez.
 
 import { D } from './denge';
-import { ALAN_KODU, SILAH_KODU, bossuCagir, objDusmanDogur, type Dunya } from './dunya';
+import { ALAN_KODU, SILAH_KODU, bossuCagir, objDusmanDogur, objGanimetBirak, type Dunya } from './dunya';
+import { EG_BAYRAK, bolge1Noktasi, cekirdekNoktasi, kusakNoktasi, type EgitimDurum } from './egitim';
 import { nadirYap } from './ekler';
 import { TELSIZ, type Tetik } from './hikaye';
-import type { StarSystem } from './sistem';
+import { SC } from './supercruise';
+
+export { bolge1Noktasi as acilisNoktasi, kusakNoktasi as damarNoktasi, cekirdekNoktasi as bekciNoktasi };
 
 export type DekorTur = 'kervan' | 'kargo' | 'parca';
 
@@ -23,39 +26,46 @@ export interface Dekor {
 export interface SahneDurum {
     ad: string;
     asama: number;
-    /** Aşamada geçen süre (sn). */
     t: number;
     dekor: Dekor[];
-    /** Bir kez söylenen telsiz kodları. */
     soylenen: string[];
-    /** Açılış savaş dersleri: 2. dalga roket, 3. dalga V savuşturma/kaçış, 3. dalga alandan kaçış. */
-    ders: { roket: boolean; vKullan: boolean; kacti: boolean };
-    /** 1. dalga / ekli muhafız / 2. faz desteği doğdu mu. */
-    dogdu?: boolean;
+    /** Bölge içi tek seferlik doğuş ve ganimet izleri. */
+    ilkDogdu?: boolean;
+    taktikDogdu?: boolean;
+    maviDogdu?: boolean;
+    morDogdu?: boolean;
+    silahDustu?: boolean;
+    hedefDogdu?: boolean;
     faz2?: boolean;
+    ganimetDustu?: boolean;
+    ganimetT?: number;
+    sonBossX?: number;
+    sonBossZ?: number;
 }
 
 const hipot = Math.hypot;
 
-/** Açılışta enkaz bu kadar önde; düşmanlar onun arkasından çıkar. */
-const ENKAZ_UZAK = 900, PUSU_UZAK = 260;
+/** Bölge 2 Sessiz Kervan enkazı Bölge 1'den 1.800 br ileridedir. */
+const KERVAN_UZAK = 1_800, PUSU_UZAK = 280;
 /** Topçu silah menzilinin dışından gelir: ilk tehlike alanını atmadan vurulamasın. */
-const TOPCU_UZAK = 560;
+const TOPCU_UZAK = 620;
 /** Ölü geminin kaydı bu kadar yakından okunur. */
 const OKUMA_R = 260;
 
-/** [tür, hana doğru ileri, sağa yan, dönüş (rad)]. İlk gemi hana en yakın olan. */
 type DekorSatiri = readonly [DekorTur, number, number, number];
 const DEKOR: Record<string, { gemiler: readonly DekorSatiri[]; cevre: readonly DekorSatiri[] }> = {
     acilis: {
-        gemiler: [['kervan', ENKAZ_UZAK, 0, 2.3]],
-        cevre: [['kargo', 770, 150, 0.6], ['kargo', 1020, -190, 4.1], ['parca', 850, -120, 1.2], ['parca', 965, 130, 3.3], ['parca', 1060, 40, 5.2]],
+        gemiler: [['kervan', KERVAN_UZAK, 0, 2.3]],
+        cevre: [
+            ['kargo', KERVAN_UZAK - 140, 150, 0.6], ['kargo', KERVAN_UZAK + 120, -190, 4.1],
+            ['parca', KERVAN_UZAK - 60, -120, 1.2], ['parca', KERVAN_UZAK + 70, 130, 3.3], ['parca', KERVAN_UZAK + 170, 40, 5.2],
+        ],
     },
-    damar: {
+    kusak: {
         gemiler: [['kargo', 260, -180, 1.2]],
         cevre: [['parca', -220, 140, 2.7], ['parca', 190, 220, 4.4]],
     },
-    bekci: {
+    cekirdek: {
         gemiler: [['kargo', 0, 0, 0.8]],
         cevre: [['parca', 160, 110, 1.4], ['parca', -140, -130, 3.8]],
     },
@@ -69,27 +79,6 @@ const DEKOR: Record<string, { gemiler: readonly DekorSatiri[]; cevre: readonly D
     'VN-83-2/kervan': { gemiler: [['kervan', 560, -110, 2.5], ['kervan', 0, 0, 2.5], ['kervan', -560, 110, 2.5]], cevre: [] },
 };
 
-/** Uyanış yeri: en dış gezegenin dış yanında, merkezinden 1.500 br; burun yıldıza bakan yönden 0,9 rad yana. */
-export function acilisNoktasi(sys: StarSystem): { x: number; z: number; yon: number } {
-    const p = sys.planets[sys.planets.length - 1], a = Math.atan2(p.pos.z, p.pos.x);
-    const x = Math.round(p.pos.x + Math.cos(a) * 1_500), z = Math.round(p.pos.z + Math.sin(a) * 1_500);
-    return { x, z, yon: Math.atan2(-x, -z) + 0.9 };
-}
-
-/** Açılış Maden Damarı yeri: en dış gezegenden içeri 36.000, sola 14.000 br (~12 sn hızlı uçuş). */
-export function damarNoktasi(sys: StarSystem): { x: number; z: number } {
-    const p = sys.planets[sys.planets.length - 1], L = hipot(p.pos.x, p.pos.z) || 1;
-    const ix = -p.pos.x / L, iz = -p.pos.z / L;
-    return { x: Math.round(p.pos.x + ix * 36_000 + iz * 14_000), z: Math.round(p.pos.z + iz * 36_000 - ix * 14_000) };
-}
-
-/** Çekirdek ve Kadim Bekçi yeri: en dış gezegenden içeri 48.000, sağa 18.000 br (~15 sn hızlı uçuş). */
-export function bekciNoktasi(sys: StarSystem): { x: number; z: number } {
-    const p = sys.planets[sys.planets.length - 1], L = hipot(p.pos.x, p.pos.z) || 1;
-    const ix = -p.pos.x / L, iz = -p.pos.z / L;
-    return { x: Math.round(p.pos.x + ix * 48_000 - iz * 18_000), z: Math.round(p.pos.z + iz * 48_000 + ix * 18_000) };
-}
-
 /** Balonun merkezinden `yon` doğrultusunda `ileri`, sağa `yan` br. */
 const yer = (w: Dunya, yon: number, ileri: number, yan = 0) => ({
     x: Math.round(w.merkezX + Math.sin(yon) * ileri + Math.cos(yon) * yan),
@@ -100,11 +89,11 @@ export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
     const s = DEKOR[ad];
     if (!s) return null;
     const dekor: Dekor[] = [...s.gemiler, ...s.cevre].map(([tur, ileri, yan, don], i) => ({
-        id: i + 1, tur, ...yer(w, yon, ileri, yan), yon: yon + don, isik: (ad === 'acilis' || ad === 'bekci') && !i ? 1 : 0,
+        id: i + 1, tur, ...yer(w, yon, ileri, yan), yon: yon + don, isik: (ad === 'acilis' || ad === 'cekirdek') && !i ? 1 : 0,
     }));
-    if (ad === 'bekci') {
-        const b = Object.assign(objDusmanDogur(w, 'bekci', w.merkezX + 180, w.merkezZ), { uyuyor: true, saldirgan: false });
-        b.can = b.maxCan = D.BEKCI.can * 4;
+    if (ad === 'cekirdek') {
+        const b = Object.assign(objDusmanDogur(w, 'bekci', w.merkezX + 200, w.merkezZ), { uyuyor: true, saldirgan: false });
+        b.can = b.maxCan = D.BEKCI.can * 6;
     }
     if (ad === 'Sultanhanı/yagma') {
         const p = yer(w, yon, -1200, -120);
@@ -112,96 +101,183 @@ export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
         boss.can = boss.maxCan *= 2;
     }
     if (ad === 'VN-83-2/kervan') w.bossKat = 2;
-    return { ad, asama: 0, t: 0, dekor, soylenen: [], ders: { roket: false, vKullan: false, kacti: false } };
+    return { ad, asama: 0, t: 0, dekor, soylenen: [] };
 }
 
-/** Sahneyi ilerletir; açılışta pilotun bulunduğu adım (`adimKod`) bittiyse tetiğini döner. */
-export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number): Tetik | null {
+/** Sahneyi ilerletir; açılışta bekleme sürerken yeni adım/düşman açılmaz. */
+export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, eg?: EgitimDurum): Tetik | null {
     const g = Object.values(w.gemiler).find(q => !q.olu);
     if (!g) return null;
+    const aktif = !eg || eg.durum === 'aktif';
 
-    if (s.ad === 'damar') {
-        if (adimKod === 'damar_uc') return hipot(g.x - w.merkezX, g.z - w.merkezZ) <= 1_600 ? 'yaklas' : null;
+    // --- Bölge 4 · Kızıl Asteroit Kuşağı ---
+    if (s.ad === 'kusak') {
+        if (adimKod === 'harita') {
+            return hipot(g.x - w.merkezX, g.z - w.merkezZ) <= 1_800 && g.hiz <= SC.FTL_ESIK ? 'yaklas' : null;
+        }
+        if (!aktif) return null;
         if (adimKod === 'damar') {
             const dm = w.damarlar[0];
-            const kalan = dm ? dm.kristal.filter(id => id !== 0).length : 0;
-            const kirildi = dm ? dm.kristal.length - kalan : 0;
-            return !dm || kirildi >= 3 || kalan === 0 ? 'ders' : null;
+            if (!dm) return 'ders';
+            const kalan = dm.kristal.filter(id => id !== 0).length;
+            const kirildi = dm.kristal.length - kalan;
+            return dm.zincir >= 3 || dm.sayilan >= 3 || kirildi >= 5 || kalan === 0 ? 'ders' : null;
         }
         if (adimKod === 'ekli') {
-            if (!s.dogdu) {
-                // İlk mavi ekli muhafız (okunabilir ek rozeti: Kabuklu — Roketle kabuğu çabuk soyulur)
-                const d = objDusmanDogur(w, 'avci', w.merkezX + 360, w.merkezZ - 140, g.id);
-                nadirYap(d, 1, ['kabuklu']);
-                d.saldirgan = true;
-                d.ofke = g.id;
-                d.inatci = true;
-                s.dogdu = true;
-            }
+            const ucX = w.merkezX + 2_500, ucZ = w.merkezZ;
             const canli = w.dusmanlar.filter(d => !d.olu && !d.gemi && d.tur !== 'kristal');
-            return s.dogdu && canli.length === 0 ? 'temizle' : null;
+            if (!s.maviDogdu) {
+                if (hipot(g.x - ucX, g.z - ucZ) > 1_400) return null;
+                const mavi = objDusmanDogur(w, 'avci', ucX + 180, ucZ, g.id);
+                nadirYap(mavi, 1, ['kabuklu']);
+                mavi.saldirgan = true; mavi.inatci = true;
+                Object.assign(objDusmanDogur(w, 'suru', ucX + 140, ucZ - 140, g.id), { inatci: true });
+                Object.assign(objDusmanDogur(w, 'suru', ucX + 140, ucZ + 140, g.id), { inatci: true });
+                s.maviDogdu = true; s.t = 0;
+                return null;
+            }
+            if (!s.morDogdu) {
+                if (canli.length > 0) { s.t = 0; return null; }
+                s.t += dt;
+                if (s.t < 1.2) return null;
+                const mor = objDusmanDogur(w, 'avci', ucX + 220, ucZ, g.id);
+                nadirYap(mor, 2, ['donduran', 'kabuklu']);
+                mor.saldirgan = true; mor.inatci = true;
+                Object.assign(objDusmanDogur(w, 'suru', ucX + 160, ucZ - 160, g.id), { inatci: true });
+                Object.assign(objDusmanDogur(w, 'suru', ucX + 160, ucZ + 160, g.id), { inatci: true });
+                s.morDogdu = true;
+                if (eg) eg.bayrak |= EG_BAYRAK.morGrup;
+                return null;
+            }
+            // Mor lider ölünce garantili Yeşil Yıldırım yere düşer; toplanmadan geçmez
+            const morCanli = w.dusmanlar.find(d => !d.olu && d.n === 2);
+            if (morCanli) { s.sonBossX = morCanli.x; s.sonBossZ = morCanli.z; }
+            if (canli.length > 0) return null;
+            if (!s.silahDustu) {
+                const dx = Math.round(s.sonBossX ?? g.x + 120), dz = Math.round(s.sonBossZ ?? g.z);
+                const pid = w.sonrakiId++;
+                w.dusenler.push({ id: pid, x: dx, z: dz, parca: { tur: 'yildirim', n: 1 }, sahip: g.id, bayrak: 0 });
+                w.olaylar.push(['p', pid, dx, dz, 'yildirim', 1, g.id, 0]);
+                s.silahDustu = true;
+                return null;
+            }
+            const yerde = w.dusenler.some(q => q.sahip === g.id && q.parca.tur === 'yildirim');
+            return !yerde ? 'temizle' : null;
+        }
+        if (adimKod === 'ikinci_silah') {
+            if (eg && (eg.bayrak & EG_BAYRAK.silahTakti) && !s.hedefDogdu) {
+                for (const [dx, dz] of [[240, -110], [260, 0], [240, 110]] as const) {
+                    const d = objDusmanDogur(w, 'suru', g.x + dx, g.z + dz);
+                    d.saldirgan = false; d.ofke = null;
+                    d.can = d.maxCan = 200;
+                }
+                s.hedefDogdu = true;
+            }
+            return w.olaylar.some(o => o[0] === 'y') ? 'ders' : null;
         }
         return null;
     }
 
-    if (s.ad === 'bekci') {
+    // --- Bölge 5 · Kırık Çekirdek & Sistem Bekçisi ---
+    if (s.ad === 'cekirdek') {
+        if (adimKod === 'cekirdek') {
+            return hipot(g.x - w.merkezX, g.z - w.merkezZ) <= 1_600 && g.hiz <= SC.FTL_ESIK ? 'yaklas' : null;
+        }
+        if (adimKod !== 'bekci' || !aktif) return null;
         const bekci = w.dusmanlar.find(d => !d.olu && d.tur === 'bekci');
-        if (bekci?.uyuyor && (hipot(g.x - bekci.x, g.z - bekci.z) <= 700 || bekci.can < bekci.maxCan)) {
-            Object.assign(bekci, { uyuyor: false, saldirgan: true, ofke: g.id, inatci: true });
+        if (bekci) {
+            s.sonBossX = bekci.x; s.sonBossZ = bekci.z;
+            if (bekci.uyuyor && (hipot(g.x - bekci.x, g.z - bekci.z) <= 850 || bekci.can < bekci.maxCan)) {
+                Object.assign(bekci, { uyuyor: false, saldirgan: true, ofke: g.id, inatci: true });
+            }
+            if (!bekci.uyuyor && !s.faz2 && bekci.can <= bekci.maxCan * 0.5) {
+                s.faz2 = true;
+                Object.assign(objDusmanDogur(w, 'suru', bekci.x + 220, bekci.z + 180, g.id), { inatci: true });
+                Object.assign(objDusmanDogur(w, 'suru', bekci.x - 220, bekci.z - 180, g.id), { inatci: true });
+                Object.assign(objDusmanDogur(w, 'avci', bekci.x, bekci.z - 260, g.id), { inatci: true });
+            }
+            return null;
         }
-        // 2. faz: yarı canda 2 destek Gezgin çağırır
-        if (bekci && !bekci.uyuyor && !s.faz2 && bekci.can <= bekci.maxCan * 0.5) {
-            s.faz2 = true;
-            Object.assign(objDusmanDogur(w, 'suru', bekci.x + 220, bekci.z + 180, g.id), { inatci: true });
-            Object.assign(objDusmanDogur(w, 'suru', bekci.x - 220, bekci.z - 180, g.id), { inatci: true });
+        if (!w.dusmanlar.every(d => d.olu || d.gemi)) return null;
+        if (!s.ganimetDustu) {
+            objGanimetBirak(w, s.sonBossX ?? w.merkezX, s.sonBossZ ?? w.merkezZ, 900, 2, true, false, 0);
+            s.ganimetDustu = true;
+            s.ganimetT = 45;
+            if (eg) eg.bayrak |= EG_BAYRAK.bekciGanimet;
+            return null;
         }
-        if (adimKod === 'hizli') return hipot(g.x - w.merkezX, g.z - w.merkezZ) <= 1_400 ? 'yaklas' : null;
-        if (adimKod === 'bekci') return w.dusmanlar.every(d => d.olu || d.gemi) ? 'temizle' : null;
-        return null;
+        s.ganimetT = Math.max(0, (s.ganimetT ?? 0) - dt);
+        const yerde = w.dusenler.some(q => q.sahip === g.id);
+        return !yerde || s.ganimetT <= 0 ? 'temizle' : null;
     }
 
     if (s.ad !== 'acilis') { kervanOku(s, w); return null; }
-    const enkaz = s.dekor[0];
-    s.t += dt;
-    if (adimKod === 'uyanis') return hipot(g.x - w.merkezX, g.z - w.merkezZ) >= 400 ? 'uzaklas' : null;
-    if (adimKod === 'enkaz') return hipot(g.x - enkaz.x, g.z - enkaz.z) < 260 ? 'yaklas' : null;
-    if (adimKod !== 'temas') return null;
 
+    // --- Bölge 1 (Dış Enkaz) & Bölge 2 (Sessiz Kervan) ---
+    const enkaz = s.dekor[0];
     const yon = Math.atan2(enkaz.x - w.merkezX, enkaz.z - w.merkezZ);
-    const pusu = (tur: 'suru' | 'avci' | 'topcu', yan: number, uzak = PUSU_UZAK) => {
-        const p = yer(w, yon, ENKAZ_UZAK + uzak, yan);
+    if (adimKod === 'uyanis') {
+        const bx = eg?.basX ?? w.merkezX, bz = eg?.basZ ?? w.merkezZ;
+        return hipot(g.x - bx, g.z - bz) >= 450 ? 'uzaklas' : null;
+    }
+    if (!aktif) return null;
+    if (adimKod === 'ilk_temas') {
+        if (!s.ilkDogdu) {
+            const p1 = { x: Math.round(g.x + Math.sin(yon) * 700 + Math.cos(yon) * 85), z: Math.round(g.z + Math.cos(yon) * 700 - Math.sin(yon) * 85) };
+            const p2 = { x: Math.round(g.x + Math.sin(yon) * 700 - Math.cos(yon) * 85), z: Math.round(g.z + Math.cos(yon) * 700 + Math.sin(yon) * 85) };
+            for (const q of [p1, p2]) {
+                const d = objDusmanDogur(w, 'suru', q.x, q.z);
+                d.saldirgan = false; d.ofke = null;
+            }
+            s.ilkDogdu = true;
+            return null;
+        }
+        return w.dusmanlar.every(d => d.olu || d.gemi) ? 'temizle' : null;
+    }
+    if (adimKod === 'enkaz') return hipot(g.x - enkaz.x, g.z - enkaz.z) < 280 ? 'yaklas' : null;
+    if (adimKod !== 'taktik') return null;
+
+    // Bölge 2 · Taktik Savaş (Dalga 1: 2 Avcı + Topçu [alan + Q] → Dalga 2: Kalkanlı + 2 Gezgin [V + arkadan ×1.35])
+    const pusu = (tur: 'suru' | 'avci' | 'topcu' | 'elit', yan: number, uzak = PUSU_UZAK) => {
+        const p = yer(w, yon, KERVAN_UZAK + uzak, yan);
         return Object.assign(objDusmanDogur(w, tur, p.x, p.z, g.id), { inatci: true });
     };
-    if (w.olaylar.some(o => o[0] === 'a' && o[1] === g.id && o[3] === SILAH_KODU.roket)) s.ders.roket = true;
-    if (g.vAktif) s.ders.vKullan = true;
+    if (eg) {
+        if (w.olaylar.some(o => o[0] === 'a' && o[1] === g.id && o[3] === SILAH_KODU.roket)) eg.bayrak |= EG_BAYRAK.roket;
+        if (g.vAktif) eg.bayrak |= EG_BAYRAK.vKullan;
+        if (w.olaylar.some(o => o[0] === 'v' && o[5] === g.id && o[6] === 2)) eg.bayrak |= EG_BAYRAK.arkadan;
+    }
     for (const o of w.olaylar) {
         if (o[0] !== 'b' || o[4] !== ALAN_KODU.boss) continue;
         const d = hipot(g.x - o[1], g.z - o[2]);
         if (d <= o[3]) {
             if (!s.soylenen.includes('temas_vuruldu')) { s.soylenen.push('temas_vuruldu'); w.olaylar.push(['t', 'temas_vuruldu']); }
-        } else if (s.asama === 2 && d <= Math.max(600, o[3] + 450)) s.ders.kacti = true;
+        } else if (s.asama === 0 && d <= Math.max(600, o[3] + 450) && eg) eg.bayrak |= EG_BAYRAK.kacti;
     }
 
+    s.t += dt;
     const temiz = w.dusmanlar.every(d => d.olu || d.gemi);
-    if (!s.dogdu) {
+    if (!s.taktikDogdu) {
         enkaz.isik = 0;
-        pusu('suru', -70); pusu('suru', 70);
-        s.dogdu = true;
-        s.t = 0;
+        pusu('avci', -130); pusu('avci', 130);
+        pusu('topcu', 0, TOPCU_UZAK).cd = 0;
+        s.taktikDogdu = true; s.asama = 0; s.t = 0;
     } else if (!temiz) {
         s.t = 0;
     } else if (s.t > 1.2) {
         if (s.asama === 0) {
-            pusu('suru', -110); pusu('suru', 110); pusu('avci', 0, PUSU_UZAK + 120);
-            s.asama = 1; s.t = 0;
-        } else if (s.asama === 1) {
-            if (!s.ders.roket) { pusu('suru', -110); pusu('suru', 110); s.t = 0; }
-            else { pusu('topcu', 140, TOPCU_UZAK).cd = 0; pusu('suru', -140); s.asama = 2; s.t = 0; }
-        } else if (s.asama === 2) {
-            if (!s.ders.kacti || !s.ders.vKullan) { pusu('topcu', 140, TOPCU_UZAK).cd = 0; pusu('suru', -140); s.t = 0; }
-            else { pusu('avci', -150); pusu('avci', 150); pusu('topcu', 0, TOPCU_UZAK); s.asama = 3; s.t = 0; }
+            const d1Tamam = !eg || ((eg.bayrak & EG_BAYRAK.roket) !== 0 && (eg.bayrak & EG_BAYRAK.kacti) !== 0);
+            if (!d1Tamam) { pusu('avci', -120); pusu('topcu', 120, TOPCU_UZAK).cd = 0; s.t = 0; }
+            else {
+                pusu('elit', 0, PUSU_UZAK + 40);
+                pusu('suru', -140); pusu('suru', 140);
+                s.asama = 1; s.t = 0;
+                if (eg) eg.bayrak |= EG_BAYRAK.dalga2;
+            }
         } else {
-            return 'temizle';
+            const d2Tamam = !eg || ((eg.bayrak & EG_BAYRAK.vKullan) !== 0 && (eg.bayrak & EG_BAYRAK.arkadan) !== 0);
+            if (!d2Tamam) { pusu('elit', 0, PUSU_UZAK + 40); s.t = 0; }
+            else return 'temizle';
         }
     }
     return null;

@@ -5,6 +5,7 @@
 import { biyomPaketle, type BiyomPaket } from './biyom';
 import type { Damar } from './damar';
 import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
+import { egitimPaketle, type EgitimPaket } from './egitim';
 import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type IstekTur, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
 import { ekMaskesi } from './ekler';
 import type { HalkaTur } from './halka';
@@ -161,8 +162,10 @@ export interface DurumPaketi {
     obj?: ObjPaket[];
     /** Hikâye sahnesinin dekoru: [id, tür, x, z, yön, ışık 1 titrer / 0 ölü]. */
     dk?: [number, DekorTur, number, number, number, 0 | 1][];
-    /** Açılış savaş dersi durumu: [dalga 0..3, roket atıldı 0/1, V kullanıldı 0/1]. */
+    /** Açılış savaş dersi durumu (geriye uyumlu). */
     sd?: [number, 0 | 1, 0 | 1];
+    /** PoE 2 eğitim durumu: [durum ('aktif' | 'bekle'), alt bayraklar, kalan bekleme sn]. */
+    eg?: EgitimPaket;
     L?: {
         /** [id, x, z, adet, maden?] — maden `MADEN_TURLERI` sırası + 1; yoksa Kredi. */
         k: [number, number, number, number, number?][];
@@ -326,7 +329,7 @@ export function sistemDurumPaketi(
         dm: w?.damarlar.length ? damarPaketle(w.damarlar[0]) : undefined,
         obj: obj.length ? obj : undefined,
         dk: b?.sahne?.dekor.map(q => [q.id, q.tur, Math.round(q.x), Math.round(q.z), r2(q.yon), q.isik]),
-        sd: b?.sahne?.ad === 'acilis' ? [b.sahne.asama, b.sahne.ders.roket ? 1 : 0, b.sahne.ders.vKullan ? 1 : 0] : undefined,
+        eg: p.egitim ? egitimPaketle(p.egitim) : undefined,
         ol,
         gx,
     };
