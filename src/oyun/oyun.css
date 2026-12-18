@@ -934,6 +934,13 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .etk-d { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding: 0; background: none; border: 0; color: var(--yazi); font: inherit; cursor: pointer; }
 .etk-d:disabled { opacity: 0.4; cursor: default; }
 .etk-d:not(:disabled):hover { color: #ffd88a; }
+.tab-harita {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(72vh, 60vw); height: min(72vh, 60vw);
+  pointer-events: none; opacity: 0.93; transition: opacity .15s; z-index: 4;
+}
+.tab-harita[hidden] { display: none; }
+.tab-harita.kavga { opacity: 0.5; }
 .olay-serit {
   position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 70;
   display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-radius: var(--kose);

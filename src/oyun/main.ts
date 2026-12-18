@@ -302,7 +302,17 @@ class Oyun {
             const wx = e.worldPosition.x + this.sahne.ox;
             const wz = e.worldPosition.z + this.sahne.oz;
             const ben = this.tahmin.durum();
+            const me = this.bag.d.g.find(x => x.id === this.bag.id);
             const ftl = (ben?.hiz ?? 0) > SC.FTL_ESIK;
+
+            if (!me?.kv && e.screenPosition) {
+                const kod = this.pen.katmanSec(e.screenPosition.x, e.screenPosition.y);
+                if (kod && !kod.startsWith('@')) {
+                    this.secimTiki = true;
+                    this.pen.ucusHedefi(kod);
+                    return;
+                }
+            }
 
             if (!ftl) {
                 const dusman = this.sahne.dusmanBul(wx, wz, SECIM);
@@ -337,13 +347,13 @@ class Oyun {
             const yolda = (this.bag.d?.gx.yd ?? 0) > 0 || this.sicrama.ortuyor;
             if (k === 'c') { if (!yolda) this.seyir(!this.tahmin.durum()?.seyir); return; }
             if (k === 'v') { this.niyet({ t: 'gemiV' }); return; }
-            if (k === 'tab') { this.niyet({ t: 'tarama' }); return; }
+            if (k === 'tab') { this.pen.katmanDegistir(); return; }
 
             if (k === ' ') this.bosluk();
             else if (beceriNo(k)) {
                 if (!(k === 'r' && this.pen.gemi.tutuyor())) this.beceri(beceriNo(k));
             }
-            else if (k === 'escape') { if (!yon.esc()) this.niyet({ t: 'kilit', id: null }); }   // her basış tek iş
+            else if (k === 'escape') { if (!yon.esc() && !this.pen.katmanKapat()) this.niyet({ t: 'kilit', id: null }); }   // her basış tek iş
             else yon.tus(k);
         });
     }
@@ -473,7 +483,7 @@ class Oyun {
                 this.diag.ox = Math.round(this.sahne.ox);
                 this.diag.oz = Math.round(this.sahne.oz);
             }
-            if (simdi - this.sonMini > 80) { this.sonMini = simdi; this.pen.miniCiz(); }
+            if (simdi - this.sonMini > 66) { this.sonMini = simdi; this.pen.miniCiz(); }
             if (simdi - this.sonPing > 2000) { this.sonPing = simdi; this.bag.pingAt(); }
 
             // Harita tam ekran: altındaki sahne çizilmez

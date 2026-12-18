@@ -23,6 +23,7 @@ import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
 import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
+import { cerceveSec, kenaraAl } from './arayuz/radar';
 import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
 import { adEkle, adOku } from './arayuz/pilotSec';
 import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
@@ -560,6 +561,16 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     const gx = { hd: null, yd: 0, dg: -1 } as unknown as Gx, w = { sis: 'S', f: 'savas', ft: 0 } as DurumPaketi['w'], pk = (g: object, b: object = {}) => olaySeridi({ w, gx: { ...gx, ...g }, g: [] } as unknown as DurumPaketi, { ...ben, sj: 0, ...b } as unknown as OyuncuSatiri, k => k);
     ok(pk({}) === null && pk({ hd: 'T' }, { sj: 2.5 })!.oran === 0.5 && pk({ dg: 4, bd: 30 }, { olu: 1 })!.metin.includes('30 Kredi') && pk({ dg: 4 }, { olu: 1 })!.eylem!.n.t === 'vazgec', 'olay şeridi yalnız olay varken');
     ok(gorevSatirlari({ ...yeniKayit(), hikaye: adimNo('muhur'), gorev: { fener: 1 } }, 'Sultanhanı').map(q => q.tur).join() === 'gorev,ara', 'görevler: önce hikâye, sonra ara görev');
+}
+
+// ---------------------------------------------------------------- mini harita ve Tab haritası: iki sabit çerçeve
+{
+    const yp = (kod: string, tur: ScPoi['tur'], x = 0) => ({ kod, tur, x, z: 0, ad: kod, localR: 4_000, exR: 0, kutleR: 0, r: 500 }) as ScPoi;
+    const r1 = [yp('S/1', 'gezegen', 50_000)], rg = (x: number, hiz = 180) => ({ x, z: 0, hiz });
+    ok(cerceveSec(r1, rg(53_000), null).kod === 'S/1' && cerceveSec(r1, rg(53_000), null).x === 50_000, 'yerin çevresinde yer ortada durur');
+    ok(cerceveSec(r1, rg(55_200), 'S/1').kod === 'S/1' && cerceveSec(r1, rg(55_200), null).kod === null, 'sınırda iki çerçeve arasında titremez');
+    const bs = cerceveSec(r1, rg(53_000, 5_000), 'S/1'); ok(bs.kod === null && bs.x === 0 && bs.r > 260_000, 'hızlı uçuşta bütün sistem');
+    const ka = kenaraAl(90_000, 0, { x: 50_000, z: 0, r: 5_000, kod: 'S/1' }); ok(ka.disarida && Math.abs(Math.hypot(ka.x - 50_000, ka.z) - 4_500) < 1, 'dışarıdaki hedef kenarda durur');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

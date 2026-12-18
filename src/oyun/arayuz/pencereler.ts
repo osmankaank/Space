@@ -10,8 +10,8 @@ import { ACILIS_ADIM, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
-import { SC, mesafeYaz } from '../../../shared/oyun/supercruise';
-import { hizliOran, type Tavan } from '../../../shared/oyun/ucus';
+import { SC } from '../../../shared/oyun/supercruise';
+import type { Tavan } from '../../../shared/oyun/ucus';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
     BIRLESTIRME_BEDELI, ESSIZLER, NADIRLIK, TURLER,
@@ -47,6 +47,7 @@ import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
 import type { Pencere, PencereYoneticisi } from './pencere';
+import { Radar, cerceveSec, type Cerceve, type RadarIcerik } from './radar';
 import { ikonSvg, poiIkonu } from './yerIkon';
 
 export interface Baglam {
@@ -130,12 +131,12 @@ export class Pencereler {
     private tuslar = document.createElement('div');
     /** Kendini İmha 2 adımlı onay zamanlayıcısı. */
     private imhaOnayT = 0;
-    /** Otomatik Adaptive Radar yarıçapı & merkezi. */
-    private radarR = 5_500;
-    private radarCx = 0;
-    private radarCz = 0;
-    /** Yörünge kilidi: harita bu gök cisminin (poi kodu) üstüne sabitlenir. */
-    private yorungeKilit: string | null = null;
+    /** Mini harita ve Tab katman haritası. */
+    private miniRadar = new Radar();
+    private miniCerceve: Cerceve | null = null;
+    private katmanRadar = new Radar();
+    private katmanEl = document.createElement('canvas');
+    private katmanAcik = false;
     /** Arkadaş sürümü zaman payı ölçümü (hedef: ≥%60 av, ≥%20 kurma, ≤%15 yol). */
     private sureSayac = { savas: 0, yol: 0, han: 0, ocak: 0, sonT: performance.now() };
     private hanSekme: 'tuccar' | 'ocak' | 'birlestir' | 'kontrat' | 'tersane' = 'tuccar';
@@ -227,14 +228,21 @@ export class Pencereler {
         };
         this.p.hedef.govde.innerHTML = `<div class="satir"><span data-ad class="soluk">Hedef yok</span><span class="ara"></span><span class="kucuk soluk" data-sayi></span></div>
             <div class="satir">${cubuk('tehlike ince', 'hc')}</div><div class="ek-hap" data-ekler></div>`;
-        this.p.mini.govde.innerHTML = `<canvas width="200" height="200" style="display:block;cursor:crosshair"></canvas>`;
+        this.p.mini.govde.innerHTML = `<canvas width="214" height="214" style="display:block;cursor:crosshair"></canvas>`;
         const tuval = this.p.mini.govde.querySelector('canvas')!;
         tuval.addEventListener('pointerdown', (e) => {
             const r = tuval.getBoundingClientRect();
-            const x = this.radarCx + ((e.clientX - r.left) / r.width * 2 - 1) * this.radarR;
-            const z = this.radarCz + ((e.clientY - r.top) / r.height * 2 - 1) * this.radarR;
-            this.b.git(x, z);
+            const mx = (e.clientX - r.left) / r.width * tuval.width;
+            const my = (e.clientY - r.top) / r.height * tuval.height;
+            const kod = this.miniRadar.sec(mx, my);
+            if (kod && !kod.startsWith('@')) { this.ucusHedefi(kod); return; }
+            if (sema() !== 'fare') return;
+            const w = this.miniRadar.dunya(mx, my);
+            if (w) this.b.git(w.x, w.z);
         });
+        this.katmanEl.className = 'tab-harita';
+        this.katmanEl.hidden = true;
+        document.body.appendChild(this.katmanEl);
         this.p.ganimet.govde.innerHTML = `<div class="ganimet-liste"></div>`;
         this.p.gorev.govde.addEventListener('click', (e) => {
             const el = e.target as HTMLElement;
@@ -312,192 +320,55 @@ export class Pencereler {
         });
     }
 
-    /** Otomatik Adaptive Radar: gezegen/savaş alanında ~5 km taktik görünüm, hızlandıkça tüm sisteme (260 ls) pürüzsüz genişler. */
+    /** Tab katman haritası: aç/kapa, Esc ile kapatma ve tık isabeti. */
+    katmanDegistir(): void {
+        if (this.harita.acik || (this.b.bag.d?.gx.yd ?? 0) > 0) return;
+        this.katmanAcik = !this.katmanAcik;
+        this.katmanEl.hidden = !this.katmanAcik;
+        if (this.katmanAcik) this.miniCiz();
+    }
+
+    katmanKapat(): boolean {
+        if (!this.katmanAcik) return false;
+        this.katmanAcik = false;
+        this.katmanEl.hidden = true;
+        return true;
+    }
+
+    katmanSec(clientX: number, clientY: number): string | null {
+        if (!this.katmanAcik || this.katmanEl.hidden) return null;
+        const r = this.katmanEl.getBoundingClientRect();
+        if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
+        return this.katmanRadar.sec((clientX - r.left) / r.width * this.katmanEl.width, (clientY - r.top) / r.height * this.katmanEl.height);
+    }
+
+    /** Mini harita (iki sabit çerçeve) ve Tab sistem katman haritası (~15 Hz). */
     miniCiz(): void {
         const d = this.b.bag.d;
-        if (!d || !this.p.mini.acik) return;
-        const c = this.p.mini.govde.querySelector('canvas')!;
-        const g = c.getContext('2d')!;
-        const S = c.width;
-        g.clearRect(0, 0, S, S);
-
+        if (!d) return;
         const me = d.g.find(x => x.id === this.b.bag.id);
+        if (this.katmanAcik && (this.harita.acik || d.gx.yd > 0 || me?.olu)) this.katmanKapat();
+        if (!this.p.mini.acik && !this.katmanAcik) return;
+
         const loc = this.b.benimKonum();
-        const bx = loc?.x ?? me?.x ?? 0;
-        const bz = loc?.z ?? me?.z ?? 0;
-        const hiz = loc?.hiz ?? me?.v ?? 0;
-        const gaz = loc?.gaz ?? me?.gaz ?? 0;
-
-        // Yörünge kilidi: yavaş uçuşta bir gök cisminin etki alanındaysan harita o cismi ortaya alıp sabitlenir (histerezisli).
-        const yavasUcus = hiz <= SC.FTL_ESIK && gaz < 0.08;
-        const kilitAday = (q: { tur: string }) => q.tur === 'gezegen' || q.tur === 'ay' || q.tur === 'han' || q.tur === 'yildiz';
-        let kilit = this.yorungeKilit ? d.poi.find(q => q.kod === this.yorungeKilit) : undefined;
-        if (kilit) {
-            const dd = Math.hypot(kilit.x - bx, kilit.z - bz);
-            if (!yavasUcus || dd > Math.max(kilit.localR * 1.28, 5_600)) kilit = undefined;
+        const bx = loc?.x ?? me?.x ?? 0, bz = loc?.z ?? me?.z ?? 0;
+        const hiz = loc?.hiz ?? me?.v ?? 0, yon = loc?.yon ?? me?.yon ?? 0;
+        const icerik: RadarIcerik = {
+            d, benId: this.b.bag.id, ben: { x: bx, z: bz, yon }, suru: this.b.ist.suru.values(),
+            hedef: me?.hp ?? this.yerHedef, gorevYeri: this.hikayeHedefi(),
+            parti: new Set(), damarVar: kod => this.b.bag.damarVar(kod),
+        };
+        if (this.p.mini.acik) {
+            const c = this.p.mini.govde.querySelector('canvas')!;
+            this.miniCerceve = cerceveSec(d.poi, { x: bx, z: bz, hiz }, this.miniCerceve?.kod ?? null);
+            this.miniRadar.ciz(c, this.miniCerceve, icerik, false);
         }
-        if (!kilit && yavasUcus) {
-            let enD = Infinity;
-            for (const q of d.poi) {
-                if (!kilitAday(q)) continue;
-                const dd = Math.hypot(q.x - bx, q.z - bz);
-                if (dd <= Math.max(q.localR, 4_200) && dd < enD) { enD = dd; kilit = q; }
-            }
+        if (this.katmanAcik) {
+            this.katmanEl.classList.toggle('kavga', !!(me?.kv || me?.s));
+            const boy = Math.max(200, Math.round(this.katmanEl.getBoundingClientRect().width));
+            if (this.katmanEl.width !== boy || this.katmanEl.height !== boy) { this.katmanEl.width = boy; this.katmanEl.height = boy; }
+            this.katmanRadar.ciz(this.katmanEl, { x: 0, z: 0, r: SISTEM_YARICAPI * 1.08, kod: null }, icerik, true);
         }
-        this.yorungeKilit = kilit ? kilit.kod : null;
-
-        // En yakın gök cismine mesafe + hıza göre hedef radar yarıçapı (5.200 br ↔ 275.000 br)
-        let enYakinD = Infinity;
-        for (const p of d.poi) {
-            const dd = Math.hypot(p.x - bx, p.z - bz);
-            if (dd < enYakinD) enYakinD = dd;
-        }
-        const ftlF = Math.max(0, Math.min(1, hizliOran(hiz)));
-        const acikF = Math.max(0, Math.min(1, (enYakinD - 6_500) / 35_000));
-        const oran = Math.max(ftlF, gaz * 0.65, acikF * 0.85);
-        // Logaritmik ölçekleme: yakında detaylı taktik görünüm, hızlandıkça akıcı genişleme
-        const minR = 5_200, maxR = SISTEM_YARICAPI * 1.12;
-        const hedefR = kilit
-            ? Math.max(4_800, kilit.localR * 1.15)
-            : minR * Math.pow(maxR / minR, Math.pow(oran, 0.72));
-        this.radarR += (hedefR - this.radarR) * 0.16;
-
-        // Büyük ölçekte sistem merkezine (0,0), yerel/bölgesel ölçekte oyuncuya (ya da kilitli cisme) odaklan
-        const sisOdak = kilit ? 0 : Math.max(0, Math.min(1, (this.radarR - 95_000) / 135_000));
-        const hx = kilit ? kilit.x : bx * (1 - sisOdak);
-        const hz = kilit ? kilit.z : bz * (1 - sisOdak);
-        this.radarCx += (hx - this.radarCx) * 0.22;
-        this.radarCz += (hz - this.radarCz) * 0.22;
-
-        const k = (S / 2) / this.radarR;
-        const sistem = sistemBul(d.w.sis), madenRenk = sistem ? MADENLER[sistemMadeni(sistem).tur].renk : '';
-        const px = (x: number) => S / 2 + (x - this.radarCx) * k;
-        const pz = (z: number) => S / 2 + (z - this.radarCz) * k;
-
-        // Dış radar halkası + taktik/sistem renk geçişi
-        g.strokeStyle = this.radarR > 25_000 ? 'rgba(255,210,100,0.22)' : 'rgba(120,200,255,0.26)';
-        g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 3, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = this.radarR > 25_000 ? 'rgba(255,210,100,0.025)' : 'rgba(120,200,255,0.035)';
-        g.fill();
-
-        // Sistem yörünge halkaları (geniş ölçekte belirir)
-        if (this.radarR > 16_000) {
-            const starPx = px(0), starPz = pz(0);
-            g.strokeStyle = 'rgba(120,180,240,0.13)';
-            for (const p of d.poi) {
-                if (p.tur !== 'gezegen') continue;
-                g.beginPath(); g.arc(starPx, starPz, Math.hypot(p.x, p.z) * k, 0, Math.PI * 2); g.stroke();
-            }
-        }
-
-        // POI'ler (yıldız, gezegenler, aylar, han, hikâye) + yerel alan çemberleri
-        const hedefKod = me?.hp ?? this.yerHedef;
-        for (const p of d.poi) {
-            const sx = px(p.x), sz = pz(p.z);
-            if (sx < -24 || sx > S + 24 || sz < -24 || sz > S + 24 || (p.tur === 'kusak' && p.kod === d.w.yer)) continue;   // içindeyken kristaller görünür
-            if (this.radarR < 40_000 && p.localR * k > 4) {
-                g.strokeStyle = p.tur === 'han' ? 'rgba(79,214,255,0.22)' : 'rgba(120,180,240,0.18)';
-                g.beginPath(); g.arc(sx, sz, p.localR * k, 0, Math.PI * 2); g.stroke();
-            }
-            g.fillStyle = p.tur === 'yildiz' ? '#ffd48a' : p.tur === 'han' ? '#4fd6ff'
-                : p.tur === 'hikaye' ? '#ffd24a' : p.tur === 'ay' ? '#8fd8ff' : p.tur === 'kusak' ? (this.b.bag.damarVar(p.kod) ? madenRenk : '#b8a27a') : '#9ab4d4';
-            const r = Math.max(p.tur === 'yildiz' ? 4.5 : p.tur === 'han' || p.tur === 'hikaye' ? 3.8 : p.tur === 'gezegen' ? 3 : 2, Math.min(18, p.r * k));
-            g.beginPath(); g.arc(sx, sz, r, 0, Math.PI * 2); g.fill();
-            if (p.kod === hedefKod) {
-                g.strokeStyle = '#28f0a0';
-                g.beginPath(); g.arc(sx, sz, r + 4, 0, Math.PI * 2); g.stroke();
-                // Düz hat Nav vektörü
-                g.strokeStyle = 'rgba(40,240,160,0.35)';
-                g.setLineDash([3, 3]);
-                g.beginPath(); g.moveTo(px(bx), pz(bz)); g.lineTo(sx, sz); g.stroke();
-                g.setLineDash([]);
-            }
-        }
-
-        // Taktik katman (düşmanlar, enkazlar, radar menzili) — yerel ölçekte görünür
-        const iyon = d.biy?.tur === 'iyon';
-        if (this.radarR < 35_000) {
-            g.fillStyle = 'rgba(79,214,255,0.05)';
-            g.strokeStyle = 'rgba(79,214,255,0.18)';
-            g.beginPath(); g.arc(px(bx), pz(bz), D.RADAR * k, 0, Math.PI * 2); g.fill(); g.stroke();
-            if (iyon) {
-                g.strokeStyle = 'rgba(90,210,255,0.55)';
-                g.setLineDash([2, 3]);
-                g.beginPath(); g.arc(px(bx), pz(bz), 900 * k, 0, Math.PI * 2); g.stroke();
-                g.setLineDash([]);
-            }
-
-            for (const s of this.b.ist.suru.values()) {
-                if (iyon && Math.hypot(s.x - bx, s.z - bz) > 900) continue;
-                const ofkeli = (s.bayrak & DUSMAN_BAYRAK.ofkeli) !== 0;
-                g.fillStyle = ofkeli ? '#ff4d5e' : (s.bayrak & DUSMAN_BAYRAK.saldirgan) ? 'rgba(255,90,100,0.8)' : 'rgba(255,214,110,0.8)';
-                const r = ofkeli ? 3 : 2;
-                g.fillRect(px(s.x) - r / 2, pz(s.z) - r / 2, r, r);
-            }
-            for (const [, x, z, durum] of d.en) {
-                g.fillStyle = durum === 2 ? 'rgba(132,148,171,0.5)' : durum === 1 ? '#ff4d5e' : '#ffd36b';
-                g.fillRect(px(x) - 3.5, pz(z) - 3.5, 7, 7);
-            }
-            if (d.biy?.tr) {
-                g.fillStyle = '#ff6b4a';
-                for (const [tx, tz] of d.biy.tr) {
-                    g.fillRect(px(tx) - 3, pz(tz) - 3, 6, 6);
-                }
-            }
-            for (const e of d.e) {
-                if (iyon && Math.hypot(e[2] - bx, e[3] - bz) > 900) continue;
-                g.fillStyle = e[1] === 12 ? madenRenk : e[1] === 8 ? '#ffc857'
-                    : e[1] === 2 || (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) ? '#ff4d5e' : '#ffd66e';
-                const r = e[1] === 2 ? 5.5 : e[1] === 8 ? 4.2 : 3.2;
-                g.beginPath(); g.arc(px(e[2]), pz(e[3]), r, 0, Math.PI * 2); g.fill();
-            }
-        }
-
-        // Hareketli ve sabit karşılaşmalar (Kervan, İz Sürme, Yarık, Arena, Kule, Kasa, Kara Borsa)
-        for (const o of d.obj ?? []) {
-            if (o.iz) {
-                g.fillStyle = 'rgba(216,122,255,0.6)';
-                for (const [ix, iz] of o.iz) {
-                    const tx = px(ix), tz = pz(iz);
-                    if (tx < 0 || tx > S || tz < 0 || tz > S) continue;
-                    g.fillRect(tx - 1.5, tz - 1.5, 3, 3);
-                }
-            }
-            const sx = px(o.x), sz = pz(o.z);
-            if (sx < -12 || sx > S + 12 || sz < -12 || sz > S + 12) continue;
-            g.fillStyle = o.tur === 'kervan' ? '#5fe2ff' : o.tur === 'iz_surme' ? '#ff5ca8'
-                : o.tur === 'yarik' ? '#c06bff' : o.tur === 'arena' ? '#ffb84d'
-                : o.tur === 'kule' ? '#58e6a9' : o.tur === 'karaborsa' ? '#ff9e42'
-                : o.tur === 'kopan_kargo' ? '#58e6ff' : o.tur === 'sessiz_gecis' ? '#ff7096'
-                : o.tur === 'tutulma' ? '#9a8cff' : '#ffd24a';
-            g.beginPath(); g.arc(sx, sz, o.tur === 'kervan' || o.tur === 'iz_surme' ? 3.5 : 3, 0, Math.PI * 2); g.fill();
-        }
-
-        // Sistemdeki tüm pilotlar
-        for (const o of d.g) {
-            if (o.olu) continue;
-            const ben = o.id === this.b.bag.id;
-            const ox = ben ? bx : o.x, oz = ben ? bz : o.z;
-            const sx = px(ox), sz = pz(oz);
-            g.fillStyle = ben ? '#4fdc7a' : '#49a6ff';
-            g.beginPath(); g.arc(sx, sz, ben ? 3.8 : 2.8, 0, Math.PI * 2); g.fill();
-            if (ben) {
-                const yon = loc?.yon ?? o.yon;
-                g.strokeStyle = '#4fdc7a';
-                g.beginPath(); g.moveTo(sx, sz); g.lineTo(sx + Math.sin(yon) * 10, sz + Math.cos(yon) * 10); g.stroke();
-                if (o.h) {
-                    g.strokeStyle = 'rgba(79,220,122,0.45)';
-                    g.beginPath(); g.moveTo(sx, sz); g.lineTo(px(o.h[0]), pz(o.h[1])); g.stroke();
-                }
-            }
-        }
-
-        // Sağ altta canlı ölçek göstergesi
-        const olcekYazi = mesafeYaz(this.radarR);
-        g.fillStyle = 'rgba(180,210,240,0.65)';
-        g.font = '10px system-ui, sans-serif';
-        g.textAlign = 'right';
-        g.fillText(olcekYazi, S - 6, S - 6);
     }
 
     // ---------------------------------------------------------------- Durum
@@ -784,7 +655,7 @@ export class Pencereler {
         }
     }
 
-    private ucusHedefi(kod: string | null): void {
+    ucusHedefi(kod: string | null): void {
         this.yerHedef = kod;
         this.b.niyet({ t: 'gaz', hedef: kod });
     }

@@ -44,6 +44,7 @@ export function tusListesi(s: Sema): { tus: string[]; ad: string }[] {
         { tus: ['Shift'], ad: 'basılı tut, hızlan' },
         { tus: ['C'], ad: 'hedefe kendiliğinden git' },
         { tus: ['J'], ad: 'sıçra' },
+        { tus: ['Tab'], ad: 'sistem katman haritası' },
         { tus: [KISAYOL.sistem], ad: 'sistem haritası' },
         { tus: [KISAYOL.harita], ad: 'galaksi haritası' },
         { tus: [KISAYOL.gemi], ad: 'gemi' },
