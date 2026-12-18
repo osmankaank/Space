@@ -147,13 +147,13 @@ export class Pencereler {
         const ekle = (id: string, baslik: string, ik: string, yer: Pencere['ayar']['yer'], acik: boolean, ek: Partial<Pencere['ayar']> = {}) =>
             (this.p[id] = y.ekle({ id, baslik, ikon: ik, yer, acik, ...ek }));
 
-        ekle('durum', 'Durum', 'durum', { sol: 12, alt: 12 }, true, { genislik: 260, sinif: 'durum-pen' });
-        ekle('eylem', 'Eylem çubuğu', 'eylem', { orta: 0, alt: 12 }, true, { sinif: 'kompakt', basliksiz: true });
-        ekle('gorev', 'Navigasyon', 'gorev', { orta: 0, ust: 8 }, true, { genislik: 360, sinif: 'gorev-pen' });
-        ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 176 }, true, { genislik: 260 });
-        ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true);
-        ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 296 }, true, { genislik: 220 });
-        ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: KISAYOL.parti.toLowerCase(), genislik: 280 });
+        ekle('durum', 'Durum', 'durum', { sol: 12, alt: 12 }, true, { genislik: 260, sinif: 'durum-pen', sabit: true });
+        ekle('eylem', 'Eylem çubuğu', 'eylem', { orta: 0, alt: 12 }, true, { sinif: 'kompakt', basliksiz: true, sabit: true });
+        ekle('gorev', 'Navigasyon', 'gorev', { sag: 12, ust: 282 }, true, { genislik: 360, sinif: 'gorev-pen', sabit: true });
+        ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 142 }, true, { genislik: 260, sabit: true });
+        ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true, { sabit: true });
+        ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 474 }, true, { genislik: 220, sabit: true });
+        ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: KISAYOL.parti.toLowerCase(), genislik: 280, sabit: true });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: KISAYOL.gemi.toLowerCase() });
         ekle('harita', 'Harita', 'galaksi', {}, false, { tus: KISAYOL.harita.toLowerCase(), tam: true });
         ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: KISAYOL.istasyon.toLowerCase(), genislik: 600 });
@@ -180,7 +180,7 @@ export class Pencereler {
             galaksiVar: () => !this.acilista(),
         });
         b.yon.kok.appendChild(this.varis.el);
-        this.takas = new TakasPenceresi({ kok: () => b.yon.kok, kayit: () => b.bag.ben?.kayit ?? null, niyet: n => b.niyet(n) });
+        this.takas = new TakasPenceresi({ kok: () => b.yon.kok, kayit: () => b.bag.ben?.kayit ?? null, niyet: n => b.niyet(n), katman: k => b.yon.katman(k) });
         this.lab = new Laboratuvar({
             niyet: n => b.niyet(n), bul: m => this.harita.madenAra(m),
             yenile: () => { if (b.bag.d) this.tuccar(b.bag.d, b.bag.ben); },
@@ -1264,11 +1264,10 @@ export class Pencereler {
                 </div>
             </div>
         </div>`;
-        const kapat = () => { el.remove(); if (this.inceleEl === el) this.inceleEl = null; window.removeEventListener('keydown', esc); };
-        const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') kapat(); };
+        const kapat = () => { el.remove(); if (this.inceleEl === el) this.inceleEl = null; cikar(); };
+        const cikar = this.b.yon.katman(kapat);   // Esc yalnız bunu kapatır, hedefi bıraktırmaz
         el.addEventListener('click', (e) => { if (e.target === el) kapat(); });
         el.querySelector('[data-inc-kapat]')!.addEventListener('click', kapat);
-        window.addEventListener('keydown', esc);
         this.b.yon.kok.appendChild(el);
     }
 

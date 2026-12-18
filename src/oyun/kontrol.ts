@@ -47,6 +47,7 @@ import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
 import { BECERI, BECERI_SIRA, Itki, KISAYOL, KlavyeSurus, tusListesi } from './kontroller';
 import { barDurumu, type BarGirdi } from './arayuz/hizBari';
+import { VARSAYILAN, escSirasi, yerHesapla } from './arayuz/pencere';
 import { Tahmin } from './tahmin';
 import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
 import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, type Niyet } from '../../shared/oyun/evren';
@@ -528,6 +529,17 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     ok((['fare', 'wasd'] as const).map(q => BECERI_SIRA[q].map(i => BECERI[q][i - 1]).join('')).join() === 'QWER,QERT', 'panelde tuşlar Q E R T sırasıyla');
     for (const s of ['fare', 'wasd'] as const) { const l = tusListesi(s).flatMap(q => q.tus); ok(new Set(l).size === l.length && Object.values(KISAYOL).every(k => l.includes(k)), `${s}: iki iş aynı tuşta değil`); }
     ok(!tusListesi('wasd').some(q => q.tus.some(t => t.includes('Ctrl'))), 'klavyede Ctrl kullanılmaz (Ctrl+W sekmeyi kapatır)');
+}
+
+// ---------------------------------------------------------------- pencereler: Esc sırası ve varsayılan yerleşim
+{
+    const p = (id: string, z: number, sabit = false, acik = true) => ({ id, acik, sabit, z });
+    ok(escSirasi([p('gemi', 12), p('ayarlar', 15), p('durum', 20, true), p('tuccar', 30, false, false)]) === 'ayarlar', 'Esc en son açılanı kapatır; sabite ve kapalıya bakmaz');
+    ok(escSirasi([p('durum', 20, true)]) === null, 'sabit pencere Esc ile kapanmaz');
+    for (const [vw, vh] of [[1600, 900], [1366, 768], [1280, 720]]) {   // 1280×720: %150 ölçekte 1920×1080
+        const k = Object.entries(VARSAYILAN).map(([id, { yer, boy: [w, h] }]) => { const [x, y] = yerHesapla(yer, vw, vh, w, h); return { id, x, y, w, h }; });
+        ok(k.every(a => a.x >= 0 && a.y >= 40 && a.x + a.w <= vw && a.y + a.h <= vh) && !k.some((a, i) => k.slice(i + 1).some(b => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y)), `${vw}×${vh}: varsayılan pencereler taşmaz, çakışmaz`);
+    }
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

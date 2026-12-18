@@ -340,7 +340,7 @@ class Oyun {
             else if (beceriNo(k)) {
                 if (!(k === 'r' && this.pen.gemi.tutuyor())) this.beceri(beceriNo(k));
             }
-            else if (k === 'escape') this.niyet({ t: 'kilit', id: null });
+            else if (k === 'escape') { if (!yon.esc()) this.niyet({ t: 'kilit', id: null }); }   // her basış tek iş
             else yon.tus(k);
         });
     }

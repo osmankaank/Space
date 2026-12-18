@@ -34,7 +34,9 @@ export class TakasPenceresi {
     /** Yeniden çizilirken odaktaki kutu kaybolur: bu bir yazma bitişi değildir. */
     private ciziyor = false;
 
-    constructor(private b: { kok(): HTMLElement; kayit(): Kayit | null; niyet(n: Niyet): void }) {}
+    private cikar: (() => void) | null = null;
+
+    constructor(private b: { kok(): HTMLElement; kayit(): Kayit | null; niyet(n: Niyet): void; katman(kapat: () => void): () => void }) {}
 
     get acik(): boolean { return !!this.el; }
 
@@ -49,7 +51,7 @@ export class TakasPenceresi {
         this.ciz();
     }
 
-    private kapat(): void { this.el?.remove(); this.el = null; this.p = null; }
+    private kapat(): void { this.el?.remove(); this.el = null; this.p = null; this.cikar?.(); this.cikar = null; }
 
     /** Ambar değişti (ben paketi). */
     tazele(): void { if (this.el) this.ciz(); }
@@ -67,6 +69,7 @@ export class TakasPenceresi {
             this.el = document.createElement('div');
             this.el.className = 'incele-ortu';
             this.b.kok().appendChild(this.el);
+            this.cikar = this.b.katman(() => { this.cikar = null; this.b.niyet({ t: 'takas', is: 'iptal' }); this.kapat(); });
         }
         const [ben, o] = p.k, kilitli = performance.now() < this.kilitBitis - 5;
         if (!kilitli) { this.fark.clear(); this.onceki = null; }

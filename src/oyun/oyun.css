@@ -191,7 +191,8 @@ body {
   cursor: pointer;
 }
 .p-dugme:hover { color: var(--yazi); }
-.pencere.sabit .p-raptiye { color: var(--vurgu); }
+.pencere.sabit:not(.kompakt) .p-ikon { background: var(--vurgu); border-color: var(--vurgu); color: #021018; }
+.p-kapat { margin-left: 2px; }
 
 .p-govde { padding: 8px 10px 10px; }
 
