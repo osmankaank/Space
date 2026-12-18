@@ -491,11 +491,10 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 - Elle taşınmamış pencere ekran ya da ölçek değişince kendi kenarına yaslanır; taşınan yerinde kalır. Ayarlar'da "Yerleşimi sıfırla".
 - Arayüz büyüklüğü %80-%150. Kısayollar: G Gemi, F İstasyon, H ve M Harita, P Ekip, O Ayarlar, F2 GOD.
 - **Rıhtım:** üst kenarda ince şerit; açık pencerenin simgesi parlak. Yeni bir şey olunca simgede nokta yanar.
-- **Aşamalı ekran** (`arayuz/kademe.ts`): yeni pilot boş ekranla başlar; Durum ve Gemi ilk parçayla, Eylem ve Hedef ilk
-  düşmanla, haritalar yola çıkınca, gerisi Sultanhanı'na yanaşınca gelir. Ses ve sarsıntı ayarı (O) hep açıktır.
+- **Kademeli açılış** (`arayuz/kademe.ts`, `acikMi`): yeni pilot boş ekranla başlar; sistemler hikâye adımlarıyla açılır (`bagla`: Durum, Gemi · `temas`: Eylem, Hedef, Ganimet · `hizli`: hız barı, Mini harita, Tab · `sicrama`: Öz, J · `yagma`: Görevler, Parti, İkmal, Sistem Haritası · `sonmus`: Laboratuvar, damarlar, takas · `muhur`: Galaksi Haritası, Birleştir · `iz`: Sinyal, düello · `yuk`: Tersane, açık uçuş). Kapalı olan görünmez; yeni açılanın simgesi parlar. Eski (`serbest`) pilotta her şey açıktır; Ayarlar (O) hep açıktır.
 - **Uzaydaki yazılar:** gökte parıltı yok; ortak simge diliyle hedef, istasyon, hikâye yeri, 30.000 br içindeki karşılaşmalar ve en yakın iki gök cismi (savaşta yalnız hedef). Sağlam sürü adsızdır.
 - **Tab haritası:** uçuşu ve savaşı kesmeden ekranın ortasında açılan saydam sistem katman haritası; tıkla hedef seç, kavgada %50 solar.
-- **Tuş ipucu** (`arayuz/ipucu.ts`): yalnız açılışta, yalnız 2,5 sn takılana, işin yanında tek tuş ve tek fiil.
+- **Rehber kartı** (`arayuz/rehber.ts`): dokuz açılış adımında üst ortada; seçili şemaya (Klavye / Fare) göre tuş ve en çok dört kelimelik iş, dokuz çizgilik ilerleme, sahnede altın ışık sütunu ve akan izler, arayüz adımında hedef öğe dışında karartma. Telsiz açılışta altta durur.
 
 | Pencere | İçinde | Başlangıçta |
 |---|---|---|
@@ -617,10 +616,9 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
 - **Hikâye arka planda** (İlke 3): kısa, sık kesmeyen; kilit anlar çarpıcı.
 - **Anlatım oynarken akar:** üç büyük an (Sultanhanı, Mühürlü Yük, Ulu Han'ın Sırrı) tam ekrandır, gerisi üst ortadaki
   telsiz şeridinden gelir (`arayuz/telsiz.ts`, metinler `hikaye.ts` TELSIZ). Tam ekran an telsiz susunca, kavga bitince açılır.
-- **Oynanan sahneler** (`shared/oyun/sahneler.ts`): açılış (pilota özel), yağma, Sessiz Kervan. Ölü gemiye yaklaşınca ışığı
+- **Oynanan sahneler** (`shared/oyun/sahneler.ts`): açılış (pilota özel `YL-28-6` odası: dokuz adım, üç dalgalı savaş dersi, çekirdek ve Kadim Bekçi, Sultanhanı'na sıçrama), yağma, Sessiz Kervan. Ölü gemiye yaklaşınca ışığı
   yanar, kaydı çalar; üçüncü ışık boss'u uyandırır. Adım, yerdeki ganimet toplanınca geçer (giden ya da oyalanan takılmaz).
-- Açılışta ölen aynı yerde uyanır; hediyesi, bağı ve bulduğu kalır, ücret yok. Doğrudan hana
-  uçan açılışı atlar, hediyeyi yanaşınca alır. GOD: `adim uyanis` baştan oynatır.
+- Açılışta ölen aynı adımda, aynı yerde, ücretsiz uyanır; hediyesi, bağı ve bulduğu kalır. Sıçrama 8. adımdan (`sicrama`) önce açılmaz. GOD: `adim uyanis` özel odada baştan oynatır, `adim yagma` Sultanhanı'na koyar.
 - Sultanhanı'nda karşılaşmalar (Bölüm 4) ilk görev bitince başlar.
 - Hikâye adımı pilot başınadır; hikâye yerleri ortaktır, sonradan gelen için sahne boss'uyla yeniden kurulur. Haritadaki Çöküş katmanı
   hikâye ilerledikçe açılır. Ortak Çöküş cephesi (herkesin birlikte geri aldığı hanlar) oyun sonuna kalır.

@@ -42,7 +42,7 @@ import { HikayeAni } from './hikayeAni';
 import { HizBari } from './hizBari';
 import { EtkilesimCubugu, OlaySeridi, etkilesim, gorevSatirlari, olaySeridi } from './baglam';
 import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
-import { gorunurPencereler } from './kademe';
+import { OZELLIK_ADI, acikMi, pencereIzinleri, yeniAcilan, type Ozellik } from './kademe';
 import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
@@ -71,6 +71,8 @@ export interface Baglam {
     olcum(): { fps: number; gpu: number; cagri: number; ucgen: number };
     /** Dünya konumunun ekran-uzayı yönü (derece; 0 = yukarı, saat yönünde). */
     ekranYon(wx: number, wz: number): number | null;
+    /** Ekranda kısa bilgi satırı gösterir. */
+    mesaj?: (s: string) => void;
 }
 
 const sayi = (v: number) => Math.round(v).toLocaleString('tr-TR');
@@ -146,6 +148,7 @@ export class Pencereler {
     private birlestirYuva: (string | null)[] = [null, null, null];
     private birlestirAnim = false;
     private inceleEl: HTMLElement | null = null;
+    private sonHikaye: number | null = null;
 
     constructor(private b: Baglam) {
         const y = b.yon;
@@ -165,12 +168,12 @@ export class Pencereler {
         ekle('ayarlar', 'Ayarlar', 'ayarlar', { orta: 0, ust: 160 }, false, { tus: KISAYOL.ayarlar.toLowerCase(), genislik: 300 });
         if (b.bag.god) ekle('god', 'GOD', 'god', { sol: 12, ust: 150 }, false, { tus: 'f2', genislik: 260, sinif: 'god-pen' });
 
-        y.kisitla(gorunurPencereler('uyanis'));   // pilot gelene kadar boş ekran
+        y.kisitla(new Set());   // pilot gelene kadar boş ekran
 
         this.gemi = new GemiPenceresi(this.p.gemi, n => b.niyet(n), () => b.yon.olcek);
         this.harita = new Harita(this.p.harita, {
             d: () => b.bag.d, benId: () => b.bag.id, ad: () => b.bag.ad, olcek: () => b.yon.olcek, biten: () => b.bag.biten,
-            damarVar: kod => b.bag.damarVar(kod),
+            damarVar: kod => this.acik('damar') && b.bag.damarVar(kod),
             halka: () => { const gx = b.bag.gx, m = gx?.hmz ?? GK.SICRAMA; return gx && { dolu: gx.yk, kap: gx.hkap ?? GK.DEPO, menzil: gx.ss ? m / 2 : m, ilk: m }; },
             pilotlar: () => b.bag.pilotlar.filter(r => r[0] !== b.bag.id),
             kesif: kod => b.bag.kesif.get(kod) ?? [], eksik: () => this.lab.eksik(), sinyal: s => { const q = b.bag.biten.has(`${s.kod}|sinyal`) ? null : sistemSinyali(s, b.bag.saat()); return q && { ...SINYALLER[q.tur], dk: Math.ceil(q.kalan / 60) }; },
@@ -182,7 +185,7 @@ export class Pencereler {
             sicra: kod => b.niyet({ t: 'sicra', kod }),
             ucusHedefi: kod => this.ucusHedefi(kod),
             uc: kod => { this.ucusHedefi(kod); b.seyir(true); },
-            galaksiVar: () => !this.acilista(),
+            galaksiVar: () => this.acik('galaksi'),
         });
         b.yon.kok.appendChild(this.varis.el);
         this.takas = new TakasPenceresi({ kok: () => b.yon.kok, kayit: () => b.bag.ben?.kayit ?? null, niyet: n => b.niyet(n), katman: k => b.yon.katman(k) });
@@ -195,7 +198,12 @@ export class Pencereler {
 
     gemiAcik(): boolean { return this.p.gemi.acik; }
     istasyonAcik(): boolean { return this.p.tuccar.acik; }
-    acilista(): boolean { return !this.b.bag.ben || !!gorunurPencereler(adimBul(this.b.bag.ben.kayit.hikaye).kod); }
+    acik(o: Ozellik): boolean {
+        const ben = this.b.bag.ben;
+        if (!ben) return false;
+        return acikMi(o, ben.kayit, this.b.bag.d?.w.sis ?? '');
+    }
+    acilista(): boolean { return !this.acik('gorev'); }
 
     /** GOD penceresi sunucunun izniyle sonradan eklenir (hos mesajı gelince). */
     godAc(): void {
@@ -208,7 +216,7 @@ export class Pencereler {
         this.p.durum.govde.innerHTML = `
             <div class="satir"><span class="etiket-k" style="width:44px">Can</span>${cubuk('can', 'can')}</div>
             <div class="satir"><span class="etiket-k" style="width:44px">Kalkan</span>${cubuk('kalkan', 'kal')}</div>
-            <div class="satir"><span class="etiket-k" style="width:44px">Öz</span>${cubuk('yakit', 'yak')}</div>
+            <div class="satir" data-oz-satir><span class="etiket-k" style="width:44px">Öz</span>${cubuk('yakit', 'yak')}</div>
             <div class="satir" data-isi-satir style="display:none"><span class="etiket-k" style="width:44px">Isı</span>${cubuk('tehlike ince', 'isi')}</div>
             <div class="satir"><span class="ara"></span>
                 <span class="vurgu">${ikon('kredi', 15)}</span><span class="buyuk" data-kredi>0</span></div>
@@ -275,7 +283,8 @@ export class Pencereler {
         const gaz = loc?.gaz ?? me?.gaz ?? 0;
         const ftl = hiz > SC.FTL_ESIK || gaz > 0.05;
 
-        if (ben) this.b.yon.kisitla(gorunurPencereler(adimBul(ben.kayit.hikaye).kod));
+        if (ben) this.b.yon.kisitla(pencereIzinleri(ben.kayit, d.w.sis));
+        this.hizBari.el.hidden = !this.acik('hiz');
         this.p.hedef.el.classList.toggle('bos', (me?.k ?? null) === null);
         this.p.ganimet.el.classList.toggle('bos', !this.p.ganimet.govde.querySelector('.g-satir'));
         this.tuslar.style.opacity = ftl ? '0.28' : '';
@@ -306,7 +315,7 @@ export class Pencereler {
         else if (d.gx.yd > 0 || ftl) this.sureSayac.yol += dtS;
         else this.sureSayac.savas += dtS;
         if (this.p.god) this.godOlcum(d);
-        this.gemi.izin(han, han, han ? tersane(d.w.sis) : null);
+        this.gemi.izin(han, han, han ? tersane(d.w.sis) : null, this.acik('tersane'));
     }
 
     private hizGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
@@ -356,7 +365,7 @@ export class Pencereler {
         const icerik: RadarIcerik = {
             d, benId: this.b.bag.id, ben: { x: bx, z: bz, yon }, suru: this.b.ist.suru.values(),
             hedef: me?.hp ?? this.yerHedef, gorevYeri: this.hikayeHedefi(),
-            parti: new Set(), damarVar: kod => this.b.bag.damarVar(kod),
+            parti: new Set(), damarVar: kod => this.acik('damar') && this.b.bag.damarVar(kod),
         };
         if (this.p.mini.acik) {
             const c = this.p.mini.govde.querySelector('canvas')!;
@@ -378,6 +387,8 @@ export class Pencereler {
         if (!me && d.gx.yd > 0) return;
         cubukYaz(g, 'can', me?.can ?? 0, me?.mc ?? 0);
         cubukYaz(g, 'kal', me?.kal ?? 0, me?.mk ?? 0);
+        const ozSat = g.querySelector<HTMLElement>('[data-oz-satir]');
+        if (ozSat) ozSat.style.display = this.acik('oz') ? '' : 'none';
         const hKap = d.gx.hkap ?? GK.DEPO;
         doldur(g.querySelector('[data-c="yak"] > i'), d.gx.yk / Math.max(1, hKap));
         yaz(g.querySelector('[data-c="yak"] > b'), `${d.gx.yk.toFixed(1)} / ${hKap}`);
@@ -588,11 +599,11 @@ export class Pencereler {
         const inceleD = (id: string) => `<button class="dugme ikincil kucuk-d" data-incele="${id}" title="Arkadaşının gemi ızgarasını ve parçalarını incele">İncele</button>`;
         // Takas: ikisi de istasyonda yanaşıkken. İsteyen varsa düğmesi parlar
         const benHan = d.gx.hn === 1, istT = d.gx.ist?.takas ?? [];
-        const takasD = (o: OyuncuSatiri) => (benHan && o.hn === 1 ? `<button class="dugme kucuk-d ${istT.includes(o.id) ? 'istek' : 'ikincil'}" data-takas="${o.id}">${istT.includes(o.id) ? 'Takası kabul et' : 'Takas'}</button>` : '');
+        const takasD = (o: OyuncuSatiri) => (this.acik('takas') && benHan && o.hn === 1 ? `<button class="dugme kucuk-d ${istT.includes(o.id) ? 'istek' : 'ikincil'}" data-takas="${o.id}">${istT.includes(o.id) ? 'Takası kabul et' : 'Takas'}</button>` : '');
         // Düello: uzayda, aynı yerde. Açık uçuş yalnız istasyonda seçilir
         const istD = d.gx.ist?.duello ?? [], benim = d.g.find(o => o.id === benId);
-        const duelloD = (o: OyuncuSatiri) => (!benHan && o.hn !== 1 && !d.gx.du && !o.olu && benim && Math.hypot(o.x - benim.x, o.z - benim.z) < 3_000 ? `<button class="dugme kucuk-d ${istD.includes(o.id) ? 'istek' : 'ikincil'}" data-duello="${o.id}">${istD.includes(o.id) ? 'Düelloyu kabul et' : 'Düello'}</button>` : '');
-        const acikHtml = benHan && benim && pl.length > 1 ? `<div class="satir kucuk" style="margin-bottom:8px"><span title="Kara deliklerde açık uçanlar birbirini vurabilir; orada 1,5 kat maden toplar">Açık uçuş <span class="soluk">· kara deliklerde</span></span><span class="ara"></span><button class="dugme kucuk-d ${benim.ac ? 'secili' : 'ikincil'}" data-acik="${benim.ac ? 0 : 1}">${benim.ac ? 'Açık' : 'Kapalı'}</button></div>` : '';
+        const duelloD = (o: OyuncuSatiri) => (this.acik('duello') && !benHan && o.hn !== 1 && !d.gx.du && !o.olu && benim && Math.hypot(o.x - benim.x, o.z - benim.z) < 3_000 ? `<button class="dugme kucuk-d ${istD.includes(o.id) ? 'istek' : 'ikincil'}" data-duello="${o.id}">${istD.includes(o.id) ? 'Düelloyu kabul et' : 'Düello'}</button>` : '');
+        const acikHtml = this.acik('acikUcus') && benHan && benim && pl.length > 1 ? `<div class="satir kucuk" style="margin-bottom:8px"><span title="Kara deliklerde açık uçanlar birbirini vurabilir; orada 1,5 kat maden toplar">Açık uçuş <span class="soluk">· kara deliklerde</span></span><span class="ara"></span><button class="dugme kucuk-d ${benim.ac ? 'secili' : 'ikincil'}" data-acik="${benim.ac ? 0 : 1}">${benim.ac ? 'Açık' : 'Kapalı'}</button></div>` : '';
         const isaretHtml = pl.filter(r => r[0] !== benId && r[5]).map(r => `<div class="satir kucuk" style="margin-bottom:6px"><span>⚑ <b>${r[1]}</b> gösteriyor: ${sistemBul(r[5]!)?.ad ?? r[5]}</span><span class="ara"></span><button class="dugme kucuk-d" data-katil="${r[5]}">Katıl</button></div>`).join('');
         const beni = pl.filter(r => r[4] === benId).map(r => r[1]);
         const benKayit = this.b.bag.ben?.kayit;
@@ -765,12 +776,14 @@ export class Pencereler {
 
         const aktifKontratlar = kayit.kontratlar ?? [];
         const tamamSayi = aktifKontratlar.filter(c => c.durum === 'tamam').length;
+        const labAc = this.acik('lab'), birAc = this.acik('birlestir'), sinAc = this.acik('sinyal'), terAc = this.acik('tersane');
+        if ((this.hanSekme === 'ocak' && !labAc) || (this.hanSekme === 'birlestir' && !birAc) || (this.hanSekme === 'kontrat' && !sinAc) || (this.hanSekme === 'tersane' && !terAc)) this.hanSekme = 'tuccar';
         const sekmeler = `<div class="han-sekmeler">
             <button class="dugme kucuk-d${this.hanSekme === 'tuccar' ? '' : ' ikincil'}" data-han-s="tuccar">İkmal</button>
-            <button class="dugme kucuk-d${this.hanSekme === 'ocak' ? '' : ' ikincil'}" data-han-s="ocak">Laboratuvar</button>
-            <button class="dugme kucuk-d${this.hanSekme === 'birlestir' ? '' : ' ikincil'}" data-han-s="birlestir">Birleştir</button>
-            <button class="dugme kucuk-d${this.hanSekme === 'kontrat' ? '' : ' ikincil'}" data-han-s="kontrat">Sinyal${tamamSayi ? ` (${tamamSayi}✓)` : ''}</button>
-            <button class="dugme kucuk-d${this.hanSekme === 'tersane' ? '' : ' ikincil'}" data-han-s="tersane">Tersane</button>
+            ${labAc ? `<button class="dugme kucuk-d${this.hanSekme === 'ocak' ? '' : ' ikincil'}" data-han-s="ocak">Laboratuvar</button>` : ''}
+            ${birAc ? `<button class="dugme kucuk-d${this.hanSekme === 'birlestir' ? '' : ' ikincil'}" data-han-s="birlestir">Birleştir</button>` : ''}
+            ${sinAc ? `<button class="dugme kucuk-d${this.hanSekme === 'kontrat' ? '' : ' ikincil'}" data-han-s="kontrat">Sinyal${tamamSayi ? ` (${tamamSayi}✓)` : ''}</button>` : ''}
+            ${terAc ? `<button class="dugme kucuk-d${this.hanSekme === 'tersane' ? '' : ' ikincil'}" data-han-s="tersane">Tersane</button>` : ''}
             <span class="ara"></span>
             <span class="kucuk vurgu">${ikon('kredi', 13)} ${sayi(kredi)}</span>
             <span class="kucuk" style="color:#ffd26a">◈ ${oz.toFixed(1)}/${ozKap}</span>
@@ -1048,6 +1061,23 @@ export class Pencereler {
         this.gorulenParca = idler;
         this.takas.tazele();
         this.gemi.guncelle(ben);
+        if (this.sonHikaye !== null && ben.kayit.hikaye > this.sonHikaye && !ben.kayit.serbest) {
+            const acilanlar = yeniAcilan(this.sonHikaye, ben.kayit.hikaye);
+            const PEN: Partial<Record<Ozellik, string>> = {
+                gemi: 'gemi', gorev: 'gorev', parti: 'ekip', ikmal: 'tuccar',
+                sistem: 'harita', galaksi: 'harita', lab: 'tuccar', birlestir: 'tuccar', sinyal: 'tuccar', tersane: 'gemi',
+            };
+            const adlar: string[] = [];
+            for (const o of acilanlar) {
+                const pid = PEN[o];
+                if (pid) this.b.yon.nokta(pid, true);
+                const ad = OZELLIK_ADI[o];
+                if (ad) adlar.push(ad);
+            }
+            if (adlar.length) this.b.mesaj?.(`${adlar[0]} açıldı`);
+            this.ayarlar();
+        }
+        this.sonHikaye = ben.kayit.hikaye;
     }
 
     private krediAkisi(me: OyuncuSatiri | null): void {
@@ -1123,7 +1153,7 @@ export class Pencereler {
                 <button class="dugme ikincil kucuk-d" data-kod>Pilot kodu</button><button class="dugme ikincil kucuk-d" data-adi>Değiştir</button></div>
             <div class="kucuk" data-kod-yazi hidden style="user-select:all;word-break:break-all"></div>
             <div class="etiket-k" style="margin-top:10px">Tuşlar</div>
-            <div class="kucuk soluk" style="line-height:1.6">${tusListesi(sema()).map(q => `<b>${q.tus.join(' ')}</b>: ${q.ad}`).join(' · ')}${this.b.bag.god ? ' · <b>F2</b>: GOD' : ''}</div>`;
+            <div class="kucuk soluk" style="line-height:1.6">${tusListesi(sema()).filter(q => !q.oz || this.acik(q.oz)).map(q => `<b>${q.tus.join(' ')}</b>: ${q.ad}`).join(' · ')}${this.b.bag.god ? ' · <b>F2</b>: GOD' : ''}</div>`;
         g.querySelectorAll<HTMLElement>('[data-sema]').forEach(b => { b.onclick = () => this.semaDegistir(b.dataset.sema as Sema); });
         const r = g.querySelector<HTMLInputElement>('[data-olcek]')!;
         r.oninput = () => { this.b.yon.olcekAyarla(Number(r.value) / 100); yaz(g.querySelector('[data-olcek-y]'), `${r.value}%`); };

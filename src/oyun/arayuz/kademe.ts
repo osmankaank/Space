@@ -1,17 +1,86 @@
-// Aşamalı ekran: açılış boş ekranla başlar, pencereler ihtiyaç doğdukça gelir. Uzaydaki yer yazıları da burada seçilir.
+// Aşamalı ekran: sistemler ve pencereler oynadıkça açılır (`acikMi` tek kapı). Uzaydaki yer yazıları da burada seçilir.
 
+import { BASLANGIC, HANLAR } from '../../../shared/oyun/galaksi';
+import { adimNo } from '../../../shared/oyun/hikaye';
+import type { Kayit } from '../../../shared/oyun/kayit';
 import type { ScPoi } from '../../../shared/oyun/supercruise';
 
-const KADEME = new Map<string, ReadonlySet<string>>(Object.entries({
-    uyanis: [],
-    enkaz: [],
-    bagla: ['durum', 'gemi'],
-    temas: ['durum', 'gemi', 'eylem', 'hedef'],
-    isik: ['durum', 'gemi', 'eylem', 'hedef', 'gorev', 'mini', 'harita'],
-}).map(([kod, liste]) => [kod, new Set(liste)]));
+export type Ozellik =
+    | 'durum' | 'gemi' | 'eylem' | 'hedef' | 'ganimet'
+    | 'hiz' | 'mini' | 'katman' | 'oz' | 'sicrama'
+    | 'gorev' | 'parti' | 'ikmal' | 'sistem'
+    | 'lab' | 'damar' | 'takas'
+    | 'galaksi' | 'birlestir'
+    | 'sinyal' | 'duello'
+    | 'tersane' | 'acikUcus';
 
-/** Adımda görünen pencereler; null: kısıt yok (açılış bitti). */
-export const gorunurPencereler = (adimKod: string): ReadonlySet<string> | null => KADEME.get(adimKod) ?? null;
+/** Her özelliğin açıldığı hikâye adımı (Tasarım 6). */
+export const ACILIR: Record<Ozellik, string> = {
+    durum: 'bagla', gemi: 'bagla',
+    eylem: 'temas', hedef: 'temas', ganimet: 'temas',
+    hiz: 'hizli', mini: 'hizli', katman: 'hizli',
+    oz: 'sicrama', sicrama: 'sicrama',
+    gorev: 'yagma', parti: 'yagma', ikmal: 'yagma', sistem: 'yagma',
+    lab: 'sonmus', damar: 'sonmus', takas: 'sonmus',
+    galaksi: 'muhur', birlestir: 'muhur',
+    sinyal: 'iz', duello: 'iz',
+    tersane: 'yuk', acikUcus: 'yuk',
+};
+
+/** Açılınca tek satır duyurulan başlıca sistemler. */
+export const OZELLIK_ADI: Partial<Record<Ozellik, string>> = {
+    gorev: 'Görevler', parti: 'Parti', ikmal: 'İstasyon Merkezi', sistem: 'Sistem Haritası',
+    lab: 'Laboratuvar', damar: 'Maden damarları', takas: 'Takas',
+    galaksi: 'Galaksi Haritası', birlestir: 'Birleştir',
+    sinyal: 'Sinyal Kayıtları', duello: 'Düello',
+    tersane: 'Tersane', acikUcus: 'Açık uçuş',
+};
+
+type KademeKayit = Pick<Kayit, 'hikaye' | 'serbest'> & { kontratlar?: readonly unknown[] };
+
+/** Özellik bu pilotta açık mı? Eski (`serbest`) pilotta her şey açıktır. */
+export function acikMi(o: Ozellik, k: KademeKayit, sis: string): boolean {
+    if (k.serbest) return true;
+    if (o === 'galaksi' && k.hikaye >= adimNo('yagma') && sis !== HANLAR[0].kod && sis !== BASLANGIC) return true;
+    if (o === 'sinyal' && (k.kontratlar?.length ?? 0) > 0) return true;
+    return k.hikaye >= adimNo(ACILIR[o]);
+}
+
+/** İki adım arasında yeni açılan özellikler. */
+export function yeniAcilan(once: number, simdi: number): Ozellik[] {
+    if (simdi <= once) return [];
+    return (Object.keys(ACILIR) as Ozellik[]).filter(o => {
+        const esik = adimNo(ACILIR[o]);
+        return once < esik && simdi >= esik;
+    });
+}
+
+const pencereOnbellek = new Map<string, ReadonlySet<string>>();
+
+/** Bu kayıt ve sistemde rıhtımda görünür pencere kimlikleri (aynı anahtar aynı küme). */
+export function pencereIzinleri(k: KademeKayit, sis: string): ReadonlySet<string> | null {
+    if (k.serbest) return null;
+    const gal = acikMi('galaksi', k, sis);
+    const anahtar = `${k.hikaye}|${gal ? 1 : 0}`;
+    let s = pencereOnbellek.get(anahtar);
+    if (!s) {
+        const l: string[] = [];
+        const ekle = (id: string, o: Ozellik) => { if (acikMi(o, k, sis)) l.push(id); };
+        ekle('durum', 'durum');
+        ekle('gemi', 'gemi');
+        ekle('eylem', 'eylem');
+        ekle('hedef', 'hedef');
+        ekle('ganimet', 'ganimet');
+        ekle('mini', 'mini');
+        ekle('gorev', 'gorev');
+        ekle('ekip', 'parti');
+        ekle('tuccar', 'ikmal');
+        if (acikMi('sistem', k, sis) || gal) l.push('harita');
+        s = new Set(l);
+        pencereOnbellek.set(anahtar, s);
+    }
+    return s;
+}
 
 /** Bundan uzaktaki yerin adı yazılmaz (hedef dışında). */
 const YAZI_UZAK = 12_000;

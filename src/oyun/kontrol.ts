@@ -21,7 +21,7 @@ import { ALAN, alanIstegi } from './alanVfx';
 import { rehberSec, type RehberDurum } from './arayuz/rehber';
 import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
-import { etiketSec, gorunurPencereler } from './arayuz/kademe';
+import { ACILIR, acikMi, etiketSec, yeniAcilan, type Ozellik } from './arayuz/kademe';
 import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
 import { cerceveSec, kenaraAl } from './arayuz/radar';
 import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
@@ -242,10 +242,11 @@ function ok(kosul: unknown, mesaj: string): void {
 
 // ---------------------------------------------------------------- aşamalı ekran ve uzaydaki yazılar
 {
-    const acik = (k: string) => { const s = gorunurPencereler(k); return s ? [...s].sort().join() : 'hepsi'; };
-    ok(acik('uyanis') === '' && acik('enkaz') === '' && acik('bagla') === 'durum,gemi', 'boş ekranla başlar, önce Gemi penceresi gelir');
-    ok(acik('temas') === 'durum,eylem,gemi,hedef' && acik('isik') === 'durum,eylem,gemi,gorev,harita,hedef,mini' && acik('yagma') === 'hepsi', 'gerisi ihtiyaç doğdukça');
-    ok(gorunurPencereler('temas') === gorunurPencereler('temas'), 'aynı adım aynı küme: her karede yeniden çizilmez');
+    const ak = (o: Ozellik, kod: string, sis = 'Sultanhanı', serbest?: 1) => acikMi(o, { hikaye: adimNo(kod), serbest }, sis);
+    ok(!ak('durum', 'enkaz') && ak('gemi', 'bagla') && !ak('hiz', 'temas') && ak('katman', 'hizli') && !ak('gorev', 'isik') && ak('sistem', 'yagma') && !ak('lab', 'yagma') && ak('lab', 'sonmus') && !ak('galaksi', 'sonmus') && ak('galaksi', 'muhur'), 'sistemler sırayla açılır');
+    ok(ak('galaksi', 'yagma', 'VM-91-4'), 'partiyle Sultanhanı\'ndan çıkmış yeni pilot haritasız kalmaz');
+    ok((Object.keys(ACILIR) as Ozellik[]).every(o => ak(o, 'yagma', 'Sultanhanı', 1)), 'eski pilotta her şey açık');
+    ok(yeniAcilan(adimNo('yagma'), adimNo('sonmus')).sort().join() === 'damar,lab,takas' && yeniAcilan(5, 5).length === 0, 'yeni açılan bir kez duyurulur');
     const yer = (kod: string, x: number, tur: ScPoi['tur'] = 'gezegen'): ScPoi => ({ kod, ad: kod, tur, x, z: 0, localR: 0, exR: 0, kutleR: 0, r: 1 });
     const yerler = [yer('kusak', 500, 'kusak'), yer('a', 1_000), yer('b', 2_000), yer('c', 3_000), yer('uzak', 90_000), yer('d', 14_000)];
     const sec = (o: object) => etiketSec(yerler, { x: 0, z: 0, hedef: 'uzak', gorevYeri: null, savasta: false, damar: new Set<string>(), ...o }).join();

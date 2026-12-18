@@ -117,7 +117,7 @@ class Oyun {
             this.vfx.triggerShockwave((YON_A.x + 1) / 2, (YON_A.y + 1) / 2, sok * pay, 0.35 + 0.25 * sok);
         };
         this.yazilar = new Yazilar();
-        this.yazilar.damarVar = kod => this.bag.damarVar(kod);
+        this.yazilar.damarVar = kod => this.pen.acik('damar') && this.bag.damarVar(kod);
 
         const yon = new PencereYoneticisi();
         await modelLibrary.preloadModels([...DO_PRELOAD, ...MODEL_YOLLARI]);
@@ -150,6 +150,7 @@ class Oyun {
                 if (!Number.isFinite(sx) || !Number.isFinite(sy) || (Math.abs(sx) < 1e-6 && Math.abs(sy) < 1e-6)) return null;
                 return Math.atan2(sx, -sy) * 180 / Math.PI;
             },
+            mesaj: (s) => this.yazilar.mesaj(s),
             olcum: () => {
                 const i = sceneManager.renderer.info.render;
                 return { fps: Math.round(this.fps), gpu: this.diag.gpuMs, cagri: i.calls, ucgen: i.triangles };
@@ -347,15 +348,11 @@ class Oyun {
             if (k === 'shift' && this.bag.d?.g.find(x => x.id === this.bag.id)?.kv) { this.yazilar.mesaj('Kavgada hızlanılmaz'); return; }
             if (k === 'l') { this.yorungeler = !this.yorungeler; return; }
             if (k === 'k') { this.pen.hikayeAc(); return; }
-            if (k === 'j') {
-                const kod = this.bag.ben ? adimBul(this.bag.ben.kayit.hikaye).kod : '';
-                if (kod === 'sicrama' || !this.pen.acilista()) this.sicra();
-                return;
-            }
+            if (k === 'j') { if (this.pen.acik('sicrama')) this.sicra(); return; }
             const yolda = (this.bag.d?.gx.yd ?? 0) > 0 || this.sicrama.ortuyor;
-            if (k === 'c') { if (!yolda) this.seyir(!this.tahmin.durum()?.seyir); return; }
+            if (k === 'c') { if (!yolda && this.pen.acik('hiz')) this.seyir(!this.tahmin.durum()?.seyir); return; }
             if (k === 'v') { this.niyet({ t: 'gemiV' }); return; }
-            if (k === 'tab') { this.pen.katmanDegistir(); return; }
+            if (k === 'tab') { if (this.pen.acik('katman')) this.pen.katmanDegistir(); return; }
 
             if (k === ' ') this.bosluk();
             else if (beceriNo(k)) {

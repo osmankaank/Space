@@ -2,6 +2,7 @@
 // temizlenir) bırakılmış sayılır; gemi kendi başına uçup gitmez.
 
 import { SC } from '../../shared/oyun/supercruise';
+import type { Ozellik } from './arayuz/kademe';
 
 /** Kontrol şeması: klavye (W A S D ile uçuş) ya da fare (tıkla, uç). */
 export type Sema = 'wasd' | 'fare';
@@ -33,23 +34,23 @@ export const BECERI_SIRA: Record<Sema, readonly number[]> = { fare: [1, 2, 3, 4]
 export const KISAYOL = { gemi: 'G', harita: 'H', sistem: 'M', istasyon: 'F', parti: 'P', ayarlar: 'O' } as const;
 
 /** Ayarlar'daki tuş listesi; tek tuş tek iş. */
-export function tusListesi(s: Sema): { tus: string[]; ad: string }[] {
+export function tusListesi(s: Sema): { tus: string[]; ad: string; oz?: Ozellik }[] {
     return [
         ...(s === 'wasd'
             ? [{ tus: ['W', 'A', 'S', 'D'], ad: 'uç' }, { tus: ['Sol tık'], ad: 'düşman seç' }]
             : [{ tus: ['Sol tık'], ad: 'uç, düşman seç' }, { tus: ['Basılı tut'], ad: 'imleci izle' }]),
-        { tus: ['Boşluk'], ad: 'ateş et, kes' },
-        { tus: BECERI_SIRA[s].map(i => BECERI[s][i - 1]), ad: 'silahlar' },
-        { tus: ['V'], ad: 'gemi yeteneği' },
-        { tus: ['Shift'], ad: 'basılı tut, hızlan' },
-        { tus: ['C'], ad: 'hedefe kendiliğinden git' },
-        { tus: ['J'], ad: 'sıçra' },
-        { tus: ['Tab'], ad: 'sistem katman haritası' },
-        { tus: [KISAYOL.sistem], ad: 'sistem haritası' },
-        { tus: [KISAYOL.harita], ad: 'galaksi haritası' },
-        { tus: [KISAYOL.gemi], ad: 'gemi' },
-        { tus: [KISAYOL.istasyon], ad: 'istasyon' },
-        { tus: [KISAYOL.parti], ad: 'ekip' },
+        { tus: ['Boşluk'], ad: 'ateş et, kes', oz: 'eylem' },
+        { tus: BECERI_SIRA[s].map(i => BECERI[s][i - 1]), ad: 'silahlar', oz: 'eylem' },
+        { tus: ['V'], ad: 'gemi yeteneği', oz: 'eylem' },
+        { tus: ['Shift'], ad: 'basılı tut, hızlan', oz: 'hiz' },
+        { tus: ['C'], ad: 'hedefe kendiliğinden git', oz: 'hiz' },
+        { tus: ['J'], ad: 'sıçra', oz: 'sicrama' },
+        { tus: ['Tab'], ad: 'sistem katman haritası', oz: 'katman' },
+        { tus: [KISAYOL.sistem], ad: 'sistem haritası', oz: 'sistem' },
+        { tus: [KISAYOL.harita], ad: 'galaksi haritası', oz: 'galaksi' },
+        { tus: [KISAYOL.gemi], ad: 'gemi', oz: 'gemi' },
+        { tus: [KISAYOL.istasyon], ad: 'istasyon', oz: 'ikmal' },
+        { tus: [KISAYOL.parti], ad: 'ekip', oz: 'parti' },
         { tus: ['K'], ad: 'hikâye' },
         { tus: ['L'], ad: 'yörüngeler' },
         { tus: [KISAYOL.ayarlar], ad: 'ayarlar' },

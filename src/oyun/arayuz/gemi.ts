@@ -352,7 +352,7 @@ export class GemiPenceresi {
     private secili: string | null = null;
     private sonFare = { clientX: 0, clientY: 0 };
     private izgaraEl: HTMLElement | null = null;
-    private izinler = { birlestir: false, sat: false };
+    private izinler = { birlestir: false, sat: false, tersane: true };
     /** Yanaşılan hanın tersanesi. */
     private uretici: UreticiId | null = null;
     /** İmlecin yanındaki küçük parça kartı (#arayuz'da: aynı ölçek). */
@@ -390,9 +390,10 @@ export class GemiPenceresi {
     }
 
     /** Handa birleştirme ve satış açılır (§3). */
-    izin(birlestir: boolean, sat: boolean, uretici: UreticiId | null): void {
-        if (birlestir === this.izinler.birlestir && sat === this.izinler.sat && uretici === this.uretici) return;
-        this.izinler = { birlestir, sat };
+    izin(birlestir: boolean, sat: boolean, uretici: UreticiId | null, tersane = true): void {
+        if (birlestir === this.izinler.birlestir && sat === this.izinler.sat && tersane === this.izinler.tersane && uretici === this.uretici) return;
+        this.izinler = { birlestir, sat, tersane };
+        if (!tersane) this.sekme = 'izgara';
         this.uretici = uretici;
         this.ciz();
     }
@@ -575,7 +576,7 @@ export class GemiPenceresi {
 
         const sekmeCubuk = `<div class="gp-sekmeler">
             <button class="dugme kucuk-d${this.sekme === 'izgara' ? '' : ' ikincil'}" data-sekme="izgara">Izgara & Halka</button>
-            <button class="dugme kucuk-d${this.sekme === 'tersane' ? '' : ' ikincil'}" data-sekme="tersane">Tersane (5 Gemi)</button>
+            ${this.izinler.tersane ? `<button class="dugme kucuk-d${this.sekme === 'tersane' ? '' : ' ikincil'}" data-sekme="tersane">Tersane (5 Gemi)</button>` : ''}
             <span class="ara"></span>
             <span class="kucuk soluk">V: <b>${gemi.aktifAd}</b></span>
         </div>`;

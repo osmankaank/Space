@@ -114,6 +114,7 @@ export class Harita {
         const gal = KISAYOL.harita.toLowerCase(), sis = KISAYOL.sistem.toLowerCase();
         if (k === gal || k === sis) {
             if (!this.p.kullanilir()) return true;
+            if (k === gal && !this.bag.galaksiVar()) return true;
             const d: Duzey = k === gal ? 'galaksi' : 'sistem';
             if (this.p.acik && (this.duzey === d || !this.bag.galaksiVar())) this.kapat();
             else this.ac(d, d === 'sistem' && !this.p.acik ? this.burada() : undefined);
@@ -206,6 +207,7 @@ export class Harita {
 
     /** Yıldıza dalıp sistemine geçer ya da geri çıkar. */
     private gec(duzey: Duzey): void {
+        if (duzey === 'galaksi' && !this.bag.galaksiVar()) return;
         const perde = this.el.perde, degis = () => { this.duzey = duzey; this.duzeyKur(); };
         if (SAKIN.matches) { degis(); return; }
         if (duzey === 'sistem' && this.secili) this.galaksi.odakla(this.secili, 0.8);
@@ -376,7 +378,12 @@ export class Harita {
         if (!this.r) return;
         this.bilgiTazele();
         const b = this.burada(), s = this.secili ?? b, bilgi = this.bilgi, gx = this.bag.d()?.gx, hedef = this.rota.hedef, r = this.rota.rota;
-        for (const x of this.el.sekme.children) x.classList.toggle('a', (x as HTMLElement).dataset.duzey === this.duzey);
+        const galVar = this.bag.galaksiVar();
+        for (const x of this.el.sekme.children) {
+            const h = x as HTMLElement;
+            h.hidden = h.dataset.duzey === 'galaksi' && !galVar;
+            h.classList.toggle('a', h.dataset.duzey === this.duzey);
+        }
         [...this.el.ray.children].forEach((x, i) => {
             const f = RAY[i].f;
             x.classList.toggle('a', f === 'tehlike' ? this.tehlike : f.tur === 'kesif' ? this.suz?.tur === 'kesif' : ayni(f, this.suz));
