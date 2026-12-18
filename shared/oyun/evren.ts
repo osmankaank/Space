@@ -28,7 +28,7 @@ import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from '.
 import {
     acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak,
     kaldir, kalibreEt, kopya, lazerSec, muhurle, parcaEkle, plakaAc, plakaUret, sat, sekilTasi, semaEkle, sok, yakitAyarla, yakitDegistir, yakitEsitle,
-    verimle, yeniKayit, yerlestir, yukselt, type DusenYuk, type IstasyonKaydi, type Kayit, type MuhurSonuc,
+    verimle, yeniKayit, yerlestir, yukselt, type IstasyonKaydi, type Kayit, type MuhurSonuc,
 } from './kayit';
 import { GOREVLER, ATLAS_MADEN, atlasEkle, gorevAc, gorevBitir, type Gorev } from './gorev';
 import { MAX_AKTIF_KONTRAT, istasyonPanosu, sistemBossAdi, type Kontrat, type KontratHedefTur } from './kontrat';
@@ -131,10 +131,8 @@ export interface Pilot {
     id: string;
     ad: string;
     kayit: Kayit;
-    /** Handan ayrılırkenki kayıt: ölünce buna dönülür. null = güvende (yanaşık). */
-    yedekKayit: Kayit | null;
-    /** Handan ayrıldıktan sonra toplanan Kredi (ölünce yarısı kalır). */
-    kazanilan: number;
+    /** Açık bölgede gemisini düşüren pilot: çekme ücretinin Kredi kısmı ona geçer. */
+    vuran: string | null;
     cevrimici: boolean;
     tuccar: TuccarSatiri[] | null;
     /** Çevrimdışıyken saklanan gemi. */
@@ -294,7 +292,7 @@ function gemiHalkaSenkron(p: Pilot, g: Gemi): void {
 function yeniPilot(id: string, ad: string, kayit: Kayit): Pilot {
     yakitEsitle(kayit);
     return {
-        id, ad, kayit, yedekKayit: null, kazanilan: 0, cevrimici: true, tuccar: null,
+        id, ad, kayit, vuran: null, cevrimici: true, tuccar: null,
         gemi: null, gemiSistem: -1, yapi: yapiOf(kayit), degisti: true, kaydet: false,
         sistem: kayit.han, yer: kayit.han, hanIcinde: false,
         sicrama: null, yolda: 0, olum: -1, takip: null,
@@ -423,7 +421,7 @@ function hanKiyisiDiz(w: Dunya, hx: number, hz: number): void {
 function yapiYenile(e: Evren, p: Pilot): void {
     p.yapi = yapiOf(p.kayit);
     p.degisti = true;
-    if (!p.yedekKayit) p.kaydet = true;
+    p.kaydet = true;
     if (p.yapi.baglar.length) hikayeIlerle(p, 'bagla', '');
     const g = e.sistemler[p.sistem]?.gemiler[p.id];
     if (g) { gemiYapisi(g, p.yapi); gemiHalkaSenkron(p, g); }
@@ -455,14 +453,14 @@ function gorevIlerle(su: SistemOdasi, is: Gorev['is']['tur'], ne: string | numbe
         const q = p.cevrimici ? gorevBitir(p.kayit, su.kod, is, ne) : null;
         if (!q) continue;
         p.degisti = true;
-        if (!p.yedekKayit) p.kaydet = true;
+        p.kaydet = true;
         su.olaylar.push(['t', `g_${q.kod}_son`, p.id]);
         mesajSistem(su, `✦ ${p.ad}: ${q.ad} tamam`);
     }
 }
 
 function gorevleriAc(su: SistemOdasi, p: Pilot): void {
-    for (const kod of gorevAc(p.kayit)) { su.olaylar.push(['t', kod, p.id]); p.degisti = true; if (!p.yedekKayit) p.kaydet = true; }
+    for (const kod of gorevAc(p.kayit)) { su.olaylar.push(['t', kod, p.id]); p.degisti = true; p.kaydet = true; }
 }
 
 /** Açık görevi olan pilot gelince işi bitmiş sayılmaz: arkadaşı az önce yapmış olsa da yeniden kurulur. */
@@ -502,7 +500,7 @@ function saniyede(e: Evren, p: Pilot): void {
         if (su) mesajSistem(su, `${p.ad}: Sinyal söndü · ${c.baslik}`);
         return false;
     });
-    if (p.kayit.kontratlar.length !== l.length) { p.degisti = true; if (!p.yedekKayit) p.kaydet = true; }
+    if (p.kayit.kontratlar.length !== l.length) { p.degisti = true; p.kaydet = true; }
 }
 
 function sinyalBitir(e: Evren, su: SistemOdasi): void {
@@ -517,7 +515,7 @@ function sinyalBitir(e: Evren, su: SistemOdasi): void {
 function madenVer(p: Pilot, m: MadenTur, n: number): void {
     p.kayit.maden[m] += n;
     p.degisti = true;
-    if (!p.yedekKayit) p.kaydet = true;
+    p.kaydet = true;
 }
 
 /** Muhafızın ve İz Sürme'nin düşürdüğü kayıt: çevredeki gerçek fırsatlardan biri. */
@@ -533,8 +531,7 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
             const p = su.katilimcilar[id];
             if (!p) continue;
             p.kayit.kredi += w.kazanc.kredi;
-            if (p.yedekKayit) p.kazanilan += w.kazanc.kredi;
-            else p.kaydet = true;
+            p.kaydet = true;
         }
         w.kazanc.kredi = 0;
     }
@@ -543,7 +540,7 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
         if (!p) continue;
         parcaEkle(p.kayit, parca.tur, parca.n, { zar: su.zar, essiz: parca.essiz });
         p.degisti = true;
-        if (!p.yedekKayit) p.kaydet = true;
+        p.kaydet = true;
     }
     w.kazanc.parcalar = [];
     let toplamKesim = 0;
@@ -597,10 +594,6 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
     }
 }
 
-function riskBaslat(p: Pilot): void {
-    if (!p.yedekKayit) { p.yedekKayit = kopya(p.kayit); p.kazanilan = 0; }
-}
-
 /** Deterministik kalıcı istasyon stoğu: her dönem değişiminde 3 rafın yalnızca 1/3'ü (1 raf) yenilenir. */
 export function istasyonStogu(sisTohum: number, sv: number, durum: IstasyonKaydi): TuccarSatiri[] {
     return [0, 1, 2].map((slot) => {
@@ -623,9 +616,6 @@ function istasyonKaydiAl(k: Kayit, sisKod: string): IstasyonKaydi {
 
 /** Açık istasyona yanaşma: ambar güvende, kayıt yazılır, doğuş yeri olur, Öz Krediyle dolar, kalıcı stok açılır. */
 function yanas(e: Evren, su: SistemOdasi, p: Pilot): void {
-    if (p.yedekKayit) mesajSistem(su, `${p.ad} yanaştı: ambar güvende`);
-    p.yedekKayit = null;
-    p.kazanilan = 0;
     p.kayit.han = su.kod;
     p.hanIcinde = true;
     // Açılış ilk yanaşmada biter; atlayıp doğrudan uçan da takılmaz
@@ -749,7 +739,6 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
     } else {
         p.hanIcinde = false;
         p.tuccar = null;
-        if (!p.yedekKayit) riskBaslat(p);
     }
 }
 
@@ -799,9 +788,7 @@ export const karsilasmaAcik = (p: Pilot, su: SistemOdasi): boolean => su.kod !==
 
 /** Pilotun görebildiği yerler. */
 export function pilotPoiListesi(su: SistemOdasi, p: Pilot): ScPoi[] {
-    const l = odaPoiListesi(su, aktifHikayeKodu(p), karsilasmaAcik(p, su)), dusen = dusenYeri(su, l, p);
-    if (dusen) l.push(dusen);
-    return l;
+    return odaPoiListesi(su, aktifHikayeKodu(p), karsilasmaAcik(p, su));
 }
 
 // ---------------------------------------------------------------- Hyperspace & Hikâye
@@ -819,7 +806,7 @@ function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
     if (a.odul) parcaEkle(p.kayit, a.odul[0], a.odul[1]);
     for (let i = 0; i < (a.plaka ?? 0); i++) parcaEkle(p.kayit, 'plaka', 0);
     p.degisti = true;
-    if (!p.yedekKayit) p.kaydet = true;
+    p.kaydet = true;
 }
 
 function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<string>()): void {
@@ -853,7 +840,6 @@ function kalkis(e: Evren, p: Pilot, hedefSisKod: string): void {
     const bedel = yakitBedeli(uzaklik(su.sistem, hs));
     if (p.kayit.yakit < bedel) { p.sicrama = null; mesajSistem(su, `${p.ad}: Öz yetmiyor`); return; }
 
-    riskBaslat(p);
     yakitDegistir(p.kayit, -bedel);
     p.kayit.sicramaSayaci = (p.kayit.sicramaSayaci ?? 0) + 1;
     const ah = aktifHalka(p.kayit.halkalar, p.kayit.takiliHalkalar);
@@ -880,7 +866,7 @@ export function varisNoktasi(sys: StarSystem, sira = 0): { x: number; z: number;
 function hyperspaceVaris(e: Evren, p: Pilot): void {
     p.yolda = 0;
     const hs = sistemBul(p.sistem);
-    if (!hs) { handaDog(e, p); return; }
+    if (!hs) { handaDog(e, p, false); return; }
     const su = sistemAc(e, hs);
     const v = varisNoktasi(su.sys, Object.keys(su.gemiler).length);
     sistemeKoy(e, p, hs.kod, v.x, v.z, v.yon);
@@ -894,77 +880,41 @@ function hyperspaceVaris(e: Evren, p: Pilot): void {
     mesajSistem(su, `${p.ad} ${hs.ad} sistemine vardı`);
 }
 
-/** Noktanın en yakın gök cismine göre yeri. */
-function cismeGore(su: SistemOdasi, x: number, z: number): Pick<DusenYuk, 'sistem' | 'yer' | 'x' | 'z'> {
-    const c = sistemPoiListesi(su.sys, su.sistem).reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
-    return { sistem: su.kod, yer: c.kod, x: Math.round(x - c.x), z: Math.round(z - c.z) };
+/** Çekme ücreti: Kredi ve o istasyonda bir Öz'ün fiyatı (yetmeyen Kredi Öz'den tamamlanır). */
+export interface Cekme { kredi: number; /** Bir Öz'ün oradaki fiyatı. */ fiyat: number }
+
+/** (10 + 2 × dönüş yakıtı) Öz × istasyonun yakıt fiyatı × ölünen yerin seviye çarpanı: her uzaklıkta uçarak dönmekten pahalı. */
+export function cekmeBedeli(olulen: Sistem, han: Sistem): Cekme {
+    const fiyat = GK.YAKIT_FIYAT * seviyeKredi(tehlikeSeviyesi(han.tehlike));
+    const oz = 10 + 2 * yakitBedeli(uzaklik(olulen, han));
+    return { kredi: Math.ceil(oz * fiyat * seviyeKredi(tehlikeSeviyesi(olulen.tehlike))), fiyat };
 }
 
-/** Son ölünen yerde kalan ekipman; yalnız sahibi görür. */
-function dusenYeri(su: SistemOdasi, cisimler: readonly ScPoi[], p: Pilot): ScPoi | null {
-    const n = p.kayit.dusen;
-    if (n?.sistem !== su.kod) return null;
-    const c = cisimler.find(q => q.kod === n.yer);
-    return { kod: `${su.kod}/dusen`, ad: 'Enkazın', tur: 'dusen', x: n.x + (c?.x ?? 0), z: n.z + (c?.z ?? 0), localR: 0, exR: 0, kutleR: 0, r: 60 };
+/** Ücreti Krediden, yetmezse Öz'den alır; ikisi de yoksa çekici yine getirir. Alınanı döner. */
+export function bedelAl(k: Kayit, c: Cekme): { kredi: number; oz: number } {
+    const kredi = Math.min(k.kredi, c.kredi), oz = Math.min(Math.floor(k.yakit), Math.ceil((c.kredi - kredi) / c.fiyat));
+    k.kredi -= kredi;
+    if (oz > 0) yakitDegistir(k, -oz);
+    return { kredi, oz: Math.max(0, oz) };
 }
 
-function dusenTopla(su: SistemOdasi, p: Pilot, g: Gemi): void {
-    const { parcalar, halkalar, maden } = p.kayit.dusen!;
-    p.kayit.parcalar.push(...parcalar);
-    p.kayit.halkalar.push(...halkalar);
-    for (const m of MADEN_TURLERI) p.kayit.maden[m] += maden?.[m] ?? 0;
-    delete p.kayit.dusen;
-    if (g.hedefPoi === `${su.kod}/dusen`) g.hedefPoi = null;
-    p.degisti = true;
-    if (!p.yedekKayit) p.kaydet = true;
-    const n = parcalar.length + halkalar.length;
-    mesajSistem(su, `${p.ad} enkazından ${n ? `${n} parça` : 'madenini'} aldı`);
+/** Şimdi ölürse ödeyeceği ücret (Kredi); başlangıçta yok. Açık uçan iki kat öder. */
+function olumBedeli(p: Pilot, olulen: Sistem): Cekme | null {
+    if (acilista(p.kayit.hikaye)) return null;
+    const c = cekmeBedeli(olulen, sistemBul(p.kayit.han) ?? olulen);
+    if (p.acikUcus && acikBolge(olulen)) c.kredi *= 2;
+    return c;
 }
 
-/** Evdekinden fazla maden: yolda bulunan. Yoksa null. */
-function yoldakiMaden(olen: Kayit, ev: Kayit): Partial<MadenKesesi> | null {
-    const fark = MADEN_TURLERI.map(m => [m, olen.maden[m] - ev.maden[m]] as const).filter(([, n]) => n > 0);
-    return fark.length ? Object.fromEntries(fark) : null;
-}
-
-function handaDog(e: Evren, p: Pilot): void {
-    const su = e.sistemler[p.sistem], g = su?.gemiler[p.id], sahnede = p.yer === `${p.sistem}/acilis@${p.id}`;
+/** Çekici ölen pilotu son istasyonuna getirir; hiçbir şey kaybolmaz, ücret alınır. `ucretli` değilse (yolda kaybolan) ücretsiz. */
+function handaDog(e: Evren, p: Pilot, ucretli = true): void {
+    const su = e.sistemler[p.sistem];
     if (su) sistemdenCik(e, su, p);
-    let kayip = 0, yari = 0;
     const acilis = acilista(p.kayit.hikaye);   // açılışta ölen aynı yerde uyanır; hediyesi, bağı ve adımı kalır
-    if (acilis && !sahnede && su && g && p.yedekKayit) {
-        // Sahnenin dışında topladığı ise öldüğü yerde kalır
-        const once = new Set(p.yedekKayit.parcalar.map(q => q.id)), odul = ADIMLAR.find(a => a.odul)!.odul![0];
-        let hediye = p.kayit.hikaye > ADIMLAR.findIndex(a => a.odul);
-        const parcalar = p.kayit.parcalar.filter(q => {
-            if (once.has(q.id)) return false;
-            if (hediye && q.tur === odul) { hediye = false; return false; }
-            return true;
-        });
-        for (const q of parcalar) { kaldir(p.kayit, q.id); p.kayit.parcalar.splice(p.kayit.parcalar.indexOf(q), 1); }
-        const maden = yoldakiMaden(p.kayit, p.yedekKayit);
-        for (const m of MADEN_TURLERI) p.kayit.maden[m] -= maden?.[m] ?? 0;
-        kayip = parcalar.length;
-        if (kayip || maden) p.kayit.dusen = { ...cismeGore(su, g.x, g.z), gemi: p.kayit.gemi, parcalar, halkalar: [], maden: maden ?? undefined };
-    }
-    if (p.yedekKayit && !acilis) {
-        const olen = p.kayit, once = new Set([...p.yedekKayit.parcalar, ...p.yedekKayit.halkalar].map(q => q.id));
-        const parcalar = olen.parcalar.filter(q => !once.has(q.id)), halkalar = olen.halkalar.filter(q => !once.has(q.id));
-        const maden = yoldakiMaden(olen, p.yedekKayit);
-        kayip = parcalar.length + halkalar.length;
-        yari = Math.floor(p.kazanilan / 2);
-        p.kayit = p.yedekKayit;
-        p.kayit.istatistik = olen.istatistik;
-        p.kayit.hikaye = olen.hikaye;
-        p.kayit.gorev = olen.gorev;
-        p.kayit.atlas = olen.atlas;
-        p.kayit.sonrakiId = olen.sonrakiId;
-        p.kayit.kredi = Math.max(0, olen.kredi - p.kazanilan + yari);   // yolda harcanan geri gelmez: alınan parça enkazda
-        delete p.kayit.dusen;   // toplanmamış eski enkaz gider
-        if ((kayip || maden) && su && g) p.kayit.dusen = { ...cismeGore(su, g.x, g.z), gemi: olen.gemi, parcalar, halkalar, maden: maden ?? undefined };
-        p.yedekKayit = null;
-    }
-    p.kazanilan = 0;
+    const c = ucretli && su ? olumBedeli(p, su.sistem) : null, a = c ? bedelAl(p.kayit, c) : { kredi: 0, oz: 0 };
+    const vuran = c && p.vuran && su && p.acikUcus && acikBolge(su.sistem) ? e.pilotlar[p.vuran] : undefined;
+    if (vuran && a.kredi) { vuran.kayit.kredi += a.kredi; vuran.degisti = vuran.kaydet = true; }
+    p.vuran = null;
     p.aranan = 0;
     p.kayit.aranan = 0;
     p.superSarj = 0;
@@ -972,9 +922,10 @@ function handaDog(e: Evren, p: Pilot): void {
     p.gemi = null;
     p.yapi = yapiOf(p.kayit);
     p.degisti = true;
+    p.kaydet = true;
     sistemeKoy(e, p, p.kayit.han);
     const hanSu = e.sistemler[p.sistem];
-    if (hanSu && !acilis) mesajSistem(hanSu, `${p.ad} istasyonda doğdu${kayip ? ` — ${kayip} parça düştüğü yerde kaldı (${su?.sistem.ad ?? ''})` : ''}${yari ? `, ${yari} Kredi kurtuldu` : ''}`);
+    if (hanSu && !acilis) mesajSistem(hanSu, `${p.ad} istasyona çekildi${a.kredi || a.oz ? ` (−${a.kredi} Kredi${a.oz ? `, −${a.oz} Öz` : ''})` : ''}`);
 }
 
 // ---------------------------------------------------------------- bağlantı
@@ -1018,7 +969,7 @@ export function cikis(e: Evren, id: string): void {
     p.takip = null;
     p.isaret = null;
     p.istek = null;
-    if (!p.yedekKayit) p.acikUcus = false;   // yoldayken sayfayı yenilemek vurulmaktan kurtarmaz
+    if (p.hanIcinde) p.acikUcus = false;   // uzaydayken sayfayı yenilemek vurulmaktan kurtarmaz
     takaslariKapat(e, id);
     if (e.sistemler[p.sistem]) yenenBitir(e.sistemler[p.sistem], p);
     for (const f of Object.values(e.pilotlar)) if (f.takip === id) f.takip = null;
@@ -1033,7 +984,7 @@ export function cikis(e: Evren, id: string): void {
         for (const b of curSu.bolgeler.values()) delete b.dunya.gemiler[id];
         delete curSu.gemiler[id];
     }
-    if (!p.yedekKayit) {
+    if (p.hanIcinde) {   // uzaydaki pilot gemisiyle bellekte kalır; kaydı yine yazılır
         if (curSu) delete curSu.katilimcilar[id];
         delete e.pilotlar[id];
         e.cikanlar.push(p);
@@ -1070,16 +1021,12 @@ function kurtarmaAdimi(e: Evren, p: Pilot, dt: number): void {
 /** Varan pilot bu kadar sn vurulmaz ve vuramaz. */
 const KORUMA_SN = 20;
 
-/** Açık bölgede düşürülen, yolda bulduğu madenin yarısını vurana kaptırır; gerisi kendi enkazında kalır. */
-function madenKaptir(su: SistemOdasi, p: Pilot, g: Gemi): void {
-    const vuran = g.sonVuran ? su.katilimcilar[g.sonVuran] : undefined, yolda = p.yedekKayit && yoldakiMaden(p.kayit, p.yedekKayit);
+/** Düşüren pilot saklanır: açık bölgede çekme ücretinin Kredi kısmı ona geçer. */
+function dusuren(su: SistemOdasi, p: Pilot, g: Gemi): void {
+    const vuran = g.sonVuran ? su.katilimcilar[g.sonVuran] : undefined;
     g.sonVuran = undefined;
-    if (!vuran || !yolda) return;
-    for (const m of MADEN_TURLERI) {
-        const n = Math.floor((yolda[m] ?? 0) / 2);
-        if (n > 0) { p.kayit.maden[m] -= n; madenVer(vuran, m, n); }
-    }
-    mesajSistem(su, `${vuran.ad}, ${p.ad} gemisini düşürdü`);
+    p.vuran = vuran?.id ?? null;
+    if (vuran) mesajSistem(su, `${vuran.ad}, ${p.ad} gemisini düşürdü`);
 }
 
 /** Düelloya girebilir mi: uzayda, savaş hızında, bir gök cisminin yanında ve boşta. */
@@ -1120,7 +1067,7 @@ function duelloAdimi(e: Evren, su: SistemOdasi, dt: number): void {
 
 /** Takas yapabilir mi: açık handa yanaşık, buldukları güvende, Aranan değil. */
 const takasaUygun = (p: Pilot | undefined): p is Pilot =>
-    !!p && p.cevrimici && p.hanIcinde && p.yolda <= 0 && p.olum < 0 && !p.sicrama && !p.yedekKayit && p.aranan <= 0;
+    !!p && p.cevrimici && p.hanIcinde && p.yolda <= 0 && p.olum < 0 && !p.sicrama && p.aranan <= 0;
 
 function takasGonder(e: Evren, t: Takas): void {
     const yan = (i: 0 | 1): TakasYani => {
@@ -1251,14 +1198,12 @@ export function evrenAdim(e: Evren, dt: number): void {
             if (!g) continue;
             if (g.olu) {
                 p.olum = kurtaranVar(su, p) ? D.KURTARMA_SN : D.DOGUS_SURESI;
-                madenKaptir(su, p, g);
+                dusuren(su, p, g);
                 p.kurtar = 0;
                 p.sicrama = null;
                 continue;
             }
 
-            const dusen = dusenYeri(su, poiList, p);
-            if (dusen && g.hiz <= SC.FTL_ESIK && Math.hypot(g.x - dusen.x, g.z - dusen.z) <= D.DUSEN_TOPLAMA) dusenTopla(su, p, g);
 
             // Saldırı hedefi (burun kilidi için)
             const curBolge = aktifBolge(su, p);
@@ -1352,10 +1297,6 @@ export function evrenAdim(e: Evren, dt: number): void {
                         p.hanIcinde = false;
                         p.tuccar = null;
                         p.degisti = true;
-                        riskBaslat(p);
-                        mesajSistem(su, `${p.ad} istasyondan ayrıldı — ambar risk altında`);
-                    } else if (!p.yedekKayit) {
-                        riskBaslat(p);
                     }
                 }
             }
@@ -1548,7 +1489,7 @@ export function galaksiDurumu(e: Evren, p: Pilot): Gx {
         // p.yolda > 0 iken asla 0'a yuvarlanmasın: istemci gemi doğmadan 1 tick erken çıkış yapmasın!
         yd: p.yolda > 0 ? Math.max(0.1, Math.round(p.yolda * 10) / 10) : 0,
         dg: Math.round(p.olum * 10) / 10,
-        rk: p.yedekKayit ? 1 : 0,
+        bd: olumBedeli(p, e.sistemler[p.sistem]?.sistem ?? sistemBul(p.sistem) ?? HANLAR[0])?.kredi,
         tk: p.takip,
         yk: Math.round(ho.dolu * 10) / 10,
         hkap: ho.kap,
@@ -2133,7 +2074,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (!goren.includes(p.ad)) { e.kesif.set(su.kod, [...goren, p.ad]); e.yeniKesif.push([su.kod, p.ad]); }
             if (atlasEkle(p.kayit, su.sistem.yildiz)) {
                 p.degisti = true;
-                if (!p.yedekKayit) p.kaydet = true;
+                p.kaydet = true;
                 mesajSistem(su, `${p.ad}: yeni yıldız sınıfı (+${ATLAS_MADEN} ${MADENLER[KIMLIK[su.sistem.yildiz].maden].ad})`);
             }
             su.olaylar.push(['tarama', p.id, Math.round(g.x), Math.round(g.z)]);
@@ -2256,7 +2197,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (halkaTak(p.kayit, yuvaIdx, n.id)) {
                 gemiHalkaSenkron(p, g);
                 p.degisti = true;
-                if (!p.yedekKayit) p.kaydet = true;
+                p.kaydet = true;
                 mesajSistem(su, `${p.ad}: Halka takıldı${g.halkaMontajT > 0 ? ' (10 sn montaj kilidi)' : ''}`);
             }
             return;
@@ -2280,8 +2221,8 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             const hedefG = su.gemiler[n.hedefId];
             if (!hedefP || !hedefG || hedefG.olu || hedefP.id === p.id) return;
             if (Math.hypot(g.x - hedefG.x, g.z - hedefG.z) > 650) { mesajSistem(su, 'Halka aktarımı için arkadaşına yaklaş (< 650 br)'); return; }
-            const aktarilan = halkaAktar(p.kayit, hedefP.kayit, n.halkaId, p.yedekKayit);
-            if (!aktarilan) mesajSistem(su, 'Bu Halka verilemez: ölürsen elinde Halka kalmaz');
+            const aktarilan = halkaAktar(p.kayit, hedefP.kayit, n.halkaId);
+            if (!aktarilan) mesajSistem(su, 'Takılı Halka verilemez');
             else {
                 p.degisti = true;
                 hedefP.degisti = true;
@@ -2651,14 +2592,14 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
         case 'kredi':
             p.kayit.kredi += tam(0, 10000, 1, 1e7);
             p.degisti = true;
-            if (!p.yedekKayit) p.kaydet = true;
+            p.kaydet = true;
             break;
         case 'adim': {
             const i = ADIMLAR.findIndex(x => x.kod === a[0]);
             if (i < 0) break;
             p.kayit.hikaye = i;
             p.degisti = true;
-            if (!p.yedekKayit) p.kaydet = true;
+            p.kaydet = true;
             if (!acilista(i)) p.acilis = null;
             else if (su) { sistemdenCik(e, su, p); sistemeKoy(e, p, HANLAR[0].kod); }   // açılışı yeniden oynamak için dış uca
             break;
@@ -2711,7 +2652,7 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
             const ez = ESSIZLER[kod];
             parcaEkle(p.kayit, ez.tur, 4, { zar: e.zar, essiz: ez.id });
             p.degisti = true;
-            if (!p.yedekKayit) p.kaydet = true;
+            p.kaydet = true;
             if (su) mesajSistem(su, `GOD: Eşsiz eklendi — ${ez.ad}`);
             break;
         }
@@ -2723,7 +2664,7 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
             const tur = turVarMi(a[0]) ? a[0] : rast.tur;
             parcaEkle(p.kayit, tur, tam(1, rast.n, 0, 4) as Nadirlik, { zar: e.zar });
             p.degisti = true;
-            if (!p.yedekKayit) p.kaydet = true;
+            p.kaydet = true;
             break;
         }
         case 'gec':
@@ -2735,9 +2676,7 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
         case 'sifirla':
             if (su) sistemdenCik(e, su, p);
             p.kayit = yeniKayit(p.ad);
-            p.yedekKayit = null;
             p.acilis = null;
-            p.kazanilan = 0;
             p.olum = -1;
             p.gemi = null;
             p.yapi = yapiOf(p.kayit);

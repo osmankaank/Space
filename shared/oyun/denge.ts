@@ -27,7 +27,6 @@ export const D = {
     MIKNATIS: 190,
     PARCA_TOPLAMA: 70,
     /** Öldüğün yerde kalan ekipman bu kadar yakından geri alınır. */
-    DUSEN_TOPLAMA: 130,
     /** Yanında arkadaşı olan düşen bu kadar sn bekler; biri bu yakınlıkta durursa kalkar. */
     KURTARMA_SN: 20,
     KURTARMA_R: 160,

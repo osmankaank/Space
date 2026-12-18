@@ -85,7 +85,7 @@ export const ADIMLAR: Adim[] = [
         ],
         hedef: 'Yağmalanmış kervana git, Yağmacı\'yı yen · Harita (M)', t: 'yen', yer: 'Sultanhanı/yagma',
     },
-    { kod: 'sonmus', perde: 1, baslik: 'Sönmüş Devreler', hedef: 'Sultanhanı\'na yanaş · bulduğun yanaşana kadar riskte', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus' },
+    { kod: 'sonmus', perde: 1, baslik: 'Sönmüş Devreler', hedef: 'Sultanhanı\'na yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus' },
     { kod: 'muhur', perde: 1, baslik: 'Ağzıkara Mührü', hedef: 'Ağzıkara Han\'a yanaş · Harita (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
     { kod: 'iz', perde: 1, baslik: 'Kervanbaşının İzi', hedef: 'Sessiz Kervan\'ı bul (VN-83-2), Özyiyen\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
     {

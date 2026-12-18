@@ -83,8 +83,8 @@ export interface Gx {
     yd: number;
     /** Handa doğuşa kalan sn; -1: ölü değil. */
     dg: number;
-    /** 1: handan ayrıldı, ambardakiler yanaşana kadar tehlikede. */
-    rk: 0 | 1;
+    /** Şimdi ölürse ödeyeceği çekme ücreti (Kredi); başlangıçta yok. */
+    bd?: number;
     /** Takip edilen pilot. */
     tk: string | null;
     /** Yakıt (Öz, 1 ondalık). */

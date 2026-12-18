@@ -24,20 +24,6 @@ export interface IstasyonKaydi {
     sicrama: number;
 }
 
-/** Son ölünen yerde kalan ekipman. Yeri en yakın gök cismine göre saklanır: onunla birlikte kayar. */
-export interface DusenYuk {
-    sistem: string;
-    /** Gök cisminin kodu; x ve z ona göredir. */
-    yer: string;
-    x: number;
-    z: number;
-    /** Düşen geminin tanımı: enkazın gövdesi. */
-    gemi: number;
-    parcalar: Parca[];
-    halkalar: HalkaParca[];
-    maden?: Partial<MadenKesesi>;
-}
-
 export interface Kayit {
     /** 2: v5 maske. 3: Kalkan 2 kare. 4: 5 gemi (izgaralar/cubuklar), fiziksel Halkalar, şemalar, aranan. 5: hikâyenin başına açılış. 6: maden kesesi. */
     surum: 6;
@@ -82,8 +68,6 @@ export interface Kayit {
     istasyonlar?: Record<string, IstasyonKaydi>;
     /** Toplam yıldızlar arası sıçrama sayacı (3 sıçramada istasyon stoğunun 1/3'ü yenilenir). */
     sicramaSayaci?: number;
-    /** Son ölümde düşen, henüz geri alınmamış ekipman. */
-    dusen?: DusenYuk;
     sonrakiId: number;
     istatistik: { kesilen: number };
     /** Sahibinin tarayıcı anahtarının SHA-256 özeti; istemciye gitmez. Yoksa pilot sahipsiz. */
@@ -313,19 +297,20 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         return true;
     };
     const parcaListesi = (l: unknown): Parca[] => (Array.isArray(l) ? l as Parca[] : []).filter(p => p && turVarMi(p.tur) && yeniMi(p.id)).map(parcaTemizle);
-    const halkaListesi = (l: unknown): HalkaParca[] => (Array.isArray(l) ? l as HalkaParca[] : []).filter(p => p && halkaTurVarMi(p.tur) && yeniMi(p.id)).map(p => {
-        const kap = HALKALAR[p.tur].kap;
-        return { id: p.id, tur: p.tur, dolu: ondalikSayi(p.dolu, kap, 0, kap), superSarj: p.superSarj ? 1 : 0 };
-    });
+    const halkaTemizle = (p: HalkaParca): HalkaParca => ({ id: p.id, tur: p.tur, dolu: ondalikSayi(p.dolu, HALKALAR[p.tur].kap, 0, HALKALAR[p.tur].kap), superSarj: p.superSarj ? 1 : 0 });
+    const halkaListesi = (l: unknown): HalkaParca[] => (Array.isArray(l) ? l as HalkaParca[] : []).filter(p => p && halkaTurVarMi(p.tur) && yeniMi(p.id)).map(halkaTemizle);
     k.parcalar = parcaListesi(h.parcalar);
     // Halkalar (surum 4 ve sonrası; eski surum 1/2/3 kayıtlarda yakit → kervan halkası!)
     k.halkalar = halkaListesi(h.halkalar);
-    const dy = h.dusen;
-    if (dy && typeof dy.sistem === 'string' && sistemBul(dy.sistem) && typeof dy.yer === 'string' && Number.isFinite(dy.x) && Number.isFinite(dy.z)) {
-        k.dusen = {
-            sistem: dy.sistem, yer: dy.yer, x: dy.x, z: dy.z, gemi: gemiTanim(sayi(dy.gemi, 1, 1, GEMILER.length)).id,
-            parcalar: parcaListesi(dy.parcalar), halkalar: halkaListesi(dy.halkalar), maden: keseOku(dy.maden),
-        };
+    // Eski kayıtta uzayda kalmış enkaz ambara döner: artık ölünce hiçbir şey düşmez. Çakışan kimlik yenilenir.
+    const dy = (h as { dusen?: { parcalar?: unknown; halkalar?: unknown; maden?: Partial<MadenKesesi> } }).dusen;
+    if (dy && typeof dy === 'object') {
+        const tasi = <T extends { id: string }>(q: T, on: string): T => (yeniMi(q.id) ? q : { ...q, id: `${on}${k.sonrakiId++}` });
+        const dizi = <T>(l: unknown) => (Array.isArray(l) ? l : []) as T[];
+        k.parcalar.push(...dizi<Parca>(dy.parcalar).filter(q => q && turVarMi(q.tur)).map(q => parcaTemizle(tasi(q, 'p'))));
+        k.halkalar.push(...dizi<HalkaParca>(dy.halkalar).filter(q => q && halkaTurVarMi(q.tur)).map(q => halkaTemizle(tasi(q, 'h'))));
+        const m = keseOku(dy.maden);
+        for (const t of MADEN_TURLERI) k.maden[t] += m[t];
     }
     if (k.halkalar.length === 0) {
         k.halkalar.push({ id: `h${k.sonrakiId++}`, tur: 'kervan', dolu: Math.max(0, Math.min(HALKALAR.kervan.kap, k.yakit)) });
@@ -488,25 +473,12 @@ export function halkaTak(k: Kayit, yuvaIdx: number, halkaId: string): boolean {
     return true;
 }
 
-/**
- * Co-op Halka aktarımı: kaynak pilotun yedek (takılı olmayan) Halkasını hedef pilota aktarır.
- * `yedek`: kaynak yoldaysa ölünce döneceği kayıt. Halka ondan da düşer, yoksa ölen pilotta geri gelir ve çoğalırdı.
- */
-export function halkaAktar(kaynak: Kayit, hedef: Kayit, halkaId: string, yedek: Kayit | null = null): HalkaParca | null {
+/** Co-op Halka aktarımı: kaynak pilotun yedek (takılı olmayan) Halkasını hedef pilota aktarır. */
+export function halkaAktar(kaynak: Kayit, hedef: Kayit, halkaId: string): HalkaParca | null {
     if (kaynak.takiliHalkalar.includes(halkaId)) return null;
-    const evde = yedek?.halkalar.filter(h => h.id !== halkaId);
-    if (evde && !evde.length) return null;
     const idx = kaynak.halkalar.findIndex(h => h.id === halkaId);
     if (idx < 0) return null;
     const [h] = kaynak.halkalar.splice(idx, 1);
-    // Enkazından aldığını veriyorsa yedekteki enkazda da kalmasın: sunucu kapanınca geri gelirdi
-    if (yedek?.dusen) yedek.dusen.halkalar = yedek.dusen.halkalar.filter(x => x.id !== halkaId);
-    if (yedek && evde) {
-        yedek.halkalar = evde;
-        yedek.takiliHalkalar = yedek.takiliHalkalar.map(t => (t === halkaId ? null : t));
-        if (!yedek.takiliHalkalar.some(Boolean)) yedek.takiliHalkalar[0] = evde[0].id;
-        yakitEsitle(yedek);
-    }
     const yeni: HalkaParca = { id: `h${hedef.sonrakiId++}`, tur: h.tur, dolu: h.dolu, superSarj: h.superSarj };
     hedef.halkalar.push(yeni);
     return yeni;

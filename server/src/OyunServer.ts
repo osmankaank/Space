@@ -127,7 +127,7 @@ export class OyunServer {
         if (this.ping) clearInterval(this.ping);
         this.timer = this.ping = null;
         this.hemenYaz();
-        for (const k of Object.values(this.evren.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
+        for (const k of Object.values(this.evren.pilotlar)) if (k.kaydet) this.kaydet(k);
         this.kesifKirli ||= this.evren.yeniKesif.length > 0;
         this.kesifYaz();
         this.wss?.close();
@@ -188,13 +188,13 @@ export class OyunServer {
         b.id = id;
         this.aktif.set(id, b);
         const p = giris(this.evren, id, ad, () => this.kayitOku(id, ad));
-        const evde = p.yedekKayit ?? p.kayit, sahipsiz = !!ozet && !evde.anahtar;
-        if (sahipsiz) evde.anahtar = p.kayit.anahtar = ozet;
-        // Yeni pilot açılışta riskte sayılır ve yazılmazdı: sunucu kapanınca listeden kaybolmasın. Sahiplenme de hemen yazılır.
-        if (sahipsiz || !existsSync(this.dosya(id))) this.yaz(id, evde);
+        const sahipsiz = !!ozet && !p.kayit.anahtar;
+        if (sahipsiz) p.kayit.anahtar = ozet;
+        // Yeni pilot sunucu kapanınca listeden kaybolmasın; sahiplenme de hemen yazılır.
+        if (sahipsiz || !existsSync(this.dosya(id))) this.yaz(id, p.kayit);
         this.gonder(b, { t: 'hos', id, ad, god: this.evren.god, davet: this.davet() });
         this.gonder(b, { t: 'kesif', k: [...this.evren.kesif] });
-        console.log(`[Oyun]   ${ad}: ${p.yer}${p.yedekKayit ? ' (riskte)' : ''}`);
+        console.log(`[Oyun]   ${ad}: ${p.yer}`);
         console.log(`[Oyun] + ${ad} (${this.aktif.size} çevrimiçi)`);
     }
 
@@ -228,9 +228,9 @@ export class OyunServer {
         k.kaydet = !this.yaz(k.id, k.kayit);   // yazılamadıysa sonra yeniden dener
     }
 
-    /** Riskte olanın evdeki kaydı yazılır: verdiği Halka oradan da düşmüştür. */
+    /** Halka aktarımı gibi iki kayda birden dokunan işler beklemeden yazılır. */
     private hemenYaz(): void {
-        for (const p of this.evren.hemenYaz.splice(0)) if (!this.yaz(p.id, p.yedekKayit ?? p.kayit)) p.kaydet = true;
+        for (const p of this.evren.hemenYaz.splice(0)) if (!this.yaz(p.id, p.kayit)) p.kaydet = true;
     }
 
     private yaz(id: string, kayit: Kayit): boolean {
@@ -280,7 +280,7 @@ export class OyunServer {
         // shortcut: iki dosya arka arkaya yazılır; tam arada elektrik giderse takas tek tarafta kalabilir. Sık olursa tek dosyalı günlük eklenir.
         this.hemenYaz();
         if (this.tickNo % D.TICK_HZ === 0) {
-            for (const k of Object.values(e.pilotlar)) if (k.kaydet && !k.yedekKayit) this.kaydet(k);
+            for (const k of Object.values(e.pilotlar)) if (k.kaydet) this.kaydet(k);
         }
         const liste = this.tickNo % LISTE_ARALIK === 0;
         const suruAni = this.tickNo % SURU_ARALIK === 0;

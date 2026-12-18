@@ -8,7 +8,7 @@ import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
-import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
+import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, bedelAl, cekmeBedeli, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
 import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
@@ -651,7 +651,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     const p = giris(e, 'ali', 'Ali', () => deneyimli('Ali'));
     const suHan = e.sistemler['Sultanhanı'];
     const han = aktifBolge(suHan, p)!;
-    ok(p.sistem === 'Sultanhanı' && p.hanIcinde && han?.han && suHan.gemiler.ali && !p.yedekKayit, 'yeni pilot Sultanhanı\'nda yanaşık başlar');
+    ok(p.sistem === 'Sultanhanı' && p.hanIcinde && han?.han && suHan.gemiler.ali, 'yeni pilot Sultanhanı\'nda yanaşık başlar');
     ok(han.dunya.dusmanlar.length === 0 && han.dunya.istasyon && p.tuccar?.length === 3, 'handa istasyon ve tüccar var, yaratık yok');
     const komsu = komsular(HANLAR[0]).filter(s => !s.han).sort((a, b) => a.tehlike - b.tehlike)[0];
     ok(komsu && komsu.tehlike < 1.6, `Sultanhanı'nın yanında kolay bir sistem var (${komsu?.kod}, tehlike ${komsu?.tehlike.toFixed(2)})`);
@@ -669,7 +669,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(p.yolda === 0 && suHan.gemiler.ali, 'hazırlık sürerken gemi yerinde');
     kos(0.3);
     ok(p.yolda > 0 && p.sistem === komsu.kod && !suHan.gemiler.ali, 'yolculukta gemi hiçbir sistemde değil');
-    ok(p.yedekKayit !== null && !p.tuccar, 'handan ayrılınca kayıt yedeklendi (risk başladı)');
+    ok(!p.tuccar, 'handan ayrılınca istasyon kapanır');
     kos(SICRAMA_YOLU + 0.2);
     Object.assign(e.sistemler[komsu.kod].gemiler.ali, { x: e.sistemler[komsu.kod].sys.star.koronaR + 900, z: 0 }); kos(0.1);
     // Seçenek A: Hyperspace varışı hedef yıldızın önünde tek kesintisiz sistemde, korona balonu otomatik uyanır.
@@ -696,26 +696,27 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(atis === 0, 'hazırlanırken ateş edilmez');
     evrenNiyet(e, 'ali', { t: 'sicra', kod: null });
 
-    // Yolda bulunan parça ve Kredi; ölünce yedeğe dönülür, Kredi'nin yarısı kalır, son handa doğulur.
-    const once = { kredi: p.yedekKayit!.kredi, parca: p.yedekKayit!.parcalar.length };
+    // Yolda bulunan parça ve Kredi; ölünce hepsi kalır, çekme ücreti ödenir, son handa doğulur.
+    const once = { kredi: p.kayit.kredi, parca: p.kayit.parcalar.length };
     evrenNiyet(e, 'ali', { t: 'god', k: 'parca', a: ['coklu', '1'] });
     y1.dunya.kazanc.kredi += 101;
     const kesilen = p.kayit.istatistik.kesilen;
     y1.dunya.kazanc.kesilen.ali = 3;
     kos(0.1);
-    ok(p.kayit.parcalar.length === once.parca + 1 && p.kazanilan === 101, 'yolda parça ve Kredi bulundu');
+    ok(p.kayit.parcalar.length === once.parca + 1 && p.kayit.kredi === once.kredi + 101, 'yolda parça ve Kredi bulundu');
     ok(p.kayit.istatistik.kesilen === kesilen + 3, 'kesilen düşman kayda işlenir');
     const coklu = p.kayit.parcalar[p.kayit.parcalar.length - 1], yapiOnce = p.yapi;
     evrenNiyet(e, 'ali', { t: 'yerlestir', p: coklu.id, x: 3, y: 1, r: 0 });
     ok(coklu.tur === 'coklu' && p.kayit.izgara.some(z => z.p === coklu.id) && p.yapi !== yapiOnce, 'niyetle parça yerleşir, yapı yenilenir');
+    yakitAyarla(p.kayit, HALKALAR.kervan.kap);   // depo dolu: yanaşınca ikmal ücreti karışmasın
     evrenNiyet(e, 'ali', { t: 'god', k: 'kaybet' });
     kos(0.1);
     ok(g1.olu && p.olum > 0 && p.sistem === komsu.kod, 'gemi düştü, doğuş sayılıyor');
     kos(D.DOGUS_SURESI + 0.1);
     const hanG = e.sistemler['Sultanhanı'].gemiler.ali;
     ok(p.sistem === 'Sultanhanı' && p.hanIcinde && hanG && !hanG.olu && p.olum < 0, 'son handa doğdu');
-    ok(p.kayit.parcalar.length === once.parca && p.kayit.kredi === once.kredi + 50, `bulunan parça gitti, Kredi'nin yarısı kaldı (+${p.kayit.kredi - once.kredi})`);
-    ok(!p.yedekKayit && p.kaydet, 'handa: güvende, kayıt yazılacak');
+    ok(p.kayit.parcalar.length === once.parca + 1 && p.kayit.kredi === once.kredi + 101 - cekmeBedeli(komsu, HANLAR[0]).kredi, `bulunan parça ve Kredi kalır, çekme ücreti alınır (${p.kayit.kredi - once.kredi})`);
+    ok(p.kaydet, 'handa: kayıt yazılacak');
 
     // Yardımcı: Hyperspace sıçraması.
     const sic = (kod: string) => { evrenNiyet(e, 'ali', { t: 'sicra', kod }); kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3); };
@@ -726,25 +727,25 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     const parca = p.kayit.parcalar.length;
     p.kaydet = false;
     sic('Sultanhanı');
-    ok(p.sistem === 'Sultanhanı' && !p.hanIcinde && p.yedekKayit !== null, 'han sistemine varılır (henüz yanaşık değil)');
+    ok(p.sistem === 'Sultanhanı' && !p.hanIcinde, 'han sistemine varılır (henüz yanaşık değil)');
     // Hanın güvenli alanına yavaşça gir → otomatik yanaşma!
     const suS2 = e.sistemler['Sultanhanı'];
     suS2.gemiler.ali.x = suS2.sys.hanPos!.x + 400;
     suS2.gemiler.ali.z = suS2.sys.hanPos!.z;
     suS2.gemiler.ali.hiz = 150;
     kos(0.2);
-    ok(p.hanIcinde && !p.yedekKayit && p.kaydet && p.kayit.parcalar.length === parca && p.kayit.han === 'Sultanhanı', 'hanın güvenli alanına girince otomatik yanaşır, ambar güvende');
+    ok(p.hanIcinde && p.kaydet && p.kayit.parcalar.length === parca && p.kayit.han === 'Sultanhanı', 'hanın güvenli alanına girince otomatik yanaşır');
 
-    // Riskteyken çıkış: pilot bellekte kalır, sistem kapanır, dönünce aynı sistemde sürer.
+    // Uzaydayken çıkış: pilot bellekte kalır, sistem kapanır, dönünce aynı sistemde sürer.
     sic(komsu.kod);
     const sisNo = e.sistemler[komsu.kod].sistemNo;
     cikis(e, 'ali');
-    ok(e.pilotlar.ali && !p.cevrimici && !e.sistemler[komsu.kod].gemiler.ali && p.gemi !== null, 'riskteyken çıkışta gemi saklanır');
+    ok(e.pilotlar.ali && !p.cevrimici && !e.sistemler[komsu.kod].gemiler.ali && p.gemi !== null, 'uzaydayken çıkışta gemi saklanır');
     kos(YER_OMRU + 1);
     ok(!e.sistemler[komsu.kod], 'boşalan sistem kapandı');
     ok(!e.sistemler['Sultanhanı'], 'boş han sistemi de kapandı');
     giris(e, 'ali', 'Ali', () => { throw new Error('bellekteki pilot diskten okunmaz'); });
-    ok(p.cevrimici && e.sistemler[komsu.kod]?.sistemNo !== sisNo && !!e.sistemler[komsu.kod].gemiler.ali && p.yedekKayit, 'dönünce aynı sistem, risk sürüyor');
+    ok(p.cevrimici && e.sistemler[komsu.kod]?.sistemNo !== sisNo && !!e.sistemler[komsu.kod].gemiler.ali, 'dönünce aynı sistem, aynı yerde');
 
     // Yoldayken çıkış: hemen varır.
     evrenNiyet(e, 'ali', { t: 'sicra', kod: 'Sultanhanı' });
@@ -760,11 +761,11 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(Object.keys(e2.sistemler['Sultanhanı'].gemiler).length === 2, 'aynı sistemdeki iki pilot aynı odada');
     evrenNiyet(e2, 'a', { t: 'sicra', kod: komsu.kod });
     for (let i = 0; i < (SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) adimla(e2, dt);
-    const kb = b.kayit.kredi;
+    const kb = b.kayit.kredi, ka = a.kayit.kredi;
     const ba = aktifBolge(e2.sistemler[komsu.kod], a)!;
     ba.dunya.kazanc.kredi += 40;
     evrenAdim(e2, dt);
-    ok(a.kazanilan === 40 && b.kayit.kredi === kb, 'Kredi yalnızca aynı balondakilere');
+    ok(a.kayit.kredi === ka + 40 && b.kayit.kredi === kb, 'Kredi yalnızca aynı balondakilere');
 
     // Takip: lider hazırlanınca takipçiler (zincir de) birlikte hazırlanır ve aynı tek sistemde birlikte varır!
     const e3: Evren = evrenKur(7);
@@ -891,7 +892,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     ok(gAli.hiz > gAli.anlikHiz * 1.5, `istasyonun dibinde de Shift hızlandırır (${Math.round(gAli.hiz)})`);
     evrenNiyet(e, 'ali', { t: 'tarama' });
     kos(8);
-    ok(!p.hanIcinde && p.yedekKayit !== null, 'handan düz uçuşla çıkınca risk otomatik başlar');
+    ok(!p.hanIcinde, 'handan düz uçuşla çıkılır');
     ok(gAli.hiz > SC.FTL_ESIK && p.kayit.yakit === yk0 && gAli.imza > 70, `kesintisiz FTL Öz yakmaz: hız ${Math.round(gAli.hiz)}, Öz ${yk0.toFixed(1)}→${p.kayit.yakit.toFixed(1)}, imza ${gAli.imza}`);
     // Öz 0 iken de Hızlı Uçuş açılır ve sürer (Öz yalnız yıldızlar arası sıçramada harcanır).
     yakitAyarla(p.kayit, 0);
@@ -915,7 +916,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     // Kendini İmha ile son handa doğuş.
     evrenNiyet(e, 'ali', { t: 'imha' });
     kos(D.DOGUS_SURESI + 0.2);
-    ok(p.sistem === 'Sultanhanı' && p.hanIcinde && !p.yedekKayit, 'Kendini İmha ile son handa doğuş');
+    ok(p.sistem === 'Sultanhanı' && p.hanIcinde, 'Kendini İmha ile son handa doğuş');
 
     // Han Kıyısı Av Sahası: handan çıkınca ≤ 20 sn içinde kavga; düşman han güvenli alanına girmez.
     {
@@ -1000,10 +1001,10 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         hepsiniOldur(yh.dunya);
         yh.dunya.dusenler.length = 0;   // düşenler toplandı
         kosH(0.1);
-        ok(h.kayit.hikaye === adimNo('sonmus') && f.kayit.hikaye === adimNo('muhur') && h.yedekKayit, 'boss yenilince adım geçer, yalnız o adımdakine');
+        ok(h.kayit.hikaye === adimNo('sonmus') && f.kayit.hikaye === adimNo('muhur'), 'boss yenilince adım geçer, yalnız o adımdakine');
         evrenNiyet(eh, 'h', { t: 'god', k: 'kaybet' });
         kosH(0.1); evrenNiyet(eh, 'h', { t: 'vazgec' }); kosH(0.2);   // arkadaşı yanında: beklemeden hana
-        ok(h.sistem === 'Sultanhanı' && h.hanIcinde && h.kayit.hikaye === adimNo('muhur') && !h.yedekKayit, 'ölünce hikâye adımı geri gitmez');
+        ok(h.sistem === 'Sultanhanı' && h.hanIcinde && h.kayit.hikaye === adimNo('muhur'), 'ölünce hikâye adımı geri gitmez');
         evrenNiyet(eh, 'f', { t: 'god', k: 'sifirla' });
         ok(f.sistem === 'Sultanhanı' && !f.hanIcinde && f.kayit.kredi === 0 && f.kayit.hikaye === 0, 'kayıt sıfırla: yeni pilot açılışta uyanır');
         const s = giris(eh, 's', 'S', () => ({ ...deneyimli('S'), han: 'Alay Han', hikaye: adimNo('yuk') }));
@@ -1986,12 +1987,12 @@ for (const tur of ['bekci', 'boss'] as const) {
     kos(0.1); Object.assign(g(), { x: s.sys.hanPos!.x + 30_000, z: s.sys.hanPos!.z }); kos(0.1);
     evrenNiyet(e, 'm', { t: 'tarama' }); kos(0.1);
     ok(!olay.some(o => o.includes('sinyal')), 'açılışta tarama görünmeyecek sinyali duyurmaz');
-    // Sahnenin dışında bulunan, ölünce o yerde kalır; adım ve hediye korunur
+    // Açılışta ölen hiçbir şey kaybetmez; adım ve hediye korunur
     p.kayit.hikaye = adimNo('enkaz'); Object.assign(g(), { x: p.acilis!.x, z: p.acilis!.z }); kos(0.1);
     const enk = aktifBolge(s, p)!.sahne!.dekor[0]; Object.assign(g(), { x: enk.x + 100, z: enk.z }); kos(0.1);
     Object.assign(g(), { x: s.sys.hanPos!.x + 30_000, z: s.sys.hanPos!.z }); kos(0.1);
     evrenNiyet(e, 'm', { t: 'god', k: 'parca', a: ['lazer', '3'] }); evrenNiyet(e, 'm', { t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.2);
-    ok(p.kayit.dusen?.parcalar.length === 1 && p.kayit.parcalar.filter(q => q.tur === 'coklu').length === 1 && !p.kayit.parcalar.some(q => q.n === 3) && p.kayit.hikaye === adimNo('bagla'), 'açılışta başka yerde bulunan, ölünce orada kalır; hediye ve adım korunur');
+    ok(p.kayit.parcalar.filter(q => q.tur === 'coklu').length === 1 && p.kayit.parcalar.some(q => q.n === 3) && p.kayit.hikaye === adimNo('bagla'), 'açılışta ölünce bulunan kalır; hediye ve adım korunur');
     const q = giris(e, 'n', 'N', () => yeniKayit('N')); kos(0.1);
     Object.assign(s.gemiler.n, { x: s.sys.hanPos!.x, z: s.sys.hanPos!.z + 500 }); kos(0.1);
     ok(q.hanIcinde && q.kayit.parcalar.filter(r => r.tur === 'coklu').length === 1, 'açılışı atlayan pilot hediyeyi yanaşınca alır');
@@ -2436,7 +2437,7 @@ const Z0 = 1_797_000_000;
     ok(b.kayit.atlas.join() === 'beyaz' && b.kayit.maden.elmas === 20, 'ilk tarama atlasa yazar');
     evrenNiyet(e, 'b', { t: 'god', k: 'kaybet' });
     for (let i = 0; i < (D.DOGUS_SURESI + 0.3) * D.TICK_HZ; i++) evrenAdim(e, dt);
-    ok(b.hanIcinde && b.kayit.gorev.fener === 2 && b.kayit.atlas.length === 1 && b.kayit.maden.elmas === 0 && b.kayit.dusen?.maden?.elmas === 20, 'ölünce görev ve atlas kalır, ödülü enkazda');
+    ok(b.hanIcinde && b.kayit.gorev.fener === 2 && b.kayit.atlas.length === 1 && b.kayit.maden.elmas === 20, 'ölünce görev, atlas ve ödülü kalır');
 }
 
 // ---------------------------------------------------------------- ortak işaret, dikkat çekme, düşeni kurtarma
@@ -2471,12 +2472,13 @@ const Z0 = 1_797_000_000;
     const dusur = (id: 'a' | 'b') => { evrenNiyet(e, id, { t: 'god', k: 'kaybet' }); kos(0.05); };
     const yanina = (uzak: number) => koy2(gb, ga.x + uzak, ga.z);
     a.kayit.maden.yakut = 7;
+    const kr0 = a.kayit.kredi;
     dusur('a');
     ok(Math.abs(a.olum - D.KURTARMA_SN) < 0.2 && ga.olu, 'yanında arkadaşı olan 20 sn bekler');
     yanina(100); kos(2);
     ok(sistemGemileri(su).find(q => q.id === 'a')!.kt! > 0.4, 'kurtarma ilerlemesi istemciye gider');
     kos(1.8);
-    ok(!ga.olu && a.olum < 0 && Math.abs(ga.can / ga.yapi.maxCan - 0.35) < 0.05 && ga.kalkan < ga.yapi.maxKalkan * 0.2 && a.yedekKayit && a.kayit.maden.yakut === 7 && !a.kayit.dusen, 'arkadaşı kaldırır; bulduğu yerinde, yine riskte, enkaz yok');
+    ok(!ga.olu && a.olum < 0 && Math.abs(ga.can / ga.yapi.maxCan - 0.35) < 0.05 && ga.kalkan < ga.yapi.maxKalkan * 0.2 && a.kayit.maden.yakut === 7 && a.kayit.kredi === kr0, 'arkadaşı kaldırır; bulduğu yerinde, ücret yok');
     dusur('a'); yanina(100); kos(2); const k1 = a.kurtar; yanina(900); kos(1);
     ok(k1 > 0.5 && a.kurtar < k1 && a.kurtar > 0, 'uzaklaşınca sayaç yarı hızla iner');
     kos(4); ok(a.kurtar === 0 && ga.olu, 'sonunda sıfırlanır');
@@ -2488,7 +2490,7 @@ const Z0 = 1_797_000_000;
     kos(D.DOGUS_SURESI + 0.3);
     koy2(su.gemiler.a, yer.x, yer.z); kos(0.2); dusur('a');
     ok(Math.abs(a.olum - D.DOGUS_SURESI) < 0.2, 'yanında kimse yoksa bugünkü gibi 5 sn');
-    cikis(e, 'a'); ok(a.kayit.han === 'Sultanhanı' && a.olum < 0 && a.yedekKayit === null, 'beklerken çıkan hana doğar');
+    a.kayit.kredi = 500; yakitAyarla(a.kayit, HALKALAR.kervan.kap); const kr1 = a.kayit.kredi; cikis(e, 'a'); ok(a.kayit.han === 'Sultanhanı' && a.olum < 0 && a.kayit.kredi === kr1 - cekmeBedeli(HANLAR[0], HANLAR[0]).kredi, `beklerken çıkan hana doğar, ücreti öder`);
 }
 
 // ---------------------------------------------------------------- takas
@@ -2546,7 +2548,6 @@ const Z0 = 1_797_000_000;
     }
     // Uygun olmayan başlayamaz
     { const d = kur(); d.a.aranan = 60; d.ac(); ok(!d.t(), 'Aranan takas yapamaz'); }
-    { const d = kur(); d.a.yedekKayit = JSON.parse(JSON.stringify(d.a.kayit)); d.ac(); ok(!d.t(), 'bulduğu riskte olan takas yapamaz'); }
     { const d = kur(); d.n('a', { is: 'iste', id: 'b' }); d.kos(15.5); d.n('b', { is: 'iste', id: 'a' }); ok(!d.t(), 'istek on beş saniyede düşer'); }
 }
 
@@ -2632,7 +2633,7 @@ const Z0 = 1_797_000_000;
     ok(ga.rakip === 'b' && gb.rakip === 'a' && !!sistemGemileri(su).find(q => q.id === 'b')!.gh && galaksiDurumu(e, a).du!.s > 115, 'üç saniyede başlar, rakip seçilebilir');
     const kayit0 = JSON.stringify(a.kayit.parcalar), kr = a.kayit.kredi;
     gb.can = 1; gb.yenildi = true; kos(0.1);
-    ok(!su.duello.length && !ga.rakip && !gb.rakip && gb.can > 1 && su.olaylar.some(o => o[0] === 's' && String(o[1]).includes('A kazandı')) && JSON.stringify(a.kayit.parcalar) === kayit0 && a.kayit.kredi === kr && !b.kayit.dusen, 'bitince kazanan söylenir, kimse bir şey kaybetmez');
+    ok(!su.duello.length && !ga.rakip && !gb.rakip && gb.can > 1 && su.olaylar.some(o => o[0] === 's' && String(o[1]).includes('A kazandı')) && JSON.stringify(a.kayit.parcalar) === kayit0 && a.kayit.kredi === kr, 'bitince kazanan söylenir, kimse bir şey kaybetmez');
     iste('a', 'b'); iste('b', 'a'); kos(3.3); cikis(e, 'b'); kos(0.1);
     ok(!su.duello.length && !ga.rakip, 'çıkış düelloyu bitirir');
 }
@@ -2668,12 +2669,14 @@ const Z0 = 1_797_000_000;
         for (const q of d.su.bolgeler.values()) hepsiniOldur(q.dunya);
         d.b.kayit.maden.yakut += 10; const mor = parcaEkle(d.b.kayit, 'nisangah', 3), once = d.a.kayit.maden.yakut, golge = d.w().dusmanlar.find(q => q.gemi === 'b')!;
         d.gb.olumsuz = false; d.gb.can = 1; d.gb.kalkan = 0;
+        d.a.kayit.kredi = d.b.kayit.kredi = 9_000; yakitAyarla(d.b.kayit, HALKALAR.kervan.kap);
         evrenNiyet(d.e, 'a', { t: 'kilit', id: golge.id }); evrenNiyet(d.e, 'a', { t: 'saldir', ac: true });
         for (let i = 0; i < 60 && !d.gb.olu; i++) evrenAdim(d.e, dt);
         evrenAdim(d.e, dt);
-        ok(d.gb.olu && d.a.kayit.maden.yakut === once + 5, 'vuran, yolda bulunan madenin yarısını alır');
+        ok(d.gb.olu && d.a.kayit.maden.yakut === once, 'vuran madene dokunmaz');
+        const ka = d.a.kayit.kredi, kb = d.b.kayit.kredi, c = cekmeBedeli(d.su.sistem, sistemBul(d.b.kayit.han)!).kredi;
         evrenNiyet(d.e, 'b', { t: 'vazgec' }); d.kos(0.2);
-        ok(d.b.hanIcinde && d.b.kayit.dusen!.maden!.yakut === 5 && d.b.kayit.dusen!.parcalar.some(q => q.id === mor.id) && !d.a.kayit.parcalar.some(q => q.tur === 'nisangah'), 'gerisi ve parçalar sahibinin enkazında');
+        ok(d.b.hanIcinde && d.b.kayit.maden.yakut >= 10 && d.b.kayit.parcalar.some(q => q.id === mor.id) && d.b.kayit.kredi === kb - 2 * c && d.a.kayit.kredi === ka + 2 * c, `açık bölgede hiçbir şey düşmez; ücret iki kat, vurana geçer (${kb - d.b.kayit.kredi}, ${2 * c})`);
     }
     // Açık uçan kara delikte 1,5 kat maden alır; kapalı uçan almaz
     {
@@ -2696,7 +2699,7 @@ const Z0 = 1_797_000_000;
         const kusak = () => { const q = odaPoiListesi(su).find(x => x.tur === 'kusak')!; koy2('a', q.x + 3_000, q.z + 900); koy2('b', q.x + 3_200, q.z + 900); kos(0.2); for (const x of su.bolgeler.values()) hepsiniOldur(x.dunya); kos(0.1); };
         return { e, a, b, su, kos, koy2, kusak };
     };
-    // 1) Halka aktarımı iki kaydı da hemen yazdırır; enkazdan alınan Halka yedekteki enkazda kalmaz
+    // 1) Halka aktarımı iki kaydı da hemen yazdırır
     {
         const { e, a, b } = ikili(), h = halkaEkle(a.kayit, 'derin', 80);
         evrenNiyet(e, 'a', { t: 'halkaAktar', hedefId: 'b', halkaId: h.id });
@@ -2704,11 +2707,6 @@ const Z0 = 1_797_000_000;
         a.kaydet = b.kaydet = false;
         evrenNiyet(e, 'b', { t: 'halkaTak', yuva: 0, id: b.kayit.halkalar[1].id });
         bak(b.kaydet, '1b: istasyonda Halka takmak kaydı yazdırmıyor');
-        const k = deneyimli('K'), h2 = halkaEkle(k, 'sessiz', 50), y = JSON.parse(JSON.stringify(k)) as Kayit;
-        y.halkalar = y.halkalar.filter(q => q.id !== h2.id);
-        y.dusen = { sistem: 'Sultanhanı', yer: 'Sultanhanı', x: 0, z: 0, gemi: 1, parcalar: [], halkalar: [{ ...h2 }] };
-        halkaAktar(k, deneyimli('L'), h2.id, y);
-        bak(y.dusen.halkalar.length === 0, '1c: enkazdan alınıp verilen Halka yedek enkazda kalıyor');
     }
     // 4) Takas sürerken Laboratuvar kapalı: onaylanan parça sonradan değişemez
     {
@@ -2840,70 +2838,8 @@ const Z0 = 1_797_000_000;
     ok(kac(a) === 0 && kac(b) === 1, `uzayda verilen Halka ölünce geri gelmez (${kac(a)}, ${kac(b)})`);
     ok(a.kayit.halkalar.length >= 1 && a.kayit.yakit > 0, 'veren pilot Halkasız kalmaz');
 
-    // Evde takılı olan Halka yolda yedeğe inip verilirse yedekteki yuva kalan Halkaya döner
-    const k = deneyimli('C'), yd = halkaEkle(k, 'derin', 100), yedek = JSON.parse(JSON.stringify(k)) as Kayit, ilk = k.takiliHalkalar[0]!;
-    ok(halkaTak(k, 0, yd.id) && !!halkaAktar(k, deneyimli('D'), ilk, yedek) && yedek.halkalar.length === 1 && yedek.takiliHalkalar[0] === yd.id && yedek.yakit === 100, 'yedekte takılı olan verilince yuva boş kalmaz');
-    const m = deneyimli('M'), my = JSON.parse(JSON.stringify(m)) as Kayit, mi = m.takiliHalkalar[0]!;
-    halkaTak(m, 0, halkaEkle(m, 'derin').id);
-    ok(!halkaAktar(m, deneyimli('N'), mi, my) && m.halkalar.length === 2 && my.halkalar.length === 1, 'evdeki tek Halka verilmez: ölünce Halkasız kalınırdı');
-}
-
-// ---------------------------------------------------------------- ölünce düşen ekipman son ölünen yerde durur
-{
-    const e = evrenKur(77), p = giris(e, 'd', 'D', () => deneyimli('D')), su = e.sistemler['Sultanhanı'], g = () => su.gemiler.d;
-    const bekle = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };
-    const koy = (x: number, z: number) => { Object.assign(g(), { x, z, hiz: 0, vx: 0, vz: 0, scGaz: 0, hedef: null, olumsuz: true }); bekle(0.1); };
-    const bul = (tur: string, n: number) => { evrenNiyet(e, 'd', { t: 'god', k: 'parca', a: [tur, String(n)] }); return p.kayit.parcalar[p.kayit.parcalar.length - 1]; };
-    const dus = () => { evrenNiyet(e, 'd', { t: 'god', k: 'kaybet' }); bekle(D.DOGUS_SURESI + 0.2); };
-    const yer = () => sistemDurumPaketi(su, sistemGemileri(su), p, galaksiDurumu(e, p), false).poi.find(q => q.tur === 'dusen');
-    const han = { ...su.sys.hanPos! }, evde = p.kayit.parcalar.length, a = { x: han.x + 14_000, z: han.z + 3_000 };
-    ok(!yer(), 'ölmemiş pilotun enkazı yok');
-
-    koy(a.x, a.z);
-    const lazer = bul('lazer', 3), halka = halkaEkle(p.kayit, 'sessiz');
-    lazer.zar = 109; lazer.kalite = 2;
-    p.kayit.kredi = 900; p.yedekKayit!.kredi = 1000;   // yolda 100 harcadı (kara borsa)
-    dus();
-    ok(p.hanIcinde && p.kayit.parcalar.length === evde && p.kayit.dusen?.parcalar.length === 1 && p.kayit.dusen.halkalar.length === 1, 'ölünce bulunan parça ve Halka enkazda kalır');
-    ok(p.kayit.kredi === 900, `yolda harcanan Kredi ölünce geri gelmez (${p.kayit.kredi})`);
-    const y1 = yer()!;
-    ok(y1 && hipot(y1.x - a.x, y1.z - a.z) < 40, `enkaz öldüğü yerde (${y1 && Math.round(hipot(y1.x - a.x, y1.z - a.z))} br)`);
-
-    const disk = kayitDuzelt(JSON.parse(JSON.stringify(p.kayit))).dusen!, dn = p.kayit.dusen!;
-    ok(disk.yer === dn.yer && disk.x === dn.x && disk.z === dn.z && JSON.stringify(disk.parcalar) === JSON.stringify(dn.parcalar) && disk.halkalar[0].id === halka.id, 'enkaz diske yazılıp aynen okunur');
-    ok(kayitDuzelt({ ...p.kayit, dusen: { sistem: 'yok', yer: 3, x: NaN, parcalar: 'x' } }).dusen === undefined, 'bozuk enkaz kaydı oyunu bozmaz');
-
-    // Yakın gök cismi yörüngede kayınca enkaz da onunla kayar
-    const t0 = su.t, cisim = odaPoiListesi(su).find(q => q.kod === p.kayit.dusen!.yer)!, fark = [y1.x - cisim.x, y1.z - cisim.z];
-    su.t += 3_000; bekle(0.1);
-    const c2 = odaPoiListesi(su).find(q => q.kod === cisim.kod)!, y2 = yer()!;
-    ok(hipot(c2.x - cisim.x, c2.z - cisim.z) > 1 && Math.abs(y2.x - c2.x - fark[0]) < 3 && Math.abs(y2.z - c2.z - fark[1]) < 3, 'enkaz yanındaki gök cismiyle birlikte kayar');
-    su.t = t0; bekle(0.1);
-
-    const yeniParca = (koy(han.x - 9_000, han.z - 9_000), bul('zirh', 1));
-    ok(!p.kayit.dusen!.parcalar.some(q => q.id === yeniParca.id), 'sonra bulunan parça enkazdakiyle aynı kimliği almaz');
-    Object.assign(g(), { x: y1.x, z: y1.z, hiz: 9_000, scGaz: 1 }); evrenAdim(e, dt);
-    ok(!!p.kayit.dusen, 'üstünden hızlı uçuşla geçen toplamaz');
-    koy(yer()!.x + D.DUSEN_TOPLAMA - 20, yer()!.z);
-    const geri = p.kayit.parcalar.find(q => q.id === lazer.id);
-    ok(!p.kayit.dusen && !yer() && geri?.zar === 109 && geri.kalite === 2 && p.kayit.halkalar.some(h => h.id === halka.id) && p.yedekKayit, 'yanına varınca hepsi aynen geri gelir, yine riskte');
-
-    // Toplananla yeniden ölen: hepsi yeni yerde, çoğalmadan
-    const b = { x: han.x + 6_000, z: han.z + 12_000 };
-    koy(b.x, b.z); dus();
-    const y3 = yer()!;
-    ok(hipot(y3.x - b.x, y3.z - b.z) < 40 && p.kayit.dusen!.parcalar.length === 2 && p.kayit.parcalar.length === evde, 'enkaz hep son ölünen yerde, parça çoğalmaz');
-    koy(han.x + 14_000, han.z - 5_000); dus();
-    ok(!p.kayit.dusen && !yer(), 'toplamadan yeniden ölen eski enkazı kaybeder');
-
-    // Riskteki maden: evdeki durur, yolda bulunan enkazda; tek başına da enkaz bırakır
-    p.kayit.maden.yakut = 4; koy(a.x, a.z); p.kayit.maden.yakut += 9; dus();
-    ok(p.kayit.maden.yakut === 4 && p.kayit.dusen?.maden?.yakut === 9 && kayitDuzelt(JSON.parse(JSON.stringify(p.kayit))).dusen?.maden?.yakut === 9, 'evdeki maden durur, yolda bulunan enkazda');
-    koy(han.x - 9_000, han.z - 9_000);   // önce güvenli alandan çıkar: kayıt burada yedeklenir
-    koy(yer()!.x, yer()!.z);
-    ok(p.kayit.maden.yakut === 13 && !p.kayit.dusen, 'enkazdan geri alınır');
-    dus();
-    ok(p.kayit.maden.yakut === 4 && p.kayit.dusen!.maden!.yakut === 9, 'yeniden ölünce çoğalmaz');
+    const m = deneyimli('M'), mi = m.takiliHalkalar[0]!;
+    ok(!halkaAktar(m, deneyimli('N'), mi) && m.halkalar.length === 1, 'takılı Halka verilmez');
 }
 
 // ---------------------------------------------------------------- açılış: dış uçta uyanma, enkaz, ilk bağ, ilk temas
@@ -2951,7 +2887,6 @@ const Z0 = 1_797_000_000;
     hepsiniOldur(w()); bekle(0.2);
     ok(kod(a) === 'isik' && su.gemiler.a.hedefPoi === 'Sultanhanı', 'temas bitince rota Sultanhanı');
     const hanaKoy = (id: string) => { su.gemiler[id].x = su.sys.hanPos!.x; su.gemiler[id].z = su.sys.hanPos!.z + 500; bekle(0.1); };
-    ok(a.yedekKayit !== null && !a.kaydet, 'ilk yanaşmaya kadar diske yazılmaz');
     hanaKoy('a');
     ok(kod(a) === 'yagma' && a.hanIcinde && a.kaydet, 'hana yanaşınca açılış biter, kayıt yazılır');
     ok(su.gemiler.a.hedefPoi === null, 'varılan hedef rotadan kalkar');
@@ -3012,7 +2947,7 @@ const Z0 = 1_797_000_000;
         g.x = boss.x + 900; g.z = boss.z; hepsiniOldur(w); bekle(0.2);
         ok(w.dusenler.some(q => q.sahip === 'y') && kod() === 'yagma', 'yerde parça varken adım geçmez');
         if (bitis === 'topla') w.dusenler.length = 0; else if (bitis === 'uzaklas') g.x += 40_000; else if (bitis === 'kop') cikis(e, 'y');
-        else if (bitis === 'sicra') { g.olumsuz = false; p.kayit.han = 'Alay Han'; p.yedekKayit!.han = 'Alay Han'; evrenNiyet(e, 'y', { t: 'god', k: 'kaybet' }); bekle(D.DOGUS_SURESI + 0.2); ok(p.sistem === 'Alay Han', 'başka sistemde doğdu'); }
+        else if (bitis === 'sicra') { g.olumsuz = false; p.kayit.han = 'Alay Han'; evrenNiyet(e, 'y', { t: 'god', k: 'kaybet' }); bekle(D.DOGUS_SURESI + 0.2); ok(p.sistem === 'Alay Han', 'başka sistemde doğdu'); }
         bekle(bitis === 'bekle' ? 30.2 : 0.2);
         return kod();
     };
@@ -3167,6 +3102,33 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     ok(gm.surus === null, 'tıklayınca tuş yönü biter');
     evrenNiyet(e, 'a', { t: 'yon', x: 1, z: 0 }); evrenNiyet(e, 'a', { t: 'yon', x: 0, z: 0 });
     ok(gm.surus === null, 'sıfır yön bırakmaktır');
+}
+
+// ---------------------------------------------------------------- ölüm: eşya kalır, çekme ücreti
+{
+    ok(galaksi().filter((_, i) => i % 97 === 0).every(s => { const c = cekmeBedeli(s, HANLAR[0]); return c.kredi > 1.9 * yakitBedeli(uzaklik(s, HANLAR[0])) * c.fiyat; }), 'ölmek her uzaklıkta uçarak dönmekten pahalı');
+    ok(cekmeBedeli(sistemBul('YL-28-6')!, HANLAR[0]).kredi === 30, 'YL-28-6\'dan Sultanhanı\'na çekme 30 Kredi');
+    { const k = { ...yeniKayit(), kredi: 10 }; yakitAyarla(k, 50); const a = bedelAl(k, { kredi: 40, fiyat: 1.5 }); ok(a.kredi === 10 && a.oz === 20 && k.kredi === 0 && k.yakit === 30, 'yetmeyen Kredi Öz\'den tamamlanır'); }
+    { const k = { ...yeniKayit(), kredi: 0 }; yakitAyarla(k, 0); const a = bedelAl(k, { kredi: 40, fiyat: 1.5 }); ok(!a.kredi && !a.oz, 'ikisi de boşsa çekici yine getirir'); }
+
+    const e = evrenKur(62), p = giris(e, 'o', 'O', () => ({ ...deneyimli('O'), kredi: 500 }));
+    const kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); };
+    evrenNiyet(e, 'o', { t: 'sicra', kod: 'YL-28-6' }); kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 1);
+    ok(p.sistem === 'YL-28-6' && !p.hanIcinde, 'YL-28-6\'ya vardı');
+    p.kayit.kredi = 500; yakitAyarla(p.kayit, HALKALAR.kervan.kap);
+    parcaEkle(p.kayit, 'zincir', 2); halkaEkle(p.kayit, 'derin'); p.kayit.maden.yakut += 7;
+    const esya = (k: Kayit) => JSON.stringify([k.parcalar.map(q => q.id).sort(), k.halkalar.map(q => q.id).sort(), k.maden]), once = esya(p.kayit);
+    ok(galaksiDurumu(e, p).bd === 30, 'ölürse ödeyeceği ekranda');
+    evrenNiyet(e, 'o', { t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.3);
+    ok(p.hanIcinde && p.sistem === 'Sultanhanı' && esya(p.kayit) === once && p.kayit.kredi === 470, `ölünce hiçbir şey kaybolmaz, çekme ücreti ödenir (${p.kayit.kredi})`);
+    evrenNiyet(e, 'o', { t: 'sicra', kod: 'YL-28-6' }); kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 1);
+    p.kayit.kredi = 500; yakitAyarla(p.kayit, HALKALAR.kervan.kap);
+    evrenNiyet(e, 'o', { t: 'god', k: 'kaybet' }); kos(0.1); cikis(e, 'o');
+    ok(p.kayit.kredi === 470, 'ölüyken çıkmak ücretten kaçırmaz');
+
+    const k6 = deneyimli('E');
+    const eski = kayitDuzelt({ ...k6, dusen: { sistem: 'Sultanhanı', yer: 'Sultanhanı', x: 0, z: 0, gemi: 1, parcalar: [{ id: 'p90', tur: 'zincir', n: 2 }], halkalar: [{ id: 'h91', tur: 'derin', dolu: 40 }], maden: { yakut: 7 } } });
+    ok(eski.parcalar.some(q => q.id === 'p90') && eski.halkalar.some(q => q.id === 'h91') && eski.maden.yakut === k6.maden.yakut + 7 && !('dusen' in eski) && new Set(eski.parcalar.map(q => q.id)).size === eski.parcalar.length, 'eski enkaz ambara döner');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

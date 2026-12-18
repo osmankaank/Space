@@ -259,11 +259,11 @@ export class SistemGorunum {
         const han = c?.poi.find(p => p.tur === 'han') ?? (this.sys?.hanPos ? { kod: `${s.kod}`, x: this.sys.hanPos.x, z: this.sys.hanPos.z } : null);
         if (s.han && han) { const v = c ? this.yakininda(han.x, han.z) : yer3(han.x, han.z); if (c?.hedef === han.kod) isaret('hedef', v, 'hedef'); isaret('han', v, 'han', '', c ? han.kod : undefined); ekle('han-y', v, 'han', s.ad, s.ad.length * 1.1, -20, c ? han.kod : undefined); }
         for (const p of c?.poi ?? []) {
-            if (p.tur !== 'hikaye' && p.tur !== 'dusen') continue;
+            if (p.tur !== 'hikaye') continue;
             const v = this.yakininda(p.x, p.z);
             if (c!.hedef === p.kod) isaret('hedef', v, 'hedef');
-            isaret(`o${p.kod}`, v, p.tur === 'dusen' ? 'dusen' : 'gorev', '', p.kod);
-            ekle(p.kod, v, p.tur === 'dusen' ? 'dusen' : 'gorev', p.ad, p.ad.length, -10, p.kod);
+            isaret(`o${p.kod}`, v, 'gorev', '', p.kod);
+            ekle(p.kod, v, 'gorev', p.ad, p.ad.length, -10, p.kod);
         }
         for (const p of c?.pilotlar ?? []) {
             const v = this.yakininda(p.x, p.z);

@@ -1095,16 +1095,6 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .ocak-sag { width: 330px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; }
 .gorev-ust { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; color: var(--soluk); }
 .gorev-yer { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.risk-rozet {
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  background: rgba(255, 170, 60, 0.16);
-  border: 1px solid rgba(255, 170, 60, 0.5);
-  color: #ffc473;
-}
 .hikaye-k {
   width: 18px; height: 18px;
   display: inline-grid; place-items: center;

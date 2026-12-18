@@ -413,8 +413,8 @@ export class Pencereler {
                 g.beginPath(); g.arc(sx, sz, p.localR * k, 0, Math.PI * 2); g.stroke();
             }
             g.fillStyle = p.tur === 'yildiz' ? '#ffd48a' : p.tur === 'han' ? '#4fd6ff'
-                : p.tur === 'hikaye' ? '#ffd24a' : p.tur === 'dusen' ? '#ff7a3a' : p.tur === 'ay' ? '#8fd8ff' : p.tur === 'kusak' ? (this.b.bag.damarVar(p.kod) ? madenRenk : '#b8a27a') : '#9ab4d4';
-            const r = Math.max(p.tur === 'yildiz' ? 4.5 : p.tur === 'han' || p.tur === 'hikaye' || p.tur === 'dusen' ? 3.8 : p.tur === 'gezegen' ? 3 : 2, Math.min(18, p.r * k));
+                : p.tur === 'hikaye' ? '#ffd24a' : p.tur === 'ay' ? '#8fd8ff' : p.tur === 'kusak' ? (this.b.bag.damarVar(p.kod) ? madenRenk : '#b8a27a') : '#9ab4d4';
+            const r = Math.max(p.tur === 'yildiz' ? 4.5 : p.tur === 'han' || p.tur === 'hikaye' ? 3.8 : p.tur === 'gezegen' ? 3 : 2, Math.min(18, p.r * k));
             g.beginPath(); g.arc(sx, sz, r, 0, Math.PI * 2); g.fill();
             if (p.kod === hedefKod) {
                 g.strokeStyle = '#28f0a0';
@@ -535,7 +535,7 @@ export class Pencereler {
             const mahsur = d.gx.hn !== 1 && d.gx.yk < 1 && !me?.olu;
             imhaSat.style.display = mahsur ? '' : 'none';
             const btn = imhaSat.querySelector('[data-imha]');
-            yaz(btn, performance.now() - this.imhaOnayT < 4000 ? 'ONAYLA: Kendini İmha Et' : 'Kendini İmha (İstasyonda Doğ)');
+            yaz(btn, performance.now() - this.imhaOnayT < 4000 ? 'ONAYLA: Kendini İmha Et' : `Kendini imha${d.gx.bd ? ` · ${sayi(d.gx.bd)} Kredi` : ''}`);
         }
     }
 
@@ -664,10 +664,9 @@ export class Pencereler {
             : '';
         const ssEtiket = gx.ss ? '<span class="biyom-rozet" style="border-color:#5ee6ff;color:#aef4ff">2× Sıçrama</span>' : '';
         const acikEtiket = s && me?.ac && acikBolge(s) ? '<span class="aranan-rozet" title="Açık uçanlar birbirini vurabilir">AÇIK BÖLGE</span>' : '';
-        const riskEtiket = gx.rk && gx.yd <= 0 ? '<span class="risk-rozet" title="Bulduğun her şey bir istasyona yanaşana kadar risk altında">RİSKTE</span>' : '';
         const ha = this.b.bag.ben ? adimBul(this.b.bag.ben.kayit.hikaye) : null;
         const hikK = ha && ha.t !== 'son' ? `<span class="hikaye-k" data-hikaye title="${ha.hedef} (K)">K</span>` : '';
-        const baslik = `<div class="gorev-ust"><span class="gorev-yer">${s ? `<span class="yildiz-hap" style="--c:${yildizRengi(s.yildiz)}" title="${MADENLER[sistemMadeni(s).tur].ad}"><i></i>${tas(sistemMadeni(s).tur, 12)}</span>` : ''}${han ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} · ${'●'.repeat(t)}</span>${biyomEtiket}${ssEtiket}${arananEtiket}${acikEtiket}${riskEtiket}${hikK}</div>`;
+        const baslik = `<div class="gorev-ust"><span class="gorev-yer">${s ? `<span class="yildiz-hap" style="--c:${yildizRengi(s.yildiz)}" title="${MADENLER[sistemMadeni(s).tur].ad}"><i></i>${tas(sistemMadeni(s).tur, 12)}</span>` : ''}${han ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} · ${'●'.repeat(t)}</span>${biyomEtiket}${ssEtiket}${arananEtiket}${acikEtiket}${hikK}</div>`;
 
         // Yakındaki karşılaşmanın düğmeleri (yalnızca içindeyken)
         let objHtml = '';
@@ -736,7 +735,7 @@ export class Pencereler {
         let bar: [string, number, number, boolean] | null = null;
         if (gx.yd > 0) satir = `Sıçrama: <b>${yerAdi(w.sis)}</b>`;
         else if (me?.olu && me.kt) { satir = 'Arkadaşın kaldırıyor'; bar = ['can', me.kt * 100, 100, false]; }
-        else if (me?.olu) satir = `<span class="tehlike">Gemin düştü</span> · doğuş ${gx.dg > 0 ? `<b>${Math.ceil(gx.dg)}</b>` : ''}${gx.dg > D.DOGUS_SURESI ? ' · arkadaşın kaldırabilir' : ''} <button class="dugme ikincil kucuk-d" data-vazgec>Vazgeç</button>`;
+        else if (me?.olu) satir = `<span class="tehlike">Gemin düştü</span>${gx.bd ? ` · çekme ücreti ${sayi(gx.bd)} Kredi` : ''} · ${gx.dg > 0 ? `<b>${Math.ceil(gx.dg)}</b>` : ''}${gx.dg > D.DOGUS_SURESI ? ' · arkadaşın kaldırabilir' : ''} <button class="dugme ikincil kucuk-d" data-vazgec>Vazgeç</button>`;
         else if (gx.hd && me) {
             satir = `Sıçrama hazırlanıyor: <b>${yerAdi(gx.hd)}</b>`;
             bar = ['sicrama', SICRAMA_HAZIRLIK - me.sj, SICRAMA_HAZIRLIK, false];
@@ -754,14 +753,6 @@ export class Pencereler {
             return `<div class="yakin-is">${ok}<b>${ad}</b><span class="soluk">${mesafeYaz(Math.hypot(x - mx, z - mz))}</span><span class="ara"></span>
                     <button class="dugme ikincil kucuk-d" data-obj-git="${Math.round(x)},${Math.round(z)}">Yönel</button></div>`;
         };
-        // Öldüğün yerde kalan ekipman: buradaysa yönü, başka sistemdeyse rotası
-        const dusen = this.b.bag.ben?.kayit.dusen;
-        let dusenHtml = '';
-        if (dusen && gx.yd <= 0 && me && !me.olu) {
-            const y = d.poi.find(q => q.tur === 'dusen'), ad = `Enkazın (${dusen.parcalar.length + dusen.halkalar.length + Object.values(dusen.maden ?? {}).filter(Boolean).length})`;
-            dusenHtml = y ? isaretSatiri(ad, y.x, y.z)
-                : `<div class="yakin-is"><b>${ad}</b><span class="soluk">${sistemBul(dusen.sistem)?.ad ?? dusen.sistem}</span><span class="ara"></span><button class="dugme ikincil kucuk-d" data-rota="${dusen.sistem}">Rota</button></div>`;
-        }
         let yakinIsHtml = '';
         if (gx.yd <= 0 && me && !me.olu && !objHtml && d.obj?.length) {
             let best: { ad: string; x: number; z: number; mes: number } | null = null;
@@ -788,7 +779,7 @@ export class Pencereler {
         const gorevHtml = ag ? `<div class="yakin-is"><b style="color:#ffb347">◈ ${ag.ad}</b><span class="soluk">${ag.sistem === w.sis ? ag.hedef : ag.sistem}</span><span class="ara"></span>${ag.sistem === w.sis ? '' : `<button class="dugme ikincil kucuk-d" data-rota="${ag.sistem}">Haritada</button>`}</div>` : '';
         const lider = gx.tk ? this.b.bag.pilotlar.find(r => r[0] === gx.tk) : null;
         const takip = lider ? `<div class="kucuk soluk">Takip: <b style="color:#7dffb0">${lider[1]}</b>${lider[2] === dg ? '' : ` · ${yerAdi(lider[2])}`}</div>` : '';
-        yama(g, `${baslik}${satir ? `<div class="gorev-satir">${satir}</div>` : ''}${bar ? cubuk(bar[0], 'gb') : ''}${objHtml}${dusenHtml}${yakinIsHtml}${gorevHtml}${konHtml}${rota}${takip}`);
+        yama(g, `${baslik}${satir ? `<div class="gorev-satir">${satir}</div>` : ''}${bar ? cubuk(bar[0], 'gb') : ''}${objHtml}${yakinIsHtml}${gorevHtml}${konHtml}${rota}${takip}`);
         if (bar) cubukYaz(g, 'gb', bar[1], bar[2], bar[3]);
     }
 

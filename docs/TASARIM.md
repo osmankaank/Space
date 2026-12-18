@@ -27,8 +27,8 @@
 
 Kullanıcının sözleriyle konuşularak konuldu (2026-12-09). Her tasarım kararı bunlara bakar.
 
-1. **Zorluk doğal ve mekaniklerin sınırlarından gelir:** yakıt deposu, tehlike, mesafe, ölünce bulunanın
-   gitmesi. "Seviye 10 gerekir" gibi yapay kapı yok.
+1. **Zorluk doğal ve mekaniklerin sınırlarından gelir:** yakıt deposu, tehlike, mesafe, ölünce çekme
+   ücreti. "Seviye 10 gerekir" gibi yapay kapı yok.
 2. **"Oyunu kolaylaştırıp kolay hikâyede ilerlesinler" mantığı yok.** Bir yer çok zor geliyorsa
    önce daha iyi bir ödül ya da daha açık bir işaret aranır, zorluk düşürülmez.
 3. **Path of Exile gibi, Witcher 3 gibi değil:** hayatta kalma, yavaş ama keyifli büyüme, bol
@@ -54,11 +54,11 @@ HAN (güvende) ─ sıçra / sistemin içinde git ─→ YER: av · yaratık ist
                                                   └─ ölürsen: son yanaştığın handa doğarsın
 ```
 
-- **Handan ayrılınca risk başlar.** Bir hana yanaşınca bulduğun her şey senin, Halka dolar.
-- **Ölürsen** 5 sn sonra son yanaştığın handa doğarsın. Yanaşmadan bulduğun parçalar ve Halkalar **son öldüğün yerde**
-  kalır: kendi geminin sönük enkazı orada durur, yakın gök cismiyle birlikte kayar, yanına varınca (130 br) hepsi geri
-  gelir ve yine riskte olur. Toplamadan yeniden ölürsen eskisi gider. O arada kazandığın Kredi'nin yarısı kalır,
-  harcadığın geri gelmez. Enkazı yalnız sen görürsün (`Kayit.dusen`).
+- **Ölürsen hiçbir şey kaybolmaz** (`evren.ts` `handaDog`): parça, Halka, maden ve Kredi sende kalır. 5 sn sonra çekici seni
+  son yanaştığın istasyona getirir ve ücretini alır: `(10 + 2 × dönüş yakıtı) Öz × istasyonun yakıt fiyatı × ölünen yerin
+  seviye çarpanı` Kredi (YL-28-6'dan Sultanhanı'na 30, 3.200 ışık yılından 159). Kredi yetmezse kalanı Öz'den; ikisi de
+  yoksa bedava. Başlangıçta ve arkadaşın kaldırınca ücret yok; Kendini imha ve ölüyken çıkmak da öder. Ölüm satırı ve
+  imha düğmesi ücreti yazar.
 - Galaksi tek ve ortak; aynı yerdeki herkes aynı dünyadadır (Bölüm 5, 6).
 
 **Değişmeyen çekirdek: uçuş ve DarkOrbit savaşı**
@@ -351,8 +351,7 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
   ikinci halkadan sonra her kristal 1 Öz. Her kırık yıldızın huyuyla tepki verir ve düşman çağırır. Sistemlerin %64'ünde ◆, %29'unda
   ◆◆ (×1,5), %6'sında ◆◆◆ (×2,5). Kırılan kristal yarım saat geri gelmez. Denge `tools/denge.mts` ile ölçülür.
 - **Maden ne işe yarar:** Kükürt kalibrasyon +2 · Bakır türü değiştirir · Yakut rengi bir üste çıkarır · Elmas verimi yeniler ·
-  Kobalt dahilileri yeniler · İridyum şeklin bir karesini taşır · Oniks aşırı yükler. Maden de hana yanaşana kadar risktedir,
-  ölünce enkazda kalır; yerdeki madeni balondaki herkes alır. Yetmeyen maden Laboratuvar'dan **Haritada bul** ile aranır.
+  Kobalt dahilileri yeniler · İridyum şeklin bir karesini taşır · Oniks aşırı yükler. Yerdeki madeni balondaki herkes alır. Yetmeyen maden Laboratuvar'dan **Haritada bul** ile aranır.
 - **Ekli düşman:** grubun lideri bazen bir (mavi) ya da iki (mor) ek taşır; daha dayanıklıdır, ek dövüşünü değiştirir. Sıklığı seviyeyle
   düz artar (1. seviyede %11, sonra en çok %42). Ekler çoğunlukla yıldızın havuzundan gelir; bölge muhafızı 4. seviyeden bir, 11.'den
   iki ek taşır. Mavi 1, mor 4, muhafız 8 maden bırakır. On ek: Çatallı, Korlu, Donduran, Atılgan, Çeken, Kabuklu, Onaran, Önder,
@@ -420,8 +419,8 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
 - **Düello:** bir gök cisminin yanında, karşılıklı istekle, 900 br'lik alanda, en çok 2 dk. Can bitince durur; ikisi de önceki
   hâline döner, kimse bir şey kaybetmez, düşmanlar karışmaz.
 - **Açık bölge:** yalnız kara delik sistemleri, yalnız istasyonda **Açık uçuş** seçenler arasında; birbirini takip edenler vuramaz,
-  varıştan sonra 20 sn koruma var. Açık uçan orada 1,5 kat maden toplar; düşürülen, yolda bulduğu madenin yarısını vurana kaptırır,
-  gerisi ve bütün parçaları kendi enkazında kalır.
+  varıştan sonra 20 sn koruma var. Açık uçan orada 1,5 kat maden toplar; düşürülen iki kat çekme ücreti
+  öder, Kredi kısmı vurana geçer.
 - Pilota hasar ×0,4 ve saniyede en çok can + kalkanın %8'i (`shared/oyun/duello.ts`).
 
 **Pilotlar ve Takip et:** galaksi haritasında pilot işaretleri; Ekip penceresinde başka yerdekiler.
@@ -614,7 +613,7 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
   telsiz şeridinden gelir (`arayuz/telsiz.ts`, metinler `hikaye.ts` TELSIZ). Tam ekran an telsiz susunca, kavga bitince açılır.
 - **Oynanan sahneler** (`shared/oyun/sahneler.ts`): açılış (pilota özel), yağma, Sessiz Kervan. Ölü gemiye yaklaşınca ışığı
   yanar, kaydı çalar; üçüncü ışık boss'u uyandırır. Adım, yerdeki ganimet toplanınca geçer (giden ya da oyalanan takılmaz).
-- Açılışta ölen aynı yerde uyanır; hediyesi ve bağı kalır, sahnenin dışında topladığı öldüğü yerde kalır. Doğrudan hana
+- Açılışta ölen aynı yerde uyanır; hediyesi, bağı ve bulduğu kalır, ücret yok. Doğrudan hana
   uçan açılışı atlar, hediyeyi yanaşınca alır. GOD: `adim uyanis` baştan oynatır.
 - Sultanhanı'nda karşılaşmalar (Bölüm 4) ilk görev bitince başlar.
 - Hikâye adımı pilot başınadır; hikâye yerleri ortaktır, sonradan gelen için sahne boss'uyla yeniden kurulur. Haritadaki Çöküş katmanı

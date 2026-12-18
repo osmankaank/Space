@@ -135,6 +135,22 @@ try {
     s.stop();
 }
 
+// ---------------------------------------------------------------- uzayda bulunan da hemen diske yazılır
+{
+    const s = new OyunServer({ port: 4016, kayitlar: KAYIT }), oku = () => JSON.parse(readFileSync(join(KAYIT, 'gezen.json'), 'utf8')) as { parcalar: unknown[] };
+    writeFileSync(join(KAYIT, 'gezen.json'), JSON.stringify({ ...yeniKayit('gezen'), hikaye: 6 }));
+    await s.start();
+    const bekle = (ms: number) => new Promise(r => setTimeout(r, ms)), once = oku().parcalar.length;
+    const ws = new WebSocket('ws://127.0.0.1:4016', { headers: { host: 'localhost' } }), n = (x: object) => ws.send(JSON.stringify({ t: 'n', n: x }));
+    await new Promise(r => ws.on('open', r));
+    ws.send(JSON.stringify({ t: 'ad', ad: 'gezen' })); await bekle(300);
+    n({ t: 'god', k: 'isinla', a: ['Sultanhanı/1'] }); await bekle(300);
+    n({ t: 'god', k: 'parca', a: ['lazer', '1'] });
+    const diskte = async (f: (k: { parcalar: unknown[] }) => boolean, ms: number) => { for (let t = 0; t < ms; t += 100) { if (f(oku())) return true; await bekle(100); } return false; };
+    ok(await diskte(k => k.parcalar.length === once + 1, 2_000), 'uzayda bulunan parça iki saniyede diske yazılır');
+    ws.close(); s.stop();
+}
+
 // ---------------------------------------------------------------- pilot anahtarı, GOD, mesaj sınırı (arkadaş sunucusu)
 const arkadas = new OyunServer({ port: 4012, kayitlar: KAYIT, statik: KOK, god: false });
 try {
