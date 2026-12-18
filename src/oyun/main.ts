@@ -25,7 +25,7 @@ import { Baglanti, anahtarYaz, wsAdresi } from './baglanti';
 import { DO_PRELOAD } from './do';
 import { CIZGI } from './cisimler';
 import { Istemci } from './istemci';
-import { BECERI, Itki, KlavyeSurus, sema } from './kontroller';
+import { BECERI, Itki, KlavyeSurus, kontrolSec, sema, semaOku } from './kontroller';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { MODEL_YOLLARI } from './modeller';
 import { Sahne, Y } from './sahne';
@@ -60,6 +60,8 @@ class Oyun {
     private hazir = false;
     private pilot = oynanan();
     private secimAcik = false;
+    /** Kontrol seçimi ekranda: açılış ekranı üstüne yazılmaz. */
+    private kontrolSoruluyor = false;
     private son = 0;
     private tSunucu = 0;
     private sonArayuz = 0;
@@ -184,7 +186,7 @@ class Oyun {
 
         this.hazir = true;
         (window as unknown as { __THREE_GAME_DIAGNOSTICS__: Oyun['diag'] }).__THREE_GAME_DIAGNOSTICS__ = this.diag;
-        if (this.pilot) this.bag.sec(this.pilot);
+        if (this.pilot) void this.gir(this.pilot);
         this.bootCiz();
         this.son = performance.now();
         requestAnimationFrame(this.dongu);
@@ -196,11 +198,24 @@ class Oyun {
         oynananYaz(ad);
         this.pilot = ad;
         this.secimAcik = false;
-        if (this.hazir) this.bag.sec(ad);
+        if (this.hazir) void this.gir(ad);
+        this.bootCiz();
+    }
+
+    /** Kontrol şeması seçilmemişse (eski pilotlar dahil) oyuna girmeden bir kez sorulur. */
+    private async gir(ad: string): Promise<void> {
+        if (!semaOku()) {
+            this.kontrolSoruluyor = true;
+            this.boot.classList.remove('hidden');
+            this.pen.semaDegistir(await kontrolSec(this.boot));   // Ayarlar seçimden önce kuruldu: o da döner
+            this.kontrolSoruluyor = false;
+        }
+        this.bag.sec(ad);
         this.bootCiz();
     }
 
     private bootCiz(): void {
+        if (this.kontrolSoruluyor) return;
         const b = this.bag;
         if (!this.pilot && b.durum === 'acik') {
             if (!this.secimAcik) { this.secimAcik = true; void pilotSecKur(this.boot, b, ad => this.basla(ad)); }
@@ -392,9 +407,9 @@ class Oyun {
             const me = d.g.find(x => x.id === benId);
             const it = this.itki.adim(inputManager.isKeyDown('shift'), !yolda && !this.pen.harita.acik && !!me && !me.olu && !me.kv);   // kavga bitince basılı Shift yeniden okunur
             if (it && !(it.itki && this.motorYok())) { this.tahmin.itki(it.itki); this.niyet({ t: 'gaz', ...it }); }
-            if (sema() === 'wasd') {
+            {   // fareye geçilince basılı yön bir kez bırakılır
                 const s = this.tahmin.durum();
-                const n = this.surus.adim(k => inputManager.isKeyDown(k), !yolda && !this.pen.harita.acik && !!me && !me.olu && !this.sinema.kilitli,
+                const n = this.surus.adim(k => inputManager.isKeyDown(k), sema() === 'wasd' && !yolda && !this.pen.harita.acik && !!me && !me.olu && !this.sinema.kilitli,
                     s && { x: s.x, z: s.z, vx: s.vx, vz: s.vz, hiz: s.hiz, ivme: gemiTanim(me?.gid ?? 1).ivme ?? 6, itki: s.gaz > 0 });
                 if (n?.t === 'git') this.git(n.x, n.z, false);
                 else if (n && !((n.x || n.z) && this.motorYok())) { this.tahmin.yon(n.x || n.z ? n : null); this.niyet(n); }

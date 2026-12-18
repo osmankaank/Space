@@ -635,8 +635,6 @@ export interface Yapi {
 }
 
 export const CUBUK_BOYU = 5;
-/** Çubuk kutularının ekrandaki tuş adları. */
-export const CUBUK_TUSLARI = ['Boşluk', 'Q', 'W', 'E', 'R'] as const;
 
 const KOMSU: Hucre[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const KOMSU8: Hucre[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];

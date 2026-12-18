@@ -21,6 +21,7 @@ import {
 import { URETICILER, type UreticiId } from '../../../shared/oyun/uretici';
 import { ikon } from './ikonlar';
 import type { Pencere } from './pencere';
+import { BECERI, sema } from '../kontroller';
 
 /** Kare boyu (px, arayüz ölçeği uygulanmadan). */
 const C = 40;
@@ -495,7 +496,7 @@ export class GemiPenceresi {
                 ...s.destekler.map(id => adlar.get(id)).filter((q): q is Parca => !!q).map(q => `<span class="n${rnk(q.id)}">${TURLER[q.tur].ad}</span>`),
                 ...(s.gomuluTaslar ?? []).map(dt => `<span class="vurgu">✦ ${TURLER[dt].ad}</span>`),
             ].join(' · ');
-            const tus = i === 0 ? '<kbd>Boşluk</kbd>' : i > 0 ? `<kbd>${'QWER'[i - 1]}</kbd>`
+            const tus = i === 0 ? '<kbd>Boşluk</kbd>' : i > 0 ? `<kbd>${BECERI[sema()][i - 1]}</kbd>`
                 : s.tur === 'lazer' ? '<span class="soluk kucuk">çubukta tıkla: bu lazerle saldır</span>' : '<span class="soluk kucuk">tuş yok</span>';
             return `<div class="gp-silah" data-p="${s.pid}">
                 <div class="gp-s-bas"><span class="n${s.n}">${parcaAdi(adlar.get(s.pid) ?? { tur: s.tur })}</span>${tus}

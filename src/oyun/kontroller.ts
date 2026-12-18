@@ -26,6 +26,63 @@ export const sema = (): Sema => semaOku() ?? 'fare';
 /** Dört silahın tuşu (kutu 1-4). Klavyede W uçuştur: o silah T'ye geçer. */
 export const BECERI: Record<Sema, readonly [string, string, string, string]> = { fare: ['Q', 'W', 'E', 'R'], wasd: ['Q', 'T', 'E', 'R'] };
 
+/** Panelde kutuların sırası (kutu numarası): klavyede Q E R T. */
+export const BECERI_SIRA: Record<Sema, readonly number[]> = { fare: [1, 2, 3, 4], wasd: [1, 3, 4, 2] };
+
+/** Pencere kısayolları (pencereler küçük harfiyle karşılaştırır). */
+export const KISAYOL = { gemi: 'G', harita: 'H', sistem: 'M', istasyon: 'F', parti: 'P', ayarlar: 'O' } as const;
+
+/** Ayarlar'daki tuş listesi; tek tuş tek iş. */
+export function tusListesi(s: Sema): { tus: string[]; ad: string }[] {
+    return [
+        ...(s === 'wasd'
+            ? [{ tus: ['W', 'A', 'S', 'D'], ad: 'uç' }, { tus: ['Sol tık'], ad: 'düşman seç' }]
+            : [{ tus: ['Sol tık'], ad: 'uç, düşman seç' }, { tus: ['Basılı tut'], ad: 'imleci izle' }]),
+        { tus: ['Boşluk'], ad: 'ateş et, kes' },
+        { tus: BECERI_SIRA[s].map(i => BECERI[s][i - 1]), ad: 'silahlar' },
+        { tus: ['V'], ad: 'gemi yeteneği' },
+        { tus: ['Shift'], ad: 'basılı tut, hızlan' },
+        { tus: ['C'], ad: 'hedefe kendiliğinden git' },
+        { tus: ['J'], ad: 'sıçra' },
+        { tus: [KISAYOL.sistem], ad: 'sistem haritası' },
+        { tus: [KISAYOL.harita], ad: 'galaksi haritası' },
+        { tus: [KISAYOL.gemi], ad: 'gemi' },
+        { tus: [KISAYOL.istasyon], ad: 'istasyon' },
+        { tus: [KISAYOL.parti], ad: 'ekip' },
+        { tus: ['K'], ad: 'hikâye' },
+        { tus: ['L'], ad: 'yörüngeler' },
+        { tus: [KISAYOL.ayarlar], ad: 'ayarlar' },
+        { tus: ['Esc'], ad: 'hedefi bırak' },
+        { tus: ['Teker'], ad: 'yakınlaş' },
+    ];
+}
+
+const tusk = (h: string) => `<span class="tusk">${h}</span>`;
+const FARE = '<svg width="62" height="88" viewBox="0 0 62 88" fill="none" stroke="#ffd88a" stroke-width="2.4" aria-hidden="true"><rect x="5" y="4" width="52" height="80" rx="26"/><path d="M31 4 V36 M5 36 H57"/><path d="M31 4 a26 26 0 0 0 -26 26 V36 H31 Z" fill="rgba(255,216,138,.38)"/></svg>';
+
+/** "Gemiyi nasıl uçuracaksın?" ekranı: iki kart; tıkla, Enter ya da oklarla. */
+export function kontrolSec(kok: HTMLElement): Promise<Sema> {
+    kok.innerHTML = `<div class="sec-baslik">Gemiyi nasıl uçuracaksın?</div>
+        <div class="sec-kartlar">
+            <button class="sec-kart" data-s="wasd"><span class="sec-resim"><span class="sec-tuslar"><i></i>${tusk('W')}<i></i>${tusk('A')}${tusk('S')}${tusk('D')}</span>${FARE}</span>
+                <b>Klavye</b><span class="soluk">Tuşlarla uç, fareyle hedef seç</span><span class="dugme">Seç</span></button>
+            <button class="sec-kart" data-s="fare"><span class="sec-resim">${FARE}</span><b>Fare</b><span class="soluk">Tıkladığın yere uç</span><span class="dugme ikincil">Seç</span></button>
+        </div>
+        <small>Ayarlar'dan her an değişir</small>`;
+    const kartlar = [...kok.querySelectorAll<HTMLButtonElement>('.sec-kart')];
+    kartlar[0].focus();
+    return new Promise(coz => {
+        for (const k of kartlar) {
+            k.onclick = () => coz(k.dataset.s as Sema);
+            k.onkeydown = e => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                e.preventDefault();
+                kartlar[k === kartlar[0] ? 1 : 0].focus();
+            };
+        }
+    });
+}
+
 /** Shift: basılıyken itki. `acik`: oyun tuşları bizde (harita kapalı, gemi ayakta, yolda değil, kavgada değil). */
 export class Itki {
     private once = false;

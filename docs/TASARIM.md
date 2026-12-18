@@ -152,7 +152,11 @@ k K · · · · K k
 **Eylem çubuğu ve tuşlar**
 - **Lazerler** çubuğun başında yan yana. Seçili olan Boşluk'un lazeridir; başka bir lazere
   tıklarsan Boşluk'un lazeri o olur ve seçili hedefe hemen saldırır.
-- Diğer silahlar **Q, W, E, R**'de ilk boş tuşa oturur; kutular sürüklenerek yer değiştirir.
+- **Kontrol** girişte bir kez seçilir, Ayarlar'dan değişir (`kontroller.ts`, tek tuş tablosu):
+  **Klavye:** W A S D ile uç (ekranın yukarısı), sol tık düşman seçer, boşluğa tık bir şey yapmaz; bırakınca gemi kayıp durur.
+  **Fare:** tıkladığın yere uç, basılı tutunca imleci izle. Klavyede Ctrl'ün işi yok (Ctrl+W sekmeyi kapatır).
+- Diğer silahlar dört tuşta: fare **Q W E R**, klavye **Q E R T** (W uçuş olduğu için o silah T'ye geçer). İlk boş tuşa
+  oturur; kutular sürüklenerek yer değiştirir.
 - Q-R ateşlemezse nedeni yazar: hedef yok, menzil dışı, handasın ya da sıçramaya hazırlanıyorsun.
 - Hedef isteyen silah, hedef seçili değilse **sana saldıran** en yakın düşmanı vurur; pasif düşmana kendiliğinden ateş edilmez.
 - Lazer dışında 4'ten fazla silah takılırsa fazlası tuşsuz kalır, sadece tetikleyiciyle ateşler.

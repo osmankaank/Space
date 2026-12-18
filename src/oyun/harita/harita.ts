@@ -17,6 +17,7 @@ import { panelVerisi } from './panelVerisi';
 import { RotaDurumu, type HalkaBilgi } from './rotaDurumu';
 import { SistemGorunum, type SistemCanli } from './sistemGorunum';
 import { yerImiDegistir, yerImiOku } from './yerImi';
+import { KISAYOL } from '../kontroller';
 
 /** Haritanın oyundan sorduğu ve oyuna söylediği her şey. */
 export interface HaritaBag {
@@ -110,9 +111,10 @@ export class Harita {
 
     /** true: tuş haritanın; oyuna gitmez. */
     tus(k: string): boolean {
-        if (k === 'h' || k === 'm') {
+        const gal = KISAYOL.harita.toLowerCase(), sis = KISAYOL.sistem.toLowerCase();
+        if (k === gal || k === sis) {
             if (!this.p.kullanilir()) return true;
-            const d: Duzey = k === 'h' ? 'galaksi' : 'sistem';
+            const d: Duzey = k === gal ? 'galaksi' : 'sistem';
             if (this.p.acik && (this.duzey === d || !this.bag.galaksiVar())) this.kapat();
             else this.ac(d, d === 'sistem' && !this.p.acik ? this.burada() : undefined);
             return true;

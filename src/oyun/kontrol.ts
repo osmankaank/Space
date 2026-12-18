@@ -45,7 +45,7 @@ import { RotaDurumu } from './harita/rotaDurumu';
 import { haritaYeri, kiyisinda, yaricapHarita } from './harita/sistemYerlesim';
 import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
-import { Itki, KlavyeSurus } from './kontroller';
+import { BECERI, BECERI_SIRA, Itki, KISAYOL, KlavyeSurus, tusListesi } from './kontroller';
 import { barDurumu, type BarGirdi } from './arayuz/hizBari';
 import { Tahmin } from './tahmin';
 import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
@@ -520,6 +520,14 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
         return { kayma, sonFark, oturtma };
     };
     for (const rtt of [20, 120, 200]) { const r = klavyeUcusu(rtt, 12); ok(r.kayma < 0.5 && r.sonFark < 1 && r.oturtma <= 1, `klavye, ${rtt} ms gecikme: durunca kaymaz (${JSON.stringify(r)})`); }
+}
+
+// ---------------------------------------------------------------- tek tuş tablosu
+{
+    ok(BECERI.fare.join('') === 'QWER' && BECERI.wasd.join('') === 'QTER', 'klavyede W silahı T olur');
+    ok((['fare', 'wasd'] as const).map(q => BECERI_SIRA[q].map(i => BECERI[q][i - 1]).join('')).join() === 'QWER,QERT', 'panelde tuşlar Q E R T sırasıyla');
+    for (const s of ['fare', 'wasd'] as const) { const l = tusListesi(s).flatMap(q => q.tus); ok(new Set(l).size === l.length && Object.values(KISAYOL).every(k => l.includes(k)), `${s}: iki iş aynı tuşta değil`); }
+    ok(!tusListesi('wasd').some(q => q.tus.some(t => t.includes('Ctrl'))), 'klavyede Ctrl kullanılmaz (Ctrl+W sekmeyi kapatır)');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

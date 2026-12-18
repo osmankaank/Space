@@ -14,7 +14,7 @@ import { SC, mesafeYaz } from '../../../shared/oyun/supercruise';
 import { hizliOran, type Tavan } from '../../../shared/oyun/ucus';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
-    BIRLESTIRME_BEDELI, CUBUK_TUSLARI, ESSIZLER, NADIRLIK, TURLER,
+    BIRLESTIRME_BEDELI, ESSIZLER, NADIRLIK, TURLER,
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
 import { URETICILER, tersane } from '../../../shared/oyun/uretici';
@@ -40,6 +40,7 @@ import { tas } from '../harita/panel';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
 import { HizBari } from './hizBari';
+import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
 import { gorunurPencereler } from './kademe';
 import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
@@ -152,11 +153,11 @@ export class Pencereler {
         ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 176 }, true, { genislik: 260 });
         ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true);
         ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 296 }, true, { genislik: 220 });
-        ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: 'p', genislik: 280 });
-        ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: 'g' });
-        ekle('harita', 'Harita', 'galaksi', {}, false, { tus: 'h', tam: true });
-        ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: 'f', genislik: 600 });
-        ekle('ayarlar', 'Ayarlar', 'ayarlar', { orta: 0, ust: 160 }, false, { tus: 'o', genislik: 300 });
+        ekle('ekip', 'Ekip', 'ekip', { sol: 12, ust: 8 }, false, { tus: KISAYOL.parti.toLowerCase(), genislik: 280 });
+        ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: KISAYOL.gemi.toLowerCase() });
+        ekle('harita', 'Harita', 'galaksi', {}, false, { tus: KISAYOL.harita.toLowerCase(), tam: true });
+        ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: KISAYOL.istasyon.toLowerCase(), genislik: 600 });
+        ekle('ayarlar', 'Ayarlar', 'ayarlar', { orta: 0, ust: 160 }, false, { tus: KISAYOL.ayarlar.toLowerCase(), genislik: 300 });
         if (b.bag.god) ekle('god', 'GOD', 'god', { sol: 12, ust: 150 }, false, { tus: 'f2', genislik: 260, sinif: 'god-pen' });
 
         y.kisitla(gorunurPencereler('uyanis'));   // pilot gelene kadar boş ekran
@@ -561,10 +562,11 @@ export class Pencereler {
             ? kutu(s, 0, 'Boşluk', ' secili', 'Boşluk ya da tıkla: saldır / ateşi kes')
             : kutu(s, 0, '', ' yedek', 'tıkla: bu lazerle saldır'))).join('')
             || '<div class="kutu bos" title="Lazer yok: Gemi penceresinden (G) bir Lazer tak"><kbd>Boşluk</kbd></div>';
-        const qr = [1, 2, 3, 4].map(i => {
+        const sm = sema();
+        const qr = BECERI_SIRA[sm].map(i => {
             const s = silah.get(y.cubuk[i] ?? '');
-            return s ? kutu(s, i, CUBUK_TUSLARI[i], ' tasinir', 'tıkla ya da tuşa bas: ateşle · sürükle: yerini değiştir')
-                : `<div class="kutu bos" data-i="${i}" title="Boş: buraya bir silah sürükle ya da Gemi penceresinden (G) tak"><kbd>${CUBUK_TUSLARI[i]}</kbd></div>`;
+            return s ? kutu(s, i, BECERI[sm][i - 1], ' tasinir', 'tıkla ya da tuşa bas: ateşle · sürükle: yerini değiştir')
+                : `<div class="kutu bos" data-i="${i}" title="Boş: buraya bir silah sürükle ya da Gemi penceresinden (G) tak"><kbd>${BECERI[sm][i - 1]}</kbd></div>`;
         }).join('');
         const gm = gemiTanim(ben.kayit.gemi);
         const durusAd = me?.gid === 5 ? (me.vd === 0 ? 'SLD' : me.vd === 1 ? 'ONR' : 'TOP') : '';
@@ -1342,6 +1344,13 @@ export class Pencereler {
 
     // ---------------------------------------------------------------- Ayarlar
 
+    /** Kontrol şeması değişince etiketler, tuşlar ve uçuş birlikte döner (basılı yön main.ts'te bırakılır). */
+    semaDegistir(s: Sema): void {
+        semaYaz(s);
+        this.ayarlar();
+        if (this.b.bag.ben) this.gemi.guncelle(this.b.bag.ben);
+    }
+
     private ayarlar(): void {
         const g = this.p.ayarlar.govde;
         const SES_ADI = { ana: 'Ana ses', savas: 'Savaş', arayuz: 'Arayüz', ortam: 'Uzay ve uçuş', telsiz: 'Telsiz' } as const;
@@ -1362,16 +1371,15 @@ export class Pencereler {
                 <span data-sarsinti-y>${sarsintiAyari()}%</span></div>
             <div class="satir"><span class="etiket-k" style="width:110px">Parlamaları azalt</span>
                 <button class="dugme ikincil kucuk-d" data-parlama>${parlamaAz() ? 'Açık' : 'Kapalı'}</button></div>
+            <div class="satir"><span class="etiket-k" style="width:110px">Kontrol</span>
+                ${(['wasd', 'fare'] as const).map(s => `<button class="dugme kucuk-d${s === sema() ? ' secili' : ' ikincil'}" data-sema="${s}">${s === 'wasd' ? 'Klavye' : 'Fare'}</button>`).join('')}</div>
             <div class="satir"><button class="dugme ikincil" data-sifirla>Yerleşimi sıfırla</button></div>
             <div class="satir"><span class="etiket-k" style="width:110px">Pilot</span><span data-ad>${this.b.bag.ad}</span><span class="ara"></span>
                 <button class="dugme ikincil kucuk-d" data-kod>Pilot kodu</button><button class="dugme ikincil kucuk-d" data-adi>Değiştir</button></div>
             <div class="kucuk" data-kod-yazi hidden style="user-select:all;word-break:break-all"></div>
             <div class="etiket-k" style="margin-top:10px">Tuşlar</div>
-            <div class="kucuk soluk" style="line-height:1.6">Sol tık: uç / düşman seç · Basılı tut: sürükleyerek uç<br>
-                Boşluk: seçili lazer · Q W E R: silahlar · <b>V</b>: gemi yeteneği · Esc: hedefi bırak<br>
-                <b>Shift</b>: basılı tut, hızlan · <b>C</b>: hedefe kendiliğinden git<br>
-                <b>H</b>: Galaksi haritası · <b>M</b>: Sistem haritası · <b>J</b>: Sıçra<br>
-                G: Gemi · P: Ekip · K: Hikâye · L: Yörünge · O: Ayarlar${this.b.bag.god ? ' · F2: GOD' : ''} · Teker: yakınlaş</div>`;
+            <div class="kucuk soluk" style="line-height:1.6">${tusListesi(sema()).map(q => `<b>${q.tus.join(' ')}</b>: ${q.ad}`).join(' · ')}${this.b.bag.god ? ' · <b>F2</b>: GOD' : ''}</div>`;
+        g.querySelectorAll<HTMLElement>('[data-sema]').forEach(b => { b.onclick = () => this.semaDegistir(b.dataset.sema as Sema); });
         const r = g.querySelector<HTMLInputElement>('[data-olcek]')!;
         r.oninput = () => { this.b.yon.olcekAyarla(Number(r.value) / 100); yaz(g.querySelector('[data-olcek-y]'), `${r.value}%`); };
         const sBtn = g.querySelector<HTMLElement>('[data-sessiz]')!;
