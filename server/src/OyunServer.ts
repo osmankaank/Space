@@ -65,7 +65,7 @@ export class OyunServer {
     private baglantilar = new Set<Baglanti>();
     /** Kimlik → etkin bağlantı (aynı adla ikinci sekme eskisini düşürür). */
     private aktif = new Map<string, Baglanti>();
-    private evren;
+    readonly evren;
     /** Son yazılan kayıt (JSON): geri bağlanan, disk yazımını beklemeden bunu okur. */
     private yazilan = new Map<string, string>();
     private tickNo = 0;

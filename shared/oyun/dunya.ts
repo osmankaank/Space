@@ -76,7 +76,10 @@ export interface Gemi {
     scYon: number;
     cekim: number;
     imza: number;
-    taramaT: number;
+    /** Halka darbesi bekleme süresi (sn; 0 = hazır). */
+    darbeT: number;
+    /** 1c üstünü gördü: hızlı uçuştan çıkınca Halka darbesi atar. */
+    ftlGordu: boolean;
     hedefPoi: string | null;
     /** Yakınında bulunduğu yerel bölge kodu (ör. `Sultanhanı/1`) ya da açık uzayda null. */
     icBolge: string | null;
@@ -578,7 +581,7 @@ export function gemiOlustur(id: string, ad: string, yapi: Yapi, x: number, z: nu
         can: yapi.maxCan, kalkan: yapi.maxKalkan, kalkanBekle: 0,
         yapi, kilit: null, saldiri: false, cd: {}, dron: {}, alinan: 0,
         olu: false, olumsuz: false, hizCarpani: 1, anlikHiz: yapi.hiz, vx: 0, vz: 0, sarj: 0, isi: 0,
-        hiz: 0, scGaz: 0, seyir: 0, surus: null, kavga: 0, scYon: yon, cekim: 0, imza: 20, taramaT: 0, hedefPoi: null, icBolge: null,
+        hiz: 0, scGaz: 0, seyir: 0, surus: null, kavga: 0, scYon: yon, cekim: 0, imza: 20, darbeT: 0, ftlGordu: false, hedefPoi: null, icBolge: null,
         gizli: false, jetSure: 0, superSarj: 0,
         gemiId: yapi.gemiId ?? 1, halkaTur: 'kervan', halka2Tur: null, ozOran: 1,
         vCd: 0, vAktif: false, vSure: 0, vPencere: 0, vDurus: 0, kalkanEmilen: 0, sahteIz: null, halkaMontajT: 0, kaliciDronT: 0,

@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import type { BenPaketi, SunucuMesaji } from '../../shared/oyun/ag.js';
+import { darbe } from '../../shared/oyun/evren.js';
+import { adimNo } from '../../shared/oyun/hikaye.js';
 import { halkaEkle, yeniKayit } from '../../shared/oyun/kayit.js';
 import { adresler, yerelMi } from './adres.js';
 import { OyunServer } from './OyunServer.js';
@@ -59,14 +61,15 @@ try {
 // ---------------------------------------------------------------- keşif sunucu kapanınca da durur
 {
     const dosya = join(KAYIT, 'kesif.json'), kur = () => new OyunServer({ port: 4013, kayitlar: KAYIT, galaksi: dosya });
-    /** Girer, istenirse tarar, keşif listesini döner. */
-    const gir = (ad: string, tara: boolean) => new Promise<[string, string[]][]>((coz, hata) => {
+    writeFileSync(join(KAYIT, 'k_şif.json'), JSON.stringify({ ...yeniKayit('Kâşif'), hikaye: adimNo('yagma') }));
+    /** Girer, istenirse darbe atar, keşif listesini döner. */
+    const gir = (srv: OyunServer, ad: string, tara: boolean) => new Promise<[string, string[]][]>((coz, hata) => {
         const ws = new WebSocket('ws://127.0.0.1:4013', { headers: { host: 'localhost' } }), l: [string, string[]][] = [];
         ws.on('open', () => ws.send(JSON.stringify({ t: 'ad', ad })));
         ws.on('message', (v, ikili) => {
             if (ikili) return;
             const m = JSON.parse(v.toString()) as SunucuMesaji;
-            if (m.t === 'hos' && tara) ws.send(JSON.stringify({ t: 'n', n: { t: 'tarama' } }));
+            if (m.t === 'hos' && tara) { const p = srv.evren.pilotlar[m.id]; if (p) darbe(srv.evren, srv.evren.sistemler[p.sistem], p); }
             if (m.t === 'kesif') l.push(...m.k);
         });
         ws.on('error', hata);
@@ -74,14 +77,14 @@ try {
     });
     let s = kur();
     await s.start();
-    ok((await gir('Kâşif', true)).some(([k, adlar]) => k === 'Sultanhanı' && adlar.join() === 'Kâşif'), 'tarayan keşfi görür');
+    ok((await gir(s, 'Kâşif', true)).some(([k, adlar]) => k === 'Sultanhanı' && adlar.join() === 'Kâşif'), 'tarayan keşfi görür');
     s.stop();
     s = kur(); await s.start();
-    ok(JSON.stringify(await gir('Gezgin', false)) === '[["Sultanhanı",["Kâşif"]]]', 'sunucu kapanıp açılınca keşif durur, girişte gelir');
+    ok(JSON.stringify(await gir(s, 'Gezgin', false)) === '[["Sultanhanı",["Kâşif"]]]', 'sunucu kapanıp açılınca keşif durur, girişte gelir');
     s.stop();
     writeFileSync(dosya, '{bozuk');
     s = kur(); await s.start();
-    ok((await gir('Kâşif', false)).length === 0, 'bozuk keşif dosyası sunucuyu düşürmez');
+    ok((await gir(s, 'Kâşif', false)).length === 0, 'bozuk keşif dosyası sunucuyu düşürmez');
     s.stop();
 }
 

@@ -8,9 +8,6 @@ import type { StarSystem } from './sistem';
 export const SC = {
     /** Bu hızın üstü hızlı uçuş: silahlar kilitlenir, hedef bırakılır. */
     FTL_ESIK: D.FTL_ESIK,
-    /** Tarama darbesi (Tab) Öz imzası artışı ve sönme süresi. */
-    TARAMA_IMZA: 35,
-    TARAMA_SURE: 12,
     /** Taban Halka Öz imzası (Faz 3'te Halka'dan okunur). */
     TABAN_IMZA: 20,
     /** Sunucu tembel balon uyanma / uyuma yarıçapları (br). */

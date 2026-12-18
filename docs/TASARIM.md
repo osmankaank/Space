@@ -434,7 +434,7 @@ hesaplanır). Sarmal Yol dıştan içe 183 sıçrama.
 kalkan haritada da görünür; düşünce, sıçrama hazırlığı başlayınca ve tünele girince kapanır. Uzaktan renkli ışıma ve toz şeritleri; yakında sıçrama
 menzili çemberi, menzildeki bağlar, düzleme inen saplar ve adlar. Sağda seçili sistemin bilgisi (maden, karşılaşma,
 düşman, muhafız, gök cisimleri), solda süzgeç (maden, sinyal, görev, arkadaş, keşif, yer imi), üstte arama.
-**Keşif:** Tab'la taranan sistem ortak kayda geçer, panelde "İlk gören" yazar (`data/galaksi/kesif.json`).
+**Keşif:** sisteme varınca ve hızlı uçuştan (1c üstünden) her çıkışta (en çok 10 sn'de bir) kendiliğinden atan Halka darbesi yakındaki gizli yerleri açar, yıldızı ortak keşfe ve atlasa yazar (`data/galaksi/kesif.json`).
 
 ## 6. Co-op
 
@@ -493,7 +493,8 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 - **Rıhtım:** üst kenarda ince şerit; açık pencerenin simgesi parlak. Yeni bir şey olunca simgede nokta yanar.
 - **Aşamalı ekran** (`arayuz/kademe.ts`): yeni pilot boş ekranla başlar; Durum ve Gemi ilk parçayla, Eylem ve Hedef ilk
   düşmanla, haritalar yola çıkınca, gerisi Sultanhanı'na yanaşınca gelir. Ses ve sarsıntı ayarı (O) hep açıktır.
-- **Uzaydaki yazılar:** hedefin ve en yakın iki yerin adı (hızlı uçuşta üç), savaşta yalnız hedef. Sağlam sürü adsızdır.
+- **Uzaydaki yazılar:** gökte parıltı yok; ortak simge diliyle hedef, istasyon, hikâye yeri, 30.000 br içindeki karşılaşmalar ve en yakın iki gök cismi (savaşta yalnız hedef). Sağlam sürü adsızdır.
+- **Tab haritası:** uçuşu ve savaşı kesmeden ekranın ortasında açılan saydam sistem katman haritası; tıkla hedef seç, kavgada %50 solar.
 - **Tuş ipucu** (`arayuz/ipucu.ts`): yalnız açılışta, yalnız 2,5 sn takılana, işin yanında tek tuş ve tek fiil.
 
 | Pencere | İçinde | Başlangıçta |
@@ -504,7 +505,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 | Etkileşim çubuğu | yakındaki karşılaşmanın düğmeleri, 1 2 3 tuşlarıyla (Koru, Bas, arena, kara borsa) | yalnız yakındayken · eylemin üstü |
 | Olay şeridi | sıçrama hazırlığı, ölüm ve Vazgeç, kurtarılma, düello, ganimet sayacı | yalnız olay sürerken · üst orta |
 | Hedef | seçili düşmanın adı ve canı | hedef varken |
-| Mini harita | radar; başlığında yer adı, tehlike, biyom, AÇIK BÖLGE | açık · sağ üst |
+| Mini harita | iki sabit çerçeveli radar (yerel / tüm sistem), ortak simgeler; başlığında yer adı, tehlike, biyom, AÇIK BÖLGE | açık · sağ üst |
 | Ganimet | düşenler ve Kredi; birkaç saniyede solar | bir şey düşünce |
 | Ekip | arkadaşlar, başka yerdekiler, Takip et, Takas, Düello, İncele, açık uçuş | biri gelince açılır |
 | Gemi | ızgara, bağlantılar, Halka yuvası, ambar çekmecesi | kapalı |

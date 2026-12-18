@@ -104,8 +104,6 @@ export type Niyet =
     | { t: 'sicra'; kod: string | null }
     /** İtki (basılı tutulur), seyir (kendiliğinden sürer, seçili yere döner) ve uçuş hedefi. */
     | { t: 'gaz'; itki?: boolean; seyir?: boolean; hedef?: string | null }
-    /** Sistem tarama darbesi (Tab): Öz imzası +35, gizli objektifleri açar / Ödül Avı çekme kancası. */
-    | { t: 'tarama' }
     /** Acil kendini imha (Öz 0 kilitlenmesini önler; son handa doğuş). */
     | { t: 'imha' }
     /** Aranan cezasını handa Krediyle öde (Kefaret). */
@@ -876,8 +874,39 @@ function hyperspaceVaris(e: Evren, p: Pilot): void {
         g.hedef = null;
         g.scGaz = 0;
         g.scYon = g.yon;
+        g.ftlGordu = false;
     }
     mesajSistem(su, `${p.ad} ${hs.ad} sistemine vardı`);
+    darbe(e, su, p);
+}
+
+const DARBE_BEKLE = 10;
+
+/** Halka darbesi: varışta ve hızlı uçuştan çıkışta kendiliğinden atar; keşfi, atlası ve yakındaki gizli yerleri açar. */
+export function darbe(e: Evren, su: SistemOdasi, p: Pilot): boolean {
+    const g = su.gemiler[p.id];
+    if (!g || g.olu || g.darbeT > 0) return false;
+    g.darbeT = DARBE_BEKLE;
+    const goren = e.kesif.get(su.kod) ?? [];
+    if (!goren.includes(p.ad)) { e.kesif.set(su.kod, [...goren, p.ad]); e.yeniKesif.push([su.kod, p.ad]); }
+    if (atlasEkle(p.kayit, su.sistem.yildiz)) {
+        p.degisti = true;
+        p.kaydet = true;
+        mesajSistem(su, `${p.ad}: yeni yıldız sınıfı (+${ATLAS_MADEN} ${MADENLER[KIMLIK[su.sistem.yildiz].maden].ad})`);
+    }
+    su.olaylar.push(['tarama', p.id, Math.round(g.x), Math.round(g.z)]);
+    const taramaR = g.gemiId === 2 ? 180_000 : 90_000;
+    let acilan = 0;
+    if (karsilasmaAcik(p, su)) for (const o of su.objektifler) {
+        const d = Math.hypot(o.x - g.x, o.z - g.z);
+        if (o.gizli && d <= taramaR) { o.gizli = false; acilan++; }
+        if (o.tur === 'iz_surme' && o.durum === 'bekliyor' && d <= 2_800) {
+            o.gizli = false;
+            mesajSistem(su, `${p.ad}: ${o.ad} izi tespit edildi — yaklaş ve çatışmayı başlat!`);
+        }
+    }
+    if (acilan > 0) mesajSistem(su, `Halka darbesi ${acilan} gizli sinyal açığa çıkardı!`);
+    return true;
 }
 
 /** Çekme ücreti: Kredi ve o istasyonda bir Öz'ün fiyatı (yetmeyen Kredi Öz'den tamamlanır). */
@@ -1264,11 +1293,13 @@ export function evrenAdim(e: Evren, dt: number): void {
             g.tutulmaGolge = false;
 
             // Sistem içi Hızlı Uçuş Öz yakmaz ve Öz bitince durmaz; Aşırı Yük Halkası tam gazda yine ısınır.
-            // Öz imzası: Halka + gaz + hız + tarama (Gölge -%50 imza pasifi).
-            if (g.taramaT > 0) g.taramaT = Math.max(0, g.taramaT - dt);
+            // Halka darbesi: 1c üstüne çıkıp hızlı uçuştan inince (en çok 10 sn'de bir) kendiliğinden atar.
+            if (g.darbeT > 0) g.darbeT = Math.max(0, g.darbeT - dt);
+            if (g.hiz >= UC.ISIK) g.ftlGordu = true;
+            else if (g.ftlGordu && g.hiz <= SC.FTL_ESIK) { g.ftlGordu = false; darbe(e, su, p); }
             if (ho.isiUretir && g.hiz > UC.ISIK) g.isi = Math.min(100, g.isi + 10 * dt);
             const hizOran = Math.max(0, Math.min(1, (g.hiz - SC.FTL_ESIK) / Math.max(1, UC.V_MAX * ho.scHiz - SC.FTL_ESIK)));
-            const hamImza = ho.imza + g.scGaz * 42 + hizOran * 28 + (g.taramaT > 0 ? SC.TARAMA_IMZA : 0);
+            const hamImza = ho.imza + g.scGaz * 42 + hizOran * 28;
             g.imza = Math.min(100, Math.round(g.gemiId === 2 ? hamImza * 0.5 : hamImza));
             gemiHalkaSenkron(p, g);
 
@@ -2065,34 +2096,6 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                 g.scGaz = g.seyir;
                 if (n.seyir) g.hedef = null;
             } else if (typeof n.itki === 'boolean') { g.scGaz = n.itki ? 1 : 0; g.seyir = 0; }
-            return;
-        }
-        case 'tarama': {
-            if (!su || !g || g.olu) return;
-            g.taramaT = SC.TARAMA_SURE;
-            const goren = e.kesif.get(su.kod) ?? [];
-            if (!goren.includes(p.ad)) { e.kesif.set(su.kod, [...goren, p.ad]); e.yeniKesif.push([su.kod, p.ad]); }
-            if (atlasEkle(p.kayit, su.sistem.yildiz)) {
-                p.degisti = true;
-                p.kaydet = true;
-                mesajSistem(su, `${p.ad}: yeni yıldız sınıfı (+${ATLAS_MADEN} ${MADENLER[KIMLIK[su.sistem.yildiz].maden].ad})`);
-            }
-            su.olaylar.push(['tarama', p.id, Math.round(g.x), Math.round(g.z)]);
-            const taramaR = g.gemiId === 2 ? 180_000 : 90_000;
-            let acilan = 0;
-            if (karsilasmaAcik(p, su)) for (const o of su.objektifler) {
-                const d = Math.hypot(o.x - g.x, o.z - g.z);
-                if (o.gizli && d <= taramaR) {
-                    o.gizli = false;
-                    acilan++;
-                }
-                // İz Sürme: 2800 br içinde tarama hedefi kilitleyip işaretler!
-                if (o.tur === 'iz_surme' && o.durum === 'bekliyor' && d <= 2_800) {
-                    o.gizli = false;
-                    mesajSistem(su, `${p.ad}: ${o.ad} izi tespit edildi — yaklaş ve çatışmayı başlat!`);
-                }
-            }
-            if (acilan > 0) mesajSistem(su, `Tarama darbesi ${acilan} gizli sinyal açığa çıkardı!`);
             return;
         }
         case 'kefaret': {
