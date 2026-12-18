@@ -359,6 +359,7 @@ export class GemiPenceresi {
     private ipucuEl: HTMLElement | null = null;
     private ambarAyar = { acik: true, liste: false };
     private sekme: 'izgara' | 'tersane' = 'izgara';
+    private yuvaDondu = false;
 
     constructor(private p: Pencere, private niyet: (n: Niyet) => void, private olcek: () => number) {
         try { Object.assign(this.ambarAyar, JSON.parse(localStorage.getItem(AMBAR) ?? '{}')); } catch { /* bozuk ayar: varsayılan */ }
@@ -387,6 +388,11 @@ export class GemiPenceresi {
     /** Parça tutuluyor (R döndürür, beceri değil). */
     tutuyor(): boolean {
         return !!this.tut;
+    }
+
+    /** Açılış yuva adımında Kalkan/parça döndürüldü mü. */
+    yuvaDonduMu(): boolean {
+        return this.yuvaDondu;
     }
 
     /** Handa birleştirme ve satış açılır (§3). */
@@ -519,7 +525,7 @@ export class GemiPenceresi {
         const gSira = [...gruplar.values()].sort((a, b) => parcaSirala(a[0], b[0]));
         const secili = this.secili ? adlar.get(this.secili) : undefined;
         if (this.secili && (!secili || takili.has(secili.id))) this.secili = null;
-        const ambarAcik = this.ambarAyar.acik || adimBul(kayit.hikaye).kod === 'bagla';
+        const ambarAcik = this.ambarAyar.acik || ['yuva', 'bagla'].includes(adimBul(kayit.hikaye).kod);
         const { liste } = this.ambarAyar;
         const ambar = gSira.map(g => {
             const p = g[0];
@@ -778,6 +784,10 @@ export class GemiPenceresi {
         const i = once.findIndex(h => h[0] === t.tutulan[0] && h[1] === t.tutulan[1]);
         t.r = (t.r + 1) % 4;
         t.tutulan = dondur(parcaSekli(p), t.r)[Math.max(0, i)];
+        if (this.ben && adimBul(this.ben.kayit.hikaye).kod === 'yuva') {
+            this.yuvaDondu = true;
+            this.niyet({ t: 'ders', ne: 'dondur' });
+        }
         ses.cal('parca_don');
         this.hayaletCiz();
         this.hareket(this.sonFare);
@@ -804,7 +814,11 @@ export class GemiPenceresi {
         if (b && !this.tut) {
             if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < KAYMA) return;
             const p = this.parca(b.pid);
-            if (p) this.basla(p.id, 0, dondur(parcaSekli(p), 0)[0], false, false, e);
+            if (p) {
+                // Açılış yuva dersinde Kalkan dikey başlar: tek R yatay yapar, mavi yuvaya (1,4) tam oturur.
+                const r0 = this.ben && adimBul(this.ben.kayit.hikaye).kod === 'yuva' && p.tur === 'kalkan' && !this.yuvaDondu ? 1 : 0;
+                this.basla(p.id, r0, dondur(parcaSekli(p), r0)[0], false, false, e);
+            }
             return;
         }
         const t = this.tut;

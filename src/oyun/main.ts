@@ -174,7 +174,7 @@ class Oyun {
         this.bag.onTakas = (p) => this.pen.takas.paket(p);
 
         inputManager.init(canvas, sceneManager.camera, Y);
-        this.rehber = new Rehber();
+        this.rehber = new Rehber(() => this.niyet({ t: 'ders', ne: 'atla' }));
         window.addEventListener('wheel', (e) => {
             if (this.pen.katmanZoomDegis(e.clientX, e.clientY, e.deltaY)) {
                 e.preventDefault();
@@ -545,25 +545,43 @@ class Oyun {
         const menzilde = !!ben && !!kilit && uzak(kilit) <= Math.max(...ben.yapi.silahlar.map(s => s.menzil), 0);
         const alanda = d.al.some(a => Math.hypot(gemi.x - a[2], gemi.z - a[3]) <= a[4] + 30);
         const enkaz = d.dk?.[0];
+        const damarPoi = d.poi.find(p => p.kod.endsWith('/damar'));
         const bekciPoi = d.poi.find(p => p.kod.endsWith('/bekci'));
         const yerHedef = kod === 'uyanis' || kod === 'enkaz' ? (enkaz ? { x: enkaz[2], z: enkaz[3] } : null)
+            : kod === 'damar_uc' || kod === 'damar' ? (damarPoi ? { x: damarPoi.x, z: damarPoi.z } : null)
             : kod === 'hizli' ? (bekciPoi ? { x: bekciPoi.x, z: bekciPoi.z } : null)
             : kod === 'isik' ? (d.w.ist ?? null) : null;
-        const dusman = [...this.ist.suru.values(), ...d.e.map(e => ({ x: e[2], z: e[3] }))].sort((a, b) => uzak(a) - uzak(b))[0] ?? null;
+        const kristaller = d.e.filter(e => e[1] === 12);
+        const parlakKristal = kristaller.filter(e => (e[7] & 16) !== 0).sort((a, b) => uzak({ x: a[2], z: a[3] }) - uzak({ x: b[2], z: b[3] }))[0];
+        const ilkKristal = parlakKristal ?? kristaller.sort((a, b) => uzak({ x: a[2], z: a[3] }) - uzak({ x: b[2], z: b[3] }))[0];
+        const ekliDusman = d.e.find(e => (e[8] ?? 0) > 0 && e[1] !== 12);
+        const canliDusman = [...this.ist.suru.values(), ...d.e.filter(e => e[1] !== 12).map(e => ({ x: e[2], z: e[3] }))].sort((a, b) => uzak(a) - uzak(b))[0] ?? null;
+        const dusman = kod === 'damar' ? (ilkKristal ? { x: ilkKristal[2], z: ilkKristal[3] } : null)
+            : kod === 'ekli' ? (ekliDusman ? { x: ekliDusman[2], z: ekliDusman[3] } : canliDusman)
+            : canliDusman;
         const kart = ben && me && !me.olu ? rehberSec({
             adim: kod, sema: sema(), kilit: me.k !== null, menzilde,
-            asama: d.sd?.[0] ?? 0, roket: d.sd?.[1] === 1, alanda,
-            gemiAcik: this.pen.gemiAcik(), uzak: yerHedef ? uzak(yerHedef) : 0,
+            asama: d.sd?.[0] ?? 0, roket: d.sd?.[1] === 1, vKullan: d.sd?.[2] === 1, alanda,
+            gemiAcik: this.pen.gemiAcik(), dondurdu: this.pen.gemi.yuvaDonduMu(),
+            tutuyor: this.pen.gemi.tutuyor(), uzak: yerHedef ? uzak(yerHedef) : 0,
         }) : null;
 
-        const parcaId = ben?.kayit.parcalar.find(p => !ben.kayit.izgara.some(z => z.p === p.id))?.id ?? null;
-        this.rehber.guncelle(kart, parcaId, this.pen.gemi.tutuyor());
+        const takili = new Set(ben?.kayit.izgara.map(z => z.p) ?? []);
+        const hedefTur = kod === 'yuva' ? 'kalkan' : kod === 'bagla' ? 'coklu' : null;
+        const parcaId = ben?.kayit.parcalar.find(p => !takili.has(p.id) && (!hedefTur || p.tur === hedefTur))?.id ?? null;
+        this.rehber.guncelle(kart, parcaId);
         document.body.classList.toggle('acilista', !!kart);
 
         const isaretYer = kart?.isaret === 'yer' ? yerHedef : kart?.isaret === 'dusman' ? dusman : null;
         this.sahne.rehberHedef = isaretYer;
         if (isaretYer && kart) {
-            this.yazilar.isaret = { ad: kart.isaret === 'dusman' ? (kod === 'bekci' ? 'Bekçi' : 'Düşman') : kart.is, x: isaretYer.x, z: isaretYer.z };
+            const etiket = kod === 'damar' ? 'Yakut Kristali'
+                : kod === 'ekli' ? 'Ekli Muhafız'
+                : kod === 'bekci' ? 'Kadim Bekçi'
+                : kod === 'damar_uc' ? 'Yakut Damarı'
+                : kod === 'hizli' ? 'Kadim Çekirdek'
+                : kart.isaret === 'dusman' ? 'Düşman' : kart.is;
+            this.yazilar.isaret = { ad: etiket, x: isaretYer.x, z: isaretYer.z };
         } else {
             // Okunmamış en yakın ölü gemi (açılış sonrası hikâye adımlarında)
             const olu = (d.dk ?? []).filter(q => q[1] === 'kervan' && !q[5] && (kod === 'yagma' || kod === 'iz'))

@@ -7,7 +7,7 @@ import { YILDIZLAR, type StarType } from './sistem';
 import { sistemKarsilasmalari } from './yildiz';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { GOREVLER } from './gorev';
-import { ADIMLAR, ESKI_ADIMLAR, adimNo } from './hikaye';
+import { ADIMLAR, ESKI_ADIMLAR, ESKI_ADIMLAR_7, adimNo } from './hikaye';
 import type { Kontrat } from './kontrat';
 import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, PLAKA_MADEN, bosKese, kalibreBedeli, type MadenKesesi, type MadenTur } from './maden';
 import {
@@ -26,7 +26,7 @@ export interface IstasyonKaydi {
 
 export interface Kayit {
     /** 2: v5 maske. 3: Kalkan 2 kare. 4: 5 gemi, fiziksel Halkalar. 5: açılış. 6: maden kesesi. 7: 9 adımlı başlangıç, kademeli açılış. */
-    surum: 7;
+    surum: 8;
     /** 1: eski sürümde açılışı bitirmiş pilot — kademeli açılışta her şey açık. */
     serbest?: 1;
     ad: string;
@@ -131,7 +131,7 @@ export function yakitAyarla(k: Kayit, miktar: number): number {
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 7, ad, kredi: 0, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {},
+        surum: 8, ad, kredi: 0, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {},
         parcalar: [], izgara: [], cubuk: [], izgaralar: {}, cubuklar: {},
         halkalar: [{ id: 'h1', tur: 'kervan', dolu: HALKALAR.kervan.kap }],
         takiliHalkalar: ['h1'],
@@ -228,18 +228,25 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     };
     const gemiId = gemiTanim(sayi(h.gemi, 1, 1, GEMILER.length)).id;
     let hikaye = 0, serbest: 1 | undefined;
-    if ((h.surum ?? 1) >= 7) {
+    const surum = h.surum ?? 1;
+    if (surum >= 8) {
         hikaye = Math.min(ADIMLAR.length - 1, sayi(h.hikaye, 0, 0, 99));
         if (h.serbest) serbest = 1;
+    } else if (surum === 7) {
+        const eski7 = sayi(h.hikaye, 0, 0, 99);
+        if (eski7 >= 9) {
+            hikaye = adimNo(ESKI_ADIMLAR_7[Math.min(ESKI_ADIMLAR_7.length - 1, eski7)]);
+            if (h.serbest) serbest = 1;
+        }
     } else {
-        const eski = sayi(h.hikaye, 0, 0, 99) + ((h.surum ?? 1) >= 5 ? 0 : 5);
+        const eski = sayi(h.hikaye, 0, 0, 99) + (surum >= 5 ? 0 : 5);
         if (eski >= 5) {
             hikaye = adimNo(ESKI_ADIMLAR[Math.min(ESKI_ADIMLAR.length - 1, eski)]);
             serbest = 1;
         }
     }
     const k: Kayit = {
-        surum: 7,
+        surum: 8,
         ...(serbest ? { serbest } : {}),
         ad: typeof h.ad === 'string' && h.ad.trim() ? h.ad.trim().slice(0, 16) : ad,
         kredi: sayi(h.kredi, 0, 0, 1e9),
@@ -338,7 +345,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (!k.takiliHalkalar[0]) k.takiliHalkalar[0] = k.halkalar[0].id;
     yakitEsitle(k);
 
-    if (![2, 3, 4, 5, 6, 7].includes(h.surum ?? 1)) {
+    if (![2, 3, 4, 5, 6, 7, 8].includes(h.surum ?? 1)) {
         baslangicDiz(k);
         k.izgaralar[String(k.gemi)] = [...k.izgara];
         k.cubuklar[String(k.gemi)] = [...k.cubuk];

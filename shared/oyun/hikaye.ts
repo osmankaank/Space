@@ -1,6 +1,6 @@
 // Hikâye (docs/KITAP.md, TASARIM §11): pilot başına tek sıralı adım (kayıtta `hikaye`).
-// İlk beş adım oynanan açılıştır (sahneler.ts); sonrakiler bir hana yanaşınca ya da bir hikâye
-// yerinin boss'u yenilince geçilir. Bu dosya yalnız veri: yeni perde çoğunlukla buraya satır ekler.
+// İlk 14 adım pilota özel `YL-28-6` başlangıç sistemidir (sahneler.ts, ~10-15 dk, her an atlanabilir);
+// sonrakiler ortak dünyada bir hana yanaşınca ya da hikâye yerinin boss'u yenilince geçilir.
 // Üç büyük an tam ekrandır (istemci: arayuz/hikayeAni.ts); gerisi oynarken telsizden akar (TELSIZ).
 
 import type { Nadirlik, TurId } from './parca';
@@ -40,8 +40,7 @@ export interface Satir {
     yuz?: string;
 }
 
-/** Adımı bitiren olay. Açılış: yol al, kamera dersi, enkaza yaklaş, ilk bağı kur, düşmanları temizle,
- *  çekirdeğe uç, bekçiyi yen, Sultanhanı'na sıçra, yanaş. Sonrası: hana yanaş ya da boss'u yen. */
+/** Adımı bitiren olay. */
 export type Tetik = 'uzaklas' | 'ders' | 'yaklas' | 'bagla' | 'temizle' | 'varis' | 'yanas' | 'yen' | 'son';
 
 export interface Adim {
@@ -60,27 +59,38 @@ export interface Adim {
     telsiz?: string;
     /** Adım geçilince verilen parça: tür ve nadirlik. */
     odul?: [TurId, Nadirlik];
+    /** Adım geçilince verilen ek parça (ör. açılış enkazında kalkan + destek). */
+    ekOdul?: [TurId, Nadirlik];
     /** Adım geçilince verilen Gövde Plakası. */
     plaka?: number;
 }
 
 export const PERDE_ADI: Record<number, string> = { 1: 'Son Kervan', 2: 'Kararan Yol' };
 
-/** surum 5-6 adım sırası: eski kayıtların sırası buradan koda, koddan yeni sıraya taşınır. */
+/** surum 5-6 adım sırası. */
 export const ESKI_ADIMLAR: readonly string[] = ['uyanis', 'enkaz', 'bagla', 'temas', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
+/** surum 7 adım sırası. */
+export const ESKI_ADIMLAR_7: readonly string[] = ['uyanis', 'kamera', 'enkaz', 'bagla', 'temas', 'hizli', 'bekci', 'sicrama', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
 /** Açılışın son adımı: Sultanhanı'na yanaşınca biter. */
 export const ACILIS_SON = 'isik';
 
 export const ADIMLAR: Adim[] = [
+    // --- Pilota özel 10-15 dakikalık başlangıç sistemi (YL-28-6) ---
     { kod: 'uyanis', perde: 1, baslik: 'Uyanış', hedef: 'Işığa uç', t: 'uzaklas', yer: '', telsiz: 'uyanis' },
     { kod: 'kamera', perde: 1, baslik: 'Görüş', hedef: 'Yakınlaş, uzaklaş', t: 'ders', yer: 'kamera' },
-    { kod: 'enkaz', perde: 1, baslik: 'Ölü Yankı', hedef: 'Ölü gemiye yaklaş', t: 'yaklas', yer: '', telsiz: 'enkaz', odul: ['coklu', 0] },
-    { kod: 'bagla', perde: 1, baslik: 'İlk Bağ', hedef: 'Bulduğun parçayı silahının yanına tak · Gemi (G)', t: 'bagla', yer: '', telsiz: 'bagla' },
-    { kod: 'temas', perde: 1, baslik: 'Temas', hedef: 'Gelenleri yok et', t: 'temizle', yer: '', telsiz: 'temas' },
-    { kod: 'hizli', perde: 1, baslik: 'Çekirdek', hedef: 'Çekirdeğe uç · Hızlı uçuş (Shift)', t: 'yaklas', yer: 'bekci', telsiz: 'hizli' },
-    { kod: 'bekci', perde: 1, baslik: 'Kadim Bekçi', hedef: 'Bekçiyi yok et', t: 'temizle', yer: 'bekci', telsiz: 'bekci' },
+    { kod: 'enkaz', perde: 1, baslik: 'Ölü Yankı', hedef: 'Ölü gemiye yaklaş', t: 'yaklas', yer: '', telsiz: 'enkaz', odul: ['coklu', 0], ekOdul: ['kalkan', 0] },
+    { kod: 'yuva', perde: 1, baslik: 'Yuva ve Döndürme', hedef: 'Kalkanı döndür (R) ve mavi yuvaya tak · Gemi (G)', t: 'ders', yer: 'yuva', telsiz: 'yuva' },
+    { kod: 'bagla', perde: 1, baslik: 'İlk Bağ', hedef: 'Çoğaltıcı\'yı lazerin yanına bağla · Gemi (G)', t: 'bagla', yer: '', telsiz: 'bagla' },
+    { kod: 'temas', perde: 1, baslik: 'Temas', hedef: 'Dört dalgayı temizle', t: 'temizle', yer: '', telsiz: 'temas' },
+    { kod: 'hizbari', perde: 1, baslik: 'Rota ve Hız', hedef: 'Tab veya mini haritadan Yakut Damarı\'nı seç', t: 'ders', yer: 'hedefSec', telsiz: 'hizbari' },
+    { kod: 'damar_uc', perde: 1, baslik: 'Hızlı Uçuş', hedef: 'Shift\'e basılı tut, damara uç', t: 'yaklas', yer: 'damar', telsiz: 'damar_uc' },
+    { kod: 'damar', perde: 1, baslik: 'İlk Damar', hedef: 'Parlayan kristalleri kır, maden topla', t: 'ders', yer: 'damar', telsiz: 'damar' },
+    { kod: 'ekli', perde: 1, baslik: 'Nadir Muhafız', hedef: 'Ekli düşmanı yen', t: 'temizle', yer: 'damar', telsiz: 'ekli' },
+    { kod: 'hizli', perde: 1, baslik: 'Çekirdek', hedef: 'Shift\'le Kadim Çekirdek\'e uç', t: 'yaklas', yer: 'bekci', telsiz: 'hizli' },
+    { kod: 'bekci', perde: 1, baslik: 'Sistem Bekçisi', hedef: 'Kadim Bekçi\'yi yok et', t: 'temizle', yer: 'bekci', telsiz: 'bekci' },
     { kod: 'sicrama', perde: 1, baslik: 'İlk Sıçrama', hedef: 'Sultanhanı\'na sıçra · Sıçra (J)', t: 'varis', yer: 'Sultanhanı', telsiz: 'sicrama' },
     { kod: 'isik', perde: 1, baslik: 'Tek Işık', hedef: 'Sultanhanı\'na uç ve yanaş · Hızlı uçuş (Shift)', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
+    // --- Ortak dünya: 1. Perde "Son Kervan" ---
     {
         kod: 'yagma', perde: 1, baslik: 'Yolun Dış Ucu',
         kareler: [
@@ -107,19 +117,23 @@ export const ADIMLAR: Adim[] = [
     },
 ];
 
-/** Telsiz metinleri, tek yerde. "Saka" geminin kendi sesidir. Adımların `telsiz` kodu burayı gösterir;
- *  kalanlarını sahneler söyler (sahneler.ts). */
+/** Telsiz metinleri, tek yerde. "Saka" geminin kendi sesidir. */
 export const TELSIZ: Record<string, Satir[]> = {
     uyanis: [{ kim: 'Saka', soz: 'Ana güç yok. Halka soğuk.' }, { kim: 'Saka', soz: 'Yedek devre tuttu. Motor senin.' }],
     enkaz: [{ kim: 'Saka', soz: 'Önde bir yankı. Kervan kodu. Cevap yok.' }],
-    bagla: [
+    yuva: [
         { kim: 'Kayıt 114', soz: 'Işıkları kapatın. Işığa geliyorlar. Hepsini kap—', yuz: 'yagma' },
-        { kim: 'Saka', soz: 'Ambarında sağlam bir parça kalmış.' },
+        { kim: 'Saka', soz: 'Ambarında sağlam bir Kalkan ve Çoğaltıcı var. Kalkan kendi mavi yuvasında güçlenir.' },
     ],
-    temas: [{ kim: 'Saka', soz: 'Yankı kıpırdadı.' }],
-    temas_vuruldu: [{ kim: 'Saka', soz: 'Işık toplanınca altından çık.' }],
-    hizli: [{ kim: 'Saka', soz: 'Karanlıkta bir çekirdek atıyor. Halkayı yakar.' }],
-    bekci: [{ kim: 'Saka', soz: 'Yalnız değil.' }],
+    bagla: [{ kim: 'Saka', soz: 'Şimdi Çoğaltıcı\'yı lazerin yanına bağla; tek taşla iki ışın atar.' }],
+    temas: [{ kim: 'Saka', soz: 'Yankı kıpırdadı. Dört dalga geliyor.' }],
+    temas_vuruldu: [{ kim: 'Saka', soz: 'Kızıl ışık toplanınca altından çık ya da V ile savuştur.' }],
+    hizbari: [{ kim: 'Saka', soz: 'Hız barı açık: normal hız, gök cismi tavanı ve 1c sınırı orada görünür.' }],
+    damar_uc: [{ kim: 'Saka', soz: 'Shift\'e basılı tut; gemi seçili hedefe kendisi döner ve varınca yavaşlar.' }],
+    damar: [{ kim: 'Saka', soz: 'Parlayan kristale vur; zincir uzadıkça maden çoğalır.' }],
+    ekli: [{ kim: 'Saka', soz: 'Dikkat — ekli bir muhafız uyandı. Hedef panelindeki özelliğini oku.' }],
+    hizli: [{ kim: 'Saka', soz: 'Karanlıkta Kadim Çekirdek atıyor. Halkayı o yakar.' }],
+    bekci: [{ kim: 'Saka', soz: 'Yalnız değil. Yarı canda destek çağırır.' }],
     sicrama: [
         { kim: 'Pervin', soz: 'Sultanhanı bandı. Dışarıda tek bir ışık görüyorum.', yuz: 'pervin' },
         { kim: 'Pervin', soz: 'Sensen Halkayı yak, gel.', yuz: 'pervin' },
@@ -128,7 +142,6 @@ export const TELSIZ: Record<string, Satir[]> = {
     yagma_1: [{ kim: 'Saka', soz: 'İlk gemi sustu. Gövdesi sağlam, devreleri ölü.' }],
     yagma_2: [{ kim: 'Kayıt 9', soz: 'Bizi soymadılar. Işığımızı içtiler.', yuz: 'yagma' }],
     yagma_3: [{ kim: 'Kayıt 9', soz: 'Sandıkları Ağzıkara mühürledi. Bilen biri bulsun.', yuz: 'yagma' }],
-    // Ara görevler (gorev.ts): açılınca `g_<kod>`, bitince `g_<kod>_son`
     g_fener: [{ kim: 'Pervin', soz: 'VM-91-4\'te bir fenerimiz vardı. Üç aydır konuşmuyor. Yolunun üstü.', yuz: 'pervin' }],
     g_fener_son: [{ kim: 'Pervin', soz: 'Fener yandı. Arkanda bir ışık bıraktın.', yuz: 'pervin' }],
     g_kor: [{ kim: 'Pervin', soz: 'YL-39-6 kızıl bir dev. Madencisi dönmedi, ocağı hâlâ parlıyormuş.', yuz: 'pervin' }],

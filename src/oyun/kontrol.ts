@@ -230,21 +230,23 @@ function ok(kosul: unknown, mesaj: string): void {
     tk.ekle('enkaz');
     ok(tk.adim(0)?.soz === TELSIZ.uyanis[0].soz && tk.adim(60)?.soz === TELSIZ.enkaz[0].soz, 'yeni adım gelince söylenen satır biter, söylenmemiş eski satır atlanır');
 
-    const rd: RehberDurum = { adim: 'uyanis', sema: 'wasd', kilit: false, menzilde: false, asama: 0, roket: false, alanda: false, gemiAcik: false, uzak: 900 };
+    const rd: RehberDurum = { adim: 'uyanis', sema: 'wasd', kilit: false, menzilde: false, asama: 0, roket: false, vKullan: false, alanda: false, gemiAcik: false, dondurdu: false, tutuyor: false, uzak: 900 };
     const rk = (o: Partial<RehberDurum>) => rehberSec({ ...rd, ...o });
-    const ADIM9 = ['uyanis', 'kamera', 'enkaz', 'bagla', 'temas', 'hizli', 'bekci', 'sicrama', 'isik'];
-    ok(ADIM9.every((adim, i) => (['wasd', 'fare'] as const).every(sema => { const k = rk({ adim, sema }); return k && k.sira === i && k.tuslar.length && k.is.split(' ').length <= 4; })), 'her adımın iki şemada kartı var, en çok dört kelime');
+    const ADIM14 = ['uyanis', 'kamera', 'enkaz', 'yuva', 'bagla', 'temas', 'hizbari', 'damar_uc', 'damar', 'ekli', 'hizli', 'bekci', 'sicrama', 'isik'];
+    ok(ADIM14.every((adim, i) => (['wasd', 'fare'] as const).every(sema => { const k = rk({ adim, sema }); return k && k.sira === i && k.tuslar.length && k.is.split(' ').length <= 4; })), '14 adımın iki şemada kartı var, en çok dört kelime');
     ok(rk({})!.tuslar.join('') === 'WASD' && rk({ sema: 'fare' })!.tuslar[0] === 'Sol tık', 'kart seçili şemayı söyler');
-    ok(rk({ adim: 'bagla' })!.isik === 'gemiSimge' && rk({ adim: 'bagla', gemiAcik: true })!.isik === 'parca', 'ızgara dersi: önce simge, sonra parça');
+    ok(rk({ adim: 'yuva' })!.isik === 'gemiSimge' && rk({ adim: 'yuva', gemiAcik: true })!.isik === 'yuvaParca' && rk({ adim: 'yuva', gemiAcik: true, tutuyor: true })!.tuslar[0] === 'R' && rk({ adim: 'yuva', gemiAcik: true, tutuyor: true, dondurdu: true })!.isik === 'yuvaKare', 'yuva dersi: Gemi → Kalkan al → R döndür → mavi yuva');
+    ok(rk({ adim: 'bagla' })!.isik === 'gemiSimge' && rk({ adim: 'bagla', gemiAcik: true })!.isik === 'parca' && rk({ adim: 'bagla', gemiAcik: true, tutuyor: true })!.isik === 'bagKare', 'bağ dersi: simge → Çoğaltıcı → parlayan kare');
     const tm = (o: Partial<RehberDurum>) => rk({ adim: 'temas', ...o })!;
-    ok(tm({}).is === 'Düşmanı seç' && tm({ kilit: true, menzilde: true }).tuslar[0] === 'Boşluk' && tm({ asama: 1, kilit: true, menzilde: true }).tuslar[0] === 'Q' && tm({ asama: 2, alanda: true }).tuslar[0] === 'V', 'savaş dersi sırayla');
+    ok(tm({}).is === 'Düşmanı seç' && tm({ kilit: true, menzilde: true }).tuslar[0] === 'Boşluk' && tm({ asama: 1, kilit: true, menzilde: true }).tuslar[0] === 'Q' && tm({ asama: 2, alanda: true }).tuslar[0] === 'V' && tm({ asama: 2, vKullan: false }).tuslar[0] === 'V', 'savaş dersi 4 dalgada sırayla');
+    ok(rk({ adim: 'hizbari' })!.isik === 'hizBari' && rk({ adim: 'damar_uc' })!.tuslar[0] === 'Shift' && rk({ adim: 'ekli', kilit: true })!.tuslar[0] === 'Q', 'hız barı, damar ve ekli muhafız dersleri');
     ok(rk({ adim: 'yagma' }) === null, 'açılıştan sonra kart yok');
 }
 
 // ---------------------------------------------------------------- aşamalı ekran ve uzaydaki yazılar
 {
     const ak = (o: Ozellik, kod: string, sis = 'Sultanhanı', serbest?: 1) => acikMi(o, { hikaye: adimNo(kod), serbest }, sis);
-    ok(!ak('durum', 'enkaz') && ak('gemi', 'bagla') && !ak('hiz', 'temas') && ak('katman', 'hizli') && !ak('gorev', 'isik') && ak('sistem', 'yagma') && !ak('lab', 'yagma') && ak('lab', 'sonmus') && !ak('galaksi', 'sonmus') && ak('galaksi', 'muhur'), 'sistemler sırayla açılır');
+    ok(!ak('durum', 'enkaz') && ak('gemi', 'yuva') && !ak('hiz', 'temas') && ak('katman', 'hizbari') && ak('damar', 'damar', 'YL-28-6') && !ak('gorev', 'isik') && ak('sistem', 'yagma') && !ak('lab', 'yagma') && ak('lab', 'sonmus') && !ak('galaksi', 'sonmus') && ak('galaksi', 'muhur'), 'sistemler sırayla açılır');
     ok(ak('galaksi', 'yagma', 'VM-91-4'), 'partiyle Sultanhanı\'ndan çıkmış yeni pilot haritasız kalmaz');
     ok((Object.keys(ACILIR) as Ozellik[]).every(o => ak(o, 'yagma', 'Sultanhanı', 1)), 'eski pilotta her şey açık');
     ok(yeniAcilan(adimNo('yagma'), adimNo('sonmus')).sort().join() === 'damar,lab,takas' && yeniAcilan(5, 5).length === 0, 'yeni açılan bir kez duyurulur');

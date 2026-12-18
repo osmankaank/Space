@@ -37,12 +37,12 @@ import {
     type ObjektifDurum,
 } from './objektif';
 import {
-    CUBUK_BOYU, ESSIZLER, GEMILER, essizVarMi, gemiTanim, parcaAdi, parcaFiyati, satisFiyati, turVarMi, yapiHesapla,
+    CUBUK_BOYU, ESSIZLER, GEMILER, essizVarMi, gemiTanim, kareYuvasi, kendiYuvasi, parcaAdi, parcaFiyati, satisFiyati, turVarMi, yapiHesapla, yerlesimHucreleri,
     type Nadirlik, type Parca, type TurId, type Yapi,
 } from './parca';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
 import { PARTI_EN_COK, partiBul, partiCikar, partiDonus, partiKat, partiKopma, partiLider, partiSaniye, type Parti } from './parti';
-import { acilisNoktasi, bekciNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler';
+import { acilisNoktasi, bekciNoktasi, damarNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler';
 import { SINYALLER, sistemDilimi, sistemSinyali, type SinyalTur } from './sinyal';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { URETICILER, tersane } from './uretici';
@@ -103,8 +103,8 @@ export type Niyet =
     | { t: 'god'; k: string; a?: string[] }
     /** Yıldızlar arası Hyperspace sıçrama (sistem kodu); null hazırlığı keser. */
     | { t: 'sicra'; kod: string | null }
-    /** Başlangıç öğretici dersi (istemci bildirir, yalnız o adımda sayılır). */
-    | { t: 'ders'; ne: 'kamera' }
+    /** Başlangıç öğretici dersi (istemci bildirir, yalnız o adımda sayılır; 'atla' açılışı atlar). */
+    | { t: 'ders'; ne: 'kamera' | 'dondur' | 'atla' }
     /** İtki (basılı tutulur), seyir (kendiliğinden sürer, seçili yere döner) ve uçuş hedefi. */
     | { t: 'gaz'; itki?: boolean; seyir?: boolean; hedef?: string | null }
     /** Acil kendini imha (Öz 0 kilitlenmesini önler; son handa doğuş). */
@@ -184,6 +184,8 @@ export interface Pilot {
     koruma: number;
     /** Açık uçuşun 1,5 katından artan kesir. */
     madenPay: number;
+    /** Açılış yuva dersinde parça döndürüldü mü. */
+    dersDondurdu?: boolean;
 }
 export type IstekTur = 'takas' | 'duello' | 'parti';
 
@@ -306,7 +308,7 @@ function yeniPilot(id: string, ad: string, kayit: Kayit): Pilot {
         aranan: kayit.aranan ?? 0, superSarj: aktifHalka(kayit.halkalar, kayit.takiliHalkalar)?.superSarj ? 1 : 0,
         pano: null, incele: null,
         isaret: null, dikkatler: [0, 0], kurtar: 0, istek: null, takasPaketi: null,
-        acikUcus: false, koruma: 0, madenPay: 0,
+        acikUcus: false, koruma: 0, madenPay: 0, dersDondurdu: false,
     };
 }
 
@@ -380,7 +382,8 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
     }
     if (poi.kod === `${su.kod}/han_av` && su.sys.hanPos) hanKiyisiDiz(dunya, su.sys.hanPos.x, su.sys.hanPos.z);
     const bak = su.sys.hanPos ?? su.sys.star.pos;
-    const sahneAd = poi.kod.endsWith('/bekci') ? 'bekci' : poi.sahip ? 'acilis' : poi.kod;
+    const sahneAd = poi.kod.endsWith('/bekci') ? 'bekci' : poi.kod.endsWith('/damar') ? 'damar' : poi.sahip ? 'acilis' : poi.kod;
+    if (sahneAd === 'damar') damarKur(dunya, (su.sistem.tohum ^ 0xda3a1) >>> 0, 'yakut', 2, ['suru', 'avci'], 0);
     const sahneYon = sahneAd === 'acilis' ? acilisNoktasi(su.sys).yon : Math.atan2(bak.x - poi.x, bak.z - poi.z);
     const b: Bolge = {
         kod: poi.kod, tanim, dunya, han,
@@ -628,15 +631,19 @@ function istasyonKaydiAl(k: Kayit, sisKod: string): IstasyonKaydi {
     return st;
 }
 
+/** Açılıştaki hediye parçaları (enkazı atlayan veya öğreticiyi atlayan da eksik kalmasın). */
+function acilisOdulleriTamamla(k: Kayit): void {
+    if (!k.parcalar.some(q => q.tur === 'coklu')) parcaEkle(k, 'coklu', 0);
+    if (k.parcalar.filter(q => q.tur === 'kalkan').length < 3) parcaEkle(k, 'kalkan', 0);
+}
+
 /** Açık istasyona yanaşma: ambar güvende, kayıt yazılır, doğuş yeri olur, Öz Krediyle dolar, kalıcı stok açılır. */
 function yanas(e: Evren, su: SistemOdasi, p: Pilot): void {
     p.kayit.han = su.kod;
     p.hanIcinde = true;
     // Açılış ilk yanaşmada biter; atlayıp doğrudan uçan da takılmaz
     if (acilista(p.kayit.hikaye)) {
-        // Enkaza uğramadan gelen de hediyeyi alır: ilk boss ona göre ayarlı
-        const odul = ADIMLAR.slice(0, adimNo(ACILIS_SON)).find(a => a.odul)?.odul;
-        if (odul && !p.kayit.parcalar.some(q => q.tur === odul[0])) parcaEkle(p.kayit, odul[0], odul[1]);
+        acilisOdulleriTamamla(p.kayit);
         p.kayit.hikaye = adimNo(ACILIS_SON) + 1;
     }
     const sv = tehlikeSeviyesi(su.sistem.tehlike);
@@ -721,6 +728,9 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
             if (adim === 'bekci' || adim === 'sicrama') {
                 const bk = bekciNoktasi(su.sys);
                 gx = bk.x - 650; gz = bk.z; gyon = Math.PI / 2;
+            } else if (adim === 'damar' || adim === 'ekli' || adim === 'hizli') {
+                const dm = damarNoktasi(su.sys);
+                gx = dm.x - 650; gz = dm.z; gyon = Math.PI / 2;
             } else {
                 ({ x: gx, z: gz, yon: gyon } = acilisNoktasi(su.sys));
             }
@@ -742,7 +752,8 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
 
     const g = gemiOlustur(p.id, p.ad, p.yapi, gx, gz, gyon ?? Math.PI);
     gemiHalkaSenkron(p, g);
-    if (adim === 'hizli') g.hedefPoi = `${su.kod}/bekci`;
+    if (adim === 'damar_uc') g.hedefPoi = `${su.kod}/damar`;
+    else if (adim === 'hizli') g.hedefPoi = `${su.kod}/bekci`;
     else if (isik) g.hedefPoi = HANLAR[0].kod;
     su.gemiler[p.id] = g;
     if (hanaDogdu) {
@@ -826,6 +837,10 @@ export function pilotPoiListesi(su: SistemOdasi, p: Pilot): ScPoi[] {
         liste.push({ kod: hk, ad: hy.ad, tur: 'hikaye', x: pos.x, z: pos.z, localR: 4200, exR: 0, kutleR: 6500, r: 600 });
     }
     const kod = ADIMLAR[p.kayit.hikaye].kod;
+    if (ozelMi(su) && (kod === 'hizbari' || kod === 'damar_uc' || kod === 'damar' || kod === 'ekli')) {
+        const dm = damarNoktasi(su.sys);
+        liste.push({ kod: `${su.kod}/damar`, ad: 'Yakut Damarı', tur: 'kusak', x: dm.x, z: dm.z, localR: 3200, exR: 0, kutleR: 0, r: 500, sahip: p.id });
+    }
     if (ozelMi(su) && (kod === 'hizli' || kod === 'bekci')) {
         const bk = bekciNoktasi(su.sys);
         liste.push({ kod: `${su.kod}/bekci`, ad: 'Kadim Çekirdek', tur: 'hikaye', x: bk.x, z: bk.z, localR: 2800, exR: 0, kutleR: 0, r: 600, sahip: p.id });
@@ -848,7 +863,10 @@ function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
     if (!a || a.t !== t || a.yer !== yer) return;
     p.kayit.hikaye++;
     if (a.odul) parcaEkle(p.kayit, a.odul[0], a.odul[1]);
+    if (a.ekOdul) parcaEkle(p.kayit, a.ekOdul[0], a.ekOdul[1]);
     for (let i = 0; i < (a.plaka ?? 0); i++) parcaEkle(p.kayit, 'plaka', 0);
+    // Yuva adımından önce Çoğaltıcı'yı bağlamışsa sıradaki 'bagla' adımı da kilitlenmesin
+    if (ADIMLAR[p.kayit.hikaye]?.kod === 'bagla' && p.yapi.baglar.length) p.kayit.hikaye++;
     p.degisti = true;
     p.kaydet = true;
 }
@@ -990,7 +1008,9 @@ function handaDog(e: Evren, p: Pilot, ucretli = true): void {
     const su = e.sistemler[p.oda];
     if (su) {
         sistemdenCik(e, su, p);
-        if (ozelMi(su) && ADIMLAR[p.kayit.hikaye].kod === 'bekci') su.bolgeler.delete(`${su.kod}/bekci`);
+        const adim = ADIMLAR[p.kayit.hikaye].kod;
+        if (ozelMi(su) && adim === 'bekci') su.bolgeler.delete(`${su.kod}/bekci`);
+        if (ozelMi(su) && (adim === 'damar' || adim === 'ekli')) su.bolgeler.delete(`${su.kod}/damar`);
     }
     const acilis = acilista(p.kayit.hikaye);   // açılışta ölen aynı yerde uyanır; hediyesi, bağı ve adımı kalır
     const c = ucretli && su ? olumBedeli(p, su.sistem) : null, a = c ? bedelAl(p.kayit, c) : { kredi: 0, oz: 0 };
@@ -1268,6 +1288,10 @@ export function evrenAdim(e: Evren, dt: number): void {
         } else for (const p of aktifPilotlar) {
             const ac = acilisNoktasi(su.sys);
             poiList.push({ kod: `${su.kod}/acilis`, ad: 'Dış Karanlık', tur: 'hikaye', x: ac.x, z: ac.z, localR: 3200, exR: 0, kutleR: 0, r: 600, sahip: p.id });
+            if (p.kayit.hikaye >= adimNo('hizbari')) {
+                const dm = damarNoktasi(su.sys);
+                poiList.push({ kod: `${su.kod}/damar`, ad: 'Yakut Damarı', tur: 'kusak', x: dm.x, z: dm.z, localR: 3200, exR: 0, kutleR: 0, r: 500, sahip: p.id });
+            }
             if (p.kayit.hikaye >= adimNo('hizli')) {
                 const bk = bekciNoktasi(su.sys);
                 poiList.push({ kod: `${su.kod}/bekci`, ad: 'Kadim Çekirdek', tur: 'hikaye', x: bk.x, z: bk.z, localR: 2800, exR: 0, kutleR: 0, r: 600, sahip: p.id });
@@ -1519,7 +1543,7 @@ export function evrenAdim(e: Evren, dt: number): void {
             kazancIsle(e, su, b);
             for (const d of b.dunya.damarlar) {
                 const maske = damarMaskesi(d), yeni = maske & ~d.yazilan, ne = `damar/${kod}`;
-                if (yeni) { bitenYaz(e, su.sistem, ne, bitenMi(e, su.sistem, ne) | yeni); d.yazilan = maske; }
+                if (yeni && !ozelMi(su)) { bitenYaz(e, su.sistem, ne, bitenMi(e, su.sistem, ne) | yeni); d.yazilan = maske; }
                 if (d.zincir > d.sayilan) {
                     if (d.zincir >= 5 && d.sayilan < 5) kontratIlerleSistem(su, 'damar', undefined);
                     d.sayilan = d.zincir;
@@ -1533,8 +1557,9 @@ export function evrenAdim(e: Evren, dt: number): void {
             const sahip = b.sahip ? su.katilimcilar[b.sahip] : undefined;
             const tetik = b.sahne ? sahneAdim(b.sahne, b.dunya, sahip ? ADIMLAR[sahip.kayit.hikaye].kod : '', dt) : null;
             if (tetik && sahip) {
-                hikayeIlerle(sahip, tetik, b.sahne!.ad === 'bekci' ? 'bekci' : '');
-                if (b.sahne!.ad === 'acilis' && tetik === 'temizle') su.gemiler[sahip.id].hedefPoi = `${su.kod}/bekci`;
+                const sahneYer = b.sahne!.ad === 'bekci' ? 'bekci' : b.sahne!.ad === 'damar' ? 'damar' : '';
+                hikayeIlerle(sahip, tetik, sahneYer);
+                if (b.sahne!.ad === 'damar' && tetik === 'temizle') su.gemiler[sahip.id].hedefPoi = `${su.kod}/bekci`;
                 if (b.sahne!.ad === 'bekci' && tetik === 'temizle') su.gemiler[sahip.id].hedefPoi = null;
             }
             if (b.sahne && b.dunya.faz === 'sandik') b.yenen ??= new Map(Object.keys(b.dunya.gemiler).map(id => [id, GANIMET_SURESI]));
@@ -2134,6 +2159,18 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
     switch (n.t) {
         case 'ders':
             if (n.ne === 'kamera') hikayeIlerle(p, 'ders', 'kamera');
+            else if (n.ne === 'dondur') p.dersDondurdu = true;
+            else if (n.ne === 'atla' && acilista(p.kayit.hikaye)) {
+                acilisOdulleriTamamla(p.kayit);
+                p.kayit.hikaye = adimNo(ACILIS_SON) + 1;
+                p.kayit.han = HANLAR[0].kod;
+                p.olum = -1;
+                p.gemi = null;
+                p.yapi = yapiOf(p.kayit);
+                p.degisti = p.kaydet = true;
+                if (su) sistemdenCik(e, su, p);
+                sistemeKoy(e, p, HANLAR[0].kod);
+            }
             return;
         case 'sicra': {
             if (p.olum >= 0) return;
@@ -2212,7 +2249,10 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         case 'gaz': {
             if (!su || !g || g.olu) return;
             if (n.hedef === null) g.hedefPoi = null;
-            else if (metin(n.hedef) && pilotPoiListesi(su, p).some(q => q.kod === n.hedef)) g.hedefPoi = n.hedef;
+            else if (metin(n.hedef) && pilotPoiListesi(su, p).some(q => q.kod === n.hedef)) {
+                g.hedefPoi = n.hedef;
+                if (ADIMLAR[p.kayit.hikaye]?.kod === 'hizbari' && n.hedef === `${su.kod}/damar`) hikayeIlerle(p, 'ders', 'hedefSec');
+            }
             if (typeof n.seyir === 'boolean') {
                 g.seyir = n.seyir ? 1 : 0;
                 g.scGaz = g.seyir;
@@ -2520,8 +2560,18 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             return;
         }
         case 'yerlestir':
-            if (metin(n.p) && sayi(n.x) && sayi(n.y) && sayi(n.r) && yerlestir(p.kayit, { p: n.p, x: n.x, y: n.y, r: n.r })) yapiYenile(e, p);
-            else p.degisti = true;
+            if (metin(n.p) && sayi(n.x) && sayi(n.y) && sayi(n.r) && yerlestir(p.kayit, { p: n.p, x: n.x, y: n.y, r: n.r })) {
+                const dondu = ((n.r % 4) + 4) % 4 !== 0;
+                if (dondu) p.dersDondurdu = true;
+                yapiYenile(e, p);
+                if (ADIMLAR[p.kayit.hikaye]?.kod === 'yuva' && (p.dersDondurdu || dondu)) {
+                    const pr = p.kayit.parcalar.find(q => q.id === n.p);
+                    const yuv = pr ? kendiYuvasi(pr.tur) : null;
+                    if (pr && (yuv === 'K' || yuv === 'M') && yerlesimHucreleri(pr, { x: n.x, y: n.y, r: n.r }).some(([hx, hy]) => kareYuvasi(p.kayit.gemi, hx, hy) === yuv)) {
+                        hikayeIlerle(p, 'ders', 'yuva');
+                    }
+                }
+            } else p.degisti = true;
             return;
         case 'kaldir':
             if (metin(n.p) && kaldir(p.kayit, n.p)) yapiYenile(e, p);

@@ -81,18 +81,23 @@ Hikâyenin akılda kalması gereken iki kırılma anı. Bunlar için sinematik `
 
 Yeni pilot sistemin en dış ucunda, güçsüz gemisi **Saka**'da uyanır; ilk ışık, İpek Yolu'nun sönük **1. Kadim Kapısı**'nın gölgesinde kurulu **Sultanhanı**'dır. Çöküş'ten haberi yok. Perde her mekaniği bir kez ister.
 
-**Açılış (tek kişilik başlangıç yıldızı `YL-28-6`, 9 adım).** Sözler telsizden gelir; "Saka" geminin kendi sesidir.
+**Açılış (tek kişilik başlangıç yıldızı `YL-28-6`, 14 adım, ~10-15 dk, her an atlanabilir).** Sözler telsizden gelir; "Saka" geminin kendi sesidir.
 
 | Adım (`kod`) | Ne olur | Biter |
 |---|---|---|
 | `uyanis` | Karanlıktan açılır. Gemi sönük motorla sürüklenir; ilk komutla motor yanar. Ekranda pencere yok. | 400 br yol |
 | `kamera` | Kamera yakınlaşma/uzaklaşma dersi. | Teker dönünce |
-| `enkaz` | En dış okyanus gezegeninin yanında ışığı titreyen ölü kervan gemisi. | Yaklaşınca; Çoğaltıcı verir |
-| `bagla` | Geminin son kaydı: "Işığa geliyorlar. Hepsini kap—". Parça silahın yanına konur. | İlk bağ |
-| `temas` | Üç dalga: tek Gezgin → 2 Gezgin (roket atmadan bitmez) → Topçu + Gezgin (alandan kaçmadan bitmez). | Üç ders tamam |
-| `hizli` | Karanlıkta atan Kadim Çekirdek'e hızlı uçuş (45.000 br). | Çekirdeğe varış |
-| `bekci` | Uyuyan Kadim Bekçi (31.200 can). | Bekçi düşünce |
-| `sicrama` | Pervin'in çağrısı: Sultanhanı'na ilk yıldızlar arası sıçrama (301 ışık yılı, 5 Öz). | Varış |
+| `enkaz` | En dış okyanus gezegeninin yanında ışığı titreyen ölü kervan gemisi. | Yaklaşınca; Kalkan + Çoğaltıcı verir |
+| `yuva` | Gemi (`G`) açılır: Kalkan `R` ile döndürülür ve kendi mavi `K` yuvasına (+%20) takılır. | Yuva yerleşimi |
+| `bagla` | Çoğaltıcı lazerin yanına bağlanır; kenar ışığı yanar, çift ışın açılır. | İlk bağ |
+| `temas` | Dört dalga: 2 Gezgin → 2 Gezgin + Avcı (`Q` roket) → Topçu + Gezgin (`V` savuşturma + alandan kaçış) → karma çatışma. | Dört dalga tamam |
+| `hizbari` | Hız barı (tavan, `1c`) ve Mini/Tab haritası açılır; haritadan Yakut Damarı seçilir. | Hedef seçimi |
+| `damar_uc` | `Shift` otopilotuyla Yakut Damarı'na hızlı uçuş ve otomatik yavaşlama. | Damara varış |
+| `damar` | İlk maden damarı: parlayan kristalleri kırıp zincirle yakut toplama. | 3 kristal kırılınca |
+| `ekli` | İlk mavi ekli muhafız (Kabuklu): hedef kartından ekini okuma ve `Q` ile kabuğu soyma. | Muhafız düşünce |
+| `hizli` | Karanlıkta atan Kadim Çekirdek'e `Shift` hızlı uçuş. | Çekirdeğe varış |
+| `bekci` | İki fazlı Kadim Bekçi (31.200 can; yarı canda 2 destek Gezgin çağırır). | Bekçi düşünce |
+| `sicrama` | Pervin'in çağrısı: Sultanhanı'na ilk yıldızlar arası sıçrama (`J`, 301 ışık yılı, 5 Öz). | Varış |
 | `isik` | Ortak dünya: Sultanhanı'na dış sınırdan yaklaşım ve ilk yanaşma. | İlk yanaşma |
 
 **Perde.** Tam ekran anlar 1, 5 ve sonda; ötekiler telsizden.
