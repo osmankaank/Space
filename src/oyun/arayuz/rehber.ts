@@ -73,9 +73,10 @@ export class Rehber {
         if (this.sonSira >= 0 && (!k || k.sira > this.sonSira)) {
             this.onayBitis = simdi + 600;
             ses.cal('parca_tak');
+            this.sonSira = k ? k.sira : -1;
+        } else if (k) {
+            this.sonSira = k.sira;
         }
-        if (k) this.sonSira = k.sira;
-        else if (simdi >= this.onayBitis) this.sonSira = -1;
 
         const onayda = simdi < this.onayBitis;
         if (!k && !onayda) {

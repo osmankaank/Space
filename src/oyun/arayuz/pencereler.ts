@@ -203,7 +203,7 @@ export class Pencereler {
                 else this.haritadaHedef(sistemBul(sistemKodu(yer)));
             },
             haritaAc: sisKod => this.haritadaHedef(sistemBul(sisKod)),
-            davetAdresleri: () => ['localhost', '127.0.0.1'].includes(location.hostname) || !this.b.bag.davet.length ? this.b.bag.davet : [{ ad: 'Bu adres', url: location.origin }],
+            davetAdresleri: () => (['localhost', '127.0.0.1'].includes(location.hostname) && this.b.bag.davet.length ? this.b.bag.davet : [{ ad: 'Bu adres', url: location.origin }]),
             yedekHalkaId: () => {
                 const k = this.b.bag.ben?.kayit;
                 return k?.halkalar?.find(h => !(k.takiliHalkalar ?? []).includes(h.id))?.id ?? null;
