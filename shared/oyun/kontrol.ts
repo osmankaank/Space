@@ -3153,4 +3153,20 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     kos(40); ok(g.seyir === 0 && g.scGaz === 0 && aktifBolge(su, p)?.kod === 'Sultanhanı/2' && p.kayit.yakit === HALKALAR.kervan.kap, 'seyir varınca kapanır, Öz yakmaz');
 }
 
+// ---------------------------------------------------------------- klavyeyle uçuş (sunucu)
+{
+    const e = evrenKur(7);
+    giris(e, 'a', 'A', () => deneyimli('A'));
+    const gm = e.sistemler['Sultanhanı'].gemiler.a;
+    for (const [x, z] of [[NaN, 1], [Infinity, 0], ['1', 0]]) evrenNiyet(e, 'a', { t: 'yon', x, z } as unknown as Niyet);
+    ok(gm.surus === null, 'bozuk yön yok sayılır');
+    gm.hedef = { x: 1, z: 1 };
+    evrenNiyet(e, 'a', { t: 'yon', x: 300, z: 400 });
+    ok(Math.abs(hipot(gm.surus!.x, gm.surus!.z) - 1) < 1e-9 && gm.hedef === null, 'yön birim vektöre iner: hız hilesi olmaz');
+    evrenNiyet(e, 'a', { t: 'git', x: gm.x, z: gm.z });
+    ok(gm.surus === null, 'tıklayınca tuş yönü biter');
+    evrenNiyet(e, 'a', { t: 'yon', x: 1, z: 0 }); evrenNiyet(e, 'a', { t: 'yon', x: 0, z: 0 });
+    ok(gm.surus === null, 'sıfır yön bırakmaktır');
+}
+
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

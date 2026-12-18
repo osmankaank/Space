@@ -63,6 +63,8 @@ export type LabIs = 'kalibre' | 'donustur' | 'yukselt' | 'verim' | 'dahili' | 's
 
 export type Niyet =
     | { t: 'git'; x: number; z: number }
+    /** Tuşlarla verilen yön (birim vektöre iner); sıfır vektör bırakmaktır. */
+    | { t: 'yon'; x: number; z: number }
     | { t: 'kilit'; id: number | null }
     | { t: 'saldir'; ac: boolean }
     | { t: 'beceri'; i: number }
@@ -2409,10 +2411,19 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (!su || !g || g.olu || !sayi(n.x) || !sayi(n.z)) return;
             g.hedef = { x: n.x, z: n.z };
             g.seyir = 0;
+            g.surus = null;
             if (g.scGaz > 0 || g.hiz > SC.FTL_ESIK) {
                 const dx = n.x - g.x, dz = n.z - g.z;
                 if (dx * dx + dz * dz > 16) g.scYon = Math.atan2(dx, dz);
             }
+            return;
+        }
+        case 'yon': {
+            if (!su || !g || g.olu || !sayi(n.x) || !sayi(n.z)) return;
+            const l = Math.hypot(n.x, n.z);
+            g.surus = l < 0.1 ? null : { x: n.x / l, z: n.z / l };   // uzunluk ne olursa olsun hız aynı
+            g.hedef = null;
+            g.seyir = 0;
             return;
         }
         case 'kilit': {

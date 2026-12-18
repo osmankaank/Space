@@ -45,11 +45,12 @@ import { RotaDurumu } from './harita/rotaDurumu';
 import { haritaYeri, kiyisinda, yaricapHarita } from './harita/sistemYerlesim';
 import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
-import { Itki } from './kontroller';
+import { Itki, KlavyeSurus } from './kontroller';
 import { barDurumu, type BarGirdi } from './arayuz/hizBari';
 import { Tahmin } from './tahmin';
 import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
-import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris } from '../../shared/oyun/evren';
+import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, type Niyet } from '../../shared/oyun/evren';
+import type { DurumPaketi } from '../../shared/oyun/ag';
 import { halkaEkle, halkaTak } from '../../shared/oyun/kayit';
 import { UC, ucusCarpani } from '../../shared/oyun/ucus';
 import { adimNo } from '../../shared/oyun/hikaye';
@@ -466,6 +467,59 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     ok(b2.tavan === null && b2.hiz === '7,2c' && b2.sag.endsWith(' · 4 sn'), 'açık uzayda top yok; 1c üstünde varış süresi var');
     ok(barDurumu({ ...bg, hedef: null, sicrama: { ad: 'Ağzıkara Han', kalan: 6 } }).sag === 'J Ağzıkara Han · 6 sıçrama', 'rota barda');
     ok(barDurumu({ ...bg, hedef: null }).sag === '', 'hedef yoksa sağ boş');
+}
+
+// ---------------------------------------------------------------- klavyeyle uçuş
+{
+    const es = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const kl = new KlavyeSurus(), bas = (...t: string[]) => (k: string) => t.includes(k), g = { x: 100, z: 100, vx: 181, vz: 0, hiz: 181, ivme: 6, itki: false };
+    ok(es(kl.adim(bas('w', 'd'), true, g), { t: 'yon', x: 0.71, z: -0.71 }) && kl.adim(bas('w', 'd'), true, g) === null, 'yön yalnız değişince yollanır');
+    ok(es(kl.adim(bas('w', 's'), true, g), { t: 'git', x: 130, z: 100 }), 'karşıt tuşlar bırakmaktır; gemi duracağı yere gider');
+    kl.adim(bas('a'), true, g); ok(kl.adim(bas('a'), false, g)?.t === 'git', 'harita açılınca ya da odak gidince yön bırakılır');
+    kl.adim(bas('a'), true, g); kl.sifirla(); ok(kl.adim(bas('a'), true, g)?.t === 'yon', 'yeniden bağlanınca basılı yön yeniden yollanır');
+    kl.adim(bas('a'), true, g); ok(es(kl.adim(bas(), true, { ...g, hiz: 9_000 }), { t: 'yon', x: 0, z: 0 }), 'hızlı uçuşta yalnız yön bırakılır');
+
+    /** Sunucu 20 Hz, tahmin 144 Hz; niyet ve paket rtt/2 gecikir. Tuşlar 0,15–1,25 sn'de bir değişir, 13. sn'den sonra bırakılır. */
+    const klavyeUcusu = (rtt: number, ucus: number) => {
+        let kayma = 0, sonFark = 0, oturtma = 0, simdi = 0;
+        const once = performance.now, YONLER = [['w'], ['w', 'd'], ['d'], ['s', 'd'], ['s'], ['s', 'a'], ['a'], ['w', 'a']];
+        performance.now = () => simdi;
+        try {
+            for (let u = 0; u < ucus; u++) {
+                const e = evrenKur(5 + u), p = giris(e, 'a', 'A', () => ({ ...yeniKayit('A'), hikaye: adimNo('sonmus') })), su = e.sistemler['Sultanhanı'], gm = su.gemiler.a;
+                Object.assign(gm, { x: 150_000 + u * 900, z: -200_000, olumsuz: true });
+                const t = new Tahmin(), ks = new KlavyeSurus(), paket = () => sistemDurumPaketi(su, sistemGemileri(su), p, galaksiDurumu(e, p), false);
+                let tohum = 177 + u;
+                const r = () => { tohum = (Math.imul(tohum, 1664525) + 1013904223) >>> 0; return tohum / 4294967296; };
+                evrenAdim(e, 0.05);
+                const d0 = paket(), t0 = d0.w.t;
+                t.duzelt(d0, d0.g[0]);
+                const yukari: { t: number; n: Niyet }[] = [], asagi: { t: number; d: DurumPaketi }[] = [];
+                let tus: string[] = [], degis = 0, tick = 0;
+                for (let i = 0; i < 16 * 144; i++) {
+                    const z = i / 144;
+                    simdi = z * 1000;
+                    if (z >= degis) { degis = z + 0.15 + r() * 1.1; const a = Math.floor(r() * 9); tus = z > 13 || a === 8 ? [] : YONLER[a]; }
+                    const s = t.durum()!, n = ks.adim(k => tus.includes(k), true, { x: s.x, z: s.z, vx: s.vx, vz: s.vz, hiz: s.hiz, ivme: 6, itki: s.gaz > 0 });
+                    if (n) { if (n.t === 'yon') t.yon(n.x || n.z ? n : null); else t.git(n.x, n.z); yukari.push({ t: z + rtt / 2000, n }); }
+                    while (yukari.length && yukari[0].t <= z) evrenNiyet(e, 'a', yukari.shift()!.n);
+                    if (z >= tick) { tick += 0.05; evrenAdim(e, 0.05); asagi.push({ t: z + rtt / 2000, d: paket() }); }
+                    while (asagi.length && asagi[0].t <= z) {
+                        const d = asagi.shift()!.d, a = t.durum()!;
+                        t.duzelt(d, d.g[0]);
+                        const b = t.durum()!, sic = Math.hypot(b.x - a.x, b.z - a.z);
+                        if (sic > 300) oturtma++;
+                        if (z > 15.2) kayma = Math.max(kayma, sic);
+                    }
+                    t.ilerlet(1 / 144, t0 + z, null);
+                }
+                const s = t.durum()!;
+                sonFark = Math.max(sonFark, Math.hypot(s.x - gm.x, s.z - gm.z));
+            }
+        } finally { performance.now = once; }
+        return { kayma, sonFark, oturtma };
+    };
+    for (const rtt of [20, 120, 200]) { const r = klavyeUcusu(rtt, 12); ok(r.kayma < 0.5 && r.sonFark < 1 && r.oturtma <= 1, `klavye, ${rtt} ms gecikme: durunca kaymaz (${JSON.stringify(r)})`); }
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

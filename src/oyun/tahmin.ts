@@ -104,7 +104,7 @@ export class Tahmin {
         if (simdi - this.sonEmir > TAZE) g.hedef = sh;
 
         const ftl = g.hiz > SC.FTL_ESIK || g.scGaz > 0;
-        const k = ftl ? 0.16 : (g.hedef ? (hata > 120 ? 0.1 : 0) : sh ? 0 : 0.15);
+        const k = ftl ? 0.16 : (g.hedef || g.surus ? (hata > 120 ? 0.1 : 0) : sh ? 0 : 0.15);
         g.x += (s.x - g.x) * k;
         g.z += (s.z - g.z) * k;
         if (ftl) g.hiz += (s.v - g.hiz) * 0.2;
@@ -118,10 +118,22 @@ export class Tahmin {
         if (!g) return;
         g.hedef = { x: Math.round(x), z: Math.round(z) };
         g.seyir = 0;
+        g.surus = null;
         if (g.scGaz > 0 || g.hiz > SC.FTL_ESIK) {
             const dx = x - g.x, dz = z - g.z;
             if (dx * dx + dz * dz > 16) g.scYon = Math.atan2(dx, dz);
         }
+        this.sonEmir = performance.now();
+    }
+
+    /** Tuşlarla verilen yön; null bırakır. */
+    yon(v: { x: number; z: number } | null): void {
+        const g = this.g;
+        if (!g) return;
+        const l = v ? Math.hypot(v.x, v.z) : 0;
+        g.surus = v && l >= 0.1 ? { x: v.x / l, z: v.z / l } : null;
+        g.hedef = null;
+        g.seyir = 0;
         this.sonEmir = performance.now();
     }
 

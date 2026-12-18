@@ -25,7 +25,8 @@ import { Baglanti, anahtarYaz, wsAdresi } from './baglanti';
 import { DO_PRELOAD } from './do';
 import { CIZGI } from './cisimler';
 import { Istemci } from './istemci';
-import { Itki } from './kontroller';
+import { BECERI, Itki, KlavyeSurus, sema } from './kontroller';
+import { gemiTanim } from '../../shared/oyun/parca';
 import { MODEL_YOLLARI } from './modeller';
 import { Sahne, Y } from './sahne';
 import { ses } from './ses';
@@ -37,7 +38,8 @@ import { Yazilar } from './yazilar';
 import './oyun.css';
 
 const SECIM = 44;
-const BECERI_TUSU: Record<string, number> = { q: 1, w: 2, e: 3, r: 4 };
+/** Basılan harfin silah kutusu (1-4), yoksa 0. */
+const beceriNo = (k: string): number => BECERI[sema()].indexOf(k.toUpperCase()) + 1;
 const BECERI_TEKRAR = 150;
 const SIFIR = new THREE.Vector3(0, 0, 0);
 const YON_A = new THREE.Vector3();
@@ -66,6 +68,7 @@ class Oyun {
     private sonGit = 0;
     private bekleyenGit: { x: number; z: number } | null = null;
     private itki = new Itki();
+    private surus = new KlavyeSurus();
     private wasFtl = false;
     private wasOrtuyor = false;
     private sonMotorUyari = 0;
@@ -151,7 +154,7 @@ class Oyun {
             },
         });
 
-        this.bag.onBag = () => { this.bootCiz(); if (this.bag.god) this.pen.godAc(); };
+        this.bag.onBag = () => { this.surus.sifirla(); this.bootCiz(); if (this.bag.god) this.pen.godAc(); };
         this.bag.onDurum = (d) => {
             if (d.gx.yd > 0) this.bekleyenGit = null;
             this.sahne.olaylar(d, this.bag.id);
@@ -298,10 +301,11 @@ class Oyun {
             }
             if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
             this.secimTiki = false;
+            if (sema() === 'wasd') return;   // klavyede boşluğa tık bir şey yapmaz
             this.git(wx, wz, true);
         });
         eventBus.on<{ targetPosition: Vector3D; continuous: boolean; ctrlKey: boolean }>(GameEvents.PLAYER_MOVE, (e) => {
-            if ((e.continuous && this.secimTiki) || !this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
+            if (sema() === 'wasd' || (e.continuous && this.secimTiki) || !this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
             if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
             this.git(e.targetPosition.x + this.sahne.ox, e.targetPosition.z + this.sahne.oz, !e.continuous);
         });
@@ -318,8 +322,8 @@ class Oyun {
             if (k === 'tab') { this.niyet({ t: 'tarama' }); return; }
 
             if (k === ' ') this.bosluk();
-            else if (BECERI_TUSU[k]) {
-                if (!(k === 'r' && this.pen.gemi.tutuyor())) this.beceri(BECERI_TUSU[k]);
+            else if (beceriNo(k)) {
+                if (!(k === 'r' && this.pen.gemi.tutuyor())) this.beceri(beceriNo(k));
             }
             else if (k === 'escape') this.niyet({ t: 'kilit', id: null });
             else yon.tus(k);
@@ -388,6 +392,13 @@ class Oyun {
             const me = d.g.find(x => x.id === benId);
             const it = this.itki.adim(inputManager.isKeyDown('shift'), !yolda && !this.pen.harita.acik && !!me && !me.olu && !me.kv);   // kavga bitince basılı Shift yeniden okunur
             if (it && !(it.itki && this.motorYok())) { this.tahmin.itki(it.itki); this.niyet({ t: 'gaz', ...it }); }
+            if (sema() === 'wasd') {
+                const s = this.tahmin.durum();
+                const n = this.surus.adim(k => inputManager.isKeyDown(k), !yolda && !this.pen.harita.acik && !!me && !me.olu && !this.sinema.kilitli,
+                    s && { x: s.x, z: s.z, vx: s.vx, vz: s.vz, hiz: s.hiz, ivme: gemiTanim(me?.gid ?? 1).ivme ?? 6, itki: s.gaz > 0 });
+                if (n?.t === 'git') this.git(n.x, n.z, false);
+                else if (n && !((n.x || n.z) && this.motorYok())) { this.tahmin.yon(n.x || n.z ? n : null); this.niyet(n); }
+            }
 
             this.ist.ilerlet(dt);
             const bak = me && me.s && me.k !== null ? this.sahne.konum(me.k, d, benId) : null;
@@ -420,8 +431,9 @@ class Oyun {
             this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);
 
             if (me && !me.olu && me.v <= SC.FTL_ESIK && me.gaz === 0 && !this.pen.harita.acik) {
-                for (const [key, i] of Object.entries(BECERI_TUSU)) {
-                    if (inputManager.isKeyDown(key) && simdi - this.sonBeceri[i] > BECERI_TEKRAR && !(key === 'r' && this.pen.gemi.tutuyor())) this.beceri(i, true);
+                for (const [j, key] of BECERI[sema()].entries()) {
+                    const i = j + 1;
+                    if (inputManager.isKeyDown(key) && simdi - this.sonBeceri[i] > BECERI_TEKRAR && !(key === 'R' && this.pen.gemi.tutuyor())) this.beceri(i, true);
                 }
             }
             this.gitGonder(simdi);
