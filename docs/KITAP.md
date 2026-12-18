@@ -81,15 +81,19 @@ Hikâyenin akılda kalması gereken iki kırılma anı. Bunlar için sinematik `
 
 Yeni pilot sistemin en dış ucunda, güçsüz gemisi **Saka**'da uyanır; ilk ışık, İpek Yolu'nun sönük **1. Kadim Kapısı**'nın gölgesinde kurulu **Sultanhanı**'dır. Çöküş'ten haberi yok. Perde her mekaniği bir kez ister.
 
-**Açılış (oynanır, ~4 dakika).** Sözler telsizden gelir; "Saka" geminin kendi sesidir.
+**Açılış (tek kişilik başlangıç yıldızı `YL-28-6`, 9 adım).** Sözler telsizden gelir; "Saka" geminin kendi sesidir.
 
 | Adım (`kod`) | Ne olur | Biter |
 |---|---|---|
 | `uyanis` | Karanlıktan açılır. Gemi sönük motorla sürüklenir; ilk komutla motor yanar. Ekranda pencere yok. | 400 br yol |
-| `enkaz` | Işığı titreyen ölü bir kervan gemisi. | Yaklaşınca; bir Çoğaltıcı verir |
-| `bagla` | Geminin son kaydı: "Işığa geliyorlar. Hepsini kap—". Parça Lazer ile Roket'in arasına konur, iki ışık birden yanar. | İlk bağ |
-| `temas` | Enkazın gölgesinden tek bir Gezgin; sonra bir Topçu ve bir Gezgin. İlk tehlike alanı, ilk kaçış. | Hepsi ölünce |
-| `isik` | Pervin'in sesi: "Dışarıda tek bir ışık görüyorum. Sensen Halkayı yak, gel." Hızlı uçuş, dev hilal gezegenin yanından geçiş. | İlk yanaşma |
+| `kamera` | Kamera yakınlaşma/uzaklaşma dersi. | Teker dönünce |
+| `enkaz` | En dış okyanus gezegeninin yanında ışığı titreyen ölü kervan gemisi. | Yaklaşınca; Çoğaltıcı verir |
+| `bagla` | Geminin son kaydı: "Işığa geliyorlar. Hepsini kap—". Parça silahın yanına konur. | İlk bağ |
+| `temas` | Üç dalga: tek Gezgin → 2 Gezgin (roket atmadan bitmez) → Topçu + Gezgin (alandan kaçmadan bitmez). | Üç ders tamam |
+| `hizli` | Karanlıkta atan Kadim Çekirdek'e hızlı uçuş (45.000 br). | Çekirdeğe varış |
+| `bekci` | Uyuyan Kadim Bekçi (31.200 can). | Bekçi düşünce |
+| `sicrama` | Pervin'in çağrısı: Sultanhanı'na ilk yıldızlar arası sıçrama (301 ışık yılı, 5 Öz). | Varış |
+| `isik` | Ortak dünya: Sultanhanı'na dış sınırdan yaklaşım ve ilk yanaşma. | İlk yanaşma |
 
 **Perde.** Tam ekran anlar 1, 5 ve sonda; ötekiler telsizden.
 
@@ -129,8 +133,8 @@ Az kişi, kısa söz. Her hanın bir hancısı var; çoğunun adı yok, bir sat�
 
 - **Adım pilot başınadır.** Kayıtta tek sayı: hangi adımdasın. Adımlar sırayla geçilir; merkeze erken varmak hikâyeyi atlatmaz.
 - **Her yere gidilir (Breath of the Wild).** Hikâye hiçbir yeri kapatmaz. Yolu zor yapan doğal sınırlar: yakıt, tehlike, mesafe.
-- **Tetikler:** bir hana yanaş · bir hikâye yerinin boss'unu yen · açılışta: yol al, yaklaş, bağla, temizle.
-- **Hikâye yerleri ortaktır.** Aynı anda orada olan herkes aynı sahnededir ve adımı birlikte geçer. Boss öldükten sonra gelen için sahne yeniden kurulur. Yalnız açılış pilota özeldir.
+- **Tetikler:** bir hana yanaş · bir hikâye yerinin boss'unu yen · açılışta: yol al, kamera dersi, yaklaş, bağla, temizle, sıçrama varışı.
+- **Hikâye yerleri ortaktır.** Aynı anda orada olan herkes aynı sahnededir ve adımı birlikte geçer. Boss öldükten sonra gelen için sahne yeniden kurulur. Yalnız açılış pilota özel yıldız odasındadır (`YL-28-6@<id>`).
 - **Ölünce hikâye adımı geri gitmez.** Yenilen boss yenilmiş sayılır. Ama bulunanlar yanaşana kadar risktedir.
 - **Ödüller:** hikâye boss'u mutlaka bir parça düşürür (normal boss %25). Perde sonu (bir hana yanaşma adımı) bir Gövde Plakası verir.
 - **Telsiz:** anlatımın çoğu oynarken üst ortadaki ince şeritten akar: konuşanın küçük resmi ve tek satır söz. Tıklamayı ve tuşu yutmaz. K son satırları yineler.

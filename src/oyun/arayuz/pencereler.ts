@@ -6,7 +6,7 @@ import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePa
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
 import { GK, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
-import { ACILIS_ADIM, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
+import { ESKI_ADIMLAR, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
@@ -700,7 +700,7 @@ export class Pencereler {
         if (this.anBekliyor) {
             if (this.telsiz.dolu || performance.now() - this.hasarZamani <= 3000) return;
             this.anBekliyor = false;
-        } else if (yazili && /^\d+$/.test(yazili) && adimBul(Number(yazili) + ACILIS_ADIM).kod === a.kod) {
+        } else if (yazili && /^\d+$/.test(yazili) && ESKI_ADIMLAR[Number(yazili) + 5] === a.kod) {
             localStorage.setItem(anahtar, a.kod);   // surum 5'ten önce burada adımın sırası yazılıydı
             return;
         } else {

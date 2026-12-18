@@ -40,9 +40,9 @@ export interface Satir {
     yuz?: string;
 }
 
-/** Adımı bitiren olay. Açılış: yol al, enkaza yaklaş, ilk bağı kur, düşmanları temizle.
- *  Sonrası: `yer` hanına yanaş ya da `yer` hikâye yerinin boss'unu yen. 'son': devamı yazılıyor. */
-export type Tetik = 'uzaklas' | 'yaklas' | 'bagla' | 'temizle' | 'yanas' | 'yen' | 'son';
+/** Adımı bitiren olay. Açılış: yol al, kamera dersi, enkaza yaklaş, ilk bağı kur, düşmanları temizle,
+ *  çekirdeğe uç, bekçiyi yen, Sultanhanı'na sıçra, yanaş. Sonrası: hana yanaş ya da boss'u yen. */
+export type Tetik = 'uzaklas' | 'ders' | 'yaklas' | 'bagla' | 'temizle' | 'varis' | 'yanas' | 'yen' | 'son';
 
 export interface Adim {
     /** Kalıcı ad: araya adım girse de değişmez. */
@@ -66,16 +66,20 @@ export interface Adim {
 
 export const PERDE_ADI: Record<number, string> = { 1: 'Son Kervan', 2: 'Kararan Yol' };
 
-/** surum 5'te başa eklenen açılış adımları: eski kayıtların sırası bu kadar kayar. */
-export const ACILIS_ADIM = 5;
+/** surum 5-6 adım sırası: eski kayıtların sırası buradan koda, koddan yeni sıraya taşınır. */
+export const ESKI_ADIMLAR: readonly string[] = ['uyanis', 'enkaz', 'bagla', 'temas', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
 /** Açılışın son adımı: Sultanhanı'na yanaşınca biter. */
 export const ACILIS_SON = 'isik';
 
 export const ADIMLAR: Adim[] = [
-    { kod: 'uyanis', perde: 1, baslik: 'Uyanış', hedef: 'Öne doğru uç', t: 'uzaklas', yer: '', telsiz: 'uyanis' },
-    { kod: 'enkaz', perde: 1, baslik: 'Ölü Yankı', hedef: 'Öndeki gemiye yaklaş', t: 'yaklas', yer: '', telsiz: 'enkaz', odul: ['coklu', 0] },
+    { kod: 'uyanis', perde: 1, baslik: 'Uyanış', hedef: 'Işığa uç', t: 'uzaklas', yer: '', telsiz: 'uyanis' },
+    { kod: 'kamera', perde: 1, baslik: 'Görüş', hedef: 'Yakınlaş, uzaklaş', t: 'ders', yer: 'kamera' },
+    { kod: 'enkaz', perde: 1, baslik: 'Ölü Yankı', hedef: 'Ölü gemiye yaklaş', t: 'yaklas', yer: '', telsiz: 'enkaz', odul: ['coklu', 0] },
     { kod: 'bagla', perde: 1, baslik: 'İlk Bağ', hedef: 'Bulduğun parçayı silahının yanına tak · Gemi (G)', t: 'bagla', yer: '', telsiz: 'bagla' },
     { kod: 'temas', perde: 1, baslik: 'Temas', hedef: 'Gelenleri yok et', t: 'temizle', yer: '', telsiz: 'temas' },
+    { kod: 'hizli', perde: 1, baslik: 'Çekirdek', hedef: 'Çekirdeğe uç · Hızlı uçuş (Shift)', t: 'yaklas', yer: 'bekci', telsiz: 'hizli' },
+    { kod: 'bekci', perde: 1, baslik: 'Kadim Bekçi', hedef: 'Bekçiyi yok et', t: 'temizle', yer: 'bekci', telsiz: 'bekci' },
+    { kod: 'sicrama', perde: 1, baslik: 'İlk Sıçrama', hedef: 'Sultanhanı\'na sıçra · Sıçra (J)', t: 'varis', yer: 'Sultanhanı', telsiz: 'sicrama' },
     { kod: 'isik', perde: 1, baslik: 'Tek Işık', hedef: 'Sultanhanı\'na uç ve yanaş · Hızlı uçuş (Shift)', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
     {
         kod: 'yagma', perde: 1, baslik: 'Yolun Dış Ucu',
@@ -114,10 +118,13 @@ export const TELSIZ: Record<string, Satir[]> = {
     ],
     temas: [{ kim: 'Saka', soz: 'Yankı kıpırdadı.' }],
     temas_vuruldu: [{ kim: 'Saka', soz: 'Işık toplanınca altından çık.' }],
-    isik: [
+    hizli: [{ kim: 'Saka', soz: 'Karanlıkta bir çekirdek atıyor. Halkayı yakar.' }],
+    bekci: [{ kim: 'Saka', soz: 'Yalnız değil.' }],
+    sicrama: [
         { kim: 'Pervin', soz: 'Sultanhanı bandı. Dışarıda tek bir ışık görüyorum.', yuz: 'pervin' },
         { kim: 'Pervin', soz: 'Sensen Halkayı yak, gel.', yuz: 'pervin' },
     ],
+    isik: [{ kim: 'Pervin', soz: 'Gördüm seni. İstasyon içeride, yanaş.', yuz: 'pervin' }],
     yagma_1: [{ kim: 'Saka', soz: 'İlk gemi sustu. Gövdesi sağlam, devreleri ölü.' }],
     yagma_2: [{ kim: 'Kayıt 9', soz: 'Bizi soymadılar. Işığımızı içtiler.', yuz: 'yagma' }],
     yagma_3: [{ kim: 'Kayıt 9', soz: 'Sandıkları Ağzıkara mühürledi. Bilen biri bulsun.', yuz: 'yagma' }],

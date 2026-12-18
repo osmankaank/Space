@@ -91,7 +91,7 @@ try {
 // ---------------------------------------------------------------- takas: sunucu o an düşse de iki kayıt takas sonrasını gösterir
 {
     const s = new OyunServer({ port: 4014, kayitlar: KAYIT }), oku = (ad: string) => JSON.parse(readFileSync(join(KAYIT, `${ad}.json`), 'utf8')) as { kredi: number };
-    for (const ad of ['alan', 'veren']) writeFileSync(join(KAYIT, `${ad}.json`), JSON.stringify({ ...yeniKayit(ad), hikaye: 6, kredi: 1_000 }));
+    for (const ad of ['alan', 'veren']) writeFileSync(join(KAYIT, `${ad}.json`), JSON.stringify({ ...yeniKayit(ad), hikaye: adimNo('sonmus'), kredi: 1_000 }));
     await s.start();
     const bagla = (ad: string) => new Promise<{ yolla: (n: object) => void; paket: () => Extract<SunucuMesaji, { t: 'takas' }> | null; id: string }>((coz, hata) => {
         const ws = new WebSocket('ws://127.0.0.1:4014', { headers: { host: 'localhost' } });
@@ -121,7 +121,7 @@ try {
     const s = new OyunServer({ port: 4015, kayitlar: KAYIT }), oku = (ad: string) => (JSON.parse(readFileSync(join(KAYIT, `${ad}.json`), 'utf8')) as { halkalar: unknown[] }).halkalar.length;
     const cift = yeniKayit('cift');
     halkaEkle(cift, 'derin');
-    writeFileSync(join(KAYIT, 'cift.json'), JSON.stringify({ ...cift, hikaye: 6 })); writeFileSync(join(KAYIT, 'tek.json'), JSON.stringify({ ...yeniKayit('tek'), hikaye: 6 }));
+    writeFileSync(join(KAYIT, 'cift.json'), JSON.stringify({ ...cift, hikaye: adimNo('sonmus') })); writeFileSync(join(KAYIT, 'tek.json'), JSON.stringify({ ...yeniKayit('tek'), hikaye: adimNo('sonmus') }));
     await s.start();
     const ac = (origin?: string) => new WebSocket('ws://127.0.0.1:4015', { headers: { host: 'localhost:4015', ...(origin ? { origin } : {}) } });
     const bekle = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -141,7 +141,7 @@ try {
 // ---------------------------------------------------------------- uzayda bulunan da hemen diske yazılır
 {
     const s = new OyunServer({ port: 4016, kayitlar: KAYIT }), oku = () => JSON.parse(readFileSync(join(KAYIT, 'gezen.json'), 'utf8')) as { parcalar: unknown[] };
-    writeFileSync(join(KAYIT, 'gezen.json'), JSON.stringify({ ...yeniKayit('gezen'), hikaye: 6 }));
+    writeFileSync(join(KAYIT, 'gezen.json'), JSON.stringify({ ...yeniKayit('gezen'), hikaye: adimNo('sonmus') }));
     await s.start();
     const bekle = (ms: number) => new Promise(r => setTimeout(r, ms)), once = oku().parcalar.length;
     const ws = new WebSocket('ws://127.0.0.1:4016', { headers: { host: 'localhost' } }), n = (x: object) => ws.send(JSON.stringify({ t: 'n', n: x }));
