@@ -81,24 +81,15 @@ Hikâyenin akılda kalması gereken iki kırılma anı. Bunlar için sinematik `
 
 Yeni pilot sistemin en dış ucunda, güçsüz gemisi **Saka**'da uyanır; ilk ışık, İpek Yolu'nun sönük **1. Kadim Kapısı**'nın gölgesinde kurulu **Sultanhanı**'dır. Çöküş'ten haberi yok. Perde her mekaniği bir kez ister.
 
-**Açılış (tek kişilik başlangıç yıldızı `YL-28-6`, 14 adım, ~10-15 dk, her an atlanabilir).** Sözler telsizden gelir; "Saka" geminin kendi sesidir.
+**Açılış (tek kişilik başlangıç yıldızı `YL-28-6`, 5 fiziksel bölge, PoE 2 Riverbank ritmi, ~10-15 dk, her an atlanabilir).** Sözler telsizden gelir; "Saka" geminin kendi sesidir. Her adım bitince kart kaybolur ve sonraki adım zorunlu sessiz süre (`6-12 sn`) dolmadan açılmaz.
 
-| Adım (`kod`) | Ne olur | Biter |
+| Bölge & Adım (`kod`) | Ne olur | Biter |
 |---|---|---|
-| `uyanis` | Karanlıktan açılır. Gemi sönük motorla sürüklenir; ilk komutla motor yanar. Ekranda pencere yok. | 400 br yol |
-| `kamera` | Kamera yakınlaşma/uzaklaşma dersi. | Teker dönünce |
-| `enkaz` | En dış okyanus gezegeninin yanında ışığı titreyen ölü kervan gemisi. | Yaklaşınca; Kalkan + Çoğaltıcı verir |
-| `yuva` | Gemi (`G`) açılır: Kalkan `R` ile döndürülür ve kendi mavi `K` yuvasına (+%20) takılır. | Yuva yerleşimi |
-| `bagla` | Çoğaltıcı lazerin yanına bağlanır; kenar ışığı yanar, çift ışın açılır. | İlk bağ |
-| `temas` | Dört dalga: 2 Gezgin → 2 Gezgin + Avcı (`Q` roket) → Topçu + Gezgin (`V` savuşturma + alandan kaçış) → karma çatışma. | Dört dalga tamam |
-| `hizbari` | Hız barı (tavan, `1c`) ve Mini/Tab haritası açılır; haritadan Yakut Damarı seçilir. | Hedef seçimi |
-| `damar_uc` | `Shift` otopilotuyla Yakut Damarı'na hızlı uçuş ve otomatik yavaşlama. | Damara varış |
-| `damar` | İlk maden damarı: parlayan kristalleri kırıp zincirle yakut toplama. | 3 kristal kırılınca |
-| `ekli` | İlk mavi ekli muhafız (Kabuklu): hedef kartından ekini okuma ve `Q` ile kabuğu soyma. | Muhafız düşünce |
-| `hizli` | Karanlıkta atan Kadim Çekirdek'e `Shift` hızlı uçuş. | Çekirdeğe varış |
-| `bekci` | İki fazlı Kadim Bekçi (31.200 can; yarı canda 2 destek Gezgin çağırır). | Bekçi düşünce |
-| `sicrama` | Pervin'in çağrısı: Sultanhanı'na ilk yıldızlar arası sıçrama (`J`, 301 ışık yılı, 5 Öz). | Varış |
-| `isik` | Ortak dünya: Sultanhanı'na dış sınırdan yaklaşım ve ilk yanaşma. | İlk yanaşma |
+| **1. Dış Enkaz** (`uyanis` → `kamera` → `ilk_temas`) | Karanlıktan açılış, hareket (`450 br`), iki yönlü teker zoom, 700 br önde 2 pasif Gezgin (`Boşluk` ateş & Kredi). | 2 Gezgin düşünce (`10 sn` sessiz) |
+| **2. Sessiz Kervan** (`enkaz` → `izgara` → `taktik`) | `1.800 br` ötedeki kervan enkazı 3 parça verir (Kalkan, Yeşil Motor, Yeşil Çoğaltıcı). `G` aç: Kalkanı `R` ile döndürüp `K` yuvasına (+%20), Yeşil Motoru `M` yuvasına, Çoğaltıcı'yı Lazer+Roket arasına tak, `G` kapat (`8 sn` sessiz). Sonra 2 dalga taktik savaş: Dalga 1 (2 Avcı + Topçu: `Q` + plazma kaçışı) → Dalga 2 (Elit + 2 Gezgin: `V` + arkadan `×1,35`). | İki dalga tamam (`12 sn` sessiz) |
+| **3. Gezegen Yörüngesi** (`hiz_bari` → `harita`) | `~32.000 br` yörünge hattında alt hız barı (canlı hız, çekim tavanı, `1c` hilal): `Shift` ile `1c` geç ve yavaşla (`8 sn` sessiz). Sonra `Tab`/Mini haritadan Kızıl Asteroit Kuşağı'nı seçip `Shift` otopilotuyla uç. | Kuşağa varış (`10 sn` sessiz) |
+| **4. Kızıl Asteroit Kuşağı** (`damar` → `ekli` → `ikinci_silah`) | `~55.000 br` ötede gerçek 7 kristallik Yakut damarı (`3'lü` zincir, `12 sn` sessiz). Kuşağın öbür ucunda (`~2.500 br`) Mavi (1 ek) → Mor (2 ek) liderli gruplar; Mor lider Yeşil `Yıldırım` düşürür. `G` ile tak, yeni tuşla ateşle (`10 sn` sessiz). | 2. silah ateşlenince |
+| **5. Kırık Çekirdek** (`cekirdek` → `bekci` → `sicrama` → `isik`) | `~60.000 br` ötede Kırık Çekirdek'e `Shift` otopilotu. 2 fazlı Sistem Bekçisi mini-boss; ölünce anında kesilmez, yerdeki ganimet toplanır (`10 sn` sessiz). Halka/Öz dolar, Pervin ulaşır; `J` ile `Sultanhanı`'na sıçra ve dış sınırdan yanaş. | İlk yanaşma (`yagma`) |
 
 **Perde.** Tam ekran anlar 1, 5 ve sonda; ötekiler telsizden.
 

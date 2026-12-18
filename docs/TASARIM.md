@@ -493,10 +493,10 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 - Elle taşınmamış pencere ekran ya da ölçek değişince kendi kenarına yaslanır; taşınan yerinde kalır. Ayarlar'da "Yerleşimi sıfırla".
 - Arayüz büyüklüğü %80-%150. Kısayollar: G Gemi, F İstasyon, H ve M Harita, P Ekip, O Ayarlar, F2 GOD.
 - **Rıhtım:** üst kenarda ince şerit; açık pencerenin simgesi parlak. Yeni bir şey olunca simgede nokta yanar.
-- **Kademeli açılış** (`arayuz/kademe.ts`, `acikMi`): yeni pilot boş ekranla başlar; sistemler hikâye adımlarıyla açılır (`yuva`: Durum, Gemi · `temas`: Eylem, Hedef, Ganimet · `hizbari`: hız barı, Mini harita, Tab · `sicrama`: Öz, J · `yagma`: Görevler, Parti, İkmal, Sistem Haritası · `sonmus`: Laboratuvar, damarlar, takas · `muhur`: Galaksi Haritası, Birleştir · `iz`: Sinyal, düello · `yuk`: Tersane, açık uçuş). Kapalı olan görünmez; yeni açılanın simgesi parlar. Eski (`serbest`) pilotta her şey açıktır; Ayarlar (O) hep açıktır.
-- **Uzaydaki yazılar:** gökte parıltı yok; ortak simge diliyle hedef, istasyon, hikâye yeri, 30.000 br içindeki karşılaşmalar ve en yakın iki gök cismi (savaşta yalnız hedef). Sağlam sürü adsızdır.
+- **Kademeli açılış** (`arayuz/kademe.ts`, `acikMi`): yeni pilot boş ekranla başlar; sistemler 5 bölge adımlarıyla açılır (`ilk_temas`: Durum, Eylem, Hedef, Ganimet · `izgara`: Gemi · `hiz_bari`: hız barı · `harita`: Mini harita, Tab · `sicrama`: Öz, J · `yagma`: Görevler, Parti, İkmal, Sistem Haritası · `sonmus`: Laboratuvar, damarlar, takas · `muhur`: Galaksi Haritası, Birleştir · `iz`: Sinyal, düello · `yuk`: Tersane, açık uçuş). Kapalı olan görünmez; yeni açılanın simgesi parlar. Eski (`serbest`) pilotta her şey açıktır; Ayarlar (O) hep açıktır.
+- **Uzaydaki yazılar:** gökte parıltı ve akan çizgi ışığı yok; ortak simge diliyle hedef, istasyon, hikâye yeri, 30.000 br içindeki karşılaşmalar ve en yakın iki gök cismi (savaşta yalnız hedef). Sağlam sürü adsızdır.
 - **Tab haritası:** uçuşu ve savaşı kesmeden ekranın ortasında açılan saydam sistem katman haritası; tıkla hedef seç, tekerlekle oyuncuya odaklı yakınlaş, kavgada %50 solar.
-- **Rehber kartı** (`arayuz/rehber.ts`): on dört açılış adımında üst rıhtımın altında; seçili şemaya (Klavye / Fare) göre tuş, en çok dört kelimelik iş, 14 çizgilik ilerleme, 2-tık onaylı **Atla** düğmesi, sahnede altın ışık sütunu ve akan izler, açık panellerde ekranı karartmayan nabızlı altın çerçeve. Telsiz açılışta altta durur.
+- **PoE 2 Fısıltı Rehberi** (`arayuz/rehber.ts`, `shared/oyun/egitim.ts`): ekranda sürekli asılı durmaz; yalnız yeni mekanik öğretilirken kısa süreliğine görünür, bitince kaybolur ve adımlar arası zorunlu sessiz süre (`6-12 sn`) boyunca kapalı kalır. Siyah karartma perdesi yoktur; yalnız hedef UI öğesinde ince altın çerçeve yanar. Köşedeki ince **Eğitimi Atla** düğmesi tek satır onayla her an Sultanhanı'na geçirir.
 
 | Pencere | İçinde | Başlangıçta |
 |---|---|---|
@@ -618,9 +618,9 @@ düşmanlar ve görsel yer tutucu listesi. Bu bölüm özet.
 - **Hikâye arka planda** (İlke 3): kısa, sık kesmeyen; kilit anlar çarpıcı.
 - **Anlatım oynarken akar:** üç büyük an (Sultanhanı, Mühürlü Yük, Ulu Han'ın Sırrı) tam ekrandır, gerisi üst ortadaki
   telsiz şeridinden gelir (`arayuz/telsiz.ts`, metinler `hikaye.ts` TELSIZ). Tam ekran an telsiz susunca, kavga bitince açılır.
-- **Oynanan sahneler** (`shared/oyun/sahneler.ts`): açılış (pilota özel `YL-28-6` odası: 14 adım, `R` döndürme ve yuva bonusu, 4 dalgalı savaş dersi, hız barı ve haritadan hedef seçimi, ilk Yakut Damarı ve mavi Kabuklu ekli muhafız, 2 fazlı Kadim Bekçi, Sultanhanı'na sıçrama; her an atlanabilir), yağma, Sessiz Kervan. Ölü gemiye yaklaşınca ışığı
+- **Oynanan sahneler** (`shared/oyun/sahneler.ts`, `egitim.ts`): açılış (pilota özel `YL-28-6` 5 bölgeli PoE 2 Riverbank akışı: Dış Enkaz, Sessiz Kervan, Gezegen Yörüngesi, Kızıl Asteroit Kuşağı, Kırık Çekirdek; adımlar arası zorunlu sessiz beklemeler; her an atlanabilir), yağma, Sessiz Kervan. Ölü gemiye yaklaşınca ışığı
   yanar, kaydı çalar; üçüncü ışık boss'u uyandırır. Adım, yerdeki ganimet toplanınca geçer (giden ya da oyalanan takılmaz).
-- Açılışta ölen aynı adımda, aynı yerde, ücretsiz uyanır; hediyesi, bağı ve bulduğu kalır. Sıçrama 13. adımdan (`sicrama`) önce açılmaz. GOD: `adim uyanis` özel odada baştan oynatır, `adim yagma` Sultanhanı'na koyar.
+- Açılışta ölen aynı adımda, aynı yerde, ücretsiz uyanır; hediyesi, bağı ve bulduğu kalır. Sıçrama `sicrama` adımından önce açılmaz. GOD: `adim uyanis` özel odada baştan oynatır, `adim yagma` Sultanhanı'na koyar.
 - Sultanhanı'nda karşılaşmalar (Bölüm 4) ilk görev bitince başlar.
 - Hikâye adımı pilot başınadır; hikâye yerleri ortaktır, sonradan gelen için sahne boss'uyla yeniden kurulur. Haritadaki Çöküş katmanı
   hikâye ilerledikçe açılır. Ortak Çöküş cephesi (herkesin birlikte geri aldığı hanlar) oyun sonuna kalır.
