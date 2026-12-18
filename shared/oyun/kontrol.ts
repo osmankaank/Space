@@ -23,6 +23,7 @@ import { DILIM_SN, sistemDilimi, sistemSinyali } from './sinyal';
 import { bosTeklif, takasUygula, teklifGecerli, type Teklif } from './takas';
 import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type SilahYapi, type TurId } from './parca';
+import { PARTI_BEKLE, partiBul } from './parti';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { URETICILER, hanUreticisi } from './uretici';
@@ -767,29 +768,25 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     evrenAdim(e2, dt);
     ok(a.kayit.kredi === ka + 40 && b.kayit.kredi === kb, 'Kredi yalnızca aynı balondakilere');
 
-    // Takip: lider hazırlanınca takipçiler (zincir de) birlikte hazırlanır ve aynı tek sistemde birlikte varır!
+    // Parti: lider hazırlanınca aynı sistemdeki üyeler birlikte hazırlanır ve aynı tek sistemde birlikte varır!
     const e3: Evren = evrenKur(7);
-    giris(e3, 'l', 'Lider', () => deneyimli('Lider'));
-    const f = giris(e3, 'f', 'Takipçi', () => deneyimli('Takipçi'));
-    const z = giris(e3, 'z', 'Zincir', () => deneyimli('Zincir'));
-    evrenNiyet(e3, 'f', { t: 'takip', id: 'f' });
-    evrenNiyet(e3, 'f', { t: 'takip', id: 'yok' });
-    evrenNiyet(e3, 'f', { t: 'takip', id: '__proto__' });
-    ok(f.takip === null, 'kendini ya da olmayan pilotu takip edemez');
-    evrenNiyet(e3, 'f', { t: 'takip', id: 'l' });
-    evrenNiyet(e3, 'z', { t: 'takip', id: 'f' });
+    const l = giris(e3, 'l', 'Lider', () => deneyimli('Lider'));
+    const f = giris(e3, 'f', 'Üye1', () => deneyimli('Üye1'));
+    const z = giris(e3, 'z', 'Üye2', () => deneyimli('Üye2'));
+    evrenNiyet(e3, 'l', { t: 'parti', is: 'davet', id: 'f' }); evrenNiyet(e3, 'f', { t: 'parti', is: 'davet', id: 'l' });
+    evrenNiyet(e3, 'l', { t: 'parti', is: 'davet', id: 'z' }); evrenNiyet(e3, 'z', { t: 'parti', is: 'davet', id: 'l' });
     evrenNiyet(e3, 'l', { t: 'sicra', kod: komsu.kod });
-    ok(f.sicrama === komsu.kod && z.sicrama === komsu.kod, 'takipçiler (zincir de) liderle hazırlanır');
+    ok(f.sicrama === komsu.kod && z.sicrama === komsu.kod, 'parti üyeleri liderle hazırlanır');
     evrenNiyet(e3, 'l', { t: 'sicra', kod: null });
-    ok(!f.sicrama && !z.sicrama && e3.sistemler['Sultanhanı'].gemiler.f.sarj === 0, 'lider keserse takipçiler de keser');
+    ok(!f.sicrama && !z.sicrama && e3.sistemler['Sultanhanı'].gemiler.f.sarj === 0, 'lider keserse üyeler de keser');
     evrenNiyet(e3, 'l', { t: 'sicra', kod: komsu.kod });
     for (let i = 0; i < (SICRAMA_HAZIRLIK + SICRAMA_YOLU + 0.3) * D.TICK_HZ; i++) adimla(e3, dt);
     const suk = e3.sistemler[komsu.kod];
     ok(suk && ['l', 'f', 'z'].every(id => !!suk.gemiler[id]), 'üçü birlikte hedef sistemde aynı tek uzaya vardı');
     const pl = pilotListesi(e3);
-    ok(pl.length === 3 && pl.every(r => sistemKodu(r[2]) === komsu.kod && r[3] === 0) && pl.find(r => r[0] === 'z')?.[4] === 'f', 'pilot listesi: kim nerede, kimi takip ediyor');
+    ok(pl.length === 3 && pl.every(r => sistemKodu(r[2]) === komsu.kod && r[3] === 0) && pl.find(r => r[0] === 'z')?.[4] === l.parti, 'pilot listesi: kim nerede, hangi partide');
     cikis(e3, 'l');
-    ok(f.takip === null && pilotListesi(e3).length === 2, 'lider çıkınca takip biter, listeden düşer');
+    ok(f.lider && pilotListesi(e3).length === 2, 'lider kopunca liderlik sıradakine geçer, kopan çevrimiçi listeden düşer');
 }
 
 // ---------------------------------------------------------------- Seçenek A: Tek Kesintisiz Yıldız Sistemi, Kütleçekim, Balon Streaming, Göreli Sürü
@@ -981,9 +978,9 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         };
         const h = giris(eh, 'h', 'H', () => ({ ...deneyimli('H'), hikaye: adimNo('yagma') }));
         const f = giris(eh, 'f', 'F', () => ({ ...deneyimli('F'), hikaye: adimNo('muhur') }));
-        evrenNiyet(eh, 'f', { t: 'takip', id: 'h' });
-        evrenNiyet(eh, 'h', { t: 'takip', id: 'f' });
-        ok(h.takip === null, 'takip döngüsü kurulmaz');
+        evrenNiyet(eh, 'h', { t: 'parti', is: 'davet', id: 'f' });
+        evrenNiyet(eh, 'f', { t: 'parti', is: 'davet', id: 'h' });
+        ok(h.parti !== null && f.parti === h.parti, 'ikisi aynı partide');
         const suS = eh.sistemler['Sultanhanı'];
         const hPoi = odaPoiListesi(suS, 'Sultanhanı/yagma').find(q => q.kod === 'Sultanhanı/yagma')!;
         ok(!!hPoi && hPoi.tur === 'hikaye', 'hikâye sinyali tek sistem POI listesinde görünür');
@@ -2641,7 +2638,7 @@ const Z0 = 1_797_000_000;
         const e = evrenKur(5, true, Z0), a = giris(e, 'a', 'A', () => deneyimli('A')), b = giris(e, 'b', 'B', () => deneyimli('B'));
         evrenNiyet(e, 'a', { t: 'acikUcus', ac: aAcik }); evrenNiyet(e, 'b', { t: 'acikUcus', ac: bAcik });
         gotur(e, 'a', kod); const su = gotur(e, 'b', kod);
-        if (takip) evrenNiyet(e, 'b', { t: 'takip', id: 'a' });
+        if (takip) { evrenNiyet(e, 'a', { t: 'parti', is: 'davet', id: 'b' }); evrenNiyet(e, 'b', { t: 'parti', is: 'davet', id: 'a' }); }
         const poi = odaPoiListesi(su).find(q => q.tur === 'gezegen')!, ga = su.gemiler.a, gb = su.gemiler.b;
         const yerles = () => { Object.assign(ga, { x: poi.x + poi.r + 1_500, z: poi.z, hiz: 0, vx: 0, vz: 0, hedef: null }); Object.assign(gb, { x: ga.x + 150, z: ga.z, hiz: 0, vx: 0, vz: 0, hedef: null }); };
         const kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); };
@@ -2757,9 +2754,9 @@ const Z0 = 1_797_000_000;
         gb.olumsuz = false;
         evrenNiyet(e, 'a', { t: 'kilit', id: w().dusmanlar.find(q => q.gemi === 'b')!.id }); evrenNiyet(e, 'a', { t: 'saldir', ac: true }); kos(1);
         bak(gb.can + gb.kalkan < gb.yapi.maxCan + gb.yapi.maxKalkan, '8: deneme vuruşu gitmedi');
-        evrenNiyet(e, 'b', { t: 'takip', id: 'a' }); kos(0.2);
-        bak(vurabilir(w(), ga, gb) && vurabilir(w(), gb, ga), '8a: takip etmek vuruşmayı kesiyor');
-        evrenNiyet(e, 'b', { t: 'takip', id: null });
+        evrenNiyet(e, 'a', { t: 'parti', is: 'davet', id: 'b' }); evrenNiyet(e, 'b', { t: 'parti', is: 'davet', id: 'a' }); kos(0.2);
+        bak(vurabilir(w(), ga, gb) && vurabilir(w(), gb, ga), '8a: parti kurmak vuruşmayı kesiyor');
+        evrenNiyet(e, 'b', { t: 'parti', is: 'ayril' });
         cikis(e, 'b'); kos(0.1); giris(e, 'b', 'B', () => b.kayit); kos(0.2);
         bak(e.pilotlar.b.acikUcus && vurabilir(w(), s.gemiler.a, s.gemiler.b), '8b: sayfayı yenilemek açık uçuştan çıkarıyor');
         void a;
@@ -3166,6 +3163,40 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     ok([...sa.bolgeler.values()].every(q => !q.dunya.dusmanlar.length), 'özel odada gök cisimlerinde düşman yok');
     cikis(e, 'a'); kos(YER_OMRU + 1);
     ok(!e.sistemler[`${BASLANGIC}@a`] && !!e.sistemler[BASLANGIC], 'boşalan özel oda kapanır');
+}
+
+// ---------------------------------------------------------------- parti çekirdeği (Task 19)
+{
+    const e = evrenKur(71);
+    const kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); };
+    const gir = (id: string) => giris(e, id, id.toUpperCase(), () => deneyimli(id.toUpperCase()));
+    const a = gir('a'), b = gir('b'), c = gir('c');
+    const yeni = giris(e, 'yeni', 'Yeni', () => yeniKayit('Yeni'));
+    const davet = (kim: string, kime: string) => evrenNiyet(e, kim, { t: 'parti', is: 'davet', id: kime });
+    const pn = (kim: string, is: 'red' | 'at' | 'lider', id: string) => evrenNiyet(e, kim, { t: 'parti', is, id });
+
+    davet('a', 'b');
+    ok(!partiBul(e.partiler, 'a') && galaksiDurumu(e, b).ist?.parti?.[0] === 'a', 'davet gider, parti henüz yok');
+    davet('b', 'a');
+    ok(partiBul(e.partiler, 'b')!.uye.join() === 'a,b' && !a.istek && !b.istek, 'kabul edince kurulur, davet eden lider');
+    davet('b', 'c');
+    ok(galaksiDurumu(e, c).ist?.parti === undefined, 'yalnız lider davet eder');
+    davet('a', 'c'); pn('c', 'red', 'a'); kos(0.1);
+    ok(!galaksiDurumu(e, c).ist?.parti, 'red daveti siler');
+    davet('a', 'yeni');
+    ok(!yeni.istek && !galaksiDurumu(e, yeni).ist, 'başlangıçtaki pilot davet edilemez');
+    pn('b', 'at', 'a');
+    ok(partiBul(e.partiler, 'a')!.uye.length === 2, 'lider olmayan atamaz');
+    pn('a', 'lider', 'b');
+    ok(partiBul(e.partiler, 'a')!.uye[0] === 'b', 'liderlik devredilir');
+    cikis(e, 'b');
+    ok(partiBul(e.partiler, 'a')!.uye[0] === 'a' && galaksiDurumu(e, a).pt!.find(q => q[0] === 'b')![2] === 0, 'lider koparsa sıradaki lider olur, kopan listede kalır');
+    gir('b');
+    ok(partiBul(e.partiler, 'b')!.uye.includes('b'), 'yenileyen partiden düşmez');
+    cikis(e, 'b'); kos(PARTI_BEKLE + 1);
+    ok(!partiBul(e.partiler, 'a'), '5 dakika dönmeyen çıkar, tek kişi kalan parti dağılır');
+    for (const id of ['constructor', '', null, 7]) evrenNiyet(e, 'a', { t: 'parti', is: 'davet', id } as unknown as Niyet);
+    ok(!a.istek, 'uydurma kimlik yok sayılır');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

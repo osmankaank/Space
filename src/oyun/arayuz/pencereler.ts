@@ -588,14 +588,13 @@ export class Pencereler {
     // ---------------------------------------------------------------- Ekip
 
     private ekip(d: DurumPaketi): void {
-        const benId = this.b.bag.id, tk = d.gx.tk;
+        const benId = this.b.bag.id;
         const digerleri = d.g.filter(o => o.id !== benId);
         // Başka sistemdekiler de listelenir (yeri tıklanınca galaksi haritasında rota çizilir).
         const pl = this.b.bag.pilotlar;
         const uzakta = pl.filter(r => r[0] !== benId && !digerleri.some(o => o.id === r[0]));
         if ((digerleri.length || uzakta.length) && !this.ekipAcildi) { this.ekipAcildi = true; this.p.ekip.ac(); }
         const g = this.p.ekip.govde;
-        const takipD = (id: string) => `<button class="dugme kucuk-d ${tk === id ? 'secili' : 'ikincil'}" data-takip="${id}">${tk === id ? 'Takipte' : 'Takip et'}</button>`;
         const inceleD = (id: string) => `<button class="dugme ikincil kucuk-d" data-incele="${id}" title="Arkadaşının gemi ızgarasını ve parçalarını incele">İncele</button>`;
         // Takas: ikisi de istasyonda yanaşıkken. İsteyen varsa düğmesi parlar
         const benHan = d.gx.hn === 1, istT = d.gx.ist?.takas ?? [];
@@ -605,22 +604,20 @@ export class Pencereler {
         const duelloD = (o: OyuncuSatiri) => (this.acik('duello') && !benHan && o.hn !== 1 && !d.gx.du && !o.olu && benim && Math.hypot(o.x - benim.x, o.z - benim.z) < 3_000 ? `<button class="dugme kucuk-d ${istD.includes(o.id) ? 'istek' : 'ikincil'}" data-duello="${o.id}">${istD.includes(o.id) ? 'Düelloyu kabul et' : 'Düello'}</button>` : '');
         const acikHtml = this.acik('acikUcus') && benHan && benim && pl.length > 1 ? `<div class="satir kucuk" style="margin-bottom:8px"><span title="Kara deliklerde açık uçanlar birbirini vurabilir; orada 1,5 kat maden toplar">Açık uçuş <span class="soluk">· kara deliklerde</span></span><span class="ara"></span><button class="dugme kucuk-d ${benim.ac ? 'secili' : 'ikincil'}" data-acik="${benim.ac ? 0 : 1}">${benim.ac ? 'Açık' : 'Kapalı'}</button></div>` : '';
         const isaretHtml = pl.filter(r => r[0] !== benId && r[5]).map(r => `<div class="satir kucuk" style="margin-bottom:6px"><span>⚑ <b>${r[1]}</b> gösteriyor: ${sistemBul(r[5]!)?.ad ?? r[5]}</span><span class="ara"></span><button class="dugme kucuk-d" data-katil="${r[5]}">Katıl</button></div>`).join('');
-        const beni = pl.filter(r => r[4] === benId).map(r => r[1]);
         const benKayit = this.b.bag.ben?.kayit;
         const yedekH = benKayit?.halkalar?.find(h => !(benKayit.takiliHalkalar ?? []).includes(h.id)) ?? null;
         const halkaAktarD = (id: string) => (yedekH
             ? `<button class="dugme ikincil kucuk-d" data-halka-aktar="${id}" data-hid="${yedekH.id}" title="Ambardaki yedek Halkayı yakındaki (< 650 br) arkadaşına aktar">Halka Aktar</button>`
             : '');
-        // Davet: bu bilgisayardan oynayana sunucunun ağ adresleri, dışarıdan girene kendi geldiği adres
         const davet = ['localhost', '127.0.0.1'].includes(location.hostname) || !this.b.bag.davet.length ? this.b.bag.davet : [{ ad: 'Bu adres', url: location.origin }];
         const davetHtml = davet.length ? `<div class="satir" style="margin-bottom:8px"><button class="dugme kucuk-d" data-davet="${davet[0].url}">Davet et</button>
             <span class="kucuk soluk" style="user-select:text">${davet.map(q => `${q.ad}: ${q.url}`).join('<br>')}</span></div>` : '';
-        const html = davetHtml + acikHtml + isaretHtml + (beni.length ? `<div class="kucuk soluk" style="margin-bottom:6px">Seni takip ediyor: <b>${beni.join(', ')}</b></div>` : '')
-            + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span>${takipD(o.id)}</div>
+        const html = davetHtml + acikHtml + isaretHtml
+            + digerleri.map(o => `<div data-o="${o.id}" style="margin-bottom:6px"><div class="satir"><span>${o.ad}</span><span class="ara"></span><span class="kucuk soluk" data-dg></span></div>
             <div class="satir" style="flex-wrap:wrap;gap:4px">${takasD(o)}${duelloD(o)}${inceleD(o.id)}${halkaAktarD(o.id)}</div>
             <div class="satir">${cubuk('can ince', `c-${o.id}`)}</div><div class="satir">${cubuk('kalkan ince', `k-${o.id}`)}</div></div>`).join('')
             + uzakta.map(([id, ad, yer, yolda]) => `<div class="satir" style="margin-bottom:6px"><span>${ad}</span><span class="ara"></span>
-                <button class="dugme ikincil kucuk-d" data-git="${yer}" title="Haritada göster">${yolda ? '→ ' : ''}${yerAdi(yer)}</button>${inceleD(id)}${takipD(id)}</div>`).join('')
+                <button class="dugme ikincil kucuk-d" data-git="${yer}" title="Haritada göster">${yolda ? '→ ' : ''}${yerAdi(yer)}</button>${inceleD(id)}</div>`).join('')
             || '<span class="soluk kucuk">Tek başınasın. Arkadaşın aynı sunucuya bağlanınca burada görünür.</span>';
         if (yama(g, html)) {
             g.querySelector<HTMLElement>('[data-davet]')?.addEventListener('click', async (e) => {
@@ -628,7 +625,6 @@ export class Pencereler {
                 // Pano yalnız güvenli sayfada vardır; yoksa adres yanındaki yazıdan seçilir
                 await navigator.clipboard?.writeText(d.dataset.davet!).then(() => { d.textContent = 'Kopyalandı'; }, () => {});
             });
-            g.querySelectorAll<HTMLElement>('[data-takip]').forEach(x => { x.onclick = () => this.b.niyet({ t: 'takip', id: x.dataset.takip === tk ? null : x.dataset.takip! }); });
             g.querySelectorAll<HTMLElement>('[data-takas]').forEach(x => { x.onclick = () => { this.b.niyet({ t: 'takas', is: 'iste', id: x.dataset.takas! }); x.textContent = 'İstendi'; }; });
             g.querySelectorAll<HTMLElement>('[data-duello]').forEach(x => { x.onclick = () => { this.b.niyet({ t: 'duello', id: x.dataset.duello! }); x.textContent = 'İstendi'; }; });
             g.querySelector<HTMLElement>('[data-acik]')?.addEventListener('click', (e) => this.b.niyet({ t: 'acikUcus', ac: (e.currentTarget as HTMLElement).dataset.acik === '1' }));
@@ -658,12 +654,7 @@ export class Pencereler {
     private yerHedefGuncelle(d: DurumPaketi): void {
         const dg = d.w.yer;
         if (this.yerHedef && sistemKodu(this.yerHedef) !== d.w.sis) this.yerHedef = null;
-        const ly = d.gx.tk ? this.b.bag.pilotlar.find(r => r[0] === d.gx.tk)?.[2] ?? null : null;
-        const iz = `${ly}|${d.w.sis}`;
-        if (iz !== this.liderIzi) {
-            this.liderIzi = iz;
-            if (ly && ly !== dg && sistemKodu(ly) === d.w.sis) this.yerHedef = ly;
-        }
+        // Parti üyesi liderinin yeri yerHedef'i geçici olarak izlemez (Task 21 partiPen ile yenilenir)
     }
 
     ucusHedefi(kod: string | null): void {

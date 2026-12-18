@@ -6,7 +6,7 @@
 //     20 Hz simüle edilir; boş uzay 0 CPU harcar.
 //   - Yıldızlar arası Witchspace Hyperspace (`J`, `SICRAMA_YOLU = 5.8` sn) sistemin her yerinden açılır.
 
-import type { Gx, IncelePaketi, PilotSatiri } from './ag';
+import type { Gx, IncelePaketi, PartiSatiri, PilotSatiri } from './ag';
 import { biyomSec } from './biyom';
 import { DAMAR_BITTI, damarKur, damarMaskesi } from './damar';
 import { D, seviyeKredi } from './denge';
@@ -41,6 +41,7 @@ import {
     type Nadirlik, type Parca, type TurId, type Yapi,
 } from './parca';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
+import { PARTI_EN_COK, partiBul, partiCikar, partiDonus, partiKat, partiKopma, partiLider, partiSaniye, type Parti } from './parti';
 import { acilisNoktasi, bekciNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler';
 import { SINYALLER, sistemDilimi, sistemSinyali, type SinyalTur } from './sinyal';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
@@ -125,7 +126,8 @@ export type Niyet =
     | { t: 'halkaTak'; yuva: number; id: string }
     | { t: 'halkaTakas'; tur: HalkaTur }
     | { t: 'halkaAktar'; hedefId: string; halkaId: string }
-    | { t: 'takip'; id: string | null };
+    | { t: 'parti'; is: 'davet' | 'red' | 'at' | 'lider'; id: string }
+    | { t: 'parti'; is: 'ayril' };
 
 export interface Pilot {
     id: string;
@@ -155,8 +157,10 @@ export interface Pilot {
     yolda: number;
     /** Handa doğuşa kalan sn; -1: ölü değil. */
     olum: number;
-    /** Takip ettiği pilot id'si. */
-    takip: string | null;
+    /** Bulunduğu partinin kimliği (yoksa null). */
+    parti: number | null;
+    /** Parti lideri mi. */
+    lider: boolean;
     /** Korsanlık Aranan kalan süresi (sn; 0 = temiz). */
     aranan: number;
     /** Nötron jetiyle aşırı yüklendi mi (1× 2× Hyperspace menzili). */
@@ -181,7 +185,7 @@ export interface Pilot {
     /** Açık uçuşun 1,5 katından artan kesir. */
     madenPay: number;
 }
-export type IstekTur = 'takas' | 'duello';
+export type IstekTur = 'takas' | 'duello' | 'parti';
 
 /** Sistem içindeki tembel yakınlık balonu (gezegen, ay, kuşak, yıldız korona, han, hikâye). */
 export interface Bolge {
@@ -242,6 +246,7 @@ export interface Evren {
     /** Henüz duyurulmamış taramalar: [sistem, pilot]. */
     yeniKesif: [string, string][];
     takaslar: Takas[];
+    partiler: Parti[];
     /** Takası ya da Halka aktarımı biten pilotlar: sunucu kayıtlarını aynı adımda diske yazar. */
     hemenYaz: Pilot[];
 }
@@ -258,7 +263,7 @@ export function aktifHikayeKodu(p: Pilot): string | null {
 }
 
 export function evrenKur(tohum = Date.now() >>> 0, god = true, zaman = 0): Evren {
-    return { sistemler: {}, pilotlar: {}, sonrakiSistem: 1, tohum, god, zar: zarci(tohum ^ 0x41c64e6d), cikanlar: [], zaman, biten: new Map(), kesif: new Map(), yeniKesif: [], takaslar: [], hemenYaz: [] };
+    return { sistemler: {}, pilotlar: {}, sonrakiSistem: 1, tohum, god, zar: zarci(tohum ^ 0x41c64e6d), cikanlar: [], zaman, biten: new Map(), kesif: new Map(), yeniKesif: [], takaslar: [], partiler: [], hemenYaz: [] };
 }
 
 /** Bu yarım saatte bitti mi (0: hayır; damarda kırılan kristallerin maskesi). */
@@ -297,7 +302,7 @@ function yeniPilot(id: string, ad: string, kayit: Kayit): Pilot {
         id, ad, kayit, vuran: null, cevrimici: true, tuccar: null,
         gemi: null, gemiSistem: -1, yapi: yapiOf(kayit), degisti: true, kaydet: false,
         sistem: kayit.han, oda: kayit.han, yer: kayit.han, hanIcinde: false,
-        sicrama: null, yolda: 0, olum: -1, takip: null,
+        sicrama: null, yolda: 0, olum: -1, parti: null, lider: false,
         aranan: kayit.aranan ?? 0, superSarj: aktifHalka(kayit.halkalar, kayit.takiliHalkalar)?.superSarj ? 1 : 0,
         pano: null, incele: null,
         isaret: null, dikkatler: [0, 0], kurtar: 0, istek: null, takasPaketi: null,
@@ -812,10 +817,12 @@ export function pilotPoiListesi(su: SistemOdasi, p: Pilot): ScPoi[] {
 
 // ---------------------------------------------------------------- Hyperspace & Hikâye
 
-function tayfaBasi(e: Evren, p: Pilot): string {
-    const gorulen = new Set<string>();
-    while (p.takip && e.pilotlar[p.takip] && !gorulen.has(p.id)) { gorulen.add(p.id); p = e.pilotlar[p.takip]; }
-    return p.id;
+function partiEsitle(e: Evren): void {
+    for (const p of Object.values(e.pilotlar)) {
+        const pr = partiBul(e.partiler, p.id);
+        p.parti = pr ? pr.id : null;
+        p.lider = !!pr && pr.uye[0] === p.id;
+    }
 }
 
 function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
@@ -846,9 +853,11 @@ function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<st
     g.sarj = hedef ? SICRAMA_HAZIRLIK : 0;
     if (hedef) g.saldiri = false;
 
-    for (const f of Object.values(e.pilotlar)) {
-        if (f.takip !== p.id || gorulen.has(f.id) || !f.cevrimici || f.oda !== su.oda) continue;
-        if (hedef ? f.sicrama !== hedef : f.sicrama === onceki) hazirlan(e, f, hedef, gorulen);
+    if (p.lider && p.parti !== null) {
+        for (const f of Object.values(e.pilotlar)) {
+            if (f.parti !== p.parti || gorulen.has(f.id) || !f.cevrimici || f.oda !== su.oda) continue;
+            if (hedef ? f.sicrama !== hedef : f.sicrama === onceki) hazirlan(e, f, hedef, gorulen);
+        }
     }
 }
 
@@ -989,11 +998,15 @@ export function giris(e: Evren, id: string, ad: string, oku: () => Kayit): Pilot
     let p = e.pilotlar[id];
     if (!p) {
         p = e.pilotlar[id] = yeniPilot(id, ad, oku());
+        partiDonus(e.partiler, id);
+        partiEsitle(e);
         sistemeKoy(e, p, p.kayit.han);
         return p;
     }
     takaslariKapat(e, id);   // ikinci sekme: pencere öbür sekmedeydi
     p.degisti = true;
+    partiDonus(e.partiler, id);
+    partiEsitle(e);
     if (p.cevrimici && e.sistemler[p.oda]?.gemiler[id]) return p;   // gemisi uzayda: olduğu gibi sürer
     p.cevrimici = true;
     if (p.yolda > 0) return p;
@@ -1021,13 +1034,13 @@ export function cikis(e: Evren, id: string): void {
 
     p.cevrimici = false;
     p.sicrama = null;
-    p.takip = null;
     p.isaret = null;
     p.istek = null;
     if (p.hanIcinde) p.acikUcus = false;   // uzaydayken sayfayı yenilemek vurulmaktan kurtarmaz
     takaslariKapat(e, id);
     if (e.sistemler[p.oda]) yenenBitir(e.sistemler[p.oda], p);
-    for (const f of Object.values(e.pilotlar)) if (f.takip === id) f.takip = null;
+    partiKopma(e.partiler, id, e.zaman);
+    partiEsitle(e);
 
     const curSu = e.sistemler[p.oda];
     const g = curSu?.gemiler[id];
@@ -1183,7 +1196,11 @@ function takasNiyeti(e: Evren, p: Pilot, n: Extract<Niyet, { t: 'takas' }>): voi
 export function evrenAdim(e: Evren, dt: number): void {
     const saniye = Math.floor(e.zaman);
     e.zaman += dt;
-    if (Math.floor(e.zaman) !== saniye) for (const p of Object.values(e.pilotlar)) if (p.cevrimici) saniyede(e, p);
+    if (Math.floor(e.zaman) !== saniye) {
+        partiSaniye(e.partiler, e.zaman);
+        partiEsitle(e);
+        for (const p of Object.values(e.pilotlar)) if (p.cevrimici) saniyede(e, p);
+    }
     // 1) Pilot sıçrama yolculuğu & ölüm sayaçları
     for (const p of Object.values(e.pilotlar)) {
         if (!p.cevrimici) continue;
@@ -1459,7 +1476,7 @@ export function evrenAdim(e: Evren, dt: number): void {
         const acik = acikBolge(su.sistem);
         if (acik) for (const p of aktifPilotlar) {
             const g = su.gemiler[p.id];
-            if (g) { g.acik = p.acikUcus && p.koruma <= 0; if (!g.pvpT) g.tayfa = tayfaBasi(e, p); }
+            if (g) { g.acik = p.acikUcus && p.koruma <= 0; if (!g.pvpT) g.tayfa = p.parti !== null ? `parti:${p.parti}` : p.id; }
         }
         // YALNIZCA içinde pilot bulunan balonları simüle et (uyuyan balonlar 0 CPU!)
         for (const [kod, b] of su.bolgeler) {
@@ -1520,7 +1537,7 @@ function yenenBitir(su: SistemOdasi, p: Pilot): void {
 
 export function pilotListesi(e: Evren): PilotSatiri[] {
     return Object.values(e.pilotlar).filter(p => p.cevrimici).map(p => [
-        p.id, p.ad, p.yer, p.yolda > 0 ? 1 : 0, p.takip, p.isaret,
+        p.id, p.ad, p.yer, p.yolda > 0 ? 1 : 0, p.parti, p.isaret,
     ]);
 }
 
@@ -1539,6 +1556,21 @@ function istekler(e: Evren, p: Pilot): Gx['ist'] {
     return out;
 }
 
+function partiSatirlari(e: Evren, p: Pilot): PartiSatiri[] | undefined {
+    if (p.parti === null) return undefined;
+    const pr = partiBul(e.partiler, p.id);
+    if (!pr) return undefined;
+    return pr.uye.map((uid): PartiSatiri => {
+        const u = e.pilotlar[uid];
+        if (!u || !u.cevrimici) return [uid, u?.ad ?? uid, 0, 0, 0, u?.sistem ?? '', u?.yer ?? '', 0, 0];
+        const ug = e.sistemler[u.oda]?.gemiler[uid];
+        const dur: 0 | 1 | 2 | 3 = u.yolda > 0 ? 3 : (u.olum >= 0 || ug?.olu) ? 2 : 1;
+        const can = ug && ug.yapi.maxCan > 0 ? Math.round(ug.can / ug.yapi.maxCan * 100) : 0;
+        const kal = ug && ug.yapi.maxKalkan > 0 ? Math.round(ug.kalkan / ug.yapi.maxKalkan * 100) : 0;
+        return [uid, u.ad, dur, dur === 1 ? can : 0, dur === 1 ? kal : 0, u.sistem, u.yer, Math.round(ug?.x ?? 0), Math.round(ug?.z ?? 0)];
+    });
+}
+
 export function galaksiDurumu(e: Evren, p: Pilot): Gx {
     const g = e.sistemler[p.oda]?.gemiler[p.id];
     const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
@@ -1549,7 +1581,7 @@ export function galaksiDurumu(e: Evren, p: Pilot): Gx {
         yd: p.yolda > 0 ? Math.max(0.1, Math.round(p.yolda * 10) / 10) : 0,
         dg: Math.round(p.olum * 10) / 10,
         bd: olumBedeli(p, e.sistemler[p.oda]?.sistem ?? sistemBul(p.sistem) ?? HANLAR[0])?.kredi,
-        tk: p.takip,
+        pt: partiSatirlari(e, p),
         yk: Math.round(ho.dolu * 10) / 10,
         hkap: ho.kap,
         hmz: ho.menzil * (ss ? 2 : 1),
@@ -2062,7 +2094,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
 
 const sayi = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 /** Takas ve düello isteği bu kadar sn geçerli. */
-const ISTEK_SN = 15;
+const ISTEK_SN = 15, PARTI_ISTEK_SN = 30;
 const metin = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 60;
 
 export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
@@ -2089,10 +2121,39 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             hazirlan(e, p, h.sistem.kod);
             return;
         }
-        case 'takip':
-            if (n.id === null) p.takip = null;
-            else if (typeof n.id === 'string' && n.id !== id && e.pilotlar[n.id]?.cevrimici === true && tayfaBasi(e, e.pilotlar[n.id]) !== id) p.takip = n.id;
+        case 'parti': {
+            if (n.is === 'ayril') { partiCikar(e.partiler, p.id); partiEsitle(e); return; }
+            if (typeof n.id !== 'string' || !Object.prototype.hasOwnProperty.call(e.pilotlar, n.id)) return;
+            const q = e.pilotlar[n.id];
+            if (!q || q === p) return;
+            if (n.is === 'davet') {
+                if (!q.cevrimici || acilista(p.kayit.hikaye) || acilista(q.kayit.hikaye)) return;
+                if (q.istek?.tur === 'parti' && q.istek.id === p.id) {
+                    if (p.parti !== null) return;
+                    q.istek = p.istek = null;
+                    partiKat(e.partiler, q.id, p.id);
+                    partiEsitle(e);
+                    return;
+                }
+                if (q.parti !== null) return;
+                if (p.parti !== null) {
+                    const pr = partiBul(e.partiler, p.id);
+                    if (!p.lider || !pr || pr.uye.length >= PARTI_EN_COK) return;
+                }
+                p.istek = { tur: 'parti', id: q.id, sure: PARTI_ISTEK_SN };
+            } else if (n.is === 'red') {
+                if (q.istek?.tur === 'parti' && q.istek.id === p.id) q.istek = null;
+            } else if (n.is === 'at') {
+                if (!p.lider || p.parti === null || q.parti !== p.parti) return;
+                partiCikar(e.partiler, q.id);
+                partiEsitle(e);
+            } else if (n.is === 'lider') {
+                if (!p.lider || p.parti === null || q.parti !== p.parti || !q.cevrimici) return;
+                const pr = partiBul(e.partiler, p.id);
+                if (pr) { partiLider(pr, q.id); partiEsitle(e); }
+            }
             return;
+        }
         case 'isaret': {
             const s = metin(n.kod) ? sistemBul(n.kod) : null;
             if (s || n.kod === null) p.isaret = s?.kod ?? null;

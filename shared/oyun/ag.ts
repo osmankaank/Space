@@ -75,6 +75,9 @@ export interface OyuncuSatiri {
     hm?: number;
 }
 
+/** Parti üyesi satırı: [id, ad, 0 kopuk · 1 ayakta · 2 düştü · 3 yolda, can %, kalkan %, sistem, yer, x, z]. */
+export type PartiSatiri = [string, string, 0 | 1 | 2 | 3, number, number, string, string, number, number];
+
 /** Kişisel galaksi durumu (her pakette). */
 export interface Gx {
     /** Hazırlanılan sıçramanın hedefi. */
@@ -85,8 +88,8 @@ export interface Gx {
     dg: number;
     /** Şimdi ölürse ödeyeceği çekme ücreti (Kredi); başlangıçta yok. */
     bd?: number;
-    /** Takip edilen pilot. */
-    tk: string | null;
+    /** Parti üyeleri (ben dahil, lider önce). */
+    pt?: PartiSatiri[];
     /** Yakıt (Öz, 1 ondalık). */
     yk: number;
     /** Aktif Halka kapasitesi (Öz). */
@@ -107,8 +110,8 @@ export interface Gx {
     du?: { r: string; s: number; g: number; x: number; z: number };
 }
 
-/** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, takip ettiği, haritada işaretlediği sistem]. */
-export type PilotSatiri = [string, string, string, 0 | 1, string | null, (string | null)?];
+/** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, parti id'si, haritada işaretlediği yer]. */
+export type PilotSatiri = [string, string, string, 0 | 1, number | null, (string | null)?];
 
 /** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı, 12 damar kristali, 13 ekli Gezgin, 14 ekli Avcı), x, z, yön, can, maxCan, bayrak, lider rengi?, ek maskesi?, kabuk 0-1?]. */
 export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14, number, number, number, number, number, number, (0 | 1 | 2)?, number?, number?];

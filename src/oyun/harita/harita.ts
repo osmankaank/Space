@@ -142,12 +142,6 @@ export class Harita {
     /** Oyundan ~15 Hz. */
     guncelle(): void {
         const d = this.bag.d(), me = d?.g.find(x => x.id === this.bag.benId()), degisti = this.rota.guncelle();
-        // Takip ettiğim pilot başka sistemdeyse rota onun yanına
-        const lider = this.bag.pilotlar().find(r => r[0] === d?.gx.tk), ly = lider ? sistemKodu(lider[2]) : null;
-        if (ly !== this.liderYer) {
-            this.liderYer = ly;
-            if (ly && ly !== this.burada()?.kod && ly !== this.rota.hedef?.kod) this.hedefSec(sistemBul(ly));
-        }
         const sis = d?.w.sis ?? '', hd = d?.gx.hd ?? null, basladi = !!hd && hd !== this.hazirlik;
         this.hazirlik = hd;
         if (sis !== this.sonSistem) { this.sonSistem = sis; this.secili = this.p.acik ? this.burada() : null; this.sonOdak = null; }
@@ -236,7 +230,7 @@ export class Harita {
         this.galaksi = new GalaksiGorunum(this.el.tuval, this.el.katman, () => {
             const bilgi = this.bilgi;
             return {
-                burada: this.burada(), secili: this.secili, rota: this.rota, menzil: this.bag.halka()?.menzil ?? GK.SICRAMA, bilgi, takip: this.bag.d()?.gx.tk ?? null,
+                burada: this.burada(), secili: this.secili, rota: this.rota, menzil: this.bag.halka()?.menzil ?? GK.SICRAMA, bilgi, takip: this.bag.d()?.gx.pt?.[0]?.[0] ?? null,
                 uyar: this.suz ? suzgecUyar(this.suz, bilgi) : null, sinyal: s => this.bag.sinyal(s),
             };
         }, this.kutular);
