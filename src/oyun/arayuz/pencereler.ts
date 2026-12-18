@@ -42,7 +42,7 @@ import { HikayeAni } from './hikayeAni';
 import { HizBari } from './hizBari';
 import { EtkilesimCubugu, OlaySeridi, etkilesim, gorevSatirlari, olaySeridi } from './baglam';
 import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
-import { OZELLIK_ADI, acikMi, pencereIzinleri, yeniAcilan, type Ozellik } from './kademe';
+import { OZELLIK_ADI, acikMi, hikayeHedefCoz, pencereIzinleri, yeniAcilan, type Ozellik } from './kademe';
 import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
@@ -715,7 +715,7 @@ export class Pencereler {
     /** Hikâye adımının hedefi (hana yanaş ya da hikâye yeri); bitti ise null. */
     private hikayeHedefi(): string | null {
         const a = this.b.bag.ben ? adimBul(this.b.bag.ben.kayit.hikaye) : null;
-        return a?.yer || null;
+        return hikayeHedefCoz(a?.yer, sistemKodu(this.b.bag.yerKodu ?? ''), this.b.bag.d?.poi);
     }
 
     /** Yeni adım (bu tarayıcıda görülmemiş): telsizden akar, büyük ansa tam ekran açılır. K yeniden gösterir. */

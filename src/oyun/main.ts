@@ -578,10 +578,13 @@ class Oyun {
         const parlakKristal = kristaller.filter(e => (e[7] & 16) !== 0).sort((a, b) => uzak({ x: a[2], z: a[3] }) - uzak({ x: b[2], z: b[3] }))[0];
         const ilkKristal = parlakKristal ?? kristaller.sort((a, b) => uzak({ x: a[2], z: a[3] }) - uzak({ x: b[2], z: b[3] }))[0];
         const ekliDusman = d.e.find(e => (e[8] ?? 0) > 0 && e[1] !== 12);
+        const ekliGrup = kod === 'ekli' && kusakPoi
+            ? d.e.find(e => e[1] !== 12 && Math.hypot(e[2] - (kusakPoi.x + 2_500), e[3] - kusakPoi.z) < 1_800)
+            : undefined;
         const canliDusman = [...this.ist.suru.values(), ...d.e.filter(e => e[1] !== 12).map(e => ({ x: e[2], z: e[3] }))].sort((a, b) => uzak(a) - uzak(b))[0] ?? null;
-        const ekliUc = kod === 'ekli' && !canliDusman && kusakPoi ? { x: kusakPoi.x + 2_500, z: kusakPoi.z } : null;
+        const ekliUc = kod === 'ekli' && !ekliDusman && !ekliGrup && kusakPoi ? { x: kusakPoi.x + 2_500, z: kusakPoi.z } : null;
         const dusman = kod === 'damar' ? (ilkKristal ? { x: ilkKristal[2], z: ilkKristal[3] } : null)
-            : kod === 'ekli' ? (ekliDusman ? { x: ekliDusman[2], z: ekliDusman[3] } : canliDusman ?? ekliUc)
+            : kod === 'ekli' ? (ekliDusman ? { x: ekliDusman[2], z: ekliDusman[3] } : ekliGrup ? { x: ekliGrup[2], z: ekliGrup[3] } : ekliUc)
             : canliDusman;
 
         const yilId = ben?.kayit.parcalar.find(p => p.tur === 'yildirim')?.id;
@@ -605,7 +608,7 @@ class Oyun {
             else if (kart.isik === 'cokluParca') parcaId = ben.kayit.parcalar.find(p => p.tur === 'coklu' && !takili.has(p.id))?.id ?? null;
             else if (kart.isik === 'silahParca') parcaId = ben.kayit.parcalar.find(p => p.tur === 'yildirim' && !takili.has(p.id))?.id ?? null;
         }
-        this.rehber.guncelle(kart, egitimde, parcaId);
+        this.rehber.guncelle(kart, egitimde, parcaId, !!me?.olu, (d.gx.yd ?? 0) > 0);
         document.body.classList.toggle('acilista', egitimde);
 
         const isaretYer = !bekle && kart ? (kart.isaret === 'yer' ? yerHedef : kart.isaret === 'dusman' ? dusman : null) : null;

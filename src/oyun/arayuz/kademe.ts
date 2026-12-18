@@ -84,6 +84,15 @@ export function pencereIzinleri(k: KademeKayit, sis: string): ReadonlySet<string
     return s;
 }
 
+/** Çıplak hikâye POI adını (`kusak`, `cekirdek`) mevcut sistemin tam POI koduna çözer; han/tam kodları korur. */
+export function hikayeHedefCoz(yer: string | undefined, sistem: string, poiler?: readonly { kod: string }[]): string | null {
+    if (!yer) return null;
+    if (yer.includes('/')) return yer;
+    const tam = sistem ? `${sistem}/${yer}` : '';
+    if (tam && poiler?.some(p => p.kod === tam)) return tam;
+    return yer;
+}
+
 /** Bundan uzaktaki yerin adı yazılmaz (hedef dışında). */
 const YAZI_UZAK = 12_000;
 

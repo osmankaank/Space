@@ -158,6 +158,20 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
     }
 }
 
+/** Hedef UI öğesinin CSS seçicisi (ince altın çerçeve için, saf). */
+export function rehberIsikSecici(isik: RehberIsik, parcaId?: string | null): string | null {
+    if (isik === 'gemiSimge') return '.r-simge[data-id="gemi"]';
+    if (isik === 'kalkanParca' || isik === 'motorParca' || isik === 'cokluParca' || isik === 'silahParca') {
+        return parcaId ? `.gp-tas[data-p="${parcaId}"]` : '.gp-a-sekme';
+    }
+    if (isik === 'yuvaKare') return '[data-kare="1,4"]';
+    if (isik === 'motorKare') return '[data-kare="4,5"]';
+    if (isik === 'bagKare') return '[data-kare="3,1"]';
+    if (isik === 'silahKare') return '[data-kare="5,1"]';
+    if (isik === 'hizBari') return '.hizbar';
+    return null;
+}
+
 export class Rehber {
     readonly el: HTMLElement;
     private readonly icEl: HTMLElement;
@@ -219,12 +233,15 @@ export class Rehber {
         this.onaySatir.hidden = true;
     }
 
-    guncelle(k: RehberKarti | null, egitimde: boolean, parcaId?: string | null): void {
+    guncelle(k: RehberKarti | null, egitimde: boolean, parcaId?: string | null, olu = false, yolda = false): void {
         const simdi = performance.now();
-        this.atlaKutu.hidden = !egitimde;
-        if (!egitimde || (this.atlaOnayBitis > 0 && simdi >= this.atlaOnayBitis)) this.atlaSifirla();
+        this.atlaKutu.hidden = !egitimde || yolda;
+        if (!egitimde || yolda || (this.atlaOnayBitis > 0 && simdi >= this.atlaOnayBitis)) this.atlaSifirla();
 
-        if (this.sonSira >= 0 && (!k || k.sira > this.sonSira)) {
+        if (!egitimde || olu) {
+            this.sonSira = -1;
+            this.onayBitis = 0;
+        } else if (this.sonSira >= 0 && (!k || k.sira > this.sonSira)) {
             this.onayBitis = simdi + 500;
             ses.cal('parca_tak');
             this.sonSira = k ? k.sira : -1;
@@ -255,14 +272,11 @@ export class Rehber {
         // İnce altın çerçeve (ekranı karartan siyah perde ASLA yok!)
         let hedef: Element | null = null;
         if (!onayda && k?.isik) {
-            if (k.isik === 'gemiSimge') hedef = document.querySelector('.r-simge[data-id="gemi"]');
-            else if (k.isik === 'kalkanParca' || k.isik === 'motorParca' || k.isik === 'cokluParca' || k.isik === 'silahParca') {
-                hedef = (parcaId ? document.querySelector(`.gp-tas[data-p="${parcaId}"]`) : null) ?? document.querySelector('.gp-a-sekme');
-            } else if (k.isik === 'yuvaKare') hedef = document.querySelector('[data-kare="1,4"]');
-            else if (k.isik === 'motorKare') hedef = document.querySelector('[data-kare="4,5"]');
-            else if (k.isik === 'bagKare') hedef = document.querySelector('[data-kare="3,1"]');
-            else if (k.isik === 'silahKare') hedef = document.querySelector('[data-kare="4,1"]');
-            else if (k.isik === 'hizBari') hedef = document.querySelector('.hiz-bar');
+            const sec = rehberIsikSecici(k.isik, parcaId);
+            hedef = sec ? document.querySelector(sec) : null;
+            if (!hedef && parcaId && (k.isik === 'kalkanParca' || k.isik === 'motorParca' || k.isik === 'cokluParca' || k.isik === 'silahParca')) {
+                hedef = document.querySelector('.gp-a-sekme');
+            }
         }
         const rect = hedef?.getBoundingClientRect();
         if (rect && rect.width > 0 && rect.height > 0) {

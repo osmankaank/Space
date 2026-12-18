@@ -449,7 +449,7 @@ function yapiYenile(e: Evren, p: Pilot): void {
 }
 
 /** Bölge 2 (ızgara: Kalkan R+K, Yeşil Motor M, Çoğaltıcı çift bağ) ve Bölge 4 (2. silah takma) alt hedeflerini günceller. */
-function egitimIzgaraKontrol(p: Pilot): void {
+function egitimIzgaraKontrol(p: Pilot, yukleme = false): void {
     const eg = p.egitim;
     if (!eg || !acilista(p.kayit.hikaye)) return;
     const kod = ADIMLAR[p.kayit.hikaye]?.kod;
@@ -467,6 +467,7 @@ function egitimIzgaraKontrol(p: Pilot): void {
                 if (bagSayi >= 2 || (bagSayi >= 1 && p.yapi.silahlar.length <= 1)) eg.bayrak |= EG_BAYRAK.bagla;
             }
         }
+        if (yukleme && kalkanYuvada >= 3) eg.dondurdu = true;
         if (eg.dondurdu && kalkanYuvada >= 3) eg.bayrak |= EG_BAYRAK.kalkan;
     } else if (kod === 'ikinci_silah') {
         const takili = new Set(p.kayit.izgara.map(z => z.p));
@@ -791,8 +792,10 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
 
     const g = gemiOlustur(p.id, p.ad, p.yapi, gx, gz, gyon ?? Math.PI);
     gemiHalkaSenkron(p, g);
-    if (acilista(p.kayit.hikaye)) p.egitim = egitimKur(gx, gz);
-    else p.egitim = undefined;
+    if (acilista(p.kayit.hikaye)) {
+        p.egitim = egitimKur(gx, gz);
+        egitimIzgaraKontrol(p, true);
+    } else p.egitim = undefined;
     if (isik) g.hedefPoi = HANLAR[0].kod;
     su.gemiler[p.id] = g;
     if (hanaDogdu) {
@@ -1055,6 +1058,7 @@ function handaDog(e: Evren, p: Pilot, ucretli = true): void {
     if (su) {
         sistemdenCik(e, su, p);
         const adim = ADIMLAR[p.kayit.hikaye].kod;
+        if (ozelMi(su) && adim === 'taktik') su.bolgeler.delete(`${su.kod}/acilis`);
         if (ozelMi(su) && adim === 'bekci') su.bolgeler.delete(`${su.kod}/cekirdek`);
         if (ozelMi(su) && (adim === 'damar' || adim === 'ekli' || adim === 'ikinci_silah')) su.bolgeler.delete(`${su.kod}/kusak`);
     }
@@ -2205,7 +2209,8 @@ const metin = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 
 export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
     const p = e.pilotlar[id];
-    if (!p || !p.cevrimici || !n || typeof n !== 'object' || p.yolda > 0) return;
+    const atlaMi = !!n && typeof n === 'object' && n.t === 'ders' && n.ne === 'atla';
+    if (!p || !p.cevrimici || !n || typeof n !== 'object' || (p.yolda > 0 && !atlaMi)) return;
 
     const su = e.sistemler[p.oda];
     const g = su?.gemiler[id];
@@ -2226,6 +2231,8 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                 p.kayit.hikaye = adimNo(ACILIS_SON) + 1;
                 p.kayit.han = HANLAR[0].kod;
                 p.egitim = undefined;
+                p.sicrama = null;
+                p.yolda = 0;
                 p.olum = -1;
                 p.gemi = null;
                 p.yapi = yapiOf(p.kayit);

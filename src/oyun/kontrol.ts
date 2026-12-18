@@ -19,10 +19,10 @@ import { SesSinir, ayarOku, kaydirici, konumKazanci, konumPan } from '../ses/mot
 import { SESLER, motorSesi, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
-import { rehberSec, type RehberDurum } from './arayuz/rehber';
+import { rehberIsikSecici, rehberSec, type RehberDurum } from './arayuz/rehber';
 import { BUYUK_TUR_KOD, type PartiSatiri } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
-import { ACILIR, acikMi, etiketSec, yeniAcilan, type Ozellik } from './arayuz/kademe';
+import { ACILIR, acikMi, etiketSec, hikayeHedefCoz, yeniAcilan, type Ozellik } from './arayuz/kademe';
 import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
 import { cerceveSec, kenaraAl, zoomCerceve } from './arayuz/radar';
 import { uyeSatirlari } from './arayuz/partiPen';
@@ -263,6 +263,14 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(rk({ adim: 'harita' })!.tuslar[0] === 'Tab' && rk({ adim: 'harita', hedefSecili: true })!.tuslar[0] === 'Shift', 'harita: önce Tab/hedef seç, sonra Shift otopilot');
     ok(rk({ adim: 'bekci', bayrak: EG_BAYRAK.bekciGanimet })!.is.toLowerCase().includes('ganimet'), 'Bekçi ölünce ganimeti topla kartı gelir');
     ok(rk({ adim: 'yagma' }) === null, 'açılıştan sonra kart yok');
+    // I1, I4, I3: .hizbar seçicisi, S4 tutma karesi (5,1) ve çıplak hikâye POI çözümü
+    ok(rehberIsikSecici('hizBari') === '.hizbar' && rehberIsikSecici('silahKare') === '[data-kare="5,1"]', 'hız barı .hizbar ve Yıldırım karesi (5,1) hedeflenir');
+    const ylPoi = [{ kod: 'YL-28-6/kusak' }, { kod: 'YL-28-6/cekirdek' }];
+    ok(hikayeHedefCoz('kusak', 'YL-28-6', ylPoi) === 'YL-28-6/kusak'
+        && hikayeHedefCoz('cekirdek', 'YL-28-6', ylPoi) === 'YL-28-6/cekirdek'
+        && hikayeHedefCoz('Sultanhanı', 'YL-28-6', ylPoi) === 'Sultanhanı'
+        && hikayeHedefCoz('Sultanhanı/yagma', 'Sultanhanı', ylPoi) === 'Sultanhanı/yagma',
+        'çıplak açılış POI adları tam sistem koduna çözülür, han/tam kodlar korunur');
 }
 
 // ---------------------------------------------------------------- aşamalı ekran ve uzaydaki yazılar

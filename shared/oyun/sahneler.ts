@@ -41,7 +41,16 @@ export interface SahneDurum {
     ganimetT?: number;
     sonBossX?: number;
     sonBossZ?: number;
+    /** Kritik arkadan vuruş kontrolü için önceki tick'teki ağır düşman yönleri. */
+    sonYon?: Record<number, { x: number; z: number; yon: number; tur: string }>;
 }
+
+const aciFark = (a: number, b: number): number => {
+    let f = b - a;
+    while (f > Math.PI) f -= Math.PI * 2;
+    while (f < -Math.PI) f += Math.PI * 2;
+    return f;
+};
 
 const hipot = Math.hypot;
 
@@ -165,15 +174,27 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, 
             return !yerde ? 'temizle' : null;
         }
         if (adimKod === 'ikinci_silah') {
-            if (eg && (eg.bayrak & EG_BAYRAK.silahTakti) && !s.hedefDogdu) {
+            if (w.olaylar.some(o => o[0] === 'y')) return 'ders';
+            const hedefler = w.dusmanlar.filter(d => !d.olu && !d.gemi && d.tur !== 'kristal');
+            const dogur = () => {
                 for (const [dx, dz] of [[240, -110], [260, 0], [240, 110]] as const) {
                     const d = objDusmanDogur(w, 'suru', g.x + dx, g.z + dz);
                     d.saldirgan = false; d.ofke = null;
-                    d.can = d.maxCan = 200;
+                    d.can = d.maxCan = 280;
                 }
                 s.hedefDogdu = true;
+                s.t = 0;
+            };
+            if (eg && (eg.bayrak & EG_BAYRAK.silahTakti)) {
+                if (!s.hedefDogdu) dogur();
+                else if (hedefler.length === 0) {
+                    s.t += dt;
+                    if (s.t >= 1.2) dogur();
+                } else {
+                    s.t = 0;
+                }
             }
-            return w.olaylar.some(o => o[0] === 'y') ? 'ders' : null;
+            return null;
         }
         return null;
     }
@@ -243,10 +264,26 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, 
         return Object.assign(objDusmanDogur(w, tur, p.x, p.z, g.id), { inatci: true });
     };
     if (eg) {
+        if (s.asama === 1) eg.bayrak |= EG_BAYRAK.dalga2;
         if (w.olaylar.some(o => o[0] === 'a' && o[1] === g.id && o[3] === SILAH_KODU.roket)) eg.bayrak |= EG_BAYRAK.roket;
         if (g.vAktif) eg.bayrak |= EG_BAYRAK.vKullan;
-        if (w.olaylar.some(o => o[0] === 'v' && o[5] === g.id && o[6] === 2)) eg.bayrak |= EG_BAYRAK.arkadan;
+        for (const o of w.olaylar) {
+            if (o[0] !== 'v' || o[5] !== g.id) continue;
+            if (o[6] === 2) { eg.bayrak |= EG_BAYRAK.arkadan; break; }
+            if (o[6] === 1) {
+                const did = Number(o[1]);
+                const d = w.dusmanlar.find(q => q.id === did) ?? s.sonYon?.[did];
+                if (d && D.DONUS[d.tur] !== undefined
+                    && Math.abs(aciFark(d.yon, Math.atan2(g.x - d.x, g.z - d.z))) >= D.ARKADAN_ACI) {
+                    eg.bayrak |= EG_BAYRAK.arkadan;
+                    break;
+                }
+            }
+        }
     }
+    const yonler: Record<number, { x: number; z: number; yon: number; tur: string }> = {};
+    for (const d of w.dusmanlar) if (!d.olu && D.DONUS[d.tur as keyof typeof D.DONUS] !== undefined) yonler[d.id] = { x: d.x, z: d.z, yon: d.yon, tur: d.tur };
+    s.sonYon = yonler;
     for (const o of w.olaylar) {
         if (o[0] !== 'b' || o[4] !== ALAN_KODU.boss) continue;
         const d = hipot(g.x - o[1], g.z - o[2]);

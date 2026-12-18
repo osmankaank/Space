@@ -3042,6 +3042,88 @@ const Z0 = 1_797_000_000;
     ok([g9(4, 2), g9(5, 7), g9(6, 5), g9(6, 10), g9(7, 9), g9(8, 14), g9(8, 19), g9(8, 5)].join() === 'muhur+,muhur+,yagma+,sir+,yagma,yagma,sir,uyanis', 'eski adım (surum 4-8) yeni sırada doğru yerde');
     const e9 = kayitDuzelt({ ...yeniKayit('E'), surum: 8, hikaye: 16 });
     ok(JSON.stringify(kayitDuzelt(JSON.parse(JSON.stringify(e9)))) === JSON.stringify(e9), 'surum 9 kaydı ikinci okumada kaymaz');
+
+    // --- Denetim bulguları (C1, C2, I2, I6) ---
+    // C1: ikinci_silah'ta 3 gözcü Yıldırım kullanmadan ölürse 1.5 sn sonra yeniden doğar (softlock yok)
+    {
+        const ec = evrenKur(31);
+        const pc = giris(ec, 'c', 'C', () => {
+            const k = { ...yeniKayit('C'), hikaye: adimNo('ikinci_silah') };
+            const y = parcaEkle(k, 'yildirim', 1);
+            yerlestir(k, { p: y.id, x: 4, y: 1, r: 0 });
+            return k;
+        });
+        const suc = () => ec.sistemler[pc.oda];
+        const wc = () => aktifBolge(suc(), pc)!.dunya;
+        const kosc = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(ec, dt); };
+        kosc(0.3);
+        // C2 (ikinci_silah reconnect recovery): zaten takılı Yıldırım girişte silahTakti açıp hedefleri doğurmalı
+        const canli1 = () => wc().dusmanlar.filter(d => !d.olu && !d.gemi && d.tur !== 'kristal');
+        ok(((pc.egitim?.bayrak ?? 0) & EG_BAYRAK.silahTakti) !== 0 && canli1().length === 3, 'yeniden bağlanınca takılı Yıldırım tanınır ve 3 hedef doğar');
+        for (const d of canli1()) d.olu = true;
+        kosc(1.6);
+        ok(ADIMLAR[pc.kayit.hikaye].kod === 'ikinci_silah' && canli1().length === 3, 'hedefler Yıldırımsız ölünce yeniden doğar, softlock olmaz');
+    }
+    // C2: izgara reconnect recovery + taktik Dalga 2 ölümü senkron sıfırlama
+    {
+        const ei = evrenKur(32);
+        const pi = giris(ei, 'i', 'I', () => {
+            const k = { ...yeniKayit('I'), hikaye: adimNo('izgara') };
+            const kk = parcaEkle(k, 'kalkan', 0), mm = parcaEkle(k, 'motor', 1), cc = parcaEkle(k, 'coklu', 1);
+            const eskiM = k.izgara.find(z => z.x === 4 && z.y === 5);
+            if (eskiM) kaldir(k, eskiM.p);
+            yerlestir(k, { p: kk.id, x: 1, y: 4, r: 2 });
+            yerlestir(k, { p: mm.id, x: 4, y: 5, r: 0 });
+            yerlestir(k, { p: cc.id, x: 3, y: 1, r: 0 });
+            return k;
+        });
+        evrenNiyet(ei, 'i', { t: 'ders', ne: 'gemiKapat' });
+        ok(ADIMLAR[pi.kayit.hikaye].kod === 'taktik', 'ızgara parçaları takılıyken yeniden bağlanıp G kapatınca taktik açılır');
+    }
+    {
+        const et = evrenKur(33);
+        const pt = giris(et, 't', 'T', () => ({ ...yeniKayit('T'), hikaye: adimNo('taktik') }));
+        const sut = () => et.sistemler[pt.oda];
+        const kost = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(et, dt); };
+        kost(0.3);
+        const bt = aktifBolge(sut(), pt)!;
+        // Dalga 2'ye geçir sonra öldür
+        if (bt.sahne) bt.sahne.asama = 1;
+        if (pt.egitim) pt.egitim.bayrak |= EG_BAYRAK.dalga2 | EG_BAYRAK.roket | EG_BAYRAK.kacti;
+        evrenNiyet(et, 't', { t: 'god', k: 'kaybet' });
+        kost(D.DOGUS_SURESI + 0.4);
+        const bt2 = aktifBolge(sut(), pt)!;
+        ok(bt2.sahne?.asama === 0 && ((pt.egitim?.bayrak ?? 0) & EG_BAYRAK.dalga2) === 0, 'taktik Dalga 2 ölümü sahneyi ve bayrakları eşzamanlı sıfırlar');
+    }
+    // I2: kritik arkadan vuruş (o[6]===1) arkadan bayrağını sayar
+    {
+        const ek = evrenKur(34);
+        const pk = giris(ek, 'k', 'K', () => ({ ...yeniKayit('K'), hikaye: adimNo('taktik') }));
+        const suk = () => ek.sistemler[pk.oda];
+        const kosk = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(ek, dt); };
+        kosk(0.3);
+        const bk = aktifBolge(suk(), pk)!;
+        for (const d of bk.dunya.dusmanlar) d.olu = true;
+        if (pk.egitim) pk.egitim.bayrak |= EG_BAYRAK.roket | EG_BAYRAK.kacti;
+        kosk(1.5);
+        const elit = bk.dunya.dusmanlar.find(d => !d.olu && d.tur === 'elit')!;
+        const gk = suk().gemiler.k;
+        // Elit +Z'ye bakarken arkasından (-Z) kritik vuruş (o[6] === 1)
+        elit.yon = 0;
+        gk.x = elit.x; gk.z = elit.z - 220;
+        bk.dunya.olaylar.push(['v', elit.id, 999, Math.round(elit.x), Math.round(elit.z), 'k', 1]);
+        sahneAdim(bk.sahne!, bk.dunya, 'taktik', dt, pk.egitim);
+        ok(((pk.egitim?.bayrak ?? 0) & EG_BAYRAK.arkadan) !== 0, 'kritik vuruş da arkadan sayılırsa EG_BAYRAK.arkadan açılır');
+    }
+    // I6: Eğitimi Atla sıçrama hazırlığını ve yolda durumunu temizler
+    {
+        const es = evrenKur(35);
+        const ps = giris(es, 's', 'S', () => ({ ...yeniKayit('S'), hikaye: adimNo('sicrama') }));
+        evrenNiyet(es, 's', { t: 'sicra', kod: 'Sultanhanı' });
+        ok(ps.sicrama === 'Sultanhanı', 'sıçrama hazırlığı başladı');
+        evrenNiyet(es, 's', { t: 'ders', ne: 'atla' });
+        ok(ps.sicrama === null && ps.yolda === 0 && ps.sistem === 'Sultanhanı' && ps.hanIcinde, 'sıçrama hazırlığında Eğitimi Atla hazırlığı siler ve hana yanaştırır');
+    }
 }
 
 // ---------------------------------------------------------------- sessiz ilk perde: karşılaşmalar ilk görevden sonra
