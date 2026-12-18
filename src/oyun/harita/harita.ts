@@ -428,7 +428,7 @@ export class Harita {
             if (f !== 'tehlike' && f.tur === 'kesif') (x as HTMLElement).title = KESIF_ADI[kesifSuz ? kesifSuz.kim : 'ben'];
         });
         if (s) this.yaz(this.el.panel, panelHtml(s, panelVerisi(s, b, bilgi.pilotlar, this.bag.biten()), {
-            buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, sinyal: this.bag.sinyal(s), gorev: this.bag.gorev(s.kod), atlas: this.bag.atlas().includes(s.yildiz), isaretli: this.bag.isaretim() === s.kod, duzey: this.duzey,
+            buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, sinyal: this.bag.sinyal(s), gorev: this.bag.gorev(s.kod), atlas: this.bag.atlas().includes(s.yildiz), isaretli: this.bag.isaretim() === s.kod, duzey: this.duzey, galaksiVar: galVar,
             rotaYazi: hedef?.kod === s.kod && r ? `Rota çizili · ${r.length - 1} sıçrama` : 'Rota çiz',
         }));
         if (this.duzey === 'sistem') {

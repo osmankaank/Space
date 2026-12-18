@@ -20,9 +20,9 @@ export const VARSAYILAN: Record<string, { yer: Yer; boy: [number, number] }> = {
     durum: { yer: { sol: 12, alt: 12 }, boy: [260, 118] },
     hedef: { yer: { sol: 12, alt: 142 }, boy: [260, 92] },
     ekip: { yer: { sol: 12, ust: 8 }, boy: [262, 154] },
-    mini: { yer: { sag: 12, ust: 8 }, boy: [236, 262] },
-    gorev: { yer: { sag: 12, ust: 282 }, boy: [296, 180] },
-    ganimet: { yer: { sag: 12, ust: 474 }, boy: [220, 60] },
+    mini: { yer: { sag: 12, ust: 8 }, boy: [236, 276] },
+    gorev: { yer: { sag: 12, ust: 294 }, boy: [296, 180] },
+    ganimet: { yer: { sag: 12, ust: 486 }, boy: [220, 60] },
     eylem: { yer: { orta: 0, alt: 12 }, boy: [430, 98] },
 };
 

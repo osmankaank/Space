@@ -160,10 +160,10 @@ export class Pencereler {
 
         ekle('durum', 'Durum', 'durum', { sol: 12, alt: 12 }, true, { genislik: 260, sinif: 'durum-pen', sabit: true });
         ekle('eylem', 'Eylem çubuğu', 'eylem', { orta: 0, alt: 12 }, true, { sinif: 'kompakt', basliksiz: true, sabit: true });
-        ekle('gorev', 'Görevler', 'gorev', { sag: 12, ust: 282 }, true, { genislik: 296, sinif: 'gorev-pen', sabit: true });
+        ekle('gorev', 'Görevler', 'gorev', { sag: 12, ust: 294 }, true, { genislik: 296, sinif: 'gorev-pen', sabit: true });
         ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 142 }, true, { genislik: 260, sabit: true });
         ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true, { genislik: 236, sinif: 'mini-pen', sabit: true });
-        ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 474 }, true, { genislik: 220, sabit: true });
+        ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 486 }, true, { genislik: 220, sabit: true });
         ekle('ekip', 'Parti', 'ekip', { sol: 12, ust: 8 }, false, { tus: KISAYOL.parti.toLowerCase(), genislik: 262, sabit: true });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: KISAYOL.gemi.toLowerCase() });
         ekle('harita', 'Harita', 'galaksi', {}, false, { tus: KISAYOL.harita.toLowerCase(), tam: true });
@@ -387,10 +387,9 @@ export class Pencereler {
         return true;
     }
 
-    katmanZoomDegis(clientX: number, clientY: number, deltaY: number): boolean {
+    katmanZoomDegis(hedefEl: EventTarget | null, deltaY: number): boolean {
         if (!this.katmanAcik || this.katmanEl.hidden) return false;
-        const r = this.katmanEl.getBoundingClientRect();
-        if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return false;
+        if (hedefEl instanceof Element && hedefEl.closest('.pencere')) return false;
         this.katmanZoom = Math.max(1, Math.min(16, this.katmanZoom * (deltaY < 0 ? 1.28 : 1 / 1.28)));
         if (this.katmanZoom < 1.04) this.katmanZoom = 1;
         this.miniCiz();
@@ -587,8 +586,10 @@ export class Pencereler {
     private gorev(d: DurumPaketi, me: OyuncuSatiri | null): void {
         const ben = this.b.bag.ben, gx = d.gx, w = d.w, s = sistemBul(w.sis);
         const t = s ? Math.max(1, Math.min(5, Math.round(s.tehlike))) : 1;
+        const sisAd = s?.ad ?? w.sis;
         const kisaYer = w.bad ? w.bad.split(' — ')[0] : (gx.hn === 1 ? 'İstasyon' : 'Açık Uzay');
-        this.p.mini.ek(`${s?.ad ?? w.sis} · ${kisaYer} ${'●'.repeat(t)}`);
+        const yerEk = kisaYer.toLocaleLowerCase('tr') === sisAd.toLocaleLowerCase('tr') ? (gx.hn === 1 ? 'İstasyon' : '') : kisaYer;
+        this.p.mini.ek(`${sisAd}${yerEk ? ` · ${yerEk}` : ''} ${'●'.repeat(t)}`);
         const miniAlt = this.p.mini.govde.querySelector<HTMLElement>('[data-mini-alt]');
         if (miniAlt) {
             const rozetler: string[] = [];

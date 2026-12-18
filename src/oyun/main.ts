@@ -176,7 +176,7 @@ class Oyun {
         inputManager.init(canvas, sceneManager.camera, Y);
         this.rehber = new Rehber(() => this.niyet({ t: 'ders', ne: 'atla' }));
         window.addEventListener('wheel', (e) => {
-            if (this.pen.katmanZoomDegis(e.clientX, e.clientY, e.deltaY)) {
+            if (this.pen.katmanZoomDegis(e.target, e.deltaY)) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
             }

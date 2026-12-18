@@ -1044,7 +1044,7 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .etk-d:not(:disabled):hover { color: #ffd88a; }
 .mini-pen { width: 236px; max-width: 236px; }
 .mini-pen .p-ad { display: none; }
-.mini-pen .p-ek { min-width: 0; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+.mini-pen .p-ek { min-width: 0; text-transform: uppercase; letter-spacing: 0.03em; font-size: 10px; }
 .mini-alt { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; width: 214px; }
 .mini-alt[hidden] { display: none; }
 .mini-rozet { padding: 1px 6px; border-radius: 5px; font-size: 10px; background: rgba(79, 214, 255, 0.12); border: 1px solid rgba(79, 214, 255, 0.35); color: var(--yazi); }
