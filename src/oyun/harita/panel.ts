@@ -64,7 +64,7 @@ export function panelHtml(s: Sistem, v: PanelVerisi, d: PanelEk): string {
         <h3>Gök cisimleri <small>${v.gezegen} gezegen · ${v.ay} ay · ${v.kusak} kuşak</small></h3>
         <div class="hr-gzl">${govde(20, `${renk};box-shadow:0 0 10px ${renk}`, v.sinif)}${g.planets.map(p => `<i></i>${govde(8 + (p.radius - 1100) / 180, `radial-gradient(circle at 32% 30%, ${hex(p.renk)}, ${hex(p.renk2)} 70%)`, p.ad)}`).join('')}</div>
         ${d.ilkGoren ? `<div class="soluk hr-ilk">İlk gören: ${esc(d.ilkGoren)}</div>` : ''}
-        <div class="hr-dugmeler">${d.buradami ? '' : `<button class="dugme" data-is="rota">${d.rotaYazi}</button>`}<button class="dugme ikincil${d.isaretli ? ' a' : ''}" data-is="isaretle" title="Arkadaşlarının haritasında görünür">${d.isaretli ? 'İşareti kaldır' : 'İşaretle'}</button><button class="dugme ikincil" data-is="duzey">${d.duzey === 'galaksi' ? 'Sisteme bak' : 'Galaksiye dön'}</button></div>`;
+        <div class="hr-dugmeler">${d.buradami ? '' : `<button class="dugme" data-is="rota">${d.rotaYazi}</button>`}<button class="dugme ikincil${d.isaretli ? ' a' : ''}" data-is="isaretle" title="Partinin haritasında görünür">${d.isaretli ? 'Gösterimi kaldır' : 'Partiye göster'}</button><button class="dugme ikincil" data-is="duzey">${d.duzey === 'galaksi' ? 'Sisteme bak' : 'Galaksiye dön'}</button></div>`;
 }
 
 export const sonucHtml = (l: readonly { s: Sistem; uzak: number }[], secili: number, sicrama: (s: Sistem) => number | null): string =>
@@ -102,9 +102,9 @@ export function rotaHtml(d: RotaBilgi): string {
 }
 
 /** Sistem düzeyinde alt şerit: uçuş hedefi. */
-export function ucusHtml(s: Sistem, burada: Sistem | null, hedef: string | null): string {
+export function ucusHtml(s: Sistem, burada: Sistem | null, hedef: string | null, isaretli = false): string {
     if (s.kod !== burada?.kod) return `<div class="hr-ust"><span class="soluk">${burada ? `Buradan ${sayi(uzaklik(s, burada))} ışık yılı uzakta. ` : ''}Karşılaşmaların yeri oraya varınca belli olur.</span></div>`;
     return hedef
-        ? `<div class="hr-ust"><span>Hedef: <b style="color:#7dffb0">${esc(hedef)}</b></span><span class="ara"></span><button class="dugme ikincil" data-is="ucus-birak">Bırak</button><button class="dugme" data-is="uc">Rota Çiz &amp; Uç</button></div>`
+        ? `<div class="hr-ust"><span>Hedef: <b style="color:#7dffb0">${esc(hedef)}</b></span><span class="ara"></span><button class="dugme ikincil${isaretli ? ' a' : ''}" data-is="isaretle-yer">${isaretli ? 'Gösterimi kaldır' : 'Partiye göster'}</button><button class="dugme ikincil" data-is="ucus-birak">Bırak</button><button class="dugme" data-is="uc">Rota Çiz &amp; Uç</button></div>`
         : '<div class="hr-ust"><span class="soluk">Bir gezegene, aya ya da sinyale tıkla: hedef olur.</span></div>';
 }

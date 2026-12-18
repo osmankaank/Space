@@ -42,7 +42,10 @@ export class Yazilar {
     private v = new THREE.Vector3();
     private bana = { n: 0, x: 0, z: 0, t: 1 };
     private suruAday: { s: SuruG; skor: number }[] = [];
-    /** Tuş ipucu (arayuz/ipucu.ts): dünya konumunda ya da (yer yoksa) ekranın altında. */
+    /** Gösterilecek parti üyesi kimlikleri (adları yeşil). */
+    parti: ReadonlySet<string> = new Set();
+    /** Parti liderinin kilitlediği düşman id'si (üstünde yeşil ok). */
+    liderHedef: number | null = null;
     ipucu: { tus: string; is: string; yer: { x: number; z: number } | null } | null = null;
     /** Ekran dışında kalınca kenarda okla gösterilen yakın yer (ölü gemi). */
     isaret: { ad: string; x: number; z: number } | null = null;
@@ -192,8 +195,9 @@ export class Yazilar {
             const dist = Math.hypot(p.x - ox, p.z - oz);
             if (g.id !== benId && dist > 65_000) continue;
             const ftlTag = g.v > SC.FTL_ESIK && g.id !== benId ? ' · FTL' : '';
+            const partiMi = g.id !== benId && this.parti.has(g.id);
             const html = `<div>${esc(g.ad)}${g.ac ? ' <span style="color:#ff5a5a" title="Açık uçuyor">◇</span>' : ''}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
-            yerlestir(`g${g.id}`, 'gemi-etiket', html, p.x, p.z, 26);
+            yerlestir(`g${g.id}`, partiMi ? 'gemi-etiket parti' : 'gemi-etiket', html, p.x, p.z, 26);
         }
 
         // Arkadaşların dikkat işaretleri
@@ -249,7 +253,8 @@ export class Yazilar {
             }
             const b = dusmanBasligi(tur, n, ekCoz(maske), d.w.ba);
             const asagi = tur === 2 ? 110 : tur === 8 ? 72 : tur === 5 ? 60 : 48;
-            yerlestir(`e${id}`, tur === 2 || tur === 8 ? 'gemi-etiket dusman' : huy(bayrak), `<div${n ? ` class="n${b.renk}"` : ''}>${b.ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, asagi);
+            const lOk = id === this.liderHedef ? '<span class="lider-hedef" title="Liderin hedefi">▾ </span>' : '';
+            yerlestir(`e${id}`, tur === 2 || tur === 8 ? 'gemi-etiket dusman' : huy(bayrak), `<div${n ? ` class="n${b.renk}"` : ''}>${lOk}${b.ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, asagi);
         }
 
         // Sürü etiketleri: en yakın / kilitli / hasarlı 16 birimle sınırlı (200 DOM reflow'u önlenir)
@@ -267,7 +272,8 @@ export class Yazilar {
         for (let i = 0; i < this.suruAday.length; i++) {
             const s = this.suruAday[i].s;
             const ad = s.bayrak & DUSMAN_BAYRAK.avci ? DUSMAN_ADI.avci : DUSMAN_ADI.suru;
-            yerlestir(`s${s.id}`, `${huy(s.bayrak)} ufak`, `<div>${ad}</div>${cubuk('tehlike', Math.ceil(s.can * 20) / 20)}`, s.x, s.z, 30);
+            const lOk = s.id === this.liderHedef ? '<span class="lider-hedef" title="Liderin hedefi">▾ </span>' : '';
+            yerlestir(`s${s.id}`, `${huy(s.bayrak)} ufak`, `<div>${lOk}${ad}</div>${cubuk('tehlike', Math.ceil(s.can * 20) / 20)}`, s.x, s.z, 30);
         }
 
         for (const [id, x, z, durum, kalan] of d.en) {

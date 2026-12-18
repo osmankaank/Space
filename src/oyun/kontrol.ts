@@ -19,11 +19,12 @@ import { SESLER, motorSesi, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
 import { rehberSec, type RehberDurum } from './arayuz/rehber';
-import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
+import { BUYUK_TUR_KOD, type PartiSatiri } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
 import { ACILIR, acikMi, etiketSec, yeniAcilan, type Ozellik } from './arayuz/kademe';
 import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
 import { cerceveSec, kenaraAl } from './arayuz/radar';
+import { uyeSatirlari } from './arayuz/partiPen';
 import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
 import { adEkle, adOku } from './arayuz/pilotSec';
 import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
@@ -573,6 +574,10 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     ok(cerceveSec(r1, rg(55_200), 'S/1').kod === 'S/1' && cerceveSec(r1, rg(55_200), null).kod === null, 'sınırda iki çerçeve arasında titremez');
     const bs = cerceveSec(r1, rg(53_000, 5_000), 'S/1'); ok(bs.kod === null && bs.x === 0 && bs.r > 260_000, 'hızlı uçuşta bütün sistem');
     const ka = kenaraAl(90_000, 0, { x: 50_000, z: 0, r: 5_000, kod: 'S/1' }); ok(ka.disarida && Math.abs(Math.hypot(ka.x - 50_000, ka.z) - 4_500) < 1, 'dışarıdaki hedef kenarda durur');
+    const pt: PartiSatiri[] = [['a', 'Ali', 1, 100, 100, 'S', 'S/1', 0, 0], ['b', 'Can', 1, 41, 12, 'S', 'S/2', 300, 400], ['c', 'Ece', 3, 100, 100, 'T', 'T', 0, 0], ['d', 'Ada', 0, 0, 0, 'S', 'S', 0, 0], ['f', 'Efe', 2, 0, 0, 'S', 'S/1', 100, 0]];
+    const ul = uyeSatirlari(pt, 'a', { x: 0, z: 0, sis: 'S' });
+    ok(ul.map(q => q.durum).join('|') === '5,0 km|yolda: T|çevrimdışı|düştü · 1,0 km' && ul[1].git === 'T' && ul[0].git === null, 'üyenin yeri, uzaklığı ve durumu');
+    ok(!ul.some(q => q.id === 'a') && !ul.some(q => q.lider) && uyeSatirlari(pt, 'b', { x: 0, z: 0, sis: 'S' })[0].lider, 'kendim listede yok, lider işaretli');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

@@ -55,10 +55,10 @@ export function etkilesim(d: Pick<DurumPaketi, 'obj'>, ben: Pick<OyuncuSatiri, '
     return durum || eylemler.length ? { baslik: o.ad, durum, eylemler } : null;
 }
 
-export interface Serit { metin: string; oran: number | null; eylem: Eylem | null }
+export interface Serit { metin: string; oran: number | null; eylem: Eylem | null; eylem2?: Eylem | null }
 
 /** Üst ortadaki şerit: yalnız bir olay sürerken. */
-export function olaySeridi(d: DurumPaketi, ben: OyuncuSatiri | undefined, ad: (kod: string) => string): Serit | null {
+export function olaySeridi(d: DurumPaketi, ben: OyuncuSatiri | undefined, ad: (kod: string) => string, davet?: { id: string; ad: string } | null): Serit | null {
     const gx = d.gx;
     if (gx.du) {
         const r = d.g.find(o => o.id === gx.du!.r)?.ad ?? '';
@@ -74,6 +74,7 @@ export function olaySeridi(d: DurumPaketi, ben: OyuncuSatiri | undefined, ad: (k
     }
     if (gx.hd && ben) return { metin: `Sıçrama hazırlanıyor: ${ad(gx.hd)}`, oran: (SICRAMA_HAZIRLIK - ben.sj) / SICRAMA_HAZIRLIK, eylem: null };
     if (d.w.f === 'sandik') return { metin: `Düşenleri topla · ${Math.max(0, Math.ceil(D.SANDIK_SURESI - d.w.ft))}`, oran: null, eylem: null };
+    if (davet) return { metin: `${davet.ad} partiye çağırıyor`, oran: null, eylem: { ad: 'Katıl', n: { t: 'parti', is: 'davet', id: davet.id } }, eylem2: { ad: 'Reddet', n: { t: 'parti', is: 'red', id: davet.id } } };
     return null;
 }
 
@@ -129,24 +130,29 @@ export class EtkilesimCubugu {
 export class OlaySeridi {
     readonly el = document.createElement('div');
     private eylem: Eylem | null = null;
+    private eylem2: Eylem | null = null;
 
     constructor(private niyet: (n: Niyet) => void) {
         this.el.className = 'olay-serit';
         this.el.hidden = true;
-        this.el.innerHTML = '<span class="os-metin"></span><div class="cubuk sicrama ince os-bar" hidden><i></i></div><button class="dugme ikincil kucuk-d os-d" hidden></button>';
+        this.el.innerHTML = '<span class="os-metin"></span><div class="cubuk sicrama ince os-bar" hidden><i></i></div><button class="dugme ikincil kucuk-d os-d" hidden></button><button class="dugme ikincil kucuk-d os-d2" hidden></button>';
         this.el.querySelector<HTMLButtonElement>('.os-d')!.onclick = () => { if (this.eylem) this.niyet(this.eylem.n); };
+        this.el.querySelector<HTMLButtonElement>('.os-d2')!.onclick = () => { if (this.eylem2) this.niyet(this.eylem2.n); };
     }
 
     guncelle(s: Serit | null): void {
         this.el.hidden = !s;
         this.eylem = s?.eylem ?? null;
+        this.eylem2 = s?.eylem2 ?? null;
         if (!s) return;
         yaz(this.el.querySelector('.os-metin'), s.metin);
-        const bar = this.el.querySelector<HTMLElement>('.os-bar')!, d = this.el.querySelector<HTMLButtonElement>('.os-d')!;
+        const bar = this.el.querySelector<HTMLElement>('.os-bar')!, d = this.el.querySelector<HTMLButtonElement>('.os-d')!, d2 = this.el.querySelector<HTMLButtonElement>('.os-d2')!;
         bar.hidden = s.oran === null;
         if (s.oran !== null) (bar.firstElementChild as HTMLElement).style.width = `${Math.max(0, Math.min(1, s.oran)) * 100}%`;
         d.hidden = !s.eylem;
         if (s.eylem) yaz(d, s.eylem.ad);
+        d2.hidden = !s.eylem2;
+        if (s.eylem2) yaz(d2, s.eylem2.ad);
     }
 }
 

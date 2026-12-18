@@ -410,7 +410,7 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
 - Öz'ü yetmeyen hazırlanamaz. Rota Halka'nın yettiği yere kadar yeşil, ötesi turuncu.
 
 **Arkadaşla birlikte**
-- **İşaret:** haritada **İşaretle**, arkadaşının haritasında ve Ekip penceresinde görünür; **Katıl** rotasını oraya çizer. Uzayda orta
+- **İşaret:** haritada (yıldız ya da sistem içi yer) **Partiye göster**, üyelerin haritasında, radarında ve Parti penceresinde görünür; **Git** rotasını oraya çizer. Uzayda orta
   tık altı saniyelik "buraya bak" ışığıdır.
 - **Kurtarma:** aynı yerde ayakta bir arkadaşın varsa düşünce 20 sn beklersin; biri 160 br yakında 3,5 sn durursa %35 canla
   kalkarsın, bulduğun yerinde kalır. **Vazgeç** hemen hana döndürür. Tek başına ölüm değişmedi (5 sn).
@@ -418,14 +418,16 @@ Uzman düşmanlar (Topçu, Kalkanlı, Yuva…) yerin ortamından ve **yıldızı
   alınmaz. Ya hepsi işler ya hiçbiri; kayıtlar o an diske yazılır (`shared/oyun/takas.ts`).
 - **Düello:** bir gök cisminin yanında, karşılıklı istekle, 900 br'lik alanda, en çok 2 dk. Can bitince durur; ikisi de önceki
   hâline döner, kimse bir şey kaybetmez, düşmanlar karışmaz.
-- **Açık bölge:** yalnız kara delik sistemleri, yalnız istasyonda **Açık uçuş** seçenler arasında; birbirini takip edenler vuramaz,
+- **Açık bölge:** yalnız kara delik sistemleri, yalnız istasyonda **Açık uçuş** seçenler arasında; aynı partidekiler birbirini vuramaz,
   varıştan sonra 20 sn koruma var. Açık uçan orada 1,5 kat maden toplar; düşürülen iki kat çekme ücreti
   öder, Kredi kısmı vurana geçer.
 - Pilota hasar ×0,4 ve saniyede en çok can + kalkanın %8'i (`shared/oyun/duello.ts`).
 
-**Pilotlar ve Takip et:** galaksi haritasında pilot işaretleri; Ekip penceresinde başka yerdekiler.
-**Takip et:** lider hazırlanınca aynı yerdeki takipçiler (zincir de) birlikte hazırlanır; yakıtı
-yetmeyen geride kalır ve herkes "ad: yakıt yetmiyor" görür.
+**Parti** (`shared/oyun/parti.ts`, `arayuz/partiPen.ts`): en çok 5 kişi. Davet 30 sn geçerli; başlangıçtaki pilot davet edilemez.
+Lider devreder, atar; lider koparsa liderlik çevrimiçi sıradakine geçer, kopan üye 5 dakika içinde dönerse partidedir.
+Lider sıçramaya hazırlanırken aynı sistemdeki üyeler de birlikte hazırlanır (istemeyen J ile keser); aynı odadaki üyeler
+liderin balonunu paylaşır, hikâye yerleri ve karşılaşmalar partiye ortak görünür (adım yalnız o adımdakinde ilerler).
+Üyeler uzayda, radarda ve haritalarda yeşil görünür; liderin seçtiği düşmanın üstünde yeşil ok durur, pencerede lidere çift tık aynı düşmanı seçer.
 
 **Ölçek:** galaksi yarıçapı 50.000 ışık yılı, 500 ışık yıllık hücreler, 64.407 sistem (~0,3 sn'de
 hesaplanır). Sarmal Yol dıştan içe 183 sıçrama.
@@ -438,7 +440,7 @@ düşman, muhafız, gök cisimleri), solda süzgeç (maden, sinyal, görev, arka
 
 ## 6. Co-op
 
-- Aynı yerdeki herkes aynı dünyadadır; birlikte sıçramak için Takip et.
+- Aynı yerdeki parti üyeleri aynı balondadır; lider sıçrayınca aynı sistemdekiler birlikte hazırlanır.
 - **Kredi ortak:** yerdeki her çevrimiçi pilot düşen Kredi'nin tamamını alır.
 - **Parça herkese ayrı düşer:** boss'tan parça düşerse her oyuncuya kendi parçası.
 - **Arkadaş gelir:** `npm run arkadas` (ya da start-game.bat → 2) oyunu derler ve sayfayı da oyun sunucusundan verir.
@@ -506,7 +508,7 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 | Hedef | seçili düşmanın adı ve canı | hedef varken |
 | Mini harita | iki sabit çerçeveli radar (yerel / tüm sistem), ortak simgeler; başlığında yer adı, tehlike, biyom, AÇIK BÖLGE | açık · sağ üst |
 | Ganimet | düşenler ve Kredi; birkaç saniyede solar | bir şey düşünce |
-| Ekip | arkadaşlar, başka yerdekiler, Takip et, Takas, Düello, İncele, açık uçuş | biri gelince açılır |
+| Parti | üyeler (can, kalkan, uzaklık, lider), satır menüsü, davetler, ortak işaretler, açık uçuş | biri gelince açılır |
 | Gemi | ızgara, bağlantılar, Halka yuvası, ambar çekmecesi | kapalı |
 | Harita | tam ekran: galaksi (H) ve sistem (M); rota, Sıçra (J) | kapalı |
 | İstasyon Merkezi | İkmal · Laboratuvar · Birleştir · Sinyal · Tersane, Ekip İncele | handa F ile |

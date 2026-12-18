@@ -50,7 +50,7 @@ export function tusListesi(s: Sema): { tus: string[]; ad: string; oz?: Ozellik }
         { tus: [KISAYOL.harita], ad: 'galaksi haritası', oz: 'galaksi' },
         { tus: [KISAYOL.gemi], ad: 'gemi', oz: 'gemi' },
         { tus: [KISAYOL.istasyon], ad: 'istasyon', oz: 'ikmal' },
-        { tus: [KISAYOL.parti], ad: 'ekip', oz: 'parti' },
+        { tus: [KISAYOL.parti], ad: 'parti', oz: 'parti' },
         { tus: ['K'], ad: 'hikâye' },
         { tus: ['L'], ad: 'yörüngeler' },
         { tus: [KISAYOL.ayarlar], ad: 'ayarlar' },

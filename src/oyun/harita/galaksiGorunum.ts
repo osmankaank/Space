@@ -246,17 +246,23 @@ export class GalaksiGorunum {
         isaret('hedef', rota.hedef, 'hedef');
         for (const kod of bilgi.gorev) { const s = sistemBul(kod); isaret(`gorev${kod}`, s, 'gorev', ikonSvg('gorev', 16)); }
         if (uzak < 60) for (const kod of bilgi.yerImi) { const s = sistemBul(kod); if (s && s !== burada) isaret(`imi${kod}`, s, 'yerimi', '☆'); }
-        const gruplar = new Map<string, string[]>();
-        for (const r of bilgi.pilotlar) { const k = sistemKodu(r[2]); gruplar.set(k, [...(gruplar.get(k) ?? []), r[1] + (r[3] ? ' →' : '')]); }
+        const gruplar = new Map<string, { adlar: string[]; parti: boolean }>();
+        const partiId = bilgi.pilotlar.find(r => r[0] === takip)?.[4] ?? null;
+        for (const r of bilgi.pilotlar) {
+            const k = sistemKodu(r[2]), cur = gruplar.get(k) ?? { adlar: [], parti: false };
+            cur.adlar.push(r[1] + (r[3] ? ' →' : ''));
+            if (r[0] === takip || (partiId !== null && r[4] === partiId)) cur.parti = true;
+            gruplar.set(k, cur);
+        }
         const lider = bilgi.pilotlar.find(r => r[0] === takip);
-        for (const [kod, adlar] of gruplar) {
-            const s = sistemBul(kod), sinif = `pilot${lider && sistemKodu(lider[2]) === kod ? ' lider' : ''}`, ad = adlar.join(', ');
+        for (const [kod, g] of gruplar) {
+            const s = sistemBul(kod), sinif = `pilot${g.parti ? ' parti' : ''}${lider && sistemKodu(lider[2]) === kod ? ' lider' : ''}`, ad = g.adlar.join(', ');
             if (!s) continue;
             isaret(`p${kod}`, s, sinif, ikonSvg('parti', 15));
             yazi(`p${kod}-y`, s, sinif, esc(ad), ad.length * 1.1, -90);
         }
         for (const r of bilgi.pilotlar) {
-            const s = r[5] ? sistemBul(r[5]) : null;
+            const s = r[5] ? sistemBul(sistemKodu(r[5])) : null;
             if (!s) continue;
             isaret(`b${r[0]}`, s, 'bayrak', '⚑');
             yazi(`b${r[0]}-y`, s, 'bayrak', `${esc(r[1])} gösteriyor`, r[1].length + 11, -88);

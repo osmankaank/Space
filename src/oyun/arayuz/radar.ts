@@ -48,6 +48,8 @@ export interface RadarIcerik {
     gorevYeri: string | null;
     parti: ReadonlySet<string>;
     damarVar(kod: string): boolean;
+    /** Parti üyelerinin bu sistemde işaretlediği yerler. */
+    isaretler?: readonly { kod: string; ad: string }[];
 }
 
 export class Radar {
@@ -152,6 +154,17 @@ export class Radar {
             const x = px(o.x), y = pz(o.z);
             if (i.parti.has(o.id)) simge(`@${o.id}`, 'parti', x, y, 13 * b, o.ad, 0, { aci: Math.PI - o.yon });
             else { g.fillStyle = '#49a6ff'; g.beginPath(); g.arc(x, y, 2.6 * b, 0, Math.PI * 2); g.fill(); }
+        }
+        // Parti üyelerinin işaretlediği sistem içi yerler
+        if (i.isaretler?.length) {
+            g.font = `bold ${Math.round(11 * b)}px system-ui, sans-serif`;
+            g.fillStyle = '#ffd88a';
+            for (const q of i.isaretler) {
+                const p = d.poi.find(x => x.kod === q.kod);
+                if (!p) continue;
+                const x = px(p.x), y = pz(p.z);
+                g.fillText('⚑', x + 7 * b, y - 5 * b);
+            }
         }
         ikonCiz(g, 'ben', px(i.ben.x), pz(i.ben.z), 15 * b, { aci: Math.PI - i.ben.yon });
         if (adlar) {

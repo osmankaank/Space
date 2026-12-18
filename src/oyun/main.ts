@@ -461,6 +461,10 @@ class Oyun {
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
             this.pen.telsiz.guncelle(dt);
             this.ipucuGuncelle(d, me);
+            const pt = d.gx.pt;
+            this.yazilar.parti = pt ? new Set(pt.map(q => q[0])) : new Set();
+            const liderId = pt?.[0]?.[0];
+            this.yazilar.liderHedef = liderId && liderId !== benId ? (d.g.find(x => x.id === liderId)?.k ?? null) : null;
             this.yazilar.guncelle(d, benId, sceneManager.camera, this.sahne, this.ist, dt);
 
             if (me && !me.olu && me.v <= SC.FTL_ESIK && me.gaz === 0 && !this.pen.harita.acik) {

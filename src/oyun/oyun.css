@@ -708,6 +708,16 @@ tspan.kotu { fill: var(--tehlike); }
 .gemi-etiket .cubuk { width: 54px; height: 4px; margin: 2px auto 0; flex: none; }
 .gemi-etiket.dusman { color: #ff8f99; }
 .gemi-etiket.pasif { color: #e8eef8; }
+.gemi-etiket.parti { color: #7ee787; }
+.lider-hedef { color: #7ee787; font-weight: 700; }
+.parti-uye { padding: 6px 8px; border-radius: 8px; margin-bottom: 5px; cursor: pointer; background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; transition: border-color .15s, background .15s; }
+.parti-uye:hover { background: rgba(255, 255, 255, 0.06); }
+.parti-uye.secili { border-color: rgba(126, 231, 135, 0.45); background: rgba(126, 231, 135, 0.07); }
+.parti-uye.kopuk { opacity: 0.55; }
+.parti-ad { color: #7ee787; font-weight: 600; font-size: 13px; }
+.parti-menu { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.parti-davet { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px; border-radius: 8px; background: rgba(126, 231, 135, 0.12); border: 1px solid rgba(126, 231, 135, 0.4); font-size: 12px; }
+.hr-et.parti, .hr-im.parti { color: #7ee787; }
 .gemi-etiket.ufak { font-size: 10px; opacity: 0.9; }
 .gemi-etiket.ufak .cubuk { width: 36px; height: 3px; }
 /* Tuş ipucu: tek tuş, tek fiil */

@@ -174,7 +174,15 @@ export class Harita {
     private canli(): SistemCanli | null {
         const d = this.bag.d(), benId = this.bag.benId();
         if (!d || this.secili?.kod !== d.w.sis) return null;
-        return { poi: d.poi, pilotlar: d.g.filter(g => !g.olu).map(g => ({ ad: g.ad, x: g.x, z: g.z, ben: g.id === benId })), hedef: d.g.find(g => g.id === benId)?.hp ?? null };
+        const parti = new Set(d.gx.pt?.map(q => q[0]) ?? []);
+        const isaretler = this.bag.pilotlar().filter(r => r[5] && sistemKodu(r[5]) === d.w.sis && (parti.size === 0 || parti.has(r[0])))
+            .map(r => ({ kod: r[5]!, ad: r[1] }));
+        return {
+            poi: d.poi,
+            pilotlar: d.g.filter(g => !g.olu).map(g => ({ ad: g.ad, x: g.x, z: g.z, ben: g.id === benId, parti: parti.has(g.id) })),
+            hedef: d.g.find(g => g.id === benId)?.hp ?? null,
+            isaretler,
+        };
     }
 
     private acildi(): void {
@@ -301,6 +309,7 @@ export class Harita {
             case 'imi': if (this.secili) { yerImiDegistir(localStorage, this.bag.ad(), this.secili.kod); this.arayuz(); this.galaksi.kirle(); } break;
             case 'rota': this.hedefSec(this.secili); break;
             case 'isaretle': if (this.secili) this.bag.isaretle(this.bag.isaretim() === this.secili.kod ? null : this.secili.kod); break;
+            case 'isaretle-yer': { const hp = this.canli()?.hedef; if (hp) this.bag.isaretle(this.bag.isaretim() === hp ? null : hp); break; }
             case 'birak': this.hedefSec(null); break;
             case 'duzey': this.gec(this.duzey === 'galaksi' ? 'sistem' : 'galaksi'); break;
             case 'sicra': this.bag.sicra(this.bag.d()?.gx.hd ? null : this.rota.siradaki()?.kod ?? null); break;
@@ -390,7 +399,7 @@ export class Harita {
         }));
         if (this.duzey === 'sistem') {
             const c = this.canli();
-            this.yaz(this.el.rota, s ? ucusHtml(s, b, c?.hedef ? c.poi.find(p => p.kod === c.hedef)?.ad ?? c.hedef : null) : '');
+            this.yaz(this.el.rota, s ? ucusHtml(s, b, c?.hedef ? c.poi.find(p => p.kod === c.hedef)?.ad ?? c.hedef : null, !!c?.hedef && this.bag.isaretim() === c.hedef) : '');
         } else this.yaz(this.el.rota, rotaHtml({
             burada: b, rota: r, hedef, hesap: this.rota.hesap(), hazirlik: gx?.hd ? sistemBul(gx.hd)?.ad ?? gx.hd : null, aramalar: this.aramalar(), sinyalli: q => !!this.bag.sinyal(q),
         }));

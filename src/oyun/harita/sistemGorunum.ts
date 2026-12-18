@@ -16,9 +16,11 @@ import { ikonSvg } from '../arayuz/yerIkon';
 
 export interface SistemCanli {
     poi: readonly ScPoi[];
-    pilotlar: readonly { ad: string; x: number; z: number; ben: boolean }[];
+    pilotlar: readonly { ad: string; x: number; z: number; ben: boolean; parti?: boolean }[];
     /** Uçuş hedefinin yer kodu. */
     hedef: string | null;
+    /** Parti üyelerinin bu sistemde işaretlediği yerler. */
+    isaretler?: readonly { kod: string; ad: string }[];
 }
 
 const yer3 = (x: number, z: number) => { const v = haritaYeri(x, z); return new THREE.Vector3(v.x, 0, v.z); };
@@ -268,8 +270,16 @@ export class SistemGorunum {
         }
         for (const p of c?.pilotlar ?? []) {
             const v = this.yakininda(p.x, p.z);
-            isaret(`p${p.ad}`, v, p.ben ? 'burada' : 'pilot', p.ben ? '<i></i>' : ikonSvg('parti', 16));
-            ekle(`p${p.ad}-y`, v, p.ben ? 'burada' : 'pilot', p.ben ? 'Buradasın' : p.ad, (p.ben ? 9 : p.ad.length) * 1.1, p.ben ? -40 : -30);
+            const cls = p.ben ? 'burada' : p.parti ? 'pilot parti' : 'pilot';
+            isaret(`p${p.ad}`, v, cls, p.ben ? '<i></i>' : ikonSvg('parti', 16));
+            ekle(`p${p.ad}-y`, v, cls, p.ben ? 'Buradasın' : p.ad, (p.ben ? 9 : p.ad.length) * 1.1, p.ben ? -40 : -30);
+        }
+        for (const q of c?.isaretler ?? []) {
+            const poi = c?.poi.find(x => x.kod === q.kod);
+            if (!poi) continue;
+            const v = this.yakininda(poi.x, poi.z);
+            isaret(`b${q.kod}`, v, 'bayrak', '⚑');
+            ekle(`b${q.kod}-y`, v, 'bayrak', `${q.ad} gösteriyor`, q.ad.length + 11, -35);
         }
         this.yazi.yerlestir(l, this.izdus, this.kutular(), 60);
     }
