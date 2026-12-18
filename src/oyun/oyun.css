@@ -712,13 +712,21 @@ tspan.kotu { fill: var(--tehlike); }
 .gemi-etiket.pasif { color: #e8eef8; }
 .gemi-etiket.parti { color: #7ee787; }
 .lider-hedef { color: #7ee787; font-weight: 700; }
-.parti-uye { padding: 6px 8px; border-radius: 8px; margin-bottom: 5px; cursor: pointer; background: rgba(255, 255, 255, 0.03); border: 1px solid transparent; transition: border-color .15s, background .15s; }
-.parti-uye:hover { background: rgba(255, 255, 255, 0.06); }
-.parti-uye.secili { border-color: rgba(126, 231, 135, 0.45); background: rgba(126, 231, 135, 0.07); }
-.parti-uye.kopuk { opacity: 0.55; }
-.parti-ad { color: #7ee787; font-weight: 600; font-size: 13px; }
+.parti-uye { padding: 5px 6px; border-radius: 7px; margin-bottom: 4px; cursor: pointer; background: rgba(255, 255, 255, 0.025); border: 1px solid transparent; transition: border-color .15s, background .15s; }
+.parti-uye:hover { background: rgba(255, 255, 255, 0.055); }
+.parti-uye.secili { border-color: rgba(126, 231, 135, 0.45); background: rgba(126, 231, 135, 0.08); }
+.parti-uye.kopuk { opacity: 0.5; }
+.parti-uye.dustu .parti-dur { color: #ff8f99; }
+.parti-ust { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+.parti-ad { color: var(--yazi); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.parti-lider { color: #ffd26a; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; }
+.parti-dur { font-size: 11px; color: var(--soluk); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.parti-barlar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.parti-barlar .cubuk { height: 4px; }
 .parti-menu { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .parti-davet { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px; border-radius: 8px; background: rgba(126, 231, 135, 0.12); border: 1px solid rgba(126, 231, 135, 0.4); font-size: 12px; }
+.parti-isaret { display: flex; align-items: center; gap: 6px; padding: 4px 6px; margin-bottom: 5px; border-radius: 6px; background: rgba(255, 216, 138, 0.09); border: 1px solid rgba(255, 216, 138, 0.3); font-size: 11px; }
+.parti-alt { margin-top: 8px; gap: 6px; flex-wrap: wrap; }
 .hr-et.parti, .hr-im.parti { color: #7ee787; }
 .gemi-etiket.ufak { font-size: 10px; opacity: 0.9; }
 .gemi-etiket.ufak .cubuk { width: 36px; height: 3px; }

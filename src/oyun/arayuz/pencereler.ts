@@ -164,7 +164,7 @@ export class Pencereler {
         ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 142 }, true, { genislik: 260, sabit: true });
         ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true, { genislik: 236, sinif: 'mini-pen', sabit: true });
         ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 474 }, true, { genislik: 220, sabit: true });
-        ekle('ekip', 'Parti', 'ekip', { sol: 12, ust: 8 }, false, { tus: KISAYOL.parti.toLowerCase(), genislik: 280, sabit: true });
+        ekle('ekip', 'Parti', 'ekip', { sol: 12, ust: 8 }, false, { tus: KISAYOL.parti.toLowerCase(), genislik: 262, sabit: true });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: KISAYOL.gemi.toLowerCase() });
         ekle('harita', 'Harita', 'galaksi', {}, false, { tus: KISAYOL.harita.toLowerCase(), tam: true });
         ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: KISAYOL.istasyon.toLowerCase(), genislik: 600 });

@@ -1,12 +1,13 @@
-// Parti penceresi (§6, §9): canlı üye listesi, satır menüsü, davetler, ortak işaretler ve açık uçuş.
-// `uyeSatirlari` saftır ve DOM'a dokunmaz (Node denetimleri içe alır).
+// Parti penceresi (§6, §9, taslak-1-ucus.jpg): kalıcı satır DOM'u (titreme yok), canlı can/kalkan çubukları,
+// tek tık satır menüsü, davetler, ortak işaretler ve açık uçuş. `uyeSatirlari` saftır (Node denetimi DOM'suz çalışır).
 
-import type { DurumPaketi, OyuncuSatiri, PartiSatiri, PilotSatiri } from '../../../shared/oyun/ag';
+import type { DurumPaketi, PartiSatiri, PilotSatiri } from '../../../shared/oyun/ag';
 import type { Niyet } from '../../../shared/oyun/evren';
 import { sistemBul, sistemKodu } from '../../../shared/oyun/galaksi';
 import { mesafeYaz } from '../../../shared/oyun/supercruise';
 import { yerAdi } from '../adlar';
 import type { Ozellik } from './kademe';
+import { ikonSvg } from './yerIkon';
 
 export interface UyeSatiri {
     id: string;
@@ -52,18 +53,21 @@ export interface PartiBag {
 
 export class PartiPenceresi {
     private acikMenu: string | null = null;
-    private sonHtml = '';
+    /** Yalnız yapı (üyeler, açık menü, davetler, düğme koşulları) değişince DOM kurulur; sayı/çubuk yerinde yamalanır. */
+    private sonYapi = '';
+    private sonVeri: DurumPaketi | null = null;
 
     constructor(private govde: HTMLElement, private bag: PartiBag) {}
 
     /** Mini/Tab haritasından seçilen pilotun menüsünü açar. */
     sec(id: string | null): void {
         this.acikMenu = id;
-        this.sonHtml = '';
+        this.sonYapi = '';
     }
 
     guncelle(d: DurumPaketi, benId: string | null, pilotlar: readonly PilotSatiri[]): void {
         if (!benId) return;
+        this.sonVeri = d;
         const me = d.g.find(o => o.id === benId);
         const pt = d.gx.pt ?? [];
         const benLider = pt.length > 0 && pt[0][0] === benId;
@@ -75,8 +79,57 @@ export class PartiPenceresi {
         const istD = d.gx.ist?.duello ?? [];
         const istP = d.gx.ist?.parti ?? [];
         const yedekH = this.bag.yedekHalkaId();
+        const diger = pilotlar.filter(r => r[0] !== benId && !partiIds.has(r[0]));
+        const isaretler = pilotlar.filter(r => r[0] !== benId && r[5] && (partiIds.size === 0 || partiIds.has(r[0])));
 
-        // Gelen parti davetleri
+        // Yapısal imza: mesafe/can/kalkan değişimleri buraya GİRMEZ (sıfır titreme, tıklama kaybolmaz)
+        const uyeImza = satirlar.map(u => {
+            const pSat = ptById.get(u.id)!, dur = pSat[2], g = d.g.find(o => o.id === u.id);
+            const tAc = !!(g && this.bag.acik('takas') && benHan && g.hn === 1);
+            const dAc = !!(g && this.bag.acik('duello') && !benHan && g.hn !== 1 && !d.gx.du && !g.olu && me && Math.hypot(g.x - me.x, g.z - me.z) < 3_000);
+            return `${u.id}:${u.lider ? 1 : 0}:${dur}:${u.git ?? ''}:${this.acikMenu === u.id ? 1 : 0}:${tAc ? (istT.includes(u.id) ? 2 : 1) : 0}:${dAc ? (istD.includes(u.id) ? 2 : 1) : 0}:${g && yedekH ? 1 : 0}`;
+        }).join('|');
+        const digerImza = diger.map(r => `${r[0]}:${r[2]}:${r[4] ?? ''}`).join('|');
+        const isaretImza = isaretler.map(r => `${r[0]}:${r[5]}`).join('|');
+        const acikUcusG = this.bag.acik('acikUcus') && benHan && !!me && pilotlar.length > 1;
+        const yapi = `${benLider ? 1 : 0};${pt.length};${uyeImza};${istP.join()};${digerImza};${isaretImza};${acikUcusG ? (me?.ac ? 2 : 1) : 0}`;
+
+        if (yapi !== this.sonYapi) {
+            this.sonYapi = yapi;
+            this.kur(d, me, pt, benLider, satirlar, ptById, benHan, istT, istD, istP, yedekH, diger, isaretler, acikUcusG, pilotlar);
+        }
+
+        // Canlı değerleri yerinde güncelle (sıfır reflow / sıfır DOM yeniden kurulumu)
+        for (const u of satirlar) {
+            const durEl = this.govde.querySelector<HTMLElement>(`[data-p-dur="${u.id}"]`);
+            if (durEl && durEl.textContent !== u.durum) durEl.textContent = u.durum;
+            const cEl = this.govde.querySelector<HTMLElement>(`[data-p-c="${u.id}"]`);
+            if (cEl) cEl.style.width = `${u.can}%`;
+            const kEl = this.govde.querySelector<HTMLElement>(`[data-p-k="${u.id}"]`);
+            if (kEl) kEl.style.width = `${u.kalkan}%`;
+            const gBtn = this.govde.querySelector<HTMLElement>(`[data-p-git="${u.id}"]`);
+            const pSat = ptById.get(u.id);
+            if (gBtn && pSat) { gBtn.dataset.yer = pSat[6]; gBtn.dataset.sis = u.git ?? ''; }
+        }
+    }
+
+    private kur(
+        d: DurumPaketi,
+        me: DurumPaketi['g'][number] | undefined,
+        pt: readonly PartiSatiri[],
+        benLider: boolean,
+        satirlar: readonly UyeSatiri[],
+        ptById: Map<string, PartiSatiri>,
+        benHan: boolean,
+        istT: readonly string[],
+        istD: readonly string[],
+        istP: readonly string[],
+        yedekH: string | null,
+        diger: readonly PilotSatiri[],
+        isaretler: readonly PilotSatiri[],
+        acikUcusG: boolean,
+        pilotlar: readonly PilotSatiri[],
+    ): void {
         const davetGelen = istP.map(id => {
             const ad = pilotlar.find(r => r[0] === id)?.[1] ?? id;
             return `<div class="parti-davet"><span><b>${esc(ad)}</b> çağırıyor</span><span class="ara"></span>
@@ -84,13 +137,11 @@ export class PartiPenceresi {
                 <button class="dugme ikincil kucuk-d" data-p-red="${id}">Reddet</button></div>`;
         }).join('');
 
-        // Parti üyelerinin haritada gösterdiği yerler
-        const isaretHtml = pilotlar.filter(r => r[0] !== benId && r[5] && (partiIds.size === 0 || partiIds.has(r[0]))).map(r => {
+        const isaretHtml = isaretler.map(r => {
             const kod = r[5]!, ad = yerAdi(kod) || sistemBul(kod)?.ad || kod;
-            return `<div class="satir kucuk" style="margin-bottom:6px"><span>⚑ <b>${esc(r[1])}</b> gösteriyor: ${esc(ad)}</span><span class="ara"></span><button class="dugme kucuk-d" data-p-isaret="${kod}">Git</button></div>`;
+            return `<div class="parti-isaret"><span>⚑ <b>${esc(r[1])}</b> · ${esc(ad)}</span><span class="ara"></span><button class="dugme kucuk-d" data-p-isaret="${kod}">Git</button></div>`;
         }).join('');
 
-        // Parti üye satırları
         const uyeHtml = satirlar.map(u => {
             const pSat = ptById.get(u.id)!, yer = pSat[6], dur = pSat[2];
             const gemi = d.g.find(o => o.id === u.id);
@@ -111,57 +162,49 @@ export class PartiPenceresi {
                 if (benLider) tuslar.push(`<button class="dugme ikincil kucuk-d" data-p-at="${u.id}">Partiden at</button>`);
                 menu = `<div class="parti-menu">${tuslar.join('')}</div>`;
             }
-            return `<div class="parti-uye${dur === 0 ? ' kopuk' : ''}${menuAcik ? ' secili' : ''}" data-p-satir="${u.id}" data-p-lider-mi="${u.lider ? 1 : 0}">
-                <div class="satir"><span class="parti-ad">${u.lider ? '★ ' : ''}${esc(u.ad)}</span><span class="ara"></span><span class="kucuk soluk" data-p-dur="${u.id}">${esc(u.durum)}</span></div>
-                ${dur === 1 ? `<div class="satir"><div class="cubuk can ince"><i data-p-c="${u.id}" style="width:${u.can}%"></i></div></div>
-                    <div class="satir"><div class="cubuk kalkan ince"><i data-p-k="${u.id}" style="width:${u.kalkan}%"></i></div></div>` : ''}
+            const ok = ikonSvg('parti', 11, dur === 0 ? '#7b8a9c' : dur === 2 ? '#ff6b7a' : '#7dffb0');
+            return `<div class="parti-uye${dur === 0 ? ' kopuk' : dur === 2 ? ' dustu' : ''}${menuAcik ? ' secili' : ''}" data-p-satir="${u.id}" data-p-lider-mi="${u.lider ? 1 : 0}" title="${u.lider ? 'Tık: menü · Çift tık: liderin hedefini seç' : 'Tık: menü'}">
+                <div class="parti-ust">${ok}<span class="parti-ad">${esc(u.ad)}</span>${u.lider ? '<span class="parti-lider">lider</span>' : ''}<span class="ara"></span><span class="parti-dur" data-p-dur="${u.id}">${esc(u.durum)}</span></div>
+                <div class="parti-barlar"><div class="cubuk can ince"><i data-p-c="${u.id}" style="width:${dur === 1 ? u.can : 0}%"></i></div><div class="cubuk kalkan ince"><i data-p-k="${u.id}" style="width:${dur === 1 ? u.kalkan : 0}%"></i></div></div>
                 ${menu}
             </div>`;
         }).join('');
 
-        // Partisiz çevrimiçi pilotlar
         const davetEdebilir = pt.length === 0 || (benLider && pt.length < 5);
-        const diger = pilotlar.filter(r => r[0] !== benId && !partiIds.has(r[0]));
         const digerHtml = diger.length ? `<div class="etiket-k" style="margin:8px 0 4px">Çevrimiçi</div>` + diger.map(([id, ad, yer, , pid]) => {
             const davetBtn = davetEdebilir && pid === null
                 ? `<button class="dugme kucuk-d ikincil" data-p-davet="${id}">Davet et</button>`
                 : pid !== null ? '<span class="kucuk soluk">partide</span>' : '';
-            return `<div class="satir kucuk" style="margin-bottom:5px;gap:4px"><span>${esc(ad)}</span><span class="soluk">· ${esc(yerAdi(yer))}</span><span class="ara"></span><button class="dugme ikincil kucuk-d" data-p-incele="${id}">İncele</button>${davetBtn}</div>`;
+            return `<div class="satir kucuk parti-cevr" style="margin-bottom:4px;gap:4px"><span>${esc(ad)}</span><span class="soluk">· ${esc(yerAdi(yer))}</span><span class="ara"></span><button class="dugme ikincil kucuk-d" data-p-incele="${id}">İncele</button>${davetBtn}</div>`;
         }).join('') : '';
 
-        // Alt şerit: Ayrıl, Arkadaş çağır, Açık uçuş
-        const acikHtml = this.bag.acik('acikUcus') && benHan && me && pilotlar.length > 1
-            ? `<div class="satir kucuk" style="margin-top:8px"><span title="Kara deliklerde açık uçanlar birbirini vurabilir; 1,5 kat maden">Açık uçuş <span class="soluk">· kara deliklerde</span></span><span class="ara"></span><button class="dugme kucuk-d ${me.ac ? 'secili' : 'ikincil'}" data-p-acik="${me.ac ? 0 : 1}">${me.ac ? 'Açık' : 'Kapalı'}</button></div>`
+        const acikHtml = acikUcusG && me
+            ? `<div class="satir kucuk" style="margin-top:8px"><span title="Kara deliklerde açık uçanlar birbirini vurabilir; 1,5 kat maden">Açık uçuş <span class="soluk">· kara delik</span></span><span class="ara"></span><button class="dugme kucuk-d ${me.ac ? 'secili' : 'ikincil'}" data-p-acik="${me.ac ? 0 : 1}">${me.ac ? 'Açık' : 'Kapalı'}</button></div>`
             : '';
         const adresler = this.bag.davetAdresleri();
-        const altHtml = `<div class="satir" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+        const altHtml = `<div class="satir parti-alt">
             ${pt.length > 0 ? '<button class="dugme ikincil kucuk-d" data-p-ayril>Ayrıl</button>' : ''}
             ${adresler.length ? `<button class="dugme ikincil kucuk-d" data-p-cagir="${adresler[0].url}">Arkadaş çağır</button>` : ''}
         </div>`;
 
-        const html = davetGelen + isaretHtml
+        this.govde.innerHTML = davetGelen + isaretHtml
             + (uyeHtml || (!diger.length && !davetGelen ? '<div class="soluk kucuk">Tek başınasın. Arkadaşın aynı sunucuya bağlanınca davet edebilirsin.</div>' : ''))
             + digerHtml + acikHtml + altHtml;
-
-        if (html !== this.sonHtml) {
-            this.sonHtml = html;
-            this.govde.innerHTML = html;
-            this.bagla(d);
-        }
+        this.bagla();
     }
 
-    private bagla(d: DurumPaketi): void {
+    private bagla(): void {
         const g = this.govde;
         g.querySelectorAll<HTMLElement>('[data-p-satir]').forEach(el => {
             el.onclick = (e) => {
                 if ((e.target as HTMLElement).closest('button')) return;
                 const id = el.dataset.pSatir!;
                 this.acikMenu = this.acikMenu === id ? null : id;
-                this.sonHtml = '';
+                this.sonYapi = '';
             };
             el.ondblclick = () => {
                 if (el.dataset.pLiderMi !== '1') return;
-                const lid = d.g.find(o => o.id === el.dataset.pSatir);
+                const lid = this.sonVeri?.g.find(o => o.id === el.dataset.pSatir);
                 if (lid && lid.k !== null) this.bag.niyet({ t: 'kilit', id: lid.k });
             };
         });
@@ -178,8 +221,8 @@ export class PartiPenceresi {
         g.querySelectorAll<HTMLElement>('[data-p-git]').forEach(b => { b.onclick = () => this.bag.yaninaGit(b.dataset.yer!, b.dataset.sis || null); });
         g.querySelectorAll<HTMLElement>('[data-p-isaret]').forEach(b => {
             b.onclick = () => {
-                const kod = b.dataset.pIsaret!;
-                if (sistemKodu(kod) === d.w.sis) this.bag.yaninaGit(kod, null);
+                const kod = b.dataset.pIsaret!, sis = this.sonVeri?.w.sis;
+                if (sis && sistemKodu(kod) === sis) this.bag.yaninaGit(kod, null);
                 else this.bag.haritaAc(sistemKodu(kod));
             };
         });
