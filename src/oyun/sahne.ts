@@ -26,7 +26,7 @@ import type { DusenYuk } from '../../shared/oyun/kayit';
 import { ALAN_KODU, OLUM_KODU, SILAH_KODU, dronKonumu, type Olay } from '../../shared/oyun/dunya';
 import { DUSMAN_BAYRAK, type DurumPaketi, type OyuncuSatiri } from '../../shared/oyun/ag';
 import { sistemBul, sistemUret } from '../../shared/oyun/galaksi';
-import { UC, hizliOran } from '../../shared/oyun/ucus';
+import { hizliOran } from '../../shared/oyun/ucus';
 import { ekCoz } from '../../shared/oyun/ekler';
 import { EkVfx } from './ekVfx';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
@@ -493,7 +493,6 @@ export class Sahne {
         this.kilitCiz(d, benId, dt, tSunucu);
         this.patlama.guncelle(dt, this.ox, this.oz, this.alan);
         this.kalkan.guncelle(dt, tSunucu);
-        if (ben) this.tutus(d, ben, dt);
         this.scVfx.guncelle(ben ?? (meSat ? { x: meSat.x, z: meSat.z, yon: meSat.yon, hiz: meSat.v, cekim: meSat.ck } : null), this.ox, this.oz, tSunucu);
         this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, this.isaretler, !!meSat?.s || (ben?.hiz ?? 0) > 240);
         this.dekor.guncelle(d, this.ox, this.oz, tSunucu, Y, this.isaretler);
@@ -587,8 +586,8 @@ export class Sahne {
             c.tepme = Math.max(0, c.tepme - dt * 22);
             c.rec.vurus.value = this.vurus.deger(s.id, simdi);
             c.rec.alev.mesh.visible = !sonuk;
-            c.rec.alev.guncelle(dt, t, sonuk ? 0 : Math.min(1, hiz / Math.max(60, s.hz)) + (benim && ben ? ben.gaz : s.gaz) * 0.6);
-            if (ftlO < 0.02 && !sonuk) this.egzoz(c, dt, hiz / Math.max(60, s.hz));
+            c.rec.alev.guncelle(dt, t, sonuk ? 0 : Math.min(1, hiz / Math.max(60, s.hz)) + (benim && ben ? ben.gaz : s.gaz) * 0.2);   // Shift alevi az uzatır: 0,6 ince uzun bir iz çiziyordu
+            if (ftlO < 0.02 && !sonuk) this.egzoz(c, dt, Math.min(1, hiz / Math.max(60, s.hz)));   // itkide hız normalin katı: iz uzayıp dağılmasın
             if (s.gid === 4) this.kalkan.kubbe(c.g, 220, s.va === 1);
             if (c.kal > 0 && s.kal <= 0) { this.kalkan.kirilma(c.g, 44); ses.cal('kalkan_kir', c); }
             c.kal = s.kal;
@@ -604,18 +603,6 @@ export class Sahne {
             for (const m of c.dronlar) this.sahne.remove(m);
             this.gemiler.delete(id);
         }
-    }
-
-    /** Gök cismi hızı tutarken ondan gemiye seyrek ışık ipliği: hızlandıkça incelir, 1c'de kopar. */
-    private tutus(d: DurumPaketi, ben: TahminDurum, dt: number): void {
-        if (!ben.gaz || !ben.tutan || Math.random() > dt * 13 * (1 - ben.hiz / UC.ISIK)) return;
-        const p = d.poi.find(q => q.kod === ben.tutan);
-        if (!p) return;
-        const ux = ben.x - p.x, uz = ben.z - p.z, u = Math.hypot(ux, uz) || 1, uzak = Math.min(u, 130 + Math.random() * 300), r = () => (Math.random() - 0.5) * 10;
-        this.havuz.sac(1, () => ({
-            x: ben.x - ux / u * uzak + r(), y: Y, z: ben.z - uz / u * uzak + r(), vx: ben.vx + ux / u * 260, vy: 0, vz: ben.vz + uz / u * 260,
-            omur: uzak / 260, boy: 1.2, uzama: 0.16, surtunme: 0, renk: 0xffb071, guc: 0.8, tur: 0,
-        }));
     }
 
     /** Motorlardan kısa iz. */

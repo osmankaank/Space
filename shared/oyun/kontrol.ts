@@ -3026,7 +3026,7 @@ const Z0 = 1_797_000_000;
     let enHiz = 0, enYakin = Infinity;
     for (let i = 0; i < 12 * D.TICK_HZ; i++) { evrenAdim(eh, dt); enHiz = Math.max(enHiz, gh.hiz); enYakin = Math.min(enYakin, hipot(yer.x - gh.x, yer.z - gh.z)); if (enHiz > 5_000 && gh.hiz < 200) break; }
     for (let i = 0; i < 3 * D.TICK_HZ; i++) evrenAdim(eh, dt);
-    ok(enHiz > 5_000 && gh.scGaz === 0 && enYakin > 200 && hipot(yer.x - gh.x, yer.z - gh.z) < 2_000, `yağma yerine varınca durur (${Math.round(hipot(yer.x - gh.x, yer.z - gh.z))} br)`);
+    ok(enHiz > 5_000 && gh.scGaz === 0 && enYakin > 200 && hipot(yer.x - gh.x, yer.z - gh.z) < 2_500, `yağma yerine varınca durur (${Math.round(hipot(yer.x - gh.x, yer.z - gh.z))} br)`);
     ok(gh.hedefPoi === null, 'varılan hedef rotadan kalkar');
     const ilk = aktifBolge(sh, ph)!.sahne!.dekor[0];
     gh.x = ilk.x; gh.z = ilk.z; gh.hiz = 9_000; evrenAdim(eh, dt);
@@ -3100,21 +3100,34 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     const ACIK: UcusOrtam = { scHiz: 1, direnc: 0, kavga: false, hedef: null, bak: null };
     const ug = (o: Partial<UcusGemi> = {}): UcusGemi => ({ x: 150_000, z: -200_000, yon: 0, scYon: 0, hiz: 0, vx: 0, vz: 0, cekim: 0, olu: false, hizCarpani: 1, scGaz: 0, seyir: 0, surus: null, hedef: null, yapi: { hiz: 181, ivme: 6, donus: 8 }, ...o });
     const sure = (g: UcusGemi, kl: readonly Kuyu[], o: UcusOrtam, bitti: () => boolean, a = dt) => { let t = 0; while (!bitti() && t < 90) { ucusAdimi(kl, g, a, o); t += a; } return t; };
-    { const g = ug({ scGaz: 1, hiz: 181, vz: 181 }), t = sure(g, [], ACIK, () => g.hiz >= UC.ISIK); ok(t > 1.1 && t < 1.7, `açık uzayda 1c ~1,4 sn (${t.toFixed(2)})`); }
+    { const g = ug({ scGaz: 1, hiz: 181, vz: 181 }), t = sure(g, [], ACIK, () => g.hiz >= UC.ISIK); ok(t > 1.7 && t < 2.4, `açık uzayda 1c ~2 sn (${t.toFixed(2)})`); }
+    ok(UC.V_MAX === 24_000 && hizYaz(UC.V_MAX) === '12,0c', 'en yüksek hız 12c');
     { const g = ug({ hiz: 10_000, vz: 10_000 }), z = g.z, t = sure(g, [], ACIK, () => g.hiz <= 187); ok(t < 2.2 && g.z - z < 4_500, 'bırakınca ~2 sn\'de normale iner'); sure(g, [], ACIK, () => g.hiz === 0); ok(g.hiz === 0, 'süzülüp durur'); }
     for (const s of [...HANLAR, ...komsular(HANLAR[0])]) { const kl = kuyular(sistemUret(s), s); for (const k of kl) { const g = ug({ x: k.x + 30, z: k.z, scGaz: 1 }); for (let i = 0; i < 10; i++) ucusAdimi(kl, g, dt, ACIK); ok(g.hiz > 181 * 1.9 || !!k.ic, `${k.kod}: Shift yarım saniyede karşılık verir`); } }
-    { const g = ug({ scGaz: 1 }); sure(g, [], { ...ACIK, kavga: true }, () => false, 0.5); ok(g.hiz <= 181 * 1.2 + 0.5, 'kavgada itki ×1,2'); }
-    for (const c of [0.9, 1, 1.15, 1.45]) { const son = (a: number) => { const g = ug({ scGaz: 1 }); for (let i = 0; i < Math.round(5 / a); i++) ucusAdimi([], g, a, { ...ACIK, scHiz: c }); return g; }, x = son(1 / 20), y = son(1 / 144); ok(hipot(x.x - y.x, x.z - y.z) < 150 && Math.abs(x.hiz - UC.V_MAX * c) < 1, `20 Hz ile 144 Hz aynı yerde (Halka ×${c})`); }
-    {   // seyir: varıştan her gezegene; yıldızın içinden geçmez, hedefi aşmaz
+    { const g = ug({ scGaz: 1 }); sure(g, [], { ...ACIK, kavga: true }, () => false, 0.5); ok(g.hiz === 0, 'kavgada Shift işlemez'); }
+    {   // seyir 1c altına düşünce biter; kuyunun içinde başlayan seyir 1c'ye çıkmadan bitmez
+        const k: Kuyu = { x: 150_000, z: -200_000, r: 1_800, kod: 'k' }, uzak = { ...ACIK, hedef: { x: 150_000, z: 0, r: 1_000 } }, g = ug({ x: k.x + 30, scGaz: 1, seyir: 1 });
+        for (let i = 0; i < 10; i++) ucusAdimi([k], g, dt, uzak);
+        ok(g.seyir === 1 && g.hiz > 181, 'kuyunun içinde başlayan seyir sürer');
+        sure(g, [k], uzak, () => g.hiz >= UC.ISIK * 1.5);
+        g.x = k.x + 2_000; g.z = k.z;
+        sure(g, [k], uzak, () => g.hiz < UC.ISIK);
+        ok(g.seyir === 0 && g.scGaz === 0, 'seyir 1c altına düşünce biter');
+    }
+    for (const c of [0.9, 1, 1.15, 1.45]) { const son = (a: number) => { const g = ug({ scGaz: 1 }); for (let i = 0; i < Math.round(7 / a); i++) ucusAdimi([], g, a, { ...ACIK, scHiz: c }); return g; }, x = son(1 / 20), y = son(1 / 144); ok(hipot(x.x - y.x, x.z - y.z) < 150 && Math.abs(x.hiz - UC.V_MAX * c) < 1, `20 Hz ile 144 Hz aynı yerde (Halka ×${c})`); }
+    {   // seyir: varıştan her gezegene; yıldızın içinden geçmez, hedefi aşmaz, 1c altında biter ve önünde durur
+        let enUzun = 0, enKalan = 0;
         for (const s of [HANLAR[0], HANLAR[1], ...komsular(HANLAR[0]).slice(0, 8)]) { const sys = sistemUret(s), kl = kuyular(sys, s), yol = sistemPoiListesi(sys, s).filter(p => p.tur === 'gezegen' || p.tur === 'han');
-            for (const p of yol) { const h = { x: p.x, z: p.z, r: varisR(p) }, g = ug({ ...varisNoktasi(sys), scGaz: 1, seyir: 1 }); let yakin = Infinity; const t = sure(g, kl, { ...ACIK, hedef: h }, () => { yakin = Math.min(yakin, hipot(g.x - sys.star.pos.x, g.z - sys.star.pos.z)); return !g.seyir; });
-                ok(t < 35 && yakin > sys.star.exR && hipot(g.x - h.x, g.z - h.z) < h.r + 500, `${s.kod} → ${p.ad}: ${t.toFixed(0)} sn`); } } }
-    ok(Math.abs(hizOrani(181) - 0.21) < 0.01 && Math.abs(hizOrani(UC.ISIK) - 0.53) < 0.01 && hizOrani(UC.V_MAX) === 1 && hizOrani(0) === 0, 'normal uçuş barda görünür');
+            for (const p of yol) { const h = { x: p.x, z: p.z, r: varisR(p) }, g = ug({ ...varisNoktasi(sys), scGaz: 1, seyir: 1 }); let yakin = Infinity; const t = sure(g, kl, { ...ACIK, hedef: h }, () => { yakin = Math.min(yakin, hipot(g.x - sys.star.pos.x, g.z - sys.star.pos.z)); return !g.seyir && g.hiz === 0; });
+                const kalan = hipot(g.x - h.x, g.z - h.z) - h.r; enUzun = Math.max(enUzun, t); enKalan = Math.max(enKalan, kalan);
+                ok(t < 45 && yakin > sys.star.exR && kalan > 0 && kalan < 2_500, `${s.kod} → ${p.ad}: ${t.toFixed(0)} sn, önünde ${Math.round(kalan)} br`); } }
+        console.log(`seyir: en uzun ${enUzun.toFixed(0)} sn, en çok ${Math.round(enKalan)} br önde durur`); }
+    ok(Math.abs(hizOrani(181) - 0.23) < 0.01 && Math.abs(hizOrani(UC.ISIK) - 0.59) < 0.01 && hizOrani(UC.V_MAX) === 1 && hizOrani(0) === 0, 'normal uçuş barda görünür');
     ok(hizYaz(181) === '1,8 km/sn' && hizYaz(0) === '0 km/sn' && hizYaz(3) === '0 km/sn' && hizYaz(2_000) === '1,0c' && hizYaz(14_356) === '7,2c', 'hız okunur birimde');
     ok(hizliOran(UC.ISIK, UC.ISIK) === 0 && hizliOran(UC.V_MAX, UC.ISIK) === 1 && hizliOran(1_900, UC.ISIK) === 0, 'hilal 1c\'den önce yok');
 }
 
-// ---------------------------------------------------------------- itki: hedef durur, ateş susar, kavgada sınırlı
+// ---------------------------------------------------------------- itki: kavgada işlemez, hızlanınca hedef durur
 {
     const e = evrenKur(31), p = giris(e, 'a', 'A', () => deneyimli('A')), su = e.sistemler['Sultanhanı'], g = su.gemiler.a, av = hanAvPoi(su)!;
     let atis = 0;
@@ -3124,8 +3137,8 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     const d = koy(w, 'suru', g.x + 300, g.z, 1e9); d.ofke = 'a'; d.inatci = true;
     evrenNiyet(e, 'a', { t: 'kilit', id: d.id }); evrenNiyet(e, 'a', { t: 'saldir', ac: true }); kos(1);
     ok(atis > 0, 'önce ateş ediyor');
-    evrenNiyet(e, 'a', { t: 'gaz', itki: true }); kos(0.5);
-    ok(g.kilit === d.id && atis === 0 && g.kavga === 1 && g.hiz > g.anlikHiz && g.hiz <= g.anlikHiz * 1.2 + 1, `kavgada itki: hedef durur, ateş susar, hız ×1,2 (${Math.round(g.hiz)})`);
+    evrenNiyet(e, 'a', { t: 'gaz', itki: true }); kos(1.5);
+    ok(g.kilit === d.id && atis > 0 && g.kavga === 1 && g.scGaz === 0 && g.hiz <= g.anlikHiz + 1, `kavgada Shift işlemez: hız artmaz, ateş sürer (${Math.round(g.hiz)})`);
     evrenNiyet(e, 'a', { t: 'gaz', itki: false }); d.x = g.x + 300; d.z = g.z; kos(1.5);
     ok(atis > 0, 'bırakınca ateş kaldığı yerden sürer');
     w.dusmanlar.length = 0; g.kilit = null;

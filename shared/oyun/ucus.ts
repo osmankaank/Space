@@ -12,16 +12,17 @@ import { SC, type ScPoi } from './supercruise';
 export const UC = {
     /** 1c (br/sn): hilal burada belirir. */
     ISIK: 2_000,
-    V_MAX: 48_000,
+    /** En yüksek hız: 12c. */
+    V_MAX: 24_000,
     /** Gök cisminin dibinde itkinin tavanı, normal hızın katı. */
     KUYU: 2.2,
-    /** Peşinde düşman varken itkinin tavanı: kaçış değil, konum almadır. */
-    KAVGA: 1.2,
+    /** Peşinde düşman varken Shift işlemez (evren.ts itkiyi siler); bar topu normal hızda durur. */
+    KAVGA: 1,
     /** Uzaklaşılan her br'nin tavana kattığı hız (1/sn): gök cisminde ve seçili hedefte. */
     EGIM: 1.6,
     HEDEF_EGIM: 1.8,
     /** Hızın ikiye katlandığı ve bırakınca yarılandığı süre (sn). */
-    IKIYE: 0.5,
+    IKIYE: 0.75,
     YARIYA: 0.28,
     ADIM: 1 / 120,
     /** Hızlı uçuşta dönüş (rad/sn). */
@@ -114,19 +115,30 @@ export function hizTavani(kl: readonly Kuyu[], g: Nokta, normal: number, o: Ucus
     return en;
 }
 
-/** Hedefe düz hat; yolunda gök cismi varsa en yakınının kıyısından geçen teğet. */
+/** Hedefe düz hat; yolunda gök cismi varsa hiçbir cismin payına girmeyen, düz hatta en yakın teğet. */
 export function seyirYonu(kl: readonly Kuyu[], a: Nokta, b: Nokta): number {
-    const dx = b.x - a.x, dz = b.z - a.z, L = hipot(dx, dz) || 1;
-    let en = Infinity, yon = Math.atan2(dx, dz);
+    const L = hipot(b.x - a.x, b.z - a.z) || 1, duz = Math.atan2(b.x - a.x, b.z - a.z);
+    // Hedef kuyunun içindeyse pay daralır; gemi paydaysa yana döner, yaklaşmaz
+    const pay = (k: Kuyu, d: number) => Math.min(k.r + UC.PAY, hipot(b.x - k.x, b.z - k.z) * 0.9, d);
+    const acik = (yon: number) => {
+        const sx = Math.sin(yon), sz = Math.cos(yon);
+        return kl.every(k => {
+            const ax = k.x - a.x, az = k.z - a.z, boy = ax * sx + az * sz;
+            return boy <= 0 || boy >= L || Math.abs(ax * sz - az * sx) >= pay(k, hipot(ax, az)) - 1;
+        });
+    };
+    if (acik(duz)) return duz;
+    let en = duz, fark = Infinity;
     for (const k of kl) {
         const ax = k.x - a.x, az = k.z - a.z, d = hipot(ax, az);
-        const boy = (ax * dx + az * dz) / L, yan = (ax * dz - az * dx) / L;
-        const R = Math.min(k.r + UC.PAY, hipot(b.x - k.x, b.z - k.z) * 0.9, d * 0.95);   // hedef ya da gemi kuyunun içindeyse pay daralır
-        if (boy <= 0 || boy >= L || boy >= en || Math.abs(yan) >= R) continue;
-        en = boy;
-        yon = Math.atan2(ax, az) - (yan >= 0 ? 1 : -1) * Math.asin(R / d);
+        if (d < 1) continue;
+        const t = Math.atan2(ax, az), s = Math.asin(Math.min(1, pay(k, d) / d));
+        for (const y of [t - s, t + s]) {
+            const f = Math.abs(Math.atan2(Math.sin(y - duz), Math.cos(y - duz)));
+            if (f < fark && acik(y)) { fark = f; en = y; }
+        }
     }
-    return yon;
+    return en;   // hiçbir yön açık değilse düz git: tavan zaten frenler
 }
 
 export function ucusAdimi(kl: readonly Kuyu[], g: UcusGemi, dt: number, o: UcusOrtam): Tavan {
@@ -144,7 +156,7 @@ function adim(kl: readonly Kuyu[], g: UcusGemi, dt: number, o: UcusOrtam): Tavan
     // Dışarıdan `hiz = 0` yazılan gemi (çapa, sıçrama, ışınlanma) eski hızıyla kaymasın.
     if (g.hiz === 0) g.vx = g.vz = 0;
     if (g.seyir && o.hedef && hipot(o.hedef.x - g.x, o.hedef.z - g.z) <= o.hedef.r + 40) { g.seyir = 0; g.scGaz = 0; g.hedef = null; }
-    const itki = g.scGaz > 0, tavan = itki ? t.v : normal;
+    const itki = g.scGaz > 0 && !o.kavga, tavan = itki ? t.v : normal;
     const hizli = g.hiz > SC.FTL_ESIK || (itki && tavan > SC.FTL_ESIK && g.hiz > SC.FTL_ESIK * 0.9);
 
     // Yön: tuşlar, tıklanan nokta, seyrin hedefi; hiçbiri yoksa itki burnun yönünde
@@ -163,6 +175,8 @@ function adim(kl: readonly Kuyu[], g: UcusGemi, dt: number, o: UcusOrtam): Tavan
         g.yon = dondur(g.yon, g.scYon, UC.DONUS * dt);
         const once = g.hiz;
         g.hiz = itki && tavan > g.hiz ? Math.min(tavan, g.hiz * 2 ** (dt / UC.IKIYE)) : Math.max(tavan, g.hiz * 2 ** (-dt / UC.YARIYA));
+        // Seyir 1c altına düşünce (gök cismi, varış, dışarıdan fren) biter; kuyuda başlayıp henüz 1c'ye çıkmamış seyir sürer
+        if (g.seyir && once >= UC.ISIK && g.hiz < UC.ISIK) { g.seyir = 0; g.scGaz = 0; }
         const yol = (once + g.hiz) / 2 * dt, sx = Math.sin(g.yon), sz = Math.cos(g.yon);
         g.x += sx * yol;
         g.z += sz * yol;
@@ -224,7 +238,7 @@ export function ucusCarpani(k: Pick<Kayit, 'halkalar' | 'takiliHalkalar' | 'gemi
 export const hizliOran = (v: number, alt: number = SC.FTL_ESIK): number =>
     Math.max(0, Math.min(1, Math.log(Math.max(v, alt) / alt) / Math.log(UC.V_MAX / alt)));
 
-/** Hız barındaki yer (0..1): normal uçuş ~0,21, 1c ~0,53. */
+/** Hız barındaki yer (0..1): normal uçuş ~0,23, 1c ~0,59. */
 export const hizOrani = (v: number): number => Math.max(0, Math.min(1, Math.log(1 + v / 60) / Math.log(1 + UC.V_MAX / 60)));
 
 /** 1 br = 10 m: 1c altında km/sn, üstünde c. */

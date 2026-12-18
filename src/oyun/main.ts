@@ -308,6 +308,7 @@ class Oyun {
         eventBus.on<{ key: string }>(GameEvents.INPUT_KEY_DOWN, ({ key }) => {
             const k = key.toLowerCase();
             if (this.pen.harita.tus(k)) return;
+            if (k === 'shift' && this.bag.d?.g.find(x => x.id === this.bag.id)?.kv) { this.yazilar.mesaj('Kavgada hızlanılmaz'); return; }
             if (k === 'l') { this.yorungeler = !this.yorungeler; return; }
             if (k === 'k') { this.pen.hikayeAc(); return; }
             if (k === 'j') { if (!this.pen.acilista()) this.sicra(); return; }
@@ -385,7 +386,7 @@ class Oyun {
             const yolda = d.gx.yd > 0 || this.sicrama.ortuyor;
             if (yolda) this.bekleyenGit = null;
             const me = d.g.find(x => x.id === benId);
-            const it = this.itki.adim(inputManager.isKeyDown('shift'), !yolda && !this.pen.harita.acik && !!me && !me.olu);
+            const it = this.itki.adim(inputManager.isKeyDown('shift'), !yolda && !this.pen.harita.acik && !!me && !me.olu && !me.kv);   // kavga bitince basılı Shift yeniden okunur
             if (it && !(it.itki && this.motorYok())) { this.tahmin.itki(it.itki); this.niyet({ t: 'gaz', ...it }); }
 
             this.ist.ilerlet(dt);

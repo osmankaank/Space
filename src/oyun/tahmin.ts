@@ -30,8 +30,6 @@ export interface TahminDurum {
     gaz: number;
     seyir: boolean;
     cekim: number;
-    /** Hız tavanını tutan gök cismi. */
-    tutan: string | null;
     hareket: boolean;
 }
 
@@ -155,7 +153,7 @@ export class Tahmin {
         const g = this.g;
         if (!g) return null;
         return {
-            x: g.x, z: g.z, yon: g.yon, hiz: g.hiz, vx: g.vx, vz: g.vz, gaz: g.scGaz, seyir: !!g.seyir, cekim: g.cekim, tutan: this.tavan.neden === 'kuyu' ? this.tavan.kod : null,
+            x: g.x, z: g.z, yon: g.yon, hiz: g.hiz, vx: g.vx, vz: g.vz, gaz: g.scGaz, seyir: !!g.seyir, cekim: g.cekim,
             hareket: g.hedef !== null || g.scGaz > 0 || g.hiz > 20,
         };
     }

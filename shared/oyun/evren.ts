@@ -1300,6 +1300,7 @@ export function evrenAdim(e: Evren, dt: number): void {
             g.anlikHiz = g.yapi.hiz * g.hizCarpani;
 
             g.kavga = g.hiz <= SC.FTL_ESIK && kavgada(curBolge, g) ? 1 : 0;   // hızlanmış gemi geri çekilmez
+            if (g.kavga) g.scGaz = g.seyir = 0;   // kavgada Shift ve seyir işlemez
             if (!sabit) {
                 const hk = aktifHikayeKodu(p), hy = hk ? poiByKod.get(hk) : undefined;
                 const hp = g.hedefPoi ? poiByKod.get(g.hedefPoi) ?? pilotPoiListesi(su, p).find(q => q.kod === g.hedefPoi) : undefined;
