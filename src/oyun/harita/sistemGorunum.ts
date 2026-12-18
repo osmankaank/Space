@@ -169,6 +169,19 @@ export class SistemGorunum {
         this.kirli = true;
     }
 
+    /** İki dünya noktasını (gemi ve hedef) birlikte ortalayıp ekrana sığdırır. */
+    odaklaIkiNokta(a: { x: number; z: number }, b: { x: number; z: number }): void {
+        const va = this.yakininda(a.x, a.z), vb = this.yakininda(b.x, b.z);
+        const orta = new THREE.Vector3().addVectors(va, vb).multiplyScalar(0.5);
+        const mesafe = Math.max(55, Math.min(360, va.distanceTo(vb) * 1.65 + 26));
+        // Mevcut bakış doğrultusunu koru (eğik kuş bakışı)
+        const yon = new THREE.Vector3(-0.02, 0.596, 0.802).normalize();
+        this.kontrol.target.copy(orta);
+        this.kamera.position.copy(orta).addScaledVector(yon, mesafe);
+        this.kontrol.update();
+        this.kirli = true;
+    }
+
     /** null: başka sistem, yalnız bakılır. */
     guncelle(canli: SistemCanli | null): void {
         this.canli = canli;

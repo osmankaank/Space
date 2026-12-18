@@ -32,6 +32,15 @@ export function suzgecUyar(f: Suzgec, b: HaritaBilgi): (s: Sistem) => boolean {
     }
 }
 
+/** Çoklu süzgeç (Shift): birden fazla maden kendi içinde VEYA, ayrı kategoriler VE ile birleşir. */
+export function suzgeclerUyar(l: readonly Suzgec[], b: HaritaBilgi): ((s: Sistem) => boolean) | null {
+    if (!l.length) return null;
+    if (l.length === 1) return suzgecUyar(l[0], b);
+    const madenler = l.filter((f): f is { tur: 'maden'; maden: MadenTur } => f.tur === 'maden').map(f => f.maden);
+    const diger = l.filter(f => f.tur !== 'maden').map(f => suzgecUyar(f, b));
+    return s => (!madenler.length || madenler.includes(KIMLIK[s.yildiz].maden)) && diger.every(fn => fn(s));
+}
+
 /** Yakın olan önce; zengin damar, ◆ başına bir buçuk sıçrama daha yakın sayılır. */
 export const madenPuani = (s: Sistem, uzak: number) => uzak / 1000 - 1.5 * (sistemMadeni(s).zengin - 1);
 

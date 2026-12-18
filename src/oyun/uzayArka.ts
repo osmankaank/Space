@@ -134,7 +134,7 @@ void main() {
 const TOZ_FS = /* glsl */ `
 uniform float uOp;
 varying float vA;
-void main() { gl_FragColor = vec4(vec3(0.62, 0.74, 0.92) * vA * uOp, 1.0); }`;
+void main() { gl_FragColor = vec4(vec3(0.42, 0.54, 0.72) * vA * uOp, 1.0); }`;
 
 const PARILTI = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } as const;
 
@@ -243,7 +243,7 @@ export class UzayArka {
         const boy = THREE.MathUtils.clamp(hiz * 0.05, 1.5, 70) / Math.max(1, hiz);
         (t.uIz.value as THREE.Vector2).set(hiz > 1 ? vx * boy : 1.5, vz * boy);
         // Hızlı uçuşta kamera uzaklaşır, tozun yerini yıldız çizgileri alır.
-        t.uOp.value = (0.08 + 0.12 * Math.min(1, hiz / 350)) * Math.max(0, 1 - ftl * 2.5);
+        t.uOp.value = (0.03 + 0.045 * Math.min(1, hiz / 350)) * Math.max(0, 1 - ftl * 2.5);
         this.toz.visible = t.uOp.value > 0;
     }
 

@@ -158,7 +158,7 @@ body {
   font-size: 11px;
   color: var(--soluk);
 }
-.pencere.sabit .p-baslik { cursor: default; }
+.pencere.sabit .p-baslik { cursor: grab; }
 /* Sol üst simge = düğme: tek tık küçültür, basılı tutup sürükleyince pencereyi taşır. */
 .p-ikon {
   flex: none;
@@ -193,7 +193,9 @@ body {
   cursor: pointer;
 }
 .p-dugme:hover { color: var(--yazi); }
-.pencere.sabit:not(.kompakt) .p-ikon { background: var(--vurgu); border-color: var(--vurgu); color: #021018; }
+.p-sabit { opacity: 0.45; transition: opacity .15s, color .15s; }
+.p-sabit:hover { opacity: 1; }
+.pencere.sabit .p-sabit { opacity: 1; color: var(--vurgu); }
 .p-kapat { margin-left: 2px; }
 
 .p-govde { padding: 8px 10px 10px; }

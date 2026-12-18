@@ -67,6 +67,8 @@ interface GemiCizim {
     kal: number;
     canOran: number;
     yon: number;
+    /** Yalnız 3B modelin görsel dönüş açısı (fizik ve girdiyi hiç geciktirmez). */
+    gorselYon: number;
     x: number; z: number;
 }
 
@@ -88,7 +90,7 @@ function doKlon(yol: string, boy: number): THREE.Group {
 
 function gemiKur(gemiId = 1, halkaTur: HalkaTur = 'kervan', halka2Tur: HalkaTur | null = null): GemiCizim {
     const rec = buildGemi3D(gemiId, halkaTur, halka2Tur);
-    return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, tepme: 0, rec, kal: 0, canOran: 0, yon: 0, x: 0, z: 0 };
+    return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, tepme: 0, rec, kal: 0, canOran: 0, yon: 0, gorselYon: 0, x: 0, z: 0 };
 }
 
 const fark = (a: number, b: number) => {
@@ -548,7 +550,7 @@ export class Sahne {
             let yeniKuruldu = false;
             if (!c) {
                 c = gemiKur(s.gid ?? 1, s.ht ?? 'kervan', h2);
-                c.x = s.x; c.z = s.z; c.yon = s.yon;
+                c.x = s.x; c.z = s.z; c.yon = c.gorselYon = s.yon;
                 c.g.rotation.y = s.yon;
                 this.sahne.add(c.g);
                 this.gemiler.set(s.id, c);
@@ -577,8 +579,10 @@ export class Sahne {
                 if (dt > 0 && hata < 3000) { c.vx += ((c.x - ox) / dt - c.vx) * a; c.vz += ((c.z - oz) / dt - c.vz) * a; }
             }
             c.yon = yon;
+            const gA = 1 - Math.exp(-16 * dt);
+            c.gorselYon = yeniKuruldu ? yon : c.gorselYon + fark(c.gorselYon, yon) * gA;
             c.g.position.set(c.x - this.ox, Y, c.z - this.oz);
-            c.g.rotation.y = yon;
+            c.g.rotation.y = c.gorselYon;
             const hiz = benim && ben ? ben.hiz : s.v;
             const ftlO = hizliOran(hiz);
             gemi3DGuncelle(c.rec, dt, t, s.oz ?? 1, ftlO, s.sj > 0, s.va === 1);

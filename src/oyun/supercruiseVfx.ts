@@ -169,7 +169,7 @@ export class SupercruiseVfx {
             map: atlas.starGlint,
             color: 0xffffff,
             transparent: true,
-            opacity: 0.92,
+            opacity: 0.44,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
             side: THREE.DoubleSide,
@@ -201,7 +201,7 @@ export class SupercruiseVfx {
                 size: 0.75 + rnd() * 0.80,
                 colHex,
             });
-            this._col.setHex(colHex).multiplyScalar(1.38);
+            this._col.setHex(colHex).multiplyScalar(0.88);
             this.sparkMesh.setColorAt(i, this._col);
         }
         if (this.sparkMesh.instanceColor) this.sparkMesh.instanceColor.needsUpdate = true;

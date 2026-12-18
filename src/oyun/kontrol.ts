@@ -41,7 +41,7 @@ import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
 import { MODEL, modelKur, type ModelAd } from './modeller';
 import { OBJ_ADI } from '../../shared/oyun/objektif';
-import { ara, suzgecUyar, type HaritaBilgi } from './harita/ara';
+import { ara, suzgecUyar, suzgeclerUyar, type HaritaBilgi } from './harita/ara';
 import { etiketYerlestir, isabet } from './harita/etiket';
 import { panelVerisi } from './harita/panelVerisi';
 import { RotaDurumu } from './harita/rotaDurumu';
@@ -50,7 +50,7 @@ import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
 import { BECERI, BECERI_SIRA, Itki, KISAYOL, KlavyeSurus, tusListesi } from './kontroller';
 import { barDurumu, type BarGirdi } from './arayuz/hizBari';
-import { VARSAYILAN, escSirasi, yerHesapla } from './arayuz/pencere';
+import { VARSAYILAN, escSirasi, ustSinir, yerHesapla } from './arayuz/pencere';
 import { Tahmin } from './tahmin';
 import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
 import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, type Niyet } from '../../shared/oyun/evren';
@@ -552,6 +552,12 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
         const k = Object.entries(VARSAYILAN).map(([id, { yer, boy: [w, h] }]) => { const [x, y] = yerHesapla(yer, vw, vh, w, h); return { id, x, y, w, h }; });
         ok(k.every(a => a.x >= 0 && a.y >= 40 && a.x + a.w <= vw && a.y + a.h <= vh) && !k.some((a, i) => k.slice(i + 1).some(b => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y)), `${vw}×${vh}: varsayılan pencereler taşmaz, çakışmaz`);
     }
+    const rk = { sol: 480, sag: 800, alt: 36 };
+    ok(ustSinir(12, 260, rk) === 4 && ustSinir(820, 260, rk) === 4 && ustSinir(400, 260, rk) === 40, 'pencereler üst rıhtımın sağına/soluna 4 px kadar taşınır, üstüne binmez');
+    const mb = { pilotlar: [], gorev: new Set(['Sultanhanı']), sinyal: () => false, kesif: () => [], yerImi: new Set<string>(), ben: 'A' };
+    const mf = suzgeclerUyar([{ tur: 'maden', maden: 'yakut' }, { tur: 'maden', maden: 'elmas' }, { tur: 'gorev' }], mb)!;
+    const sh = sistemBul('Sultanhanı')!;
+    ok(mf(sh) === (['yakut', 'elmas'].includes(KIMLIK[sh.yildiz].maden)), 'Shift çoklu filtre: madenler VEYA, kategoriler VE ile birleşir');
 }
 
 // ---------------------------------------------------------------- Navigasyon dağılır: etkileşim, olay şeridi, görevler

@@ -271,7 +271,7 @@ export class Pencereler {
         this.p.gorev.govde.addEventListener('click', (e) => {
             const el = e.target as HTMLElement;
             const goster = el.closest<HTMLElement>('[data-goster]');
-            if (goster) { this.ucusHedefi(goster.dataset.goster!); return; }
+            if (goster) { this.harita.sistemGoster(goster.dataset.goster!); return; }
             const rota = el.closest<HTMLElement>('[data-rota]');
             if (rota) { this.haritadaHedef(sistemBul(rota.dataset.rota!)); return; }
             if (el.closest('[data-hikaye]')) this.hikayeAc();

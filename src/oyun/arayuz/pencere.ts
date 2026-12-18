@@ -26,6 +26,11 @@ export const VARSAYILAN: Record<string, { yer: Yer; boy: [number, number] }> = {
     eylem: { yer: { orta: 0, alt: 12 }, boy: [430, 98] },
 };
 
+/** Üst kenar sınırı: rıhtımla yatay çakışıyorsa rıhtımın altı, sağ/sol boşlukta en üst (4 px). */
+export function ustSinir(x: number, w: number, rihtim: { sol: number; sag: number; alt: number } | null): number {
+    return rihtim && x < rihtim.sag + 4 && x + w > rihtim.sol - 4 ? rihtim.alt + 4 : 4;
+}
+
 /** Ekran kenarına göre yer (ölçekli px); üst kenarda rıhtım payı. */
 export function yerHesapla(y: Yer, vw: number, vh: number, w: number, h: number): [number, number] {
     const x = y.sol !== undefined ? y.sol : y.sag !== undefined ? vw - w - y.sag : Math.round((vw - w) / 2 + (y.orta ?? 0));
@@ -84,19 +89,21 @@ export class Pencere {
         el.className = `pencere ${ayar.tam ? 'tam' : ''} ${ayar.sinif ?? ''}`;
         el.dataset.id = ayar.id;
         if (ayar.genislik) el.style.width = `${ayar.genislik}px`;
-        const simge = `<button class="p-ikon" title="${ayar.basliksiz ? 'Tıkla: kapat' : 'Tıkla: sabitle'} · basılı tut: taşı">${ikon(ayar.ikon, 14)}</button>`;
+        const simge = `<button class="p-ikon" title="Tıkla: kapat · basılı tut: taşı">${ikon(ayar.ikon, 14)}</button>`;
         el.innerHTML = ayar.basliksiz ? `${simge}<div class="p-govde"></div>` : `
             <header class="p-baslik">
                 ${simge}
                 <span class="p-ad">${ayar.baslik}</span>
                 <span class="p-ek"></span>
                 ${ayar.tus ? `<kbd class="p-tus">${ayar.tus.toUpperCase()}</kbd>` : ''}
+                <button class="p-dugme p-sabit" title="Sabitle (Esc kapatmaz)" aria-label="Sabitle">${ikon('raptiye', 13)}</button>
                 <button class="p-dugme p-kapat" title="Kapat" aria-label="Kapat">${ikon('kapat', 14)}</button>
             </header>
             <div class="p-govde"></div>`;
         this.govde = el.querySelector('.p-govde')!;
-        // Klavyeyle (Enter) basılan simge de; fareyle tıklama aşağıda, sürüklemeden ayrılarak.
-        el.querySelector('.p-ikon')!.addEventListener('click', (e) => { if ((e as MouseEvent).detail === 0) this.simgeTik(); });
+        // Klavyeyle (Enter) basılan simge de kapatır; fareyle tıklama aşağıda, sürüklemeden ayrılarak.
+        el.querySelector('.p-ikon')!.addEventListener('click', (e) => { if ((e as MouseEvent).detail === 0) this.kapat(); });
+        el.querySelector('.p-sabit')?.addEventListener('click', (e) => { e.stopPropagation(); this.sabitleDegistir(); });
         el.querySelector('.p-kapat')?.addEventListener('click', (e) => { e.stopPropagation(); this.kapat(); });
         el.addEventListener('pointerdown', () => y_.one(this), true);
         this.surukle(el.querySelector(ayar.basliksiz ? '.p-ikon' : '.p-baslik') as HTMLElement);
@@ -128,9 +135,8 @@ export class Pencere {
         this.y_.kaydet();
     }
 
-    /** Simgeye tık: başlıklı pencerede sabitle, başlıksızda (eylem paneli) kapat. */
-    private simgeTik(): void {
-        if (this.ayar.basliksiz) { this.kapat(); return; }
+    /** Raptiye: sabitle / çöz (sabit pencereyi Esc kapatmaz). */
+    private sabitleDegistir(): void {
         this.sabit = !this.sabit;
         this.ciz();
         this.y_.kaydet();
@@ -158,7 +164,8 @@ export class Pencere {
         const [vw, vh] = this.y_.alan();
         const w = this.el.offsetWidth, h = this.el.offsetHeight;
         this.x = Math.max(0, Math.min(vw - w, this.x));
-        this.y = Math.max(RIHTIM_Y, Math.min(vh - (tamami ? h : Math.min(h, 60)), this.y));
+        const ust = this.y_.ustSinir(this.x, w);
+        this.y = Math.max(ust, Math.min(vh - (tamami ? h : Math.min(h, 60)), this.y));
     }
 
     /** Başlık üstüne ek yazı (ör. Gemi: "Gemi 1 · 34 / 42 kare"). */
@@ -192,8 +199,8 @@ export class Pencere {
                 tutamak.removeEventListener('pointermove', hareket);
                 tutamak.removeEventListener('pointerup', birak);
                 tutamak.removeEventListener('pointercancel', birak);
-                // Simgeye kaymadan basıp bırakmak = tık
-                if (simgeden && !kaydi && u.type === 'pointerup') this.simgeTik();
+                // Simgeye kaymadan basıp bırakmak = kapat
+                if (simgeden && !kaydi && u.type === 'pointerup') this.kapat();
                 else this.y_.kaydet();
             };
             tutamak.addEventListener('pointermove', hareket);
@@ -273,14 +280,36 @@ export class PencereYoneticisi {
         return () => { this.katmanlar = this.katmanlar.filter(k => k !== kapat); };
     }
 
-    /** Esc: üst katman, yoksa en son açılan sabit olmayan pencere. Bir iş yaptıysa true. */
-    esc(): boolean {
+    /** Açık üst katmanı (inceleme, takas) kapatır; varsa true. */
+    katmanKapat(): boolean {
         const k = this.katmanlar.pop();
-        if (k) { k(); return true; }
+        if (!k) return false;
+        k();
+        return true;
+    }
+
+    /** En son açılan sabit olmayan pencereyi kapatır; varsa true. */
+    pencereEsc(): boolean {
         const id = escSirasi([...this.pencereler.values()].filter(p => !p.ayar.tam && p.gorunur).map(p => ({ id: p.ayar.id, acik: p.acik, sabit: p.sabit, z: Number(p.el.style.zIndex) || 0 })));
         if (!id) return false;
         this.pencereler.get(id)!.kapat();
         return true;
+    }
+
+    /** Esc: üst katman, yoksa en son açılan sabit olmayan pencere. Bir iş yaptıysa true. */
+    esc(): boolean {
+        return this.katmanKapat() || this.pencereEsc();
+    }
+
+    /** Üst rıhtımın ölçekli koordinatlardaki sınırları. */
+    rihtimKutusu(): { sol: number; sag: number; alt: number } | null {
+        const r = this.rihtim.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return null;
+        return { sol: r.left / this.olcek, sag: r.right / this.olcek, alt: r.bottom / this.olcek };
+    }
+
+    ustSinir(x: number, w: number): number {
+        return ustSinir(x, w, this.rihtimKutusu());
     }
 
     /** Ölçekli koordinatlarda ekran boyu. */
@@ -296,7 +325,9 @@ export class PencereYoneticisi {
     yapistir(p: Pencere, x: number, y: number): [number, number] {
         const [vw, vh] = this.alan();
         const w = p.el.offsetWidth, h = p.el.offsetHeight;
-        const xs: number[] = [0, vw - w], ys: number[] = [RIHTIM_Y, vh - h];
+        const rk = this.rihtimKutusu();
+        const xs: number[] = [0, vw - w], ys: number[] = [4, rk ? rk.alt + 4 : RIHTIM_Y, vh - h];
+        if (rk) xs.push(rk.sol - w - 4, rk.sag + 4);
         for (const o of this.pencereler.values()) {
             if (o === p || !o.acik || o.el.matches('.kademe, .bos')) continue;
             const ow = o.el.offsetWidth, oh = o.el.offsetHeight;
@@ -308,7 +339,9 @@ export class PencereYoneticisi {
         const bx = en(x, xs), by = en(y, ys);
         x = Math.abs(bx - x) <= YAPIS ? bx : x;
         y = Math.abs(by - y) <= YAPIS ? by : y;
-        return [Math.max(0, Math.min(vw - w, x)), Math.max(RIHTIM_Y, Math.min(vh - 30, y))];
+        x = Math.max(0, Math.min(vw - w, x));
+        const ust = ustSinir(x, w, rk);
+        return [x, Math.max(ust, Math.min(vh - 30, y))];
     }
 
     kaydet(): void {

@@ -344,6 +344,16 @@ class Oyun {
             // Rakam event.code ile: Shift basılıyken key başka harf olur
             const rakam = /^(?:Digit|Numpad)([1-3])$/.exec(code ?? '');
             if (rakam && !this.pen.harita.acik && this.pen.etkilesimTus(Number(rakam[1]) - 1)) return;
+            if (k === 'escape') {
+                if (yon.katmanKapat()) return;
+                if (this.pen.harita.acik) { this.pen.harita.kapat(); return; }
+                if (yon.pencereEsc()) return;
+                if (this.pen.katmanKapat()) return;
+                const me = this.bag.d?.g.find(x => x.id === this.bag.id);
+                if (me && me.k !== null) { this.niyet({ t: 'kilit', id: null }); return; }
+                this.pen.pencere('ayarlar')?.ac();
+                return;
+            }
             if (this.pen.harita.tus(k)) return;
             if (k === 'shift' && this.bag.d?.g.find(x => x.id === this.bag.id)?.kv) { this.yazilar.mesaj('Kavgada hızlanılmaz'); return; }
             if (k === 'l') { this.yorungeler = !this.yorungeler; return; }
@@ -358,7 +368,6 @@ class Oyun {
             else if (beceriNo(k)) {
                 if (!(k === 'r' && this.pen.gemi.tutuyor())) this.beceri(beceriNo(k));
             }
-            else if (k === 'escape') { if (!yon.esc() && !this.pen.katmanKapat()) this.niyet({ t: 'kilit', id: null }); }   // her basış tek iş
             else yon.tus(k);
         });
     }
