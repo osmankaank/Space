@@ -51,7 +51,9 @@ import { VARSAYILAN, escSirasi, yerHesapla } from './arayuz/pencere';
 import { Tahmin } from './tahmin';
 import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
 import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, type Niyet } from '../../shared/oyun/evren';
-import type { DurumPaketi } from '../../shared/oyun/ag';
+import type { DurumPaketi, Gx, OyuncuSatiri } from '../../shared/oyun/ag';
+import type { ObjPaket, ObjTur } from '../../shared/oyun/objektif';
+import { etkilesim, gorevSatirlari, olaySeridi } from './arayuz/baglam';
 import { halkaEkle, halkaTak } from '../../shared/oyun/kayit';
 import { UC, ucusCarpani } from '../../shared/oyun/ucus';
 import { adimNo } from '../../shared/oyun/hikaye';
@@ -540,6 +542,18 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
         const k = Object.entries(VARSAYILAN).map(([id, { yer, boy: [w, h] }]) => { const [x, y] = yerHesapla(yer, vw, vh, w, h); return { id, x, y, w, h }; });
         ok(k.every(a => a.x >= 0 && a.y >= 40 && a.x + a.w <= vw && a.y + a.h <= vh) && !k.some((a, i) => k.slice(i + 1).some(b => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y)), `${vw}×${vh}: varsayılan pencereler taşmaz, çakışmaz`);
     }
+}
+
+// ---------------------------------------------------------------- Navigasyon dağılır: etkileşim, olay şeridi, görevler
+{
+    const o = (tur: ObjTur, ek: object = {}) => ({ id: `S/olay_${tur}`, tur, ad: OBJ_ADI[tur], x: 500, z: 0, d: 'b', dg: [], sr: 0, cp: 1, yr: 0, ...ek }) as unknown as ObjPaket, ben = { id: 'a', kr: 2_000, olu: 0 } as const;
+    const e1 = etkilesim({ obj: [o('kervan')] }, ben, 0, 0)!;
+    ok(e1.eylemler.map(q => q.ad).join() === 'Koru,Bas' && JSON.stringify(e1.eylemler[0].n) === '{"t":"objEtkilesim","objId":"S/olay_kervan","dugumId":"koru"}', 'kervanın yanında iki düğme');
+    ok(etkilesim({ obj: [o('kervan')] }, ben, -1_200, 0) === null, 'uzaktayken çubuk yok');
+    ok(etkilesim({ obj: [o('arena', { d: 'p', tn: 2 })] }, ben, 0, 0)!.eylemler.length === 2 && etkilesim({ obj: [o('karaborsa', { kb: [{ ad: 'X', fiyat: 9_999, alindi: false }] })] }, ben, 0, 0)!.eylemler[0].kapali, 'arena iki seçim; yetmeyen Kredi düğmeyi kapatır');
+    const gx = { hd: null, yd: 0, dg: -1 } as unknown as Gx, w = { sis: 'S', f: 'savas', ft: 0 } as DurumPaketi['w'], pk = (g: object, b: object = {}) => olaySeridi({ w, gx: { ...gx, ...g }, g: [] } as unknown as DurumPaketi, { ...ben, sj: 0, ...b } as unknown as OyuncuSatiri, k => k);
+    ok(pk({}) === null && pk({ hd: 'T' }, { sj: 2.5 })!.oran === 0.5 && pk({ dg: 4, bd: 30 }, { olu: 1 })!.metin.includes('30 Kredi') && pk({ dg: 4 }, { olu: 1 })!.eylem!.n.t === 'vazgec', 'olay şeridi yalnız olay varken');
+    ok(gorevSatirlari({ ...yeniKayit(), hikaye: adimNo('muhur'), gorev: { fener: 1 } }, 'Sultanhanı').map(q => q.tur).join() === 'gorev,ara', 'görevler: önce hikâye, sonra ara görev');
 }
 
 console.log(`istemci kontrol tamam: ${sayac} denetim geçti`);

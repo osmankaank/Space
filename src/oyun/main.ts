@@ -324,8 +324,11 @@ class Oyun {
             if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
             this.git(e.targetPosition.x + this.sahne.ox, e.targetPosition.z + this.sahne.oz, !e.continuous);
         });
-        eventBus.on<{ key: string }>(GameEvents.INPUT_KEY_DOWN, ({ key }) => {
+        eventBus.on<{ key: string; code: string }>(GameEvents.INPUT_KEY_DOWN, ({ key, code }) => {
             const k = key.toLowerCase();
+            // Rakam event.code ile: Shift basılıyken key başka harf olur
+            const rakam = /^(?:Digit|Numpad)([1-3])$/.exec(code ?? '');
+            if (rakam && !this.pen.harita.acik && this.pen.etkilesimTus(Number(rakam[1]) - 1)) return;
             if (this.pen.harita.tus(k)) return;
             if (k === 'shift' && this.bag.d?.g.find(x => x.id === this.bag.id)?.kv) { this.yazilar.mesaj('Kavgada hızlanılmaz'); return; }
             if (k === 'l') { this.yorungeler = !this.yorungeler; return; }

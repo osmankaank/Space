@@ -40,6 +40,7 @@ import { tas } from '../harita/panel';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
 import { HikayeAni } from './hikayeAni';
 import { HizBari } from './hizBari';
+import { EtkilesimCubugu, OlaySeridi, etkilesim, gorevSatirlari, olaySeridi } from './baglam';
 import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
 import { gorunurPencereler } from './kademe';
 import { pilotDegistir } from './pilotSec';
@@ -122,6 +123,8 @@ export class Pencereler {
     /** Eylem çubuğunda basılan kutu: kaymazsa tıklama, kayarsa (yalnızca Q-R) başka kutuya taşınır. */
     private cubukBas: { i: number; x: number; y: number; hayalet: HTMLElement | null } | null = null;
     private hizBari = new HizBari();
+    private etk!: EtkilesimCubugu;
+    private serit!: OlaySeridi;
     /** Eylem panelinin tuş sırası. */
     private tuslar = document.createElement('div');
     /** Kendini İmha 2 adımlı onay zamanlayıcısı. */
@@ -149,7 +152,7 @@ export class Pencereler {
 
         ekle('durum', 'Durum', 'durum', { sol: 12, alt: 12 }, true, { genislik: 260, sinif: 'durum-pen', sabit: true });
         ekle('eylem', 'Eylem çubuğu', 'eylem', { orta: 0, alt: 12 }, true, { sinif: 'kompakt', basliksiz: true, sabit: true });
-        ekle('gorev', 'Navigasyon', 'gorev', { sag: 12, ust: 282 }, true, { genislik: 360, sinif: 'gorev-pen', sabit: true });
+        ekle('gorev', 'Görevler', 'gorev', { sag: 12, ust: 282 }, true, { genislik: 296, sinif: 'gorev-pen', sabit: true });
         ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 142 }, true, { genislik: 260, sabit: true });
         ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true, { sabit: true });
         ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 474 }, true, { genislik: 220, sabit: true });
@@ -208,6 +211,7 @@ export class Pencereler {
             <div class="satir"><span class="ara"></span>
                 <span class="vurgu">${ikon('kredi', 15)}</span><span class="buyuk" data-kredi>0</span></div>
             <div class="satir maden-satir" data-maden></div>
+            <div data-durum-ek></div>
             <div class="satir" data-imha-satir style="display:none;margin-top:6px">
                 <button class="dugme ikincil kucuk-d" style="width:100%;border-color:#ff4d5e;color:#ff8a96" data-imha>Kendini İmha (İstasyonda Doğ)</button>
             </div>`;
@@ -233,33 +237,16 @@ export class Pencereler {
         this.p.ganimet.govde.innerHTML = `<div class="ganimet-liste"></div>`;
         this.p.gorev.govde.addEventListener('click', (e) => {
             const el = e.target as HTMLElement;
-            if (el.closest('[data-hikaye]')) { this.hikayeAc(); return; }
-            const arenaBtn = el.closest<HTMLElement>('[data-arena-obj]');
-            if (arenaBtn) {
-                this.b.niyet({ t: 'arenaSec', objId: arenaBtn.dataset.arenaObj!, devam: arenaBtn.dataset.arenaDevam === '1' });
-                return;
-            }
-            const objBtn = el.closest<HTMLElement>('[data-obj-id]');
-            if (objBtn) {
-                this.b.niyet({ t: 'objEtkilesim', objId: objBtn.dataset.objId!, dugumId: objBtn.dataset.dugumId || undefined });
-                return;
-            }
-            const kbBtn = el.closest<HTMLElement>('[data-kb-obj]');
-            if (kbBtn) {
-                this.b.niyet({ t: 'karaborsaAl', objId: kbBtn.dataset.kbObj!, i: Number(kbBtn.dataset.kbI) });
-                return;
-            }
-            const objGit = el.closest<HTMLElement>('[data-obj-git]');
-            if (objGit) {
-                const [ox, oz] = objGit.dataset.objGit!.split(',').map(Number);
-                if (Number.isFinite(ox) && Number.isFinite(oz)) this.b.git(ox, oz);
-                return;
-            }
+            const goster = el.closest<HTMLElement>('[data-goster]');
+            if (goster) { this.ucusHedefi(goster.dataset.goster!); return; }
             const rota = el.closest<HTMLElement>('[data-rota]');
             if (rota) { this.haritadaHedef(sistemBul(rota.dataset.rota!)); return; }
-            if (el.closest('[data-vazgec]')) this.b.niyet({ t: 'vazgec' });
-            if (el.closest('[data-kefaret]')) this.b.niyet({ t: 'kefaret' });
+            if (el.closest('[data-hikaye]')) this.hikayeAc();
         });
+        for (const k of [this.p.durum.govde, this.p.tuccar.govde]) k.addEventListener('click', e => { if ((e.target as HTMLElement).closest('[data-kefaret]')) this.b.niyet({ t: 'kefaret' }); });
+        this.etk = new EtkilesimCubugu(n => this.b.niyet(n));
+        this.serit = new OlaySeridi(n => this.b.niyet(n));
+        this.b.yon.kok.append(this.etk.el, this.serit.el);
 
         this.p.eylem.govde.append(this.hizBari.el, this.tuslar);
 
@@ -280,7 +267,6 @@ export class Pencereler {
         const ftl = hiz > SC.FTL_ESIK || gaz > 0.05;
 
         if (ben) this.b.yon.kisitla(gorunurPencereler(adimBul(ben.kayit.hikaye).kod));
-        this.telsiz.el.classList.toggle('ust', !this.p.gorev.acik || this.p.gorev.el.classList.contains('kademe'));
         this.p.hedef.el.classList.toggle('bos', (me?.k ?? null) === null);
         this.p.ganimet.el.classList.toggle('bos', !this.p.ganimet.govde.querySelector('.g-satir'));
         this.tuslar.style.opacity = ftl ? '0.28' : '';
@@ -530,6 +516,8 @@ export class Pencereler {
             isiSat.style.display = isi > 0 ? '' : 'none';
             if (isi > 0) cubukYaz(g, 'isi', isi, 100, false);
         }
+        const gx = d.gx, ar = gx.ar ?? 0;
+        yama(g.querySelector<HTMLElement>('[data-durum-ek]')!, `${ar > 0 ? `<div class="satir"><span class="aranan-rozet">ARANAN ${Math.ceil(ar / 60)} dk</span><span class="ara"></span>${gx.hn === 1 ? '<button class="dugme kucuk-d" data-kefaret>Cezayı öde</button>' : ''}</div>` : ''}${gx.ss ? '<div class="satir"><span class="biyom-rozet" style="border-color:#5ee6ff;color:#aef4ff">2× sıçrama</span></div>' : ''}`);
         const imhaSat = g.querySelector<HTMLElement>('[data-imha-satir]');
         if (imhaSat) {
             const mahsur = d.gx.hn !== 1 && d.gx.yk < 1 && !me?.olu;
@@ -648,139 +636,33 @@ export class Pencereler {
 
     // ---------------------------------------------------------------- Görev
 
-    /** Konum şeridi: yer, tehlike, en yakın işaret (ok + mesafe); karşılaşma düğmeleri yalnızca içindeyken. */
+    /** Görevler satırları, mini haritanın başlığı, etkileşim çubuğu ve olay şeridi (Navigasyon'un dağıldığı yerler). */
     private gorev(d: DurumPaketi, me: OyuncuSatiri | null): void {
-        const g = this.p.gorev.govde, gx = d.gx;
-        const w = d.w, dg = w.yer, s = sistemBul(w.sis), ad = w.bad ? `${s?.ad ?? w.sis} · ${w.bad}` : (s?.ad ?? w.sis);
-        const han = gx.hn === 1;
-        const t = s ? Math.max(1, Math.min(5, Math.round(s.tehlike))) : 1;
+        const ben = this.b.bag.ben, gx = d.gx, w = d.w, s = sistemBul(w.sis);
+        const t = s ? Math.max(1, Math.min(5, Math.round(s.tehlike))) : 1, ad = w.bad ? `${s?.ad ?? w.sis} · ${w.bad}` : (s?.ad ?? w.sis);
+        const biyom = d.biy && d.biy.tur !== 'yok' ? ` · ${BIYOM_ADI[d.biy.tur]}${d.biy.p && d.biy.p[0] > 0 ? (d.biy.p[0] === 2 ? ' (patlama)' : ` (${d.biy.p[2]} sn)`) : ''}` : '';
+        this.p.mini.ek(`${gx.hn === 1 ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} ${'●'.repeat(t)}${biyom}${s && me?.ac && acikBolge(s) ? ' · AÇIK BÖLGE' : ''}`);
+
         const loc = this.b.benimKonum();
-        const mx = loc?.x ?? me?.x ?? 0, mz = loc?.z ?? me?.z ?? 0;
-        const biyomEtiket = d.biy && d.biy.tur !== 'yok'
-            ? `<span class="biyom-rozet">${BIYOM_ADI[d.biy.tur]}${d.biy.p && d.biy.p[0] > 0 ? ` · ${d.biy.p[0] === 2 ? 'PATLAMA' : `${d.biy.p[2]} sn`}` : ''}</span>`
-            : '';
-        const arananEtiket = (gx.ar ?? 0) > 0
-            ? `<span class="aranan-rozet">ARANAN ${Math.ceil((gx.ar ?? 0) / 60)} dk</span>${han ? `<button class="dugme kucuk-d" data-kefaret>Cezayı Öde</button>` : ''}`
-            : '';
-        const ssEtiket = gx.ss ? '<span class="biyom-rozet" style="border-color:#5ee6ff;color:#aef4ff">2× Sıçrama</span>' : '';
-        const acikEtiket = s && me?.ac && acikBolge(s) ? '<span class="aranan-rozet" title="Açık uçanlar birbirini vurabilir">AÇIK BÖLGE</span>' : '';
-        const ha = this.b.bag.ben ? adimBul(this.b.bag.ben.kayit.hikaye) : null;
-        const hikK = ha && ha.t !== 'son' ? `<span class="hikaye-k" data-hikaye title="${ha.hedef} (K)">K</span>` : '';
-        const baslik = `<div class="gorev-ust"><span class="gorev-yer">${s ? `<span class="yildiz-hap" style="--c:${yildizRengi(s.yildiz)}" title="${MADENLER[sistemMadeni(s).tur].ad}"><i></i>${tas(sistemMadeni(s).tur, 12)}</span>` : ''}${han ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} · ${'●'.repeat(t)}</span>${biyomEtiket}${ssEtiket}${arananEtiket}${acikEtiket}${hikK}</div>`;
+        this.etk.guncelle(me && gx.yd <= 0 ? etkilesim(d, me, loc?.x ?? me.x, loc?.z ?? me.z) : null);
+        const sr = olaySeridi(d, me ?? undefined, kod => yerAdi(kod));
+        this.serit.guncelle(sr);
+        this.telsiz.el.classList.toggle('ust', !sr);
 
-        // Yakındaki karşılaşmanın düğmeleri (yalnızca içindeyken)
-        let objHtml = '';
-        if (me && !me.olu && d.obj?.length) {
-            const yakinObj = d.obj.find(o => Math.hypot(o.x - mx, o.z - mz) < 1600);
-            if (yakinObj) {
-                if (yakinObj.tur === 'kervan') {
-                    if (yakinObj.d === 'b') {
-                        objHtml = `<div class="obj-eylem"><span class="kucuk vurgu">${yakinObj.ad}</span>
-                            <button class="dugme kucuk-d" data-obj-id="${yakinObj.id}" data-dugum-id="koru">Koru</button>
-                            <button class="dugme ikincil kucuk-d" data-obj-id="${yakinObj.id}" data-dugum-id="bas">Bas</button></div>`;
-                    } else if (yakinObj.kr) {
-                        objHtml = `<div class="obj-eylem"><span class="kucuk tehlike">${yakinObj.ad} · Baskın</span>
-                            <button class="dugme ikincil kucuk-d" data-obj-id="${yakinObj.id}" data-dugum-id="bas">Kargoyu Kır</button></div>`;
-                    } else {
-                        objHtml = `<div class="kucuk vurgu">${yakinObj.ad} · Koruma · ${Math.ceil(yakinObj.sr)} sn</div>`;
-                    }
-                } else if (yakinObj.tur === 'arena') {
-                    if (yakinObj.d === 'p') {
-                        const tur = yakinObj.tn ?? 1;
-                        objHtml = `<div class="obj-eylem"><span class="kucuk iyi">Halka Arenası · Tur ${tur}/5 temiz</span>
-                            <button class="dugme ikincil kucuk-d" data-arena-obj="${yakinObj.id}" data-arena-devam="0">Çık &amp; Ganimeti Al</button>
-                            <button class="dugme kucuk-d" data-arena-obj="${yakinObj.id}" data-arena-devam="1">Sonraki Tur (+1 Tehlike · ×2 Ödül)</button></div>`;
-                    } else if (yakinObj.d === 'a') {
-                        objHtml = `<div class="kucuk vurgu">Halka Arenası · Tur ${yakinObj.tn ?? 1}/5 · ×${yakinObj.cp}</div>`;
-                    }
-                } else if (yakinObj.tur === 'kule' && yakinObj.d === 'a') {
-                    const hp = yakinObj.dg[0]?.[4] ?? 100;
-                    objHtml = `<div class="kucuk vurgu">Sinyal Kulesi · ${Math.ceil(yakinObj.sr)} sn · Gövde %${hp}</div>`;
-                } else if (yakinObj.tur === 'kruvazor') {
-                    const jen = yakinObj.dg.find(q => q[1] === 'jenerator' && q[5] === 1);
-                    const cek = yakinObj.dg.find(q => q[1] === 'cekirdek' && q[5] === 1);
-                    objHtml = yakinObj.sr > 0
-                        ? `<div class="kucuk tehlike">Çekirdek patlıyor: <b>${Math.ceil(yakinObj.sr)} sn</b> · ${mesafeYaz(950)} dışına çık</div>`
-                        : jen ? `<div class="obj-eylem"><button class="dugme kucuk-d" data-obj-id="${yakinObj.id}" data-dugum-id="${jen[0]}">Jeneratörü Vur</button></div>`
-                        : cek ? `<div class="obj-eylem"><button class="dugme kucuk-d" data-obj-id="${yakinObj.id}" data-dugum-id="${cek[0]}">Çekirdeği Patlat</button></div>` : '';
-                } else if (yakinObj.tur === 'yarik' && yakinObj.d === 'a') {
-                    objHtml = `<div class="kucuk" style="color:#d696ff">Çöküş Yarığı · <b>×${yakinObj.cp.toFixed(1)}</b> · ${mesafeYaz(yakinObj.yr)} · ${Math.ceil(yakinObj.sr)} sn</div>`;
-                } else if (yakinObj.tur === 'iz_surme' && yakinObj.d === 'a') {
-                    objHtml = `<div class="kucuk tehlike">${yakinObj.ad} · Hedefi Etkisizleştir</div>`;
-                } else if (yakinObj.tur === 'kopan_kargo') {
-                    const kurt = yakinObj.dg.filter(q => q[6] === 'saved').length;
-                    const ceken = yakinObj.dg.find(q => q[6] === this.b.bag.id);
-                    const yakinPod = yakinObj.dg.find(q => q[1] === 'suruklenen_kargo' && q[5] === 1 && Math.hypot(q[2] - mx, q[3] - mz) <= 280);
-                    objHtml = `<div class="obj-eylem"><span class="kucuk vurgu">Kopan Kargo · ${kurt}/3 · Çekerken silah kilitli</span>`
-                        + (ceken ? `<button class="dugme ikincil kucuk-d" data-obj-id="${yakinObj.id}" data-dugum-id="${ceken[0]}">Çekici Işını Bırak</button>`
-                            : yakinPod ? `<button class="dugme kucuk-d" data-obj-id="${yakinObj.id}" data-dugum-id="${yakinPod[0]}">Çekici Işın: Bağla</button>` : '')
-                        + `</div>`;
-                } else if (yakinObj.tur === 'sessiz_gecis') {
-                    const top = yakinObj.dg.filter(q => q[1] === 'enkaz_ganimet' && q[5] === 0).length;
-                    objHtml = `<div class="kucuk ${yakinObj.kr ? 'tehlike' : 'iyi'}">Sessiz Geçiş · ${yakinObj.kr ? 'ALARM' : 'Sessiz'} · ${top}/3</div>`;
-                } else if (yakinObj.tur === 'tutulma') {
-                    const top = yakinObj.dg.filter(q => q[1] === 'enkaz_ganimet' && q[5] === 0).length;
-                    objHtml = `<div class="kucuk" style="color:#b8adff">Tutulma · ${top}/3 kasa${top > 0 ? ' · 13,5 km dışına kaç' : ''}</div>`;
-                } else if (yakinObj.tur === 'karaborsa' && yakinObj.kb?.length) {
-                    const kr = me.kr;
-                    objHtml = `<div class="kucuk" style="color:#ff9e42">Kara Borsa</div><div class="obj-eylem">`
-                        + yakinObj.kb.map((s, i) => `<button class="dugme ikincil kucuk-d" data-kb-obj="${yakinObj.id}" data-kb-i="${i}" ${s.alindi || kr < s.fiyat ? 'disabled' : ''} title="${s.aciklama}">${s.ad} (${s.alindi ? 'Alındı' : `${sayi(s.fiyat)} Kr`})</button>`).join('')
-                        + `</div>`;
-                }
-            }
-        }
+        if (!ben) return;
+        // Satırlarda canlı sayı yok: içerik ancak görev değişince yeniden kurulur, düğmeye basış kaybolmaz
+        const IK = { gorev: 'hikaye', ara: 'gorev', olay: 'hedef' } as const;
+        yama(this.p.gorev.govde, gorevSatirlari(ben.kayit, w.sis).map(q => {
+            const dugme = !q.yer || q.biten ? '' : sistemKodu(q.yer) === w.sis
+                ? `<button class="dugme kucuk-d" data-goster="${q.yer}">Göster</button>`
+                : `<button class="dugme ikincil kucuk-d" data-rota="${sistemKodu(q.yer)}">Rota</button>`;
+            return `<div class="gr${q.biten ? ' biten' : ''}"><span class="gr-ik ${q.tur}">${ikon(IK[q.tur], 18)}</span><div class="gr-yazi"${q.tur === 'gorev' ? ' data-hikaye title="Sahneyi yeniden göster (K)"' : ''}><b>${q.baslik}</b><small>${q.alt}</small></div>${dugme}</div>`;
+        }).join('') || '<div class="kucuk soluk">Açık görev yok</div>');
+    }
 
-        // Durum satırı yalnızca yolculukta, düşünce ya da sıçrama hazırlığında
-        let satir = '';
-        let bar: [string, number, number, boolean] | null = null;
-        if (gx.yd > 0) satir = `Sıçrama: <b>${yerAdi(w.sis)}</b>`;
-        else if (me?.olu && me.kt) { satir = 'Arkadaşın kaldırıyor'; bar = ['can', me.kt * 100, 100, false]; }
-        else if (me?.olu) satir = `<span class="tehlike">Gemin düştü</span>${gx.bd ? ` · çekme ücreti ${sayi(gx.bd)} Kredi` : ''} · ${gx.dg > 0 ? `<b>${Math.ceil(gx.dg)}</b>` : ''}${gx.dg > D.DOGUS_SURESI ? ' · arkadaşın kaldırabilir' : ''} <button class="dugme ikincil kucuk-d" data-vazgec>Vazgeç</button>`;
-        else if (gx.hd && me) {
-            satir = `Sıçrama hazırlanıyor: <b>${yerAdi(gx.hd)}</b>`;
-            bar = ['sicrama', SICRAMA_HAZIRLIK - me.sj, SICRAMA_HAZIRLIK, false];
-        } else if (w.f === 'sandik') satir = `Düşenleri topla <b>${Math.max(0, Math.ceil(D.SANDIK_SURESI - w.ft))}</b>`;
-
-        if (gx.du) {
-            const r = d.g.find(o => o.id === gx.du!.r)?.ad ?? '';
-            satir = gx.du.g ? `Düello: <b>${r}</b> · ${gx.du.g}` : `Düello: <b>${r}</b> · ${gx.du.s} sn`;
-        }
-
-        // İşaret: ok (ekran uzayı) + tek birimli mesafe (canlı tahmin konumundan)
-        const isaretSatiri = (ad: string, x: number, z: number): string => {
-            const deg = this.b.ekranYon(x, z);
-            const ok = deg === null ? '' : `<span class="yon-ok" style="transform:rotate(${deg.toFixed(0)}deg)">▲</span>`;
-            return `<div class="yakin-is">${ok}<b>${ad}</b><span class="soluk">${mesafeYaz(Math.hypot(x - mx, z - mz))}</span><span class="ara"></span>
-                    <button class="dugme ikincil kucuk-d" data-obj-git="${Math.round(x)},${Math.round(z)}">Yönel</button></div>`;
-        };
-        let yakinIsHtml = '';
-        if (gx.yd <= 0 && me && !me.olu && !objHtml && d.obj?.length) {
-            let best: { ad: string; x: number; z: number; mes: number } | null = null;
-            for (const o of d.obj) {
-                if (o.d === 't' || o.d === 'f') continue;
-                const mes = Math.hypot(o.x - mx, o.z - mz);
-                if (!best || mes < best.mes) best = { ad: o.ad, x: o.x, z: o.z, mes };
-            }
-            if (best) yakinIsHtml = isaretSatiri(best.ad, best.x, best.z);
-        }
-        const r = this.harita.rota.rota, h = this.harita.rota.hedef, yh = this.harita.rota.hesap();
-        const yakit = yh ? ` · Öz ${yh.gerek}${yh.yeter < r!.length - 1 ? ` <span class="uyari-k">(depoda ${yh.depo})</span>` : ''}` : '';
-        const rota = gx.yd > 0 ? '' : this.yerHedef
-            ? `<div class="kucuk">Hedef: <b class="vurgu">${yerAdi(this.yerHedef).split(' · ').pop()}</b></div>`
-            : r && h
-                ? `<div class="kucuk">Sıçrama rotası: <b class="vurgu">${h.ad}</b> · ${r.length - 1} sıçrama${yakit}</div>`
-                : '';
-        const aktifKon = this.b.bag.ben?.kayit.kontratlar ?? [];
-        const konHtml = gx.yd <= 0 && aktifKon.length
-            ? aktifKon.map(c => `<div class="kucuk${c.durum === 'tamam' ? ' iyi' : ''}">Sinyal Kaydı: <b>${c.baslik}</b> (${c.ilerleme}/${c.gerek})${c.durum === 'tamam' ? ' · <b>İstasyonda teslim et</b>' : ''}</div>`).join('')
-            : '';
-        // En yakın açık ara görev, tek satır
-        const ag = gx.yd <= 0 && !gx.hd ? this.acikGorevler()[0] : undefined;
-        const gorevHtml = ag ? `<div class="yakin-is"><b style="color:#ffb347">◈ ${ag.ad}</b><span class="soluk">${ag.sistem === w.sis ? ag.hedef : ag.sistem}</span><span class="ara"></span>${ag.sistem === w.sis ? '' : `<button class="dugme ikincil kucuk-d" data-rota="${ag.sistem}">Haritada</button>`}</div>` : '';
-        const lider = gx.tk ? this.b.bag.pilotlar.find(r => r[0] === gx.tk) : null;
-        const takip = lider ? `<div class="kucuk soluk">Takip: <b style="color:#7dffb0">${lider[1]}</b>${lider[2] === dg ? '' : ` · ${yerAdi(lider[2])}`}</div>` : '';
-        yama(g, `${baslik}${satir ? `<div class="gorev-satir">${satir}</div>` : ''}${bar ? cubuk(bar[0], 'gb') : ''}${objHtml}${yakinIsHtml}${gorevHtml}${konHtml}${rota}${takip}`);
-        if (bar) cubukYaz(g, 'gb', bar[1], bar[2], bar[3]);
+    /** 1-3: etkileşim çubuğunun düğmesi. */
+    etkilesimTus(i: number): boolean {
+        return this.etk.bas(i);
     }
 
     // ---------------------------------------------------------------- Hedef
@@ -1168,7 +1050,8 @@ export class Pencereler {
                 }).join('')}</div>`;
         }
 
-        const html = sekmeler + govdeHtml;
+        const ceza = (d.gx.ar ?? 0) > 0 && this.hanSekme === 'tuccar' ? '<div class="satir" style="margin-bottom:8px"><span class="aranan-rozet">ARANAN</span><span class="kucuk soluk">ceza ödenene kadar ikmal kapalı</span><span class="ara"></span><button class="dugme kucuk-d" data-kefaret>Cezayı öde</button></div>' : '';
+        const html = sekmeler + ceza + govdeHtml;
         scrollKoru(g, ['.ocak-liste', '.gp-tersane', '.birlestir-liste', '.kontrat-liste'], () => {
             if (!yama(g, html)) return;
             g.querySelectorAll<HTMLElement>('[data-han-s]').forEach(b => {

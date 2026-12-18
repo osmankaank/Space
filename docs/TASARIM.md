@@ -484,8 +484,11 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 
 **Pencere kuralları**
 - Başlığından sürüklenir; ekran kenarlarına ve diğer pencerelere yapışır.
-- Başlığın solundaki **yuvarlak simge**: tek tık rıhtıma küçültür, basılı tutup sürükleyince taşır.
-- **Raptiye** pencereyi yerine kilitler. Yerleşim kaydedilir; Ayarlar'da "Yerleşimi sıfırla".
+- Başlığın sağındaki **×** rıhtıma kapatır. Soldaki **yuvarlak simge**: tık sabitler (dolu camgöbeği), sürükle taşır.
+- **Sabit** pencereyi Esc kapatmaz. Sabit gelenler: Durum, Eylem, Hedef, Mini harita, Görevler, Ganimet, Ekip.
+- **Esc her basışta tek iş yapar:** üst katman (inceleme, takas) → tam ekran harita → en son açılan sabit olmayan pencere →
+  seçili düşmanı bırak.
+- Elle taşınmamış pencere ekran ya da ölçek değişince kendi kenarına yaslanır; taşınan yerinde kalır. Ayarlar'da "Yerleşimi sıfırla".
 - Arayüz büyüklüğü %80-%150. Kısayollar: G Gemi, F İstasyon, H ve M Harita, P Ekip, O Ayarlar, F2 GOD.
 - **Rıhtım:** üst kenarda ince şerit; açık pencerenin simgesi parlak. Yeni bir şey olunca simgede nokta yanar.
 - **Aşamalı ekran** (`arayuz/kademe.ts`): yeni pilot boş ekranla başlar; Durum ve Gemi ilk parçayla, Eylem ve Hedef ilk
@@ -497,9 +500,11 @@ yüzen bir penceredir: taşınır, simgeye küçülür, sabitlenir.
 |---|---|---|
 | Durum | Can, Kalkan, Yakıt, Kredi | açık · sol alt |
 | Eylem çubuğu | başlıksız kompakt panel: hız barı, lazerler, Q-R silahları, bekleme halkaları; soldaki simge taşır | açık · alt orta |
-| Navigasyon | yer · tehlike · ganimet; tek görev satırı ("Boss geliyor %60", hazırlık, ölüm); rota | açık · üst orta |
+| Görevler | hikâye adımı, ara görevler, Sinyal Kayıtları; satır başına en çok bir düğme (Göster ya da Rota) | açık · sağ |
+| Etkileşim çubuğu | yakındaki karşılaşmanın düğmeleri, 1 2 3 tuşlarıyla (Koru, Bas, arena, kara borsa) | yalnız yakındayken · eylemin üstü |
+| Olay şeridi | sıçrama hazırlığı, ölüm ve Vazgeç, kurtarılma, düello, ganimet sayacı | yalnız olay sürerken · üst orta |
 | Hedef | seçili düşmanın adı ve canı | hedef varken |
-| Mini harita | radar: düşmanlar, ekip, yaratık istasyonları, boss, han | açık · sağ üst |
+| Mini harita | radar; başlığında yer adı, tehlike, biyom, AÇIK BÖLGE | açık · sağ üst |
 | Ganimet | düşenler ve Kredi; birkaç saniyede solar | bir şey düşünce |
 | Ekip | arkadaşlar, başka yerdekiler, Takip et, Takas, Düello, İncele, açık uçuş | biri gelince açılır |
 | Gemi | ızgara, bağlantılar, Halka yuvası, ambar çekmecesi | kapalı |

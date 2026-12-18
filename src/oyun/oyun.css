@@ -331,10 +331,6 @@ body {
 
 /* ---------------------------------------------------------------- görev */
 
-.gorev-pen { text-align: center; }
-.gorev-satir { font-size: 15px; letter-spacing: 0.04em; }
-.gorev-satir b { color: var(--vurgu); font-weight: 600; }
-.gorev-pen .cubuk { margin-top: 6px; height: 12px; }
 .uyari { color: var(--tehlike); animation: yanip 0.6s steps(2) infinite; }
 .uyari-k { color: #ffc857; margin-top: 4px; }
 @keyframes yanip { 50% { opacity: 0.35; } }
@@ -925,6 +921,36 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .pilot-kart:hover, .pilot-kart:focus-visible { border-color: var(--vurgu); background: rgba(79, 214, 255, 0.12); outline: none; }
 
 
+/* ---------------------------------------------------------------- etkileşim çubuğu, olay şeridi, Görevler */
+
+.etk {
+  position: fixed; left: 50%; bottom: 124px; transform: translateX(-50%); z-index: 70;
+  display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 12px;
+  background: var(--cam-koyu); border: 1px solid rgba(255, 216, 138, 0.4); pointer-events: auto; font-size: 13px;
+}
+.etk[hidden], .olay-serit[hidden], .etk [hidden], .olay-serit [hidden] { display: none; }
+.etk-ad { font-weight: 600; }
+.etk-durum:empty { display: none; }
+.etk-d { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding: 0; background: none; border: 0; color: var(--yazi); font: inherit; cursor: pointer; }
+.etk-d:disabled { opacity: 0.4; cursor: default; }
+.etk-d:not(:disabled):hover { color: #ffd88a; }
+.olay-serit {
+  position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 70;
+  display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-radius: var(--kose);
+  background: var(--cam-koyu); border: 1px solid var(--kenar); pointer-events: auto; font-size: 13px; white-space: nowrap;
+}
+.os-bar { width: 140px; }
+.gr { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.gr + .gr { border-top: 1px solid rgba(120, 200, 255, 0.1); }
+.gr-ik { flex: none; display: flex; color: #ffd24a; }
+.gr-ik.ara { color: #ffb347; }
+.gr-ik.olay { color: #d79bff; }
+.gr-yazi { flex: 1; min-width: 0; }
+.gr-yazi[data-hikaye] { cursor: pointer; }
+.gr b { display: block; font-weight: 600; font-size: 13px; }
+.gr small { display: block; color: var(--soluk); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr.biten b { color: var(--iyi, #5ef0a5); }
+
 /* ---------------------------------------------------------------- kompakt eylem paneli ve hız barı */
 
 .kompakt { width: max-content; min-width: 430px; }
@@ -1094,29 +1120,6 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .ocak-oge.secili { border-color: #ffd26a; background: rgba(255, 210, 100, 0.14); }
 .ocak-oge.muhurlu { border-color: rgba(255, 82, 104, 0.65); }
 .ocak-sag { width: 330px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; }
-.gorev-ust { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; color: var(--soluk); }
-.gorev-yer { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.hikaye-k {
-  width: 18px; height: 18px;
-  display: inline-grid; place-items: center;
-  border-radius: 50%;
-  font-size: 10px; font-weight: 700;
-  border: 1px solid rgba(255, 210, 100, 0.55);
-  color: #ffd970;
-  cursor: pointer;
-}
-.hikaye-k:hover { background: rgba(255, 210, 100, 0.18); }
-.yakin-is { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 12px; }
-.yon-ok {
-  display: inline-block;
-  width: 14px;
-  text-align: center;
-  color: #4fd6ff;
-  font-size: 12px;
-  transition: transform .12s linear;
-}
-.gorev-pen .gorev-satir { margin-top: 4px; font-size: 13px; }
-.gorev-pen .kucuk + .kucuk { margin-top: 2px; }
 .ocak-kart { padding: 8px; border-radius: 6px; background: rgba(8, 13, 22, 0.85); border: 1px solid rgba(150, 180, 220, 0.24); }
 .ocak-kart[data-vurgu=verim] .zar-satir, .ocak-kart[data-vurgu=kalibre] .kal-satir, .ocak-kart[data-vurgu=dahili] .gomulu-liste,
 .ocak-kart[data-vurgu=yukselt] .baslik, .ocak-kart[data-vurgu=donustur] .baslik { outline: 1px solid #ffd26a; outline-offset: 2px; border-radius: 3px; }
