@@ -175,6 +175,12 @@ class Oyun {
 
         inputManager.init(canvas, sceneManager.camera, Y);
         this.rehber = new Rehber();
+        window.addEventListener('wheel', (e) => {
+            if (this.pen.katmanZoomDegis(e.clientX, e.clientY, e.deltaY)) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+        }, { capture: true, passive: false });
         canvas.addEventListener('wheel', () => {
             if (this.bag.ben && adimBul(this.bag.ben.kayit.hikaye).kod === 'kamera') this.niyet({ t: 'ders', ne: 'kamera' });
         }, { passive: true });
@@ -312,9 +318,10 @@ class Oyun {
 
             if (!me?.kv && e.screenPosition) {
                 const kod = this.pen.katmanSec(e.screenPosition.x, e.screenPosition.y);
-                if (kod && !kod.startsWith('@')) {
+                if (kod) {
                     this.secimTiki = true;
-                    this.pen.ucusHedefi(kod);
+                    if (kod.startsWith('@')) this.pen.pilotSec(kod.slice(1));
+                    else this.pen.ucusHedefi(kod);
                     return;
                 }
             }

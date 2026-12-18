@@ -136,9 +136,12 @@ export class Pencereler {
     /** Mini harita ve Tab katman haritası. */
     private miniRadar = new Radar();
     private miniCerceve: Cerceve | null = null;
+    private miniZoom = 1;
     private katmanRadar = new Radar();
     private katmanEl = document.createElement('canvas');
     private katmanAcik = false;
+    private katmanZoom = 1;
+    private seciliPilot: string | null = null;
     /** Arkadaş sürümü zaman payı ölçümü (hedef: ≥%60 av, ≥%20 kurma, ≤%15 yol). */
     private sureSayac = { savas: 0, yol: 0, han: 0, ocak: 0, sonT: performance.now() };
     private hanSekme: 'tuccar' | 'ocak' | 'birlestir' | 'kontrat' | 'tersane' = 'tuccar';
@@ -159,7 +162,7 @@ export class Pencereler {
         ekle('eylem', 'Eylem çubuğu', 'eylem', { orta: 0, alt: 12 }, true, { sinif: 'kompakt', basliksiz: true, sabit: true });
         ekle('gorev', 'Görevler', 'gorev', { sag: 12, ust: 282 }, true, { genislik: 296, sinif: 'gorev-pen', sabit: true });
         ekle('hedef', 'Hedef', 'hedef', { sol: 12, alt: 142 }, true, { genislik: 260, sabit: true });
-        ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true, { sabit: true });
+        ekle('mini', 'Mini harita', 'mini', { sag: 12, ust: 8 }, true, { genislik: 236, sinif: 'mini-pen', sabit: true });
         ekle('ganimet', 'Ganimet', 'ganimet', { sag: 12, ust: 474 }, true, { genislik: 220, sabit: true });
         ekle('ekip', 'Parti', 'ekip', { sol: 12, ust: 8 }, false, { tus: KISAYOL.parti.toLowerCase(), genislik: 280, sabit: true });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: KISAYOL.gemi.toLowerCase() });
@@ -252,14 +255,27 @@ export class Pencereler {
         };
         this.p.hedef.govde.innerHTML = `<div class="satir"><span data-ad class="soluk">Hedef yok</span><span class="ara"></span><span class="kucuk soluk" data-sayi></span></div>
             <div class="satir">${cubuk('tehlike ince', 'hc')}</div><div class="ek-hap" data-ekler></div>`;
-        this.p.mini.govde.innerHTML = `<canvas width="214" height="214" style="display:block;cursor:crosshair"></canvas>`;
+        this.p.mini.govde.innerHTML = `<canvas width="214" height="214" style="display:block;width:214px;height:214px;cursor:crosshair"></canvas><div class="mini-alt" data-mini-alt hidden></div>`;
         const tuval = this.p.mini.govde.querySelector('canvas')!;
+        tuval.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.miniZoom = Math.max(1, Math.min(12, this.miniZoom * (e.deltaY < 0 ? 1.28 : 1 / 1.28)));
+            if (this.miniZoom < 1.04) this.miniZoom = 1;
+            this.miniCiz();
+        }, { passive: false });
         tuval.addEventListener('pointerdown', (e) => {
             const r = tuval.getBoundingClientRect();
-            const mx = (e.clientX - r.left) / r.width * tuval.width;
-            const my = (e.clientY - r.top) / r.height * tuval.height;
+            const mx = (e.clientX - r.left) / r.width * 214;
+            const my = (e.clientY - r.top) / r.height * 214;
             const kod = this.miniRadar.sec(mx, my);
-            if (kod && !kod.startsWith('@')) { this.ucusHedefi(kod); return; }
+            if (kod) {
+                if (kod.startsWith('@')) { this.pilotSec(kod.slice(1)); return; }
+                this.seciliPilot = null;
+                this.ucusHedefi(kod);
+                return;
+            }
+            this.seciliPilot = null;
             if (this.yerHedef || this.b.bag.d?.g.find(x => x.id === this.b.bag.id)?.hp) { this.ucusHedefi(null); return; }
             if (sema() !== 'fare') return;
             const w = this.miniRadar.dunya(mx, my);
@@ -267,7 +283,7 @@ export class Pencereler {
         });
         this.katmanEl.className = 'tab-harita';
         this.katmanEl.hidden = true;
-        document.body.appendChild(this.katmanEl);
+        this.b.yon.kok.appendChild(this.katmanEl);
         this.p.ganimet.govde.innerHTML = `<div class="ganimet-liste"></div>`;
         this.p.gorev.govde.addEventListener('click', (e) => {
             const el = e.target as HTMLElement;
@@ -346,12 +362,22 @@ export class Pencereler {
         });
     }
 
-    /** Tab katman haritası: aç/kapa, Esc ile kapatma ve tık isabeti. */
+    /** Mini veya Tab haritasından pilot seçimi: saldırılabiliyorsa kilitler, yoksa Parti'de açar ve seçer. */
+    pilotSec(id: string): void {
+        this.seciliPilot = id;
+        const o = this.b.bag.d?.g.find(x => x.id === id);
+        if (o?.gh) { this.b.niyet({ t: 'kilit', id: o.gh }); ses.cal('kilit'); }
+        this.partiPen.sec(id);
+        if (this.acik('parti') && !this.p.ekip.acik) this.p.ekip.ac();
+        this.miniCiz();
+    }
+
+    /** Tab katman haritası: aç/kapa, Esc ile kapatma, tık isabeti ve oyuncu merkezli zoom. */
     katmanDegistir(): void {
         if (this.harita.acik || (this.b.bag.d?.gx.yd ?? 0) > 0) return;
         this.katmanAcik = !this.katmanAcik;
         this.katmanEl.hidden = !this.katmanAcik;
-        if (this.katmanAcik) this.miniCiz();
+        if (this.katmanAcik) { this.katmanRadar.sifirla(); this.miniCiz(); }
     }
 
     katmanKapat(): boolean {
@@ -361,11 +387,22 @@ export class Pencereler {
         return true;
     }
 
+    katmanZoomDegis(clientX: number, clientY: number, deltaY: number): boolean {
+        if (!this.katmanAcik || this.katmanEl.hidden) return false;
+        const r = this.katmanEl.getBoundingClientRect();
+        if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return false;
+        this.katmanZoom = Math.max(1, Math.min(16, this.katmanZoom * (deltaY < 0 ? 1.28 : 1 / 1.28)));
+        if (this.katmanZoom < 1.04) this.katmanZoom = 1;
+        this.miniCiz();
+        return true;
+    }
+
     katmanSec(clientX: number, clientY: number): string | null {
         if (!this.katmanAcik || this.katmanEl.hidden) return null;
         const r = this.katmanEl.getBoundingClientRect();
         if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
-        return this.katmanRadar.sec((clientX - r.left) / r.width * this.katmanEl.width, (clientY - r.top) / r.height * this.katmanEl.height);
+        const cssBoy = r.width / this.b.yon.olcek;
+        return this.katmanRadar.sec((clientX - r.left) / r.width * cssBoy, (clientY - r.top) / r.height * cssBoy);
     }
 
     /** Mini harita (iki sabit çerçeve) ve Tab sistem katman haritası (~15 Hz). */
@@ -382,22 +419,28 @@ export class Pencereler {
         const partiIds = new Set(d.gx.pt?.map(q => q[0]) ?? []);
         const isaretler = this.b.bag.pilotlar.filter(r => r[0] !== this.b.bag.id && r[5] && sistemKodu(r[5]) === d.w.sis && (partiIds.size === 0 || partiIds.has(r[0])))
             .map(r => ({ kod: r[5]!, ad: r[1] }));
+        if (this.seciliPilot && !d.g.some(x => x.id === this.seciliPilot)) this.seciliPilot = null;
         const icerik: RadarIcerik = {
             d, benId: this.b.bag.id, ben: { x: bx, z: bz, yon }, suru: this.b.ist.suru.values(),
             hedef: me?.hp ?? this.yerHedef, gorevYeri: this.hikayeHedefi(),
             parti: partiIds, damarVar: kod => this.acik('damar') && this.b.bag.damarVar(kod),
-            isaretler,
+            isaretler, seciliPilot: this.seciliPilot,
         };
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
         if (this.p.mini.acik) {
             const c = this.p.mini.govde.querySelector('canvas')!;
+            const buf = Math.round(214 * dpr);
+            if (c.width !== buf || c.height !== buf) { c.width = buf; c.height = buf; }
             this.miniCerceve = cerceveSec(d.poi, { x: bx, z: bz, hiz }, this.miniCerceve?.kod ?? null);
-            this.miniRadar.ciz(c, this.miniCerceve, icerik, false);
+            this.miniRadar.ciz(c, this.miniCerceve, icerik, false, this.miniZoom, dpr);
         }
         if (this.katmanAcik) {
             this.katmanEl.classList.toggle('kavga', !!(me?.kv || me?.s));
-            const boy = Math.max(200, Math.round(this.katmanEl.getBoundingClientRect().width));
-            if (this.katmanEl.width !== boy || this.katmanEl.height !== boy) { this.katmanEl.width = boy; this.katmanEl.height = boy; }
-            this.katmanRadar.ciz(this.katmanEl, { x: 0, z: 0, r: SISTEM_YARICAPI * 1.08, kod: null }, icerik, true);
+            const r = this.katmanEl.getBoundingClientRect();
+            const cssBoy = Math.max(200, Math.round(r.width / this.b.yon.olcek));
+            const buf = Math.round(cssBoy * dpr);
+            if (this.katmanEl.width !== buf || this.katmanEl.height !== buf) { this.katmanEl.width = buf; this.katmanEl.height = buf; }
+            this.katmanRadar.ciz(this.katmanEl, { x: 0, z: 0, r: SISTEM_YARICAPI * 1.08, kod: null }, icerik, true, this.katmanZoom, dpr);
         }
     }
 
@@ -543,9 +586,20 @@ export class Pencereler {
     /** Görevler satırları, mini haritanın başlığı, etkileşim çubuğu ve olay şeridi (Navigasyon'un dağıldığı yerler). */
     private gorev(d: DurumPaketi, me: OyuncuSatiri | null): void {
         const ben = this.b.bag.ben, gx = d.gx, w = d.w, s = sistemBul(w.sis);
-        const t = s ? Math.max(1, Math.min(5, Math.round(s.tehlike))) : 1, ad = w.bad ? `${s?.ad ?? w.sis} · ${w.bad}` : (s?.ad ?? w.sis);
-        const biyom = d.biy && d.biy.tur !== 'yok' ? ` · ${BIYOM_ADI[d.biy.tur]}${d.biy.p && d.biy.p[0] > 0 ? (d.biy.p[0] === 2 ? ' (patlama)' : ` (${d.biy.p[2]} sn)`) : ''}` : '';
-        this.p.mini.ek(`${gx.hn === 1 ? `${ad} · istasyon` : `${ad}${w.bad ? '' : ' · açık uzay'}`} ${'●'.repeat(t)}${biyom}${s && me?.ac && acikBolge(s) ? ' · AÇIK BÖLGE' : ''}`);
+        const t = s ? Math.max(1, Math.min(5, Math.round(s.tehlike))) : 1;
+        const kisaYer = w.bad ? w.bad.split(' — ')[0] : (gx.hn === 1 ? 'İstasyon' : 'Açık Uzay');
+        this.p.mini.ek(`${s?.ad ?? w.sis} · ${kisaYer} ${'●'.repeat(t)}`);
+        const miniAlt = this.p.mini.govde.querySelector<HTMLElement>('[data-mini-alt]');
+        if (miniAlt) {
+            const rozetler: string[] = [];
+            if (d.biy && d.biy.tur !== 'yok') {
+                const ek = d.biy.p && d.biy.p[0] > 0 ? (d.biy.p[0] === 2 ? ' · patlama' : ` · ${d.biy.p[2]} sn`) : '';
+                rozetler.push(`<span class="mini-rozet">${BIYOM_ADI[d.biy.tur]}${ek}</span>`);
+            }
+            if (s && me?.ac && acikBolge(s)) rozetler.push('<span class="mini-rozet tehlike">Açık bölge</span>');
+            miniAlt.hidden = !rozetler.length;
+            if (rozetler.length) yama(miniAlt, rozetler.join(''));
+        }
 
         const loc = this.b.benimKonum();
         this.etk.guncelle(me && gx.yd <= 0 ? etkilesim(d, me, loc?.x ?? me.x, loc?.z ?? me.z) : null);

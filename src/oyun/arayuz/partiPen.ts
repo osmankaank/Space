@@ -56,6 +56,12 @@ export class PartiPenceresi {
 
     constructor(private govde: HTMLElement, private bag: PartiBag) {}
 
+    /** Mini/Tab haritasından seçilen pilotun menüsünü açar. */
+    sec(id: string | null): void {
+        this.acikMenu = id;
+        this.sonHtml = '';
+    }
+
     guncelle(d: DurumPaketi, benId: string | null, pilotlar: readonly PilotSatiri[]): void {
         if (!benId) return;
         const me = d.g.find(o => o.id === benId);

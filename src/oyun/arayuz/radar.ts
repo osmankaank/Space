@@ -1,6 +1,5 @@
-// Mini harita ve Tab haritası: aynı çizim, iki sabit çerçeve. Bir yerin (gezegen, ay, istasyon, yıldız) çevresinde
-// o yer ortada durur, sen içinde gezersin; yola çıkınca bütün sistem görünür. Kendiliğinden büyüyüp küçülmez:
-// çerçeve değişince 250 ms'de kayar, sonra durur. Hedef, hikâye yeri ve istasyon çerçevenin dışındaysa kenarda.
+// Mini harita ve Tab katman haritası: aynı çizim, iki sabit çerçeve, oyuncu merkezli zoom ve gerçek koordinat.
+// Hesaplar (`cerceveSec`, `kenaraAl`, `zoomCerceve`) saftır; DOM'a dokunmaz.
 
 import { DUSMAN_BAYRAK, type DurumPaketi } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
@@ -16,6 +15,7 @@ import { ikonCiz, poiIkonu, type YerIkon } from './yerIkon';
 export interface Cerceve { x: number; z: number; r: number; kod: string | null }
 
 const ADAY = new Set<ScPoi['tur']>(['gezegen', 'ay', 'han', 'yildiz']);
+const ANA_CISIM = new Set<ScPoi['tur']>(['yildiz', 'gezegen', 'ay']);
 
 /** Çerçeve: yavaşken yakındaki yer (girişte max(localR, 4.200), çıkışta max(1,28 × localR, 5.600)), yoksa bütün sistem. */
 export function cerceveSec(poi: readonly ScPoi[], g: { x: number; z: number; hiz: number }, onceki: string | null): Cerceve {
@@ -31,6 +31,19 @@ export function cerceveSec(poi: readonly ScPoi[], g: { x: number; z: number; hiz
         }
     }
     return yer ? { x: yer.x, z: yer.z, r: Math.max(4_800, 1.15 * yer.localR), kod: yer.kod } : sistem;
+}
+
+/** Oyuncu merkezli zoom: zoom arttıkça çerçeve yarıçapı küçülür ve merkez gemiye yaklaşır. */
+export function zoomCerceve(temel: Cerceve, ben: { x: number; z: number }, zoom: number): Cerceve {
+    const z = Math.max(1, zoom);
+    if (z <= 1.001) return temel;
+    const t = 1 - Math.pow(z, -1.8);
+    return {
+        x: temel.x + (ben.x - temel.x) * t,
+        z: temel.z + (ben.z - temel.z) * t,
+        r: Math.max(1_200, temel.r / z),
+        kod: temel.kod,
+    };
 }
 
 /** Çerçevenin dışındaki nokta kenara (yarıçapın %90'ına) çekilir. */
@@ -50,6 +63,8 @@ export interface RadarIcerik {
     damarVar(kod: string): boolean;
     /** Parti üyelerinin bu sistemde işaretlediği yerler. */
     isaretler?: readonly { kod: string; ad: string }[];
+    /** Mini/Tab haritasında seçili pilot id'si. */
+    seciliPilot?: string | null;
 }
 
 export class Radar {
@@ -58,34 +73,45 @@ export class Radar {
     private kutular: Kutu[] = [];
     private olcek = { S: 1, k: 1 };
 
-    ciz(t: HTMLCanvasElement, hedef: Cerceve, i: RadarIcerik, adlar: boolean): void {
-        const simdi = performance.now(), dt = Math.min(0.5, (simdi - this.son) / 1000);
+    sifirla(): void {
+        this.c = null;
+    }
+
+    ciz(t: HTMLCanvasElement, temel: Cerceve, i: RadarIcerik, adlar: boolean, zoom = 1, dpr = 1): void {
+        const hedef = zoomCerceve(temel, i.ben, zoom);
+        const simdi = performance.now(), dt = Math.min(0.25, Math.max(0, (simdi - this.son) / 1000));
         this.son = simdi;
-        // Çerçeve değişince ~250 ms'de kayar; yer yörüngede yürürken onu izler
-        const c = this.c ?? (this.c = { ...hedef }), a = 1 - Math.exp(-dt / 0.08);
+        // Çerçeve değişince ~220 ms'de kayar; ilk açılışta anında oturur
+        const c = this.c ?? (this.c = { ...hedef });
+        const a = dt <= 0 || dt > 0.2 ? 1 : 1 - Math.exp(-dt / 0.08);
         c.x += (hedef.x - c.x) * a; c.z += (hedef.z - c.z) * a; c.r *= (hedef.r / c.r) ** a; c.kod = hedef.kod;
-        const g = t.getContext('2d')!, S = t.width, k = S / 2 / c.r, b = adlar ? 1.2 : 1, d = i.d;
+
+        const g = t.getContext('2d')!;
+        const S = t.width / Math.max(1, dpr), k = S / 2 / c.r, b = adlar ? 1.15 : 1, d = i.d;
         this.olcek = { S, k };
         const px = (x: number) => S / 2 + (x - c.x) * k, pz = (z: number) => S / 2 + (z - c.z) * k;
         const icinde = (x: number, y: number, pay: number) => Math.hypot(x - S / 2, y - S / 2) <= S / 2 - pay;
         const sistem = sistemBul(d.w.sis), madenRenk = sistem ? MADENLER[sistemMadeni(sistem).tur].renk : undefined;
+
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, S, S);
         g.lineWidth = b;
         if (!adlar) {
-            g.fillStyle = 'rgba(8, 16, 30, 0.55)';
+            g.fillStyle = 'rgba(8, 16, 30, 0.58)';
             g.strokeStyle = 'rgba(120, 200, 255, 0.28)';
-            g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2 * b, 0, Math.PI * 2); g.fill(); g.stroke();
+            g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); g.fill(); g.stroke();
         }
         g.save();
         if (!adlar) {
-            g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2 * b, 0, Math.PI * 2); g.clip();
+            g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); g.clip();
         }
 
         const yildiz = d.poi.find(p => p.tur === 'yildiz');
         if (!c.kod && yildiz) {
-            g.strokeStyle = adlar ? 'rgba(120, 190, 240, 0.18)' : 'rgba(120, 180, 240, 0.13)';
+            g.strokeStyle = adlar ? 'rgba(120, 190, 240, 0.16)' : 'rgba(120, 180, 240, 0.12)';
             for (const p of d.poi) if (p.tur === 'gezegen') { g.beginPath(); g.arc(px(yildiz.x), pz(yildiz.z), Math.hypot(p.x - yildiz.x, p.z - yildiz.z) * k, 0, Math.PI * 2); g.stroke(); }
         }
+
         const hedefPoi = i.hedef ? d.poi.find(p => p.kod === i.hedef) : undefined;
         if (hedefPoi) {
             const e = icinde(px(hedefPoi.x), pz(hedefPoi.z), 8 * b) ? hedefPoi : kenaraAl(hedefPoi.x, hedefPoi.z, c);
@@ -94,21 +120,26 @@ export class Radar {
             g.beginPath(); g.moveTo(px(i.ben.x), pz(i.ben.z)); g.lineTo(px(e.x), pz(e.z)); g.stroke();
             g.setLineDash([]);
         }
+
         const kutular: Kutu[] = [], adaylar: { x: number; y: number; en: number; oncelik: number; ad: string }[] = [];
-        const simge = (kod: string, ik: YerIkon, x: number, y: number, boy: number, ad: string | null, oncelik: number, o?: { aci?: number; renk?: string }) => {
-            if (adlar) {
-                // Üst üste düşen simge ötekinin kıyısına kayar
+        const ekleSimge = (kod: string, ik: YerIkon, x: number, y: number, boy: number, ad: string | null, oncelik: number, o?: { aci?: number; renk?: string; kaydir?: boolean }) => {
+            // Yalnız ikincil yerler (istasyon/hikâye/damar) bir gezegenle birebir çakışırsa kıyısına yaslanır;
+            // ana gök cisimleri ve gemiler ASLA gerçek koordinatından ötelenmez!
+            if (adlar && o?.kaydir) {
                 for (const q of kutular) {
                     const mx = q.x + q.en / 2, my = q.y + q.boy / 2, u = Math.hypot(x - mx, y - my);
-                    if (u < 24) { const t = u > 1 ? Math.atan2(y - my, x - mx) : -0.6; x = mx + Math.cos(t) * 25; y = my + Math.sin(t) * 25; }
+                    if (u < 12) { const t = u > 0.5 ? Math.atan2(y - my, x - mx) : -0.5; x = mx + Math.cos(t) * 13; y = my + Math.sin(t) * 13; }
                 }
             }
             ikonCiz(g, ik, x, y, boy, o);
-            kutular.push({ kod, x: x - boy / 2, y: y - boy / 2, en: boy, boy, simge: true });
+            const hit = Math.max(boy, 16);
+            kutular.push({ kod, x: x - hit / 2, y: y - hit / 2, en: hit, boy: hit, simge: true });
             if (adlar && ad) adaylar.push({ x, y, en: ad.length * 6.8 + 4, oncelik, ad });
         };
-        // Yerler: kenarda kalanlar yalnız hedef, hikâye yeri ve istasyon
-        for (const p of d.poi) {
+
+        // Önce ana gök cisimleri (tam gerçek konum), sonra ikincil yerler
+        const siraliPoi = [...d.poi].sort((x, y) => (ANA_CISIM.has(x.tur) ? 0 : 1) - (ANA_CISIM.has(y.tur) ? 0 : 1));
+        for (const p of siraliPoi) {
             const ik = poiIkonu(p, { gorevYeri: i.gorevYeri, damarVar: q => i.damarVar(q) });
             if (!ik || (p.tur === 'kusak' && p.kod === d.w.yer) || (p.tur === 'ay' && c.r > 50_000)) continue;
             const onemli = p.tur === 'han' || p.kod === i.gorevYeri || p.kod === i.hedef;
@@ -122,11 +153,19 @@ export class Radar {
                 g.beginPath(); g.arc(x, y, p.localR * k, 0, Math.PI * 2); g.stroke();
             }
             const boy = (p.tur === 'gezegen' ? Math.max(9, Math.min(22, p.r * k * 2 / b)) : p.tur === 'ay' ? 7 : p.tur === 'yildiz' ? 16 : 15) * b;
-            simge(p.kod, ik, x, y, boy, p.tur === 'yildiz' ? null : p.ad.split(' — ')[0], onemli ? 0 : p.tur === 'gezegen' ? 2 : 1, ik === 'damar' ? { renk: madenRenk } : undefined);
+            ekleSimge(p.kod, ik, x, y, boy, p.tur === 'yildiz' ? null : p.ad.split(' — ')[0], onemli ? 0 : p.tur === 'gezegen' ? 2 : 1, {
+                renk: ik === 'damar' ? madenRenk : undefined,
+                kaydir: !ANA_CISIM.has(p.tur),
+            });
             const son = kutular[kutular.length - 1];
-            if (p.kod === i.hedef) { g.strokeStyle = '#7dffb0'; g.lineWidth = 1.8; g.beginPath(); g.arc(son.x + son.en / 2, son.y + son.boy / 2, boy * 0.78, 0, Math.PI * 2); g.stroke(); g.lineWidth = b; }
+            if (p.kod === i.hedef) {
+                g.strokeStyle = '#7dffb0'; g.lineWidth = 1.8;
+                g.beginPath(); g.arc(son.x + son.en / 2, son.y + son.boy / 2, boy * 0.78, 0, Math.PI * 2); g.stroke();
+                g.lineWidth = b;
+            }
         }
-        // Yakın ölçekte düşmanlar ve radar menzili (iyon bulutunda yalnız 900 br)
+
+        // Yakın ölçekte düşmanlar ve radar menzili
         if (c.r < 35_000) {
             const iyon = d.biy?.tur === 'iyon', gor = (x: number, z: number) => !iyon || Math.hypot(x - i.ben.x, z - i.ben.z) <= 900;
             g.strokeStyle = 'rgba(79, 214, 255, 0.18)';
@@ -148,13 +187,25 @@ export class Radar {
                 for (const [tx, tz] of d.biy.tr) g.fillRect(px(tx) - 3 * b, pz(tz) - 3 * b, 6 * b, 6 * b);
             }
         }
-        // Pilotlar: parti yeşil ok, öteki pilot mavi nokta; sen beyaz ok
+
+        // Tüm pilotlar: ASLA ötelenmez, gerçek (x, z) konumunda ve tıklanabilir (@id)
         for (const o of d.g) {
             if (o.olu || o.id === i.benId) continue;
             const x = px(o.x), y = pz(o.z);
-            if (i.parti.has(o.id)) simge(`@${o.id}`, 'parti', x, y, 13 * b, o.ad, 0, { aci: Math.PI - o.yon });
-            else { g.fillStyle = '#49a6ff'; g.beginPath(); g.arc(x, y, 2.6 * b, 0, Math.PI * 2); g.fill(); }
+            if (!icinde(x, y, 4)) continue;
+            const parti = i.parti.has(o.id);
+            if (parti) {
+                ekleSimge(`@${o.id}`, 'parti', x, y, 13 * b, o.ad, 0, { aci: Math.PI - o.yon });
+            } else {
+                ekleSimge(`@${o.id}`, 'parti', x, y, 11 * b, adlar ? o.ad : null, 1, { aci: Math.PI - o.yon, renk: '#49a6ff' });
+            }
+            if (i.seciliPilot === o.id) {
+                g.strokeStyle = parti ? '#7dffb0' : '#4fd6ff'; g.lineWidth = 1.6;
+                g.beginPath(); g.arc(x, y, 10 * b, 0, Math.PI * 2); g.stroke();
+                g.lineWidth = b;
+            }
         }
+
         // Parti üyelerinin işaretlediği sistem içi yerler
         if (i.isaretler?.length) {
             g.font = `bold ${Math.round(11 * b)}px system-ui, sans-serif`;
@@ -162,11 +213,13 @@ export class Radar {
             for (const q of i.isaretler) {
                 const p = d.poi.find(x => x.kod === q.kod);
                 if (!p) continue;
-                const x = px(p.x), y = pz(p.z);
-                g.fillText('⚑', x + 7 * b, y - 5 * b);
+                g.fillText('⚑', px(p.x) + 7 * b, pz(p.z) - 5 * b);
             }
         }
+
+        // Kendi gemimiz: tam gerçek (ben.x, ben.z) konumunda
         ikonCiz(g, 'ben', px(i.ben.x), pz(i.ben.z), 15 * b, { aci: Math.PI - i.ben.yon });
+
         if (adlar) {
             g.font = '12px system-ui, sans-serif';
             g.textBaseline = 'top';
@@ -180,23 +233,31 @@ export class Radar {
             });
         }
         g.restore();
+
         if (!adlar) {
             g.fillStyle = 'rgba(180, 210, 240, 0.65)';
             g.font = '10px system-ui, sans-serif';
             g.textAlign = 'right';
             g.textBaseline = 'alphabetic';
-            g.fillText(mesafeYaz(c.r), S - 6, S - 6);
+            g.fillText(`${zoom > 1.05 ? `×${zoom.toFixed(1)} · ` : ''}${mesafeYaz(c.r)}`, S - 6, S - 6);
+            g.textAlign = 'left';
+        } else if (zoom > 1.05) {
+            g.fillStyle = 'rgba(180, 210, 240, 0.75)';
+            g.font = '11px system-ui, sans-serif';
+            g.textAlign = 'center';
+            g.textBaseline = 'alphabetic';
+            g.fillText(`×${zoom.toFixed(1)} · ${mesafeYaz(c.r)}`, S / 2, S - 8);
             g.textAlign = 'left';
         }
         this.kutular = kutular;
     }
 
-    /** Tuvalin kendi pikselinde tıklanan simgenin kodu (`@id`: pilot). */
+    /** CSS pikselinde tıklanan simgenin kodu (`@id`: pilot). */
     sec(x: number, y: number): string | null {
         return isabet(this.kutular, x, y);
     }
 
-    /** Tuval pikselinin dünya konumu (son çizime göre). */
+    /** CSS pikselinin dünya konumu (son çizime göre). */
     dunya(x: number, y: number): { x: number; z: number } | null {
         const c = this.c;
         return c ? { x: c.x + (x - this.olcek.S / 2) / this.olcek.k, z: c.z + (y - this.olcek.S / 2) / this.olcek.k } : null;

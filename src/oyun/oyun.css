@@ -1004,6 +1004,13 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .etk-d { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding: 0; background: none; border: 0; color: var(--yazi); font: inherit; cursor: pointer; }
 .etk-d:disabled { opacity: 0.4; cursor: default; }
 .etk-d:not(:disabled):hover { color: #ffd88a; }
+.mini-pen { width: 236px; max-width: 236px; }
+.mini-pen .p-ad { display: none; }
+.mini-pen .p-ek { min-width: 0; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+.mini-alt { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; width: 214px; }
+.mini-alt[hidden] { display: none; }
+.mini-rozet { padding: 1px 6px; border-radius: 5px; font-size: 10px; background: rgba(79, 214, 255, 0.12); border: 1px solid rgba(79, 214, 255, 0.35); color: var(--yazi); }
+.mini-rozet.tehlike { background: rgba(255, 77, 94, 0.14); border-color: rgba(255, 77, 94, 0.5); color: #ff8f99; }
 .tab-harita {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: min(72vh, 60vw); height: min(72vh, 60vw);

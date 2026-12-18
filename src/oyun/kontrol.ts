@@ -23,7 +23,7 @@ import { BUYUK_TUR_KOD, type PartiSatiri } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
 import { ACILIR, acikMi, etiketSec, yeniAcilan, type Ozellik } from './arayuz/kademe';
 import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
-import { cerceveSec, kenaraAl } from './arayuz/radar';
+import { cerceveSec, kenaraAl, zoomCerceve } from './arayuz/radar';
 import { uyeSatirlari } from './arayuz/partiPen';
 import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
 import { adEkle, adOku } from './arayuz/pilotSec';
@@ -579,6 +579,8 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     ok(cerceveSec(r1, rg(53_000), null).kod === 'S/1' && cerceveSec(r1, rg(53_000), null).x === 50_000, 'yerin çevresinde yer ortada durur');
     ok(cerceveSec(r1, rg(55_200), 'S/1').kod === 'S/1' && cerceveSec(r1, rg(55_200), null).kod === null, 'sınırda iki çerçeve arasında titremez');
     const bs = cerceveSec(r1, rg(53_000, 5_000), 'S/1'); ok(bs.kod === null && bs.x === 0 && bs.r > 260_000, 'hızlı uçuşta bütün sistem');
+    const z1 = zoomCerceve(bs, { x: 90_000, z: -40_000 }, 1), z4 = zoomCerceve(bs, { x: 90_000, z: -40_000 }, 4);
+    ok(z1.r === bs.r && z1.x === 0 && z4.r < bs.r / 3.9 && Math.hypot(z4.x - 90_000, z4.z + 40_000) < 12_000, 'Mini/Tab haritası oyuncunun gemisine doğru yakınlaşır');
     const ka = kenaraAl(90_000, 0, { x: 50_000, z: 0, r: 5_000, kod: 'S/1' }); ok(ka.disarida && Math.abs(Math.hypot(ka.x - 50_000, ka.z) - 4_500) < 1, 'dışarıdaki hedef kenarda durur');
     const pt: PartiSatiri[] = [['a', 'Ali', 1, 100, 100, 'S', 'S/1', 0, 0], ['b', 'Can', 1, 41, 12, 'S', 'S/2', 300, 400], ['c', 'Ece', 3, 100, 100, 'T', 'T', 0, 0], ['d', 'Ada', 0, 0, 0, 'S', 'S', 0, 0], ['f', 'Efe', 2, 0, 0, 'S', 'S/1', 100, 0]];
     const ul = uyeSatirlari(pt, 'a', { x: 0, z: 0, sis: 'S' });
