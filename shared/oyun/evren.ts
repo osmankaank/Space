@@ -17,7 +17,7 @@ import {
     type Dunya, type Gemi, type Olay,
 } from './dunya';
 import {
-    GK, HANLAR, acikHan, hikayeKonumu, karis, sistemBul, sistemKodu, sistemUret, tehlikeSeviyesi, uzaklik, yakitBedeli, yerCoz, yildizKodu, zenginlik,
+    BASLANGIC, GK, HANLAR, acikHan, hikayeKonumu, karis, sistemBul, sistemKodu, sistemUret, tehlikeSeviyesi, uzaklik, yakitBedeli, yerCoz, yildizKodu, zenginlik,
     type Sistem, type YerTanim,
 } from './galaksi';
 import { parcaZarla } from './ganimet';
@@ -141,6 +141,8 @@ export interface Pilot {
     kaydet: boolean;
     /** Bulunduğu yıldız sistemi kodu (yoldaysa varılacak sistem kodu). */
     sistem: string;
+    /** Odasının anahtarı: ortak odada sistem kodu, başlangıçta `KOD@pilot`. */
+    oda: string;
     /** Yakınındaki yer/bölge kodu (pilot listesi ve HUD için). */
     yer: string;
     /** Açık hanın güvenli yanaşma alanında mı. */
@@ -202,6 +204,8 @@ export interface Bolge {
 /** Tek kesintisiz yıldız sistemi odası (260.000 br yarıçap). */
 export interface SistemOdasi {
     kod: string;
+    /** `Evren.sistemler` anahtarı. */
+    oda: string;
     sistem: Sistem;
     sistemNo: number;
     t: number;
@@ -292,7 +296,7 @@ function yeniPilot(id: string, ad: string, kayit: Kayit): Pilot {
     return {
         id, ad, kayit, vuran: null, cevrimici: true, tuccar: null,
         gemi: null, gemiSistem: -1, yapi: yapiOf(kayit), degisti: true, kaydet: false,
-        sistem: kayit.han, yer: kayit.han, hanIcinde: false,
+        sistem: kayit.han, oda: kayit.han, yer: kayit.han, hanIcinde: false,
         sicrama: null, yolda: 0, olum: -1, takip: null,
         aranan: kayit.aranan ?? 0, superSarj: aktifHalka(kayit.halkalar, kayit.takiliHalkalar)?.superSarj ? 1 : 0,
         pano: null, incele: null, acilis: null,
@@ -301,27 +305,32 @@ function yeniPilot(id: string, ad: string, kayit: Kayit): Pilot {
     };
 }
 
-export function sistemAc(e: Evren, sis: Sistem): SistemOdasi {
-    const mevcut = e.sistemler[sis.kod];
+/** Yalnız tek pilota ait başlangıç odası mı. */
+export const ozelMi = (su: SistemOdasi): boolean => su.oda !== su.kod;
+
+export function sistemAc(e: Evren, sis: Sistem, oda = sis.kod): SistemOdasi {
+    const mevcut = e.sistemler[oda];
     if (mevcut) return mevcut;
     const no = e.sonrakiSistem++;
     const sys = sistemUret(sis);
     sistemKonumlari(sys, 0);
     const odaZar = zarci((e.tohum ^ karis(sis.tohum, no, 77)) >>> 0);
     const su: SistemOdasi = {
-        kod: sis.kod, sistem: sis, sistemNo: no, t: 0, bos: 0,
+        kod: sis.kod, oda, sistem: sis, sistemNo: no, t: 0, bos: 0,
         zar: odaZar,
         sys, katilimcilar: {}, gemiler: {}, bolgeler: new Map(),
         objektifler: [], sinyal: null, duello: [],
         olaylar: [],
     };
-    const q = bitenMi(e, sis, 'sinyal') ? null : sistemSinyali(sis, e.zaman), sinyalObj = q?.tur === 'yarik' ? 'yarik' : q?.tur === 'yardim' ? 'kervan' : null;
-    const turler = sistemKarsilasmalari(sis).filter(t => t !== sinyalObj && !bitenMi(e, sis, t));
-    su.objektifler = sistemObjektifleriKur(sys, sis, sinyalObj ? [...turler, sinyalObj] : turler);
-    const o = su.objektifler.find(x => x.tur === sinyalObj);
-    if (o) { o.sinyal = true; o.gizli = false; }
-    if (q && (o || !sinyalObj)) su.sinyal = { tur: q.tur, dilim: sistemDilimi(sis, e.zaman), kesim: 0 };
-    e.sistemler[sis.kod] = su;
+    if (oda === sis.kod) {
+        const q = bitenMi(e, sis, 'sinyal') ? null : sistemSinyali(sis, e.zaman), sinyalObj = q?.tur === 'yarik' ? 'yarik' : q?.tur === 'yardim' ? 'kervan' : null;
+        const turler = sistemKarsilasmalari(sis).filter(t => t !== sinyalObj && !bitenMi(e, sis, t));
+        su.objektifler = sistemObjektifleriKur(sys, sis, sinyalObj ? [...turler, sinyalObj] : turler);
+        const o = su.objektifler.find(x => x.tur === sinyalObj);
+        if (o) { o.sinyal = true; o.gizli = false; }
+        if (q && (o || !sinyalObj)) su.sinyal = { tur: q.tur, dilim: sistemDilimi(sis, e.zaman), kesim: 0 };
+    }
+    e.sistemler[oda] = su;
     return su;
 }
 
@@ -421,7 +430,7 @@ function yapiYenile(e: Evren, p: Pilot): void {
     p.degisti = true;
     p.kaydet = true;
     if (p.yapi.baglar.length) hikayeIlerle(p, 'bagla', '');
-    const g = e.sistemler[p.sistem]?.gemiler[p.id];
+    const g = e.sistemler[p.oda]?.gemiler[p.id];
     if (g) { gemiYapisi(g, p.yapi); gemiHalkaSenkron(p, g); }
 }
 
@@ -489,7 +498,7 @@ function gorevKur(e: Evren, su: SistemOdasi, p: Pilot): void {
 
 /** Saniyede bir: adımı gelen görev açılır, sinyali sönen kayıt düşer (o sistemde sürüyorsa beklenir). */
 function saniyede(e: Evren, p: Pilot): void {
-    const su = e.sistemler[p.sistem];
+    const su = e.sistemler[p.oda];
     if (su && !acilista(p.kayit.hikaye)) gorevleriAc(su, p);
     const l = p.kayit.kontratlar;
     if (!l?.some(c => c.bitis && c.bitis < e.zaman)) return;
@@ -619,8 +628,8 @@ function yanas(e: Evren, su: SistemOdasi, p: Pilot): void {
     // Açılış ilk yanaşmada biter; atlayıp doğrudan uçan da takılmaz
     if (acilista(p.kayit.hikaye)) {
         // Enkaza uğramadan gelen de hediyeyi alır: ilk boss ona göre ayarlı
-        const odul = ADIMLAR.slice(p.kayit.hikaye, adimNo(ACILIS_SON)).find(a => a.odul)?.odul;
-        if (odul) parcaEkle(p.kayit, odul[0], odul[1]);
+        const odul = ADIMLAR.slice(0, adimNo(ACILIS_SON)).find(a => a.odul)?.odul;
+        if (odul && !p.kayit.parcalar.some(q => q.tur === odul[0])) parcaEkle(p.kayit, odul[0], odul[1]);
         p.kayit.hikaye = adimNo(ACILIS_SON) + 1;
         p.acilis = null;
     }
@@ -693,10 +702,13 @@ function acilisAyir(e: Evren, su: SistemOdasi): NonNullable<Pilot['acilis']> {
 
 /** Pilotu bir yıldız sistemine koy (han varsa hanında, yoksa yıldızın önünde; açılıştaysa sistemin ucunda). */
 function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, yon?: number): void {
-    const sis = sistemBul(sisKod) ?? sistemBul('Sultanhanı')!;
-    const su = sistemAc(e, sis);
+    const ozel = acilista(p.kayit.hikaye) && ADIMLAR[p.kayit.hikaye].kod !== ACILIS_SON;
+    const isik = acilista(p.kayit.hikaye) && ADIMLAR[p.kayit.hikaye].kod === ACILIS_SON;
+    const sis = ozel ? sistemBul(BASLANGIC)! : isik ? sistemBul(HANLAR[0].kod)! : (sistemBul(sisKod) ?? sistemBul('Sultanhanı')!);
+    const su = sistemAc(e, sis, ozel ? `${sis.kod}@${p.id}` : sis.kod);
     su.katilimcilar[p.id] = p;
     p.sistem = sis.kod;
+    p.oda = su.oda;
     p.yer = sis.kod;
     p.yolda = 0;
     if (!p.cevrimici) return;
@@ -706,8 +718,10 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
     let gx = x, gz = z, gyon = yon;
     let hanaDogdu = false;
     if (gx === undefined || gz === undefined) {
-        if (acilista(p.kayit.hikaye) && sis.kod === HANLAR[0].kod) {
+        if (ozel) {
             ({ x: gx, z: gz, yon: gyon } = p.acilis ??= acilisAyir(e, su));
+        } else if (isik) {
+            ({ x: gx, z: gz, yon: gyon } = varisNoktasi(su.sys, i));
         } else if (acikHan(sis) && su.sys.hanPos) {
             gx = su.sys.hanPos.x + ((i % 4) - 1.5) * 65;
             gz = su.sys.hanPos.z + 520;
@@ -810,7 +824,7 @@ function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
 function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<string>()): void {
     gorulen.add(p.id);
     if (p.yolda > 0 || p.olum >= 0) return;
-    const su = e.sistemler[p.sistem];
+    const su = e.sistemler[p.oda];
     const g = su?.gemiler[p.id];
     if (!su || !g || g.olu) return;
 
@@ -826,13 +840,13 @@ function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<st
     if (hedef) g.saldiri = false;
 
     for (const f of Object.values(e.pilotlar)) {
-        if (f.takip !== p.id || gorulen.has(f.id) || !f.cevrimici || f.sistem !== su.kod) continue;
+        if (f.takip !== p.id || gorulen.has(f.id) || !f.cevrimici || f.oda !== su.oda) continue;
         if (hedef ? f.sicrama !== hedef : f.sicrama === onceki) hazirlan(e, f, hedef, gorulen);
     }
 }
 
 function kalkis(e: Evren, p: Pilot, hedefSisKod: string): void {
-    const su = e.sistemler[p.sistem];
+    const su = e.sistemler[p.oda];
     const hs = sistemBul(hedefSisKod);
     if (!su || !hs || hs.kod === su.kod) { p.sicrama = null; return; }
     const bedel = yakitBedeli(uzaklik(su.sistem, hs));
@@ -847,7 +861,7 @@ function kalkis(e: Evren, p: Pilot, hedefSisKod: string): void {
     if (eskiG) { eskiG.hedef = null; eskiG.scGaz = 0; eskiG.hiz = 0; }
     mesajSistem(su, `${p.ad} ${hs.ad} sistemine sıçradı`);
     sistemdenCik(e, su, p);
-    p.sistem = hs.kod;
+    p.sistem = p.oda = hs.kod;
     p.yer = hs.kod;
     p.sicrama = null;
     p.yolda = SICRAMA_YOLU;
@@ -885,7 +899,7 @@ const DARBE_BEKLE = 10;
 /** Halka darbesi: varışta ve hızlı uçuştan çıkışta kendiliğinden atar; keşfi, atlası ve yakındaki gizli yerleri açar. */
 export function darbe(e: Evren, su: SistemOdasi, p: Pilot): boolean {
     const g = su.gemiler[p.id];
-    if (!g || g.olu || g.darbeT > 0) return false;
+    if (!g || g.olu || g.darbeT > 0 || ozelMi(su)) return false;
     g.darbeT = DARBE_BEKLE;
     const goren = e.kesif.get(su.kod) ?? [];
     if (!goren.includes(p.ad)) { e.kesif.set(su.kod, [...goren, p.ad]); e.yeniKesif.push([su.kod, p.ad]); }
@@ -937,7 +951,7 @@ function olumBedeli(p: Pilot, olulen: Sistem): Cekme | null {
 
 /** Çekici ölen pilotu son istasyonuna getirir; hiçbir şey kaybolmaz, ücret alınır. `ucretli` değilse (yolda kaybolan) ücretsiz. */
 function handaDog(e: Evren, p: Pilot, ucretli = true): void {
-    const su = e.sistemler[p.sistem];
+    const su = e.sistemler[p.oda];
     if (su) sistemdenCik(e, su, p);
     const acilis = acilista(p.kayit.hikaye);   // açılışta ölen aynı yerde uyanır; hediyesi, bağı ve adımı kalır
     const c = ucretli && su ? olumBedeli(p, su.sistem) : null, a = c ? bedelAl(p.kayit, c) : { kredi: 0, oz: 0 };
@@ -953,7 +967,7 @@ function handaDog(e: Evren, p: Pilot, ucretli = true): void {
     p.degisti = true;
     p.kaydet = true;
     sistemeKoy(e, p, p.kayit.han);
-    const hanSu = e.sistemler[p.sistem];
+    const hanSu = e.sistemler[p.oda];
     if (hanSu && !acilis) mesajSistem(hanSu, `${p.ad} istasyona çekildi${a.kredi || a.oz ? ` (−${a.kredi} Kredi${a.oz ? `, −${a.oz} Öz` : ''})` : ''}`);
 }
 
@@ -968,11 +982,11 @@ export function giris(e: Evren, id: string, ad: string, oku: () => Kayit): Pilot
     }
     takaslariKapat(e, id);   // ikinci sekme: pencere öbür sekmedeydi
     p.degisti = true;
-    if (p.cevrimici && e.sistemler[p.sistem]?.gemiler[id]) return p;   // gemisi uzayda: olduğu gibi sürer
+    if (p.cevrimici && e.sistemler[p.oda]?.gemiler[id]) return p;   // gemisi uzayda: olduğu gibi sürer
     p.cevrimici = true;
     if (p.yolda > 0) return p;
     const sis = sistemBul(p.sistem) ?? sistemBul(p.kayit.han)!;
-    const su = sistemAc(e, sis);
+    const su = sistemAc(e, sis, p.oda);
     su.katilimcilar[id] = p;
     if (p.gemi && p.gemiSistem === su.sistemNo && !p.gemi.olu) {
         gemiYapisi(p.gemi, p.yapi);
@@ -990,7 +1004,7 @@ export function cikis(e: Evren, id: string): void {
     const p = e.pilotlar[id];
     if (!p) return;
     if (p.yolda > 0) hyperspaceVaris(e, p);
-    const su = e.sistemler[p.sistem];
+    const su = e.sistemler[p.oda];
     if (su?.gemiler[id]?.olu || p.olum >= 0) handaDog(e, p);
 
     p.cevrimici = false;
@@ -1000,10 +1014,10 @@ export function cikis(e: Evren, id: string): void {
     p.istek = null;
     if (p.hanIcinde) p.acikUcus = false;   // uzaydayken sayfayı yenilemek vurulmaktan kurtarmaz
     takaslariKapat(e, id);
-    if (e.sistemler[p.sistem]) yenenBitir(e.sistemler[p.sistem], p);
+    if (e.sistemler[p.oda]) yenenBitir(e.sistemler[p.oda], p);
     for (const f of Object.values(e.pilotlar)) if (f.takip === id) f.takip = null;
 
-    const curSu = e.sistemler[p.sistem];
+    const curSu = e.sistemler[p.oda];
     const g = curSu?.gemiler[id];
     if (curSu && g) {
         g.sarj = 0;
@@ -1030,7 +1044,7 @@ const kurtaranVar = (su: SistemOdasi, p: Pilot): boolean =>
 
 /** Düşen pilot: yanında biri durdukça sayaç dolar, dolunca aynı yerde kalkar. */
 function kurtarmaAdimi(e: Evren, p: Pilot, dt: number): void {
-    const su = e.sistemler[p.sistem], g = su?.gemiler[p.id];
+    const su = e.sistemler[p.oda], g = su?.gemiler[p.id];
     if (!su || !g?.olu) return;
     const yakin = Object.values(su.katilimcilar).some(q => {
         const x = su.gemiler[q.id];
@@ -1066,7 +1080,7 @@ function duelloyaUygun(su: SistemOdasi, p: Pilot | undefined): p is Pilot {
 }
 
 function duelloIste(e: Evren, p: Pilot, id: string): void {
-    const su = e.sistemler[p.sistem], q = su?.katilimcilar[id], mesgul = (x: string) => su.duello.some(k => k.a === x || k.b === x);
+    const su = e.sistemler[p.oda], q = su?.katilimcilar[id], mesgul = (x: string) => su.duello.some(k => k.a === x || k.b === x);
     if (!su || q === p || !duelloyaUygun(su, p) || !duelloyaUygun(su, q) || q.yer !== p.yer || mesgul(p.id) || mesgul(q.id)) return;
     if (q.istek?.tur !== 'duello' || q.istek.id !== p.id) { p.istek = { tur: 'duello', id, sure: ISTEK_SN }; return; }
     p.istek = q.istek = null;
@@ -1115,7 +1129,7 @@ function takasAdimi(e: Evren, dt: number): void {
     for (const t of e.takaslar) {
         t.kilit = Math.max(0, t.kilit - dt);
         const a = e.pilotlar[t.a], b = e.pilotlar[t.b];
-        if (!takasaUygun(a) || !takasaUygun(b) || a.sistem !== b.sistem) takasKapat(e, t);
+        if (!takasaUygun(a) || !takasaUygun(b) || a.oda !== b.oda) takasKapat(e, t);
     }
 }
 
@@ -1123,7 +1137,7 @@ function takasNiyeti(e: Evren, p: Pilot, n: Extract<Niyet, { t: 'takas' }>): voi
     const t = e.takaslar.find(q => q.a === p.id || q.b === p.id), i = t?.a === p.id ? 0 : 1;
     if (n.is === 'iste') {
         const q = metin(n.id) ? e.pilotlar[n.id] : undefined;
-        if (t || q === p || !takasaUygun(p) || !takasaUygun(q) || q.sistem !== p.sistem || e.takaslar.some(x => x.a === q.id || x.b === q.id)) return;
+        if (t || q === p || !takasaUygun(p) || !takasaUygun(q) || q.oda !== p.oda || e.takaslar.some(x => x.a === q.id || x.b === q.id)) return;
         if (q.istek?.tur !== 'takas' || q.istek.id !== p.id) { p.istek = { tur: 'takas', id: q.id, sure: ISTEK_SN }; return; }
         p.istek = q.istek = null;
         const yeni: Takas = { a: q.id, b: p.id, teklif: [bosTeklif(), bosTeklif()], onay: [false, false], surum: 1, kilit: 0 };
@@ -1149,7 +1163,7 @@ function takasNiyeti(e: Evren, p: Pilot, n: Extract<Niyet, { t: 'takas' }>): voi
     const a = e.pilotlar[t.a], b = e.pilotlar[t.b];
     if (takasaUygun(a) && takasaUygun(b) && takasUygula(a.kayit, b.kayit, t.teklif[0], t.teklif[1])) {
         for (const q of [a, b]) { q.degisti = true; q.kaydet = true; e.hemenYaz.push(q); }
-        mesajSistem(e.sistemler[a.sistem], `${a.ad} ile ${b.ad} takas yaptı`);
+        mesajSistem(e.sistemler[a.oda], `${a.ad} ile ${b.ad} takas yaptı`);
     }
     takasKapat(e, t);
 }
@@ -1177,32 +1191,33 @@ export function evrenAdim(e: Evren, dt: number): void {
     // 2) Her aktif yıldız sistemi (tek kesintisiz harita + tembel balonlar)
     for (const su of Object.values(e.sistemler)) {
         const aktifPilotlar = Object.values(su.katilimcilar).filter(p => p.cevrimici && p.yolda <= 0 && p.olum < 0);
-        const yoldaGelen = Object.values(e.pilotlar).some(p => p.cevrimici && p.yolda > 0 && p.sistem === su.kod);
+        const yoldaGelen = Object.values(e.pilotlar).some(p => p.cevrimici && p.yolda > 0 && p.oda === su.oda);
         if (!aktifPilotlar.length && !yoldaGelen) {
             su.bos += dt;
-            if (su.bos >= YER_OMRU) delete e.sistemler[su.kod];
+            if (su.bos >= YER_OMRU) delete e.sistemler[su.oda];
             continue;
         }
         su.bos = 0;
         su.t += dt;
         sistemKonumlari(su.sys, su.t);
 
-        // Sistemdeki POI listesi (+ aktif pilotların bu sistemdeki hikâye hedefleri)
-        const poiList = sistemPoiListesi(su.sys, su.sistem, null);
-        const eklenenHikaye = new Set<string>();
-        for (const p of aktifPilotlar) {
-            const hk = aktifHikayeKodu(p);
-            if (!hk || eklenenHikaye.has(hk)) continue;
-            const hy = hikayeYeri(hk);
-            if (hy && hy.sistem === su.kod) {
-                eklenenHikaye.add(hk);
-                const pos = hikayeKonumu(su.sys, hk);
-                poiList.push({ kod: hk, ad: hy.ad, tur: 'hikaye', x: pos.x, z: pos.z, localR: 4200, exR: 0, kutleR: 6500, r: 600 });
+        // Sistemdeki POI listesi (+ aktif pilotların bu sistemdeki hikâye hedefleri); özel odada yalnız sahne yerleri
+        const poiList: ScPoi[] = ozelMi(su) ? [] : sistemPoiListesi(su.sys, su.sistem, null);
+        if (!ozelMi(su)) {
+            const eklenenHikaye = new Set<string>();
+            for (const p of aktifPilotlar) {
+                const hk = aktifHikayeKodu(p);
+                if (!hk || eklenenHikaye.has(hk)) continue;
+                const hy = hikayeYeri(hk);
+                if (hy && hy.sistem === su.kod) {
+                    eklenenHikaye.add(hk);
+                    const pos = hikayeKonumu(su.sys, hk);
+                    poiList.push({ kod: hk, ad: hy.ad, tur: 'hikaye', x: pos.x, z: pos.z, localR: 4200, exR: 0, kutleR: 6500, r: 600 });
+                }
             }
-        }
-        const avPoi = hanAvPoi(su);
-        if (avPoi) poiList.push(avPoi);
-        if (su.kod === HANLAR[0].kod) for (const { id, acilis } of aktifPilotlar) {
+            const avPoi = hanAvPoi(su);
+            if (avPoi) poiList.push(avPoi);
+        } else for (const { id, acilis } of aktifPilotlar) {
             if (acilis) poiList.push({ kod: `${su.kod}/acilis@${id}`, ad: 'Dış Karanlık', tur: 'hikaye', x: acilis.x, z: acilis.z, localR: 3200, exR: 0, kutleR: 0, r: 600, sahip: id });
         }
         const poiByKod = new Map(poiList.map(q => [q.kod, q])), kuyu = kuyular(su.sys, su.sistem);
@@ -1497,7 +1512,7 @@ export function pilotListesi(e: Evren): PilotSatiri[] {
 }
 
 function duelloDurumu(e: Evren, p: Pilot): Gx['du'] {
-    const su = e.sistemler[p.sistem], k = su?.duello.find(q => q.a === p.id || q.b === p.id), g = su?.gemiler[p.id];
+    const su = e.sistemler[p.oda], k = su?.duello.find(q => q.a === p.id || q.b === p.id), g = su?.gemiler[p.id];
     if (!k || !g) return undefined;
     return { r: k.a === p.id ? k.b : k.a, s: Math.ceil(k.d?.kalan ?? D.DUELLO_SURE), g: k.d ? 0 : Math.max(1, Math.ceil(k.geri)), x: Math.round(k.d?.x ?? g.x), z: Math.round(k.d?.z ?? g.z) };
 }
@@ -1512,7 +1527,7 @@ function istekler(e: Evren, p: Pilot): Gx['ist'] {
 }
 
 export function galaksiDurumu(e: Evren, p: Pilot): Gx {
-    const g = e.sistemler[p.sistem]?.gemiler[p.id];
+    const g = e.sistemler[p.oda]?.gemiler[p.id];
     const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
     const ss: 0 | 1 = p.superSarj || ho.superSarj ? 1 : 0;
     return {
@@ -1520,7 +1535,7 @@ export function galaksiDurumu(e: Evren, p: Pilot): Gx {
         // p.yolda > 0 iken asla 0'a yuvarlanmasın: istemci gemi doğmadan 1 tick erken çıkış yapmasın!
         yd: p.yolda > 0 ? Math.max(0.1, Math.round(p.yolda * 10) / 10) : 0,
         dg: Math.round(p.olum * 10) / 10,
-        bd: olumBedeli(p, e.sistemler[p.sistem]?.sistem ?? sistemBul(p.sistem) ?? HANLAR[0])?.kredi,
+        bd: olumBedeli(p, e.sistemler[p.oda]?.sistem ?? sistemBul(p.sistem) ?? HANLAR[0])?.kredi,
         tk: p.takip,
         yk: Math.round(ho.dolu * 10) / 10,
         hkap: ho.kap,
@@ -2041,7 +2056,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
     const p = e.pilotlar[id];
     if (!p || !p.cevrimici || !n || typeof n !== 'object' || p.yolda > 0) return;
 
-    const su = e.sistemler[p.sistem];
+    const su = e.sistemler[p.oda];
     const g = su?.gemiler[id];
 
     switch (n.t) {
@@ -2561,7 +2576,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
 }
 
 function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
-    const su = e.sistemler[p.sistem] ?? null;
+    const su = e.sistemler[p.oda] ?? null;
     const g = su?.gemiler[p.id] ?? null;
     const b = su ? aktifBolge(su, p) : null;
     const w = b?.dunya ?? null;
@@ -2686,7 +2701,7 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
             p.degisti = true;
             p.kaydet = true;
             sistemeKoy(e, p, p.kayit.han);
-            if (e.sistemler[p.sistem]) mesajSistem(e.sistemler[p.sistem], `${p.ad}: kayıt sıfırlandı`);
+            if (e.sistemler[p.oda]) mesajSistem(e.sistemler[p.oda], `${p.ad}: kayıt sıfırlandı`);
             break;
     }
 }

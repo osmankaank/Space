@@ -69,7 +69,7 @@ try {
         ws.on('message', (v, ikili) => {
             if (ikili) return;
             const m = JSON.parse(v.toString()) as SunucuMesaji;
-            if (m.t === 'hos' && tara) { const p = srv.evren.pilotlar[m.id]; if (p) darbe(srv.evren, srv.evren.sistemler[p.sistem], p); }
+            if (m.t === 'hos' && tara) { const p = srv.evren.pilotlar[m.id]; if (p) darbe(srv.evren, srv.evren.sistemler[p.oda], p); }
             if (m.t === 'kesif') l.push(...m.k);
         });
         ws.on('error', hata);

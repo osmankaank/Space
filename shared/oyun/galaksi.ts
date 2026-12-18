@@ -12,6 +12,9 @@
 import { hikayeYeri } from './hikaye';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, zarci, type StarSystem, type StarType, type V2 } from './sistem';
 
+/** Tek kişilik başlangıç yıldızı: Sultanhanı'na 301 ışık yılı (5 Öz), kızıl dev, iki aylı okyanus gezegeni. */
+export const BASLANGIC = 'YL-28-6';
+
 export const GK = {
     /** Diskin kenarı (ışık yılı). */
     R: 50_000,
