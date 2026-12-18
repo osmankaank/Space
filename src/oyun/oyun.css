@@ -780,7 +780,7 @@ body.sinema .telsiz { top: calc(9vh + 18px); }
 body.acilista .telsiz { top: auto; bottom: 124px; }
 body.sinema .telsiz { top: auto; bottom: 26px; }
 
-/* Başlangıç rehberi (taslak-3-rehber.jpg): üst rıhtımın altında öğretici kart, 2-tık Atla düğmesi ve vurgu çerçevesi */
+/* PoE 2 başlangıç fısıltı kartı: yalnız mekanik öğretilirken görünür, beklemede kaybolur. Ekran karartması YOK. */
 .rehber {
   position: fixed;
   top: 46px;
@@ -790,11 +790,12 @@ body.sinema .telsiz { top: auto; bottom: 26px; }
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 14px 10px 16px;
+  max-width: min(520px, 90vw);
+  padding: 10px 16px;
   border-radius: 12px;
   background: rgba(8, 13, 24, 0.90);
   border: 1px solid rgba(255, 216, 138, 0.48);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
   pointer-events: none;
   transition: border-color .25s, background .25s, top .2s;
 }
@@ -802,9 +803,11 @@ body.sinema .rehber { top: 22px; }
 .rehber[hidden] { display: none; }
 .rehber.onay { border-color: #7ee787; background: rgba(10, 26, 18, 0.92); }
 .rehber-ic { display: flex; align-items: center; gap: 13px; }
-.rehber-govde { display: flex; flex-direction: column; min-width: 170px; }
-.rehber .is { font-size: 15.5px; font-weight: 600; color: var(--yazi); letter-spacing: 0.2px; line-height: 1.2; }
-.rehber-alt { font-size: 11.5px; color: var(--soluk); margin-top: 2px; line-height: 1.25; }
+.rehber-govde { display: flex; flex-direction: column; min-width: 140px; }
+.rehber .is { font-size: 15px; font-weight: 600; color: var(--yazi); letter-spacing: 0.2px; line-height: 1.25; }
+.rehber-alt { font-size: 11.5px; color: var(--soluk); margin-top: 3px; line-height: 1.3; }
+.rehber-maddeler { margin: 5px 0 0; padding-left: 15px; font-size: 11.5px; color: #d7e3f4; line-height: 1.4; }
+.rehber-maddeler li + li { margin-top: 2px; }
 .rehber .tusk {
   display: inline-flex;
   align-items: center;
@@ -819,32 +822,58 @@ body.sinema .rehber { top: 22px; }
   color: #ffd88a;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .rehber.onay .tusk { border-color: #7ee787; background: rgba(126, 231, 135, 0.18); color: #7ee787; }
 .rehber-wasd { display: grid; grid-template-columns: repeat(3, 24px); gap: 3px; }
 .rehber-wasd .tusk { min-width: 24px; height: 22px; padding: 0; font-size: 11px; }
 .rehber-tuslar { display: flex; gap: 6px; }
-.nokta-sira { display: flex; gap: 3px; margin-top: 6px; }
-.nokta-sira i { display: block; width: 11px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); }
-.nokta-sira i.t { background: #7ee787; }
-.nokta-sira i.s { background: #ffd88a; }
-.rehber-atla {
+/* Köşedeki ince Eğitimi Atla düğmesi + tek satır onay (karttan bağımsız) */
+.egitim-atla-kutu {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 9015;
+  display: flex;
+  align-items: center;
   pointer-events: auto;
-  align-self: flex-start;
-  margin-left: 4px;
-  padding: 3px 8px;
-  border-radius: 6px;
+}
+.egitim-atla-kutu[hidden] { display: none; }
+.egitim-atla {
+  padding: 4px 9px;
+  border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--soluk);
+  background: rgba(8, 13, 24, 0.72);
+  color: rgba(185, 200, 222, 0.72);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
-  white-space: nowrap;
   transition: border-color .15s, color .15s, background .15s;
 }
-.rehber-atla:hover { border-color: rgba(255, 216, 138, 0.5); color: #ffd88a; background: rgba(255, 216, 138, 0.1); }
-.rehber-atla.emin { border-color: #ff9a5a; color: #ffd4b0; background: rgba(255, 120, 60, 0.22); }
+.egitim-atla:hover { border-color: rgba(255, 216, 138, 0.55); color: #ffd88a; background: rgba(14, 22, 38, 0.9); }
+.egitim-atla-onay {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 190, 110, 0.5);
+  background: rgba(8, 13, 24, 0.92);
+  font-size: 11px;
+  color: var(--yazi);
+}
+.egitim-atla-onay[hidden] { display: none; }
+.egitim-atla-onay button {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--yazi);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.egitim-atla-onay button[data-evet] { border-color: rgba(255, 160, 90, 0.65); color: #ffd88a; background: rgba(255, 140, 60, 0.18); }
 .rehber-isik {
   position: fixed;
   pointer-events: none;
@@ -853,14 +882,13 @@ body.sinema .rehber { top: 22px; }
   z-index: 9000;
   transition: left .18s, top .18s, width .18s, height .18s;
 }
-.rehber-isik.karart { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.56); }
 .rehber-isik.cerceve {
-  box-shadow: 0 0 18px rgba(255, 216, 138, 0.65), inset 0 0 10px rgba(255, 216, 138, 0.22);
+  box-shadow: 0 0 16px rgba(255, 216, 138, 0.6), inset 0 0 8px rgba(255, 216, 138, 0.18);
   animation: rehber-nabiz 1.4s ease-in-out infinite;
 }
 @keyframes rehber-nabiz {
-  0%, 100% { border-color: rgba(255, 216, 138, 0.95); box-shadow: 0 0 16px rgba(255, 216, 138, 0.65), inset 0 0 8px rgba(255, 216, 138, 0.2); }
-  50% { border-color: rgba(255, 236, 180, 1); box-shadow: 0 0 26px rgba(255, 216, 138, 0.9), inset 0 0 14px rgba(255, 216, 138, 0.32); }
+  0%, 100% { border-color: rgba(255, 216, 138, 0.95); box-shadow: 0 0 14px rgba(255, 216, 138, 0.6), inset 0 0 6px rgba(255, 216, 138, 0.16); }
+  50% { border-color: rgba(255, 236, 180, 1); box-shadow: 0 0 24px rgba(255, 216, 138, 0.85), inset 0 0 12px rgba(255, 216, 138, 0.28); }
 }
 .rehber-isik[hidden] { display: none; }
 

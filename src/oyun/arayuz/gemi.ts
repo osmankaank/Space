@@ -525,7 +525,7 @@ export class GemiPenceresi {
         const gSira = [...gruplar.values()].sort((a, b) => parcaSirala(a[0], b[0]));
         const secili = this.secili ? adlar.get(this.secili) : undefined;
         if (this.secili && (!secili || takili.has(secili.id))) this.secili = null;
-        const ambarAcik = this.ambarAyar.acik || ['yuva', 'bagla'].includes(adimBul(kayit.hikaye).kod);
+        const ambarAcik = this.ambarAyar.acik || ['izgara', 'ikinci_silah'].includes(adimBul(kayit.hikaye).kod);
         const { liste } = this.ambarAyar;
         const ambar = gSira.map(g => {
             const p = g[0];
@@ -784,7 +784,7 @@ export class GemiPenceresi {
         const i = once.findIndex(h => h[0] === t.tutulan[0] && h[1] === t.tutulan[1]);
         t.r = (t.r + 1) % 4;
         t.tutulan = dondur(parcaSekli(p), t.r)[Math.max(0, i)];
-        if (this.ben && adimBul(this.ben.kayit.hikaye).kod === 'yuva') {
+        if (this.ben && adimBul(this.ben.kayit.hikaye).kod === 'izgara') {
             this.yuvaDondu = true;
             this.niyet({ t: 'ders', ne: 'dondur' });
         }
@@ -815,8 +815,8 @@ export class GemiPenceresi {
             if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < KAYMA) return;
             const p = this.parca(b.pid);
             if (p) {
-                // Açılış yuva dersinde Kalkan dikey başlar: tek R yatay yapar, mavi yuvaya (1,4) tam oturur.
-                const r0 = this.ben && adimBul(this.ben.kayit.hikaye).kod === 'yuva' && p.tur === 'kalkan' && !this.yuvaDondu ? 1 : 0;
+                // Açılış ızgara dersinde Kalkan dikey başlar: R/Sağ Tık ile döndürmeden (1,4) mavi yuvasına sığmaz.
+                const r0 = this.ben && adimBul(this.ben.kayit.hikaye).kod === 'izgara' && p.tur === 'kalkan' && !this.yuvaDondu ? 1 : 0;
                 this.basla(p.id, r0, dondur(parcaSekli(p), r0)[0], false, false, e);
             }
             return;

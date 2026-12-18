@@ -721,6 +721,7 @@ export class Pencereler {
     /** Yeni adım (bu tarayıcıda görülmemiş): telsizden akar, büyük ansa tam ekran açılır. K yeniden gösterir. */
     private hikaye(ben: BenPaketi | null): void {
         if (!ben) return;
+        if (this.b.bag.d?.eg?.[0] === 'bekle') return;
         const anahtar = `oyun.hikaye.${ben.kayit.ad}`, a = adimBul(ben.kayit.hikaye), yazili = localStorage.getItem(anahtar);
         if (yazili === a.kod) return;
         // Tam ekran an açılınca görülmüş sayılır: beklerken sekme kapanırsa sonraki girişte yine açılır

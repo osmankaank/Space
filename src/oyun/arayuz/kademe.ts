@@ -14,11 +14,12 @@ export type Ozellik =
     | 'sinyal' | 'duello'
     | 'tersane' | 'acikUcus';
 
-/** Her özelliğin açıldığı hikâye adımı (Tasarım 6). */
+/** Her özelliğin açıldığı hikâye adımı (5 bölgeli PoE 2 açılış sırası). */
 export const ACILIR: Record<Ozellik, string> = {
-    durum: 'yuva', gemi: 'yuva',
-    eylem: 'temas', hedef: 'temas', ganimet: 'temas',
-    hiz: 'hizbari', mini: 'hizbari', katman: 'hizbari',
+    durum: 'ilk_temas', eylem: 'ilk_temas', hedef: 'ilk_temas', ganimet: 'ilk_temas',
+    gemi: 'izgara',
+    hiz: 'hiz_bari',
+    mini: 'harita', katman: 'harita',
     oz: 'sicrama', sicrama: 'sicrama',
     gorev: 'yagma', parti: 'yagma', ikmal: 'yagma', sistem: 'yagma',
     lab: 'sonmus', damar: 'sonmus', takas: 'sonmus',
@@ -41,7 +42,7 @@ type KademeKayit = Pick<Kayit, 'hikaye' | 'serbest'> & { kontratlar?: readonly u
 /** Özellik bu pilotta açık mı? Eski (`serbest`) pilotta her şey açıktır. */
 export function acikMi(o: Ozellik, k: KademeKayit, sis: string): boolean {
     if (k.serbest) return true;
-    if (o === 'damar' && sis === BASLANGIC && k.hikaye >= adimNo('hizbari')) return true;
+    if (o === 'damar' && sis === BASLANGIC && k.hikaye >= adimNo('harita')) return true;
     if (o === 'galaksi' && k.hikaye >= adimNo('yagma') && sis !== HANLAR[0].kod && sis !== BASLANGIC) return true;
     if (o === 'sinyal' && (k.kontratlar?.length ?? 0) > 0) return true;
     return k.hikaye >= adimNo(ACILIR[o]);

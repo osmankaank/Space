@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BOLGE_ADI, HANLAR, sistemBul, sistemUret, uzaklik, yildizKodu, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
 import { TELSIZ } from '../../shared/oyun/hikaye';
+import { EG_BAYRAK } from '../../shared/oyun/egitim';
 import { yeniKayit } from '../../shared/oyun/kayit';
 import { MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
@@ -230,23 +231,44 @@ function ok(kosul: unknown, mesaj: string): void {
     tk.ekle('enkaz');
     ok(tk.adim(0)?.soz === TELSIZ.uyanis[0].soz && tk.adim(60)?.soz === TELSIZ.enkaz[0].soz, 'yeni adım gelince söylenen satır biter, söylenmemiş eski satır atlanır');
 
-    const rd: RehberDurum = { adim: 'uyanis', sema: 'wasd', kilit: false, menzilde: false, asama: 0, roket: false, vKullan: false, alanda: false, gemiAcik: false, dondurdu: false, tutuyor: false, uzak: 900 };
+    const rd: RehberDurum = {
+        adim: 'uyanis', bekle: false, bayrak: 0, sema: 'wasd', kilit: false, menzilde: false,
+        alanda: false, gemiAcik: false, dondurdu: false, tutuyor: false, hedefSecili: false,
+        ikinciTus: 'E', uzak: 900,
+    };
     const rk = (o: Partial<RehberDurum>) => rehberSec({ ...rd, ...o });
-    const ADIM14 = ['uyanis', 'kamera', 'enkaz', 'yuva', 'bagla', 'temas', 'hizbari', 'damar_uc', 'damar', 'ekli', 'hizli', 'bekci', 'sicrama', 'isik'];
-    ok(ADIM14.every((adim, i) => (['wasd', 'fare'] as const).every(sema => { const k = rk({ adim, sema }); return k && k.sira === i && k.tuslar.length && k.is.split(' ').length <= 4; })), '14 adımın iki şemada kartı var, en çok dört kelime');
+    const ADIM15 = ['uyanis', 'kamera', 'ilk_temas', 'enkaz', 'izgara', 'taktik', 'hiz_bari', 'harita', 'damar', 'ekli', 'ikinci_silah', 'cekirdek', 'bekci', 'sicrama', 'isik'];
+    ok(ADIM15.every((adim, i) => (['wasd', 'fare'] as const).every(sema => { const k = rk({ adim, sema }); return k && k.sira === i && k.tuslar.length && k.is.length > 0; })), '15 adımın iki şemada kartı var');
+    ok(ADIM15.every(adim => rk({ adim, bekle: true }) === null), 'zorunlu sessiz beklemede (bekle=true) hiçbir adımda kart görünmez');
     ok(rk({})!.tuslar.join('') === 'WASD' && rk({ sema: 'fare' })!.tuslar[0] === 'Sol tık', 'kart seçili şemayı söyler');
-    ok(rk({ adim: 'yuva' })!.isik === 'gemiSimge' && rk({ adim: 'yuva', gemiAcik: true })!.isik === 'yuvaParca' && rk({ adim: 'yuva', gemiAcik: true, tutuyor: true })!.tuslar[0] === 'R' && rk({ adim: 'yuva', gemiAcik: true, tutuyor: true, dondurdu: true })!.isik === 'yuvaKare', 'yuva dersi: Gemi → Kalkan al → R döndür → mavi yuva');
-    ok(rk({ adim: 'bagla' })!.isik === 'gemiSimge' && rk({ adim: 'bagla', gemiAcik: true })!.isik === 'parca' && rk({ adim: 'bagla', gemiAcik: true, tutuyor: true })!.isik === 'bagKare', 'bağ dersi: simge → Çoğaltıcı → parlayan kare');
-    const tm = (o: Partial<RehberDurum>) => rk({ adim: 'temas', ...o })!;
-    ok(tm({}).is === 'Düşmanı seç' && tm({ kilit: true, menzilde: true }).tuslar[0] === 'Boşluk' && tm({ asama: 1, kilit: true, menzilde: true }).tuslar[0] === 'Q' && tm({ asama: 2, alanda: true }).tuslar[0] === 'V' && tm({ asama: 2, vKullan: false }).tuslar[0] === 'V', 'savaş dersi 4 dalgada sırayla');
-    ok(rk({ adim: 'hizbari' })!.isik === 'hizBari' && rk({ adim: 'damar_uc' })!.tuslar[0] === 'Shift' && rk({ adim: 'ekli', kilit: true })!.tuslar[0] === 'Q', 'hız barı, damar ve ekli muhafız dersleri');
+    // Bölge 2 Izgara alt adımları: G aç → Kalkan R+K → Motor M → Çoğaltıcı → G kapat
+    ok(rk({ adim: 'izgara' })!.isik === 'gemiSimge'
+        && rk({ adim: 'izgara', gemiAcik: true })!.isik === 'kalkanParca'
+        && rk({ adim: 'izgara', gemiAcik: true, tutuyor: true })!.tuslar[0] === 'R'
+        && rk({ adim: 'izgara', gemiAcik: true, bayrak: EG_BAYRAK.kalkan })!.isik === 'motorParca'
+        && rk({ adim: 'izgara', gemiAcik: true, bayrak: EG_BAYRAK.kalkan | EG_BAYRAK.motor })!.isik === 'cokluParca'
+        && rk({ adim: 'izgara', gemiAcik: true, bayrak: EG_BAYRAK.kalkan | EG_BAYRAK.motor | EG_BAYRAK.bagla })!.tuslar[0] === 'G',
+        'ızgara dersi sırayla: G aç → Kalkan R+K → Motor M → Çoğaltıcı → G kapat');
+    // Bölge 2 Taktik savaş: Dalga 1 (Q + alan) → Dalga 2 (V + arkadan)
+    const tk2 = (o: Partial<RehberDurum>) => rk({ adim: 'taktik', ...o })!;
+    ok(tk2({ alanda: true }).tuslar[0] === 'V'
+        && tk2({ kilit: true, menzilde: true }).tuslar[0] === 'Q'
+        && tk2({ bayrak: EG_BAYRAK.dalga2, kilit: true, menzilde: true }).tuslar[0] === 'V'
+        && tk2({ bayrak: EG_BAYRAK.dalga2 | EG_BAYRAK.vKullan, kilit: true, menzilde: true }).is.toLowerCase().includes('arka'),
+        'taktik savaş dersi Q, alan kaçışı, V ve arkadan vuruşu sırayla öğretir');
+    // Bölge 3 Hız barı: 3 kısa madde + ince çerçeve (karartma yok)
+    const hb = rk({ adim: 'hiz_bari' })!;
+    ok(hb.isik === 'hizBari' && (hb.maddeler?.length ?? 0) === 3 && hb.maddeler!.some(m => m.includes('km/sn')) && hb.maddeler!.some(m => m.includes('1c')), 'hız barı 3 kısa madde gösterir');
+    // Bölge 4-5: Harita Tab/otopilot, Damar, Ekli (Mavi/Mor), 2. silah, Bekçi ganimet
+    ok(rk({ adim: 'harita' })!.tuslar[0] === 'Tab' && rk({ adim: 'harita', hedefSecili: true })!.tuslar[0] === 'Shift', 'harita: önce Tab/hedef seç, sonra Shift otopilot');
+    ok(rk({ adim: 'bekci', bayrak: EG_BAYRAK.bekciGanimet })!.is.toLowerCase().includes('ganimet'), 'Bekçi ölünce ganimeti topla kartı gelir');
     ok(rk({ adim: 'yagma' }) === null, 'açılıştan sonra kart yok');
 }
 
 // ---------------------------------------------------------------- aşamalı ekran ve uzaydaki yazılar
 {
     const ak = (o: Ozellik, kod: string, sis = 'Sultanhanı', serbest?: 1) => acikMi(o, { hikaye: adimNo(kod), serbest }, sis);
-    ok(!ak('durum', 'enkaz') && ak('gemi', 'yuva') && !ak('hiz', 'temas') && ak('katman', 'hizbari') && ak('damar', 'damar', 'YL-28-6') && !ak('gorev', 'isik') && ak('sistem', 'yagma') && !ak('lab', 'yagma') && ak('lab', 'sonmus') && !ak('galaksi', 'sonmus') && ak('galaksi', 'muhur'), 'sistemler sırayla açılır');
+    ok(!ak('durum', 'kamera') && ak('durum', 'ilk_temas') && !ak('gemi', 'enkaz') && ak('gemi', 'izgara') && !ak('hiz', 'taktik') && ak('hiz', 'hiz_bari') && !ak('katman', 'hiz_bari') && ak('katman', 'harita') && ak('damar', 'damar', 'YL-28-6') && !ak('gorev', 'isik') && ak('sistem', 'yagma') && !ak('lab', 'yagma') && ak('lab', 'sonmus') && !ak('galaksi', 'sonmus') && ak('galaksi', 'muhur'), 'sistemler 5 bölge sırasıyla açılır');
     ok(ak('galaksi', 'yagma', 'VM-91-4'), 'partiyle Sultanhanı\'ndan çıkmış yeni pilot haritasız kalmaz');
     ok((Object.keys(ACILIR) as Ozellik[]).every(o => ak(o, 'yagma', 'Sultanhanı', 1)), 'eski pilotta her şey açık');
     ok(yeniAcilan(adimNo('yagma'), adimNo('sonmus')).sort().join() === 'damar,lab,takas' && yeniAcilan(5, 5).length === 0, 'yeni açılan bir kez duyurulur');
@@ -286,10 +308,10 @@ function ok(kosul: unknown, mesaj: string): void {
 // ---------------------------------------------------------------- telsiz: görev sözü hikâyenin arkasından gelir, kaybolmaz
 {
     const k = new TelsizKuyruk(), soz: string[] = [];
-    k.ekle('temas'); k.adim(0.1); k.ekle('g_fener'); k.ekle('g_kor');
+    k.ekle('taktik'); k.adim(0.1); k.ekle('g_fener'); k.ekle('g_kor');
     k.kirp(); k.ekle('muhur');   // yeni adım
     for (let i = 0; i < 600 && k.dolu; i++) { const s = k.adim(0.1); if (s && soz[soz.length - 1] !== s.soz) soz.push(s.soz); }
-    const sira = [TELSIZ.temas, TELSIZ.muhur, TELSIZ.g_fener, TELSIZ.g_kor].flat().map(s => s.soz);
+    const sira = [TELSIZ.taktik, TELSIZ.muhur, TELSIZ.g_fener, TELSIZ.g_kor].flat().map(s => s.soz);
     ok(soz.join('|') === sira.join('|'), 'önce söylenen biter, sonra hikâye, sonra görevler');
 }
 

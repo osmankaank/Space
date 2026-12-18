@@ -150,8 +150,6 @@ export class Sahne {
     private scVfx!: SupercruiseVfx;
     private objCiz!: ObjektifCizim;
     private dekor!: DekorCizim;
-    /** Başlangıç rehberinin işaret ettiği dünya noktası (ışık sütunu ve akan iz). */
-    rehberHedef: { x: number; z: number } | null = null;
     /** Açılışta kendi motorum henüz sönük. */
     motorSonuk = false;
     /** Son ölümde kalan ekipmanım (kayıttan). */
@@ -497,17 +495,6 @@ export class Sahne {
         this.scVfx.guncelle(ben ?? (meSat ? { x: meSat.x, z: meSat.z, yon: meSat.yon, hiz: meSat.v, cekim: meSat.ck } : null), this.ox, this.oz, tSunucu);
         this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, this.isaretler, !!meSat?.s || (ben?.hiz ?? 0) > 240);
         this.dekor.guncelle(d, this.ox, this.oz, tSunucu, Y, this.isaretler);
-        if (this.rehberHedef) {
-            const rx = this.rehberHedef.x - this.ox, rz = this.rehberHedef.z - this.oz, dist = Math.hypot(rx, rz);
-            this.isaretler.ganimet(rx, rz, 340, 32, 0.8 + 0.35 * Math.sin(tSunucu * 5.2), 0xffd88a);
-            if (dist > 140) {
-                const cap = Math.min(dist, 900) / dist, dx = rx * cap, dz = rz * cap;
-                for (let i = 0; i < 6; i++) {
-                    const p = (i / 6 + tSunucu * 0.45) % 1;
-                    this.isaretler.iz(dx * p, dz * p, 0.35 + 0.65 * Math.sin(p * Math.PI), 0xffd88a);
-                }
-            }
-        }
         this.alan.bitir(this.ox, this.oz, tSunucu);
         this.isaretler.bitir(this.ox, this.oz, dt, tSunucu, this.ekran.set(innerWidth, innerHeight));
     }
