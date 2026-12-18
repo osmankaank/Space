@@ -33,7 +33,7 @@ import {
 import { GOREVLER, ATLAS_MADEN, atlasEkle, gorevAc, gorevBitir, type Gorev } from './gorev';
 import { MAX_AKTIF_KONTRAT, istasyonPanosu, sistemBossAdi, type Kontrat, type KontratHedefTur } from './kontrat';
 import {
-    SEMA_LISTESI, hareketliObjAdimi, sistemObjektifleriKur,
+    SEMA_LISTESI, hareketliObjAdimi, olayTuru, sistemObjektifleriKur,
     type ObjektifDurum,
 } from './objektif';
 import {
@@ -801,12 +801,30 @@ export function odaPoiListesi(su: SistemOdasi, hikayeKod: string | null = null, 
     return liste;
 }
 
-/** Sultanhanı'nda ilk görev (yağma) bitene kadar karşılaşma yok: yeni pilotun ekranı sessiz kalır. */
-export const karsilasmaAcik = (p: Pilot, su: SistemOdasi): boolean => su.kod !== HANLAR[0].kod || p.kayit.hikaye > adimNo('yagma');
+/** Bu odadaki çevrimiçi parti üyeleri (lider önce, ben dahil). */
+export function partiOdada(su: SistemOdasi, p: Pilot): Pilot[] {
+    if (p.parti === null) return [p];
+    const l = Object.values(su.katilimcilar).filter(q => q.cevrimici && q.yolda <= 0 && q.parti === p.parti);
+    if (!l.includes(p)) l.push(p);
+    l.sort((a, b) => (b.lider ? 1 : 0) - (a.lider ? 1 : 0));
+    return l;
+}
 
-/** Pilotun görebildiği yerler. */
+/** Sultanhanı'nda ilk görev (yağma) bitene kadar karşılaşma yok; parti üyesinde açıksa herkese açılır. */
+export const karsilasmaAcik = (p: Pilot, su: SistemOdasi): boolean =>
+    su.kod !== HANLAR[0].kod || partiOdada(su, p).some(q => q.kayit.hikaye > adimNo('yagma'));
+
+/** Pilotun görebildiği yerler (partideki diğer üyelerin hikâye yerleri dahil). */
 export function pilotPoiListesi(su: SistemOdasi, p: Pilot): ScPoi[] {
-    const liste = odaPoiListesi(su, aktifHikayeKodu(p), karsilasmaAcik(p, su));
+    const uyeler = partiOdada(su, p);
+    const hkler = [...new Set(uyeler.map(aktifHikayeKodu).filter((x): x is string => !!x))];
+    const liste = odaPoiListesi(su, hkler[0] ?? null, karsilasmaAcik(p, su));
+    for (let i = 1; i < hkler.length; i++) {
+        const hk = hkler[i], hy = hikayeYeri(hk);
+        if (!hy || hy.sistem !== su.kod || liste.some(q => q.kod === hk)) continue;
+        const pos = hikayeKonumu(su.sys, hk);
+        liste.push({ kod: hk, ad: hy.ad, tur: 'hikaye', x: pos.x, z: pos.z, localR: 4200, exR: 0, kutleR: 6500, r: 600 });
+    }
     const kod = ADIMLAR[p.kayit.hikaye].kod;
     if (ozelMi(su) && (kod === 'hizli' || kod === 'bekci')) {
         const bk = bekciNoktasi(su.sys);
@@ -1220,6 +1238,7 @@ export function evrenAdim(e: Evren, dt: number): void {
     // 2) Her aktif yıldız sistemi (tek kesintisiz harita + tembel balonlar)
     for (const su of Object.values(e.sistemler)) {
         const aktifPilotlar = Object.values(su.katilimcilar).filter(p => p.cevrimici && p.yolda <= 0 && p.olum < 0);
+        aktifPilotlar.sort((a, b) => (b.lider ? 1 : 0) - (a.lider ? 1 : 0));
         const yoldaGelen = Object.values(e.pilotlar).some(p => p.cevrimici && p.yolda > 0 && p.oda === su.oda);
         if (!aktifPilotlar.length && !yoldaGelen) {
             su.bos += dt;
@@ -1428,6 +1447,14 @@ export function evrenAdim(e: Evren, dt: number): void {
                 if (d <= 3200 && d < enYakinD) {
                     enYakinD = d;
                     enYakinKod = b.kod;
+                }
+            }
+            if (p.parti !== null) {
+                for (const u of partiOdada(su, p)) {
+                    if (u === p) break;
+                    const ub = su.gemiler[u.id]?.icBolge, b = ub ? su.bolgeler.get(ub) : undefined;
+                    const upoi = ub ? poiByKod.get(ub) : undefined;
+                    if (b && Math.hypot(g.x - b.sonX, g.z - b.sonZ) <= (upoi ? Math.max(upoi.localR * 1.35, SC.WAKE_R) : 3200)) { enYakinKod = ub!; break; }
                 }
             }
             if (enYakinKod && !su.bolgeler.has(enYakinKod) && poiByKod.has(enYakinKod)) {
@@ -2155,8 +2182,10 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             return;
         }
         case 'isaret': {
-            const s = metin(n.kod) ? sistemBul(n.kod) : null;
-            if (s || n.kod === null) p.isaret = s?.kod ?? null;
+            if (n.kod === null) { p.isaret = null; return; }
+            if (!metin(n.kod)) return;
+            const gecerli = !!sistemBul(n.kod) || !!yerCoz(n.kod) || (!!sistemBul(sistemKodu(n.kod)) && olayTuru(n.kod) !== null);
+            if (gecerli) p.isaret = n.kod;
             return;
         }
         case 'dikkat':

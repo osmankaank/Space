@@ -8,8 +8,8 @@ import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
 import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { BASLANGIC, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
-import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, bedelAl, cekmeBedeli, darbe, ozelMi, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
-import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
+import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, bedelAl, cekmeBedeli, darbe, karsilasmaAcik, ozelMi, pilotPoiListesi, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
+import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiOlustur, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
 import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
 import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
 import { ADLI_BOSSLAR, istasyonPanosu, sistemBossAdi, type Kontrat } from './kontrat';
@@ -3197,6 +3197,87 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     ok(!partiBul(e.partiler, 'a'), '5 dakika dönmeyen çıkar, tek kişi kalan parti dağılır');
     for (const id of ['constructor', '', null, 7]) evrenNiyet(e, 'a', { t: 'parti', is: 'davet', id } as unknown as Niyet);
     ok(!a.istek, 'uydurma kimlik yok sayılır');
+}
+
+// ---------------------------------------------------------------- parti birlikte uçma, dövüş ve görev (Task 20)
+{
+    const e = evrenKur(72);
+    const kos = (sn: number) => { for (let i = 0; i < Math.round(sn * D.TICK_HZ); i++) evrenAdim(e, dt); };
+    const [s, baska] = komsular(HANLAR[0]).filter(q => !q.han);
+    const a = giris(e, 'a', 'A', () => ({ ...deneyimli('A'), hikaye: adimNo('muhur') }));
+    const b = giris(e, 'b', 'B', () => ({ ...deneyimli('B'), hikaye: adimNo('yagma') }));
+    const uzakta = giris(e, 'u', 'U', () => deneyimli('U'));
+    evrenNiyet(e, 'a', { t: 'parti', is: 'davet', id: 'b' }); evrenNiyet(e, 'b', { t: 'parti', is: 'davet', id: 'a' });
+    evrenNiyet(e, 'a', { t: 'parti', is: 'davet', id: 'u' }); evrenNiyet(e, 'u', { t: 'parti', is: 'davet', id: 'a' });
+    gotur(e, 'u', baska.kod);
+    const su = e.sistemler['Sultanhanı'];
+    // hikâye yeri ve karşılaşma partiye görünür
+    ok(pilotPoiListesi(su, a).some(q => q.kod === 'Sultanhanı/yagma') && karsilasmaAcik(b, su), 'üyenin hikâye yeri ve karşılaşmaları partiye görünür');
+    // yağma bitince adım yalnız o adımdakinde ilerler
+    const hPoi = pilotPoiListesi(su, b).find(q => q.kod === 'Sultanhanı/yagma')!;
+    const onceA = a.kayit.hikaye;
+    Object.assign(su.gemiler.a, { x: hPoi.x + 150, z: hPoi.z, olumsuz: true });
+    Object.assign(su.gemiler.b, { x: hPoi.x - 150, z: hPoi.z, olumsuz: true });
+    kos(0.2);
+    const yh = su.bolgeler.get('Sultanhanı/yagma')!;
+    if (yh.sahne) { for (const q of yh.sahne.dekor) q.isik = 1; yh.sahne.asama = 2; }
+    bossuCagir(yh.dunya);
+    for (let i = 0; i < 12 * D.TICK_HZ && yh.dunya.faz !== 'boss'; i++) evrenAdim(e, dt);
+    hepsiniOldur(yh.dunya);
+    yh.dunya.dusenler.length = 0;
+    kos(0.2);
+    ok(ADIMLAR[b.kayit.hikaye].kod === 'sonmus' && a.kayit.hikaye === onceA, 'adım yalnız o adımdakinde ilerler');
+
+    // lider sıçraması: aynı sistemdekiler hazırlanır, uzaktaki değil, istemeyen keser, üyenin sıçraması çekmez, kopan kalır
+    evrenNiyet(e, 'a', { t: 'sicra', kod: s.kod });
+    ok(a.sicrama === s.kod && b.sicrama === s.kod && !uzakta.sicrama, 'lider hazırlanınca aynı sistemdekiler de hazırlanır');
+    evrenNiyet(e, 'b', { t: 'sicra', kod: null });
+    ok(!b.sicrama && a.sicrama === s.kod, 'istemeyen keser, lider sürer');
+    evrenNiyet(e, 'b', { t: 'sicra', kod: baska.kod });
+    ok(a.sicrama === s.kod, 'üyenin sıçraması ötekileri çekmez');
+    cikis(e, 'b');
+    evrenNiyet(e, 'a', { t: 'sicra', kod: null });
+    evrenNiyet(e, 'a', { t: 'sicra', kod: s.kod });
+    kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 1);
+    ok(a.sistem === s.kod && b.sistem === su.kod && !b.sicrama, 'kopan üye olduğu yerde kalır');
+
+    // sistem içi yer işareti
+    evrenNiyet(e, 'a', { t: 'isaret', kod: 'Sultanhanı/olay_kule' });
+    ok(a.isaret === 'Sultanhanı/olay_kule', 'sistem içindeki yer de gösterilir');
+    evrenNiyet(e, 'a', { t: 'isaret', kod: 'yok/1' });
+    ok(a.isaret === 'Sultanhanı/olay_kule', 'olmayan yer gösterilmez');
+
+    // 40 sistem, Kara Borsa dışı her karşılaşma, 6 konum: ayrı düşme <= 1
+    let ayri = 0;
+    for (const sis of komsular(HANLAR[0]).slice(0, 40)) {
+        const eo = evrenKur(5, true, 1_797_000_000), suo = sistemAc(eo, sis);
+        suo.objektifler = sistemObjektifleriKur(suo.sys, sis);
+        const pa = giris(eo, 'a', 'A', () => ({ ...yeniKayit('A'), hikaye: adimNo('muhur') }));
+        const pb = giris(eo, 'b', 'B', () => ({ ...yeniKayit('B'), hikaye: adimNo('muhur') }));
+        evrenNiyet(eo, 'a', { t: 'parti', is: 'davet', id: 'b' }); evrenNiyet(eo, 'b', { t: 'parti', is: 'davet', id: 'a' });
+        for (const p of [pa, pb]) {
+            const eski = eo.sistemler[p.oda];
+            delete eski.gemiler[p.id]; delete eski.katilimcilar[p.id];
+            for (const q of eski.bolgeler.values()) delete q.dunya.gemiler[p.id];
+            p.sistem = p.oda = sis.kod;
+            suo.katilimcilar[p.id] = p;
+            suo.gemiler[p.id] = gemiOlustur(p.id, p.ad, p.yapi, 0, 0);
+            p.hanIcinde = false;
+        }
+        for (const o of suo.objektifler) {
+            if (o.tur === 'karaborsa') continue;
+            for (let i = 0; i < 6; i++) {
+                for (const q of suo.objektifler) if (q !== o && q.durum !== 'bekliyor') q.durum = 'basarisiz';
+                if (o.durum !== 'bekliyor') { Object.assign(o, sistemObjektifleriKur(suo.sys, sis, [o.tur])[0]); suo.bolgeler.delete(o.id); }
+                const u = [200, 600, 1000][i % 3], aci = i * 1.05;
+                Object.assign(suo.gemiler.a, { x: o.x + 60, z: o.z, hiz: 0, vx: 0, vz: 0, hedef: null, scGaz: 0, olumsuz: true, olu: false });
+                Object.assign(suo.gemiler.b, { x: o.x + Math.cos(aci) * u, z: o.z + Math.sin(aci) * u, hiz: 0, vx: 0, vz: 0, hedef: null, scGaz: 0, olumsuz: true, olu: false });
+                for (let t = 0; t < 6; t++) evrenAdim(eo, 0.05);
+                if (aktifBolge(suo, pa)?.kod !== aktifBolge(suo, pb)?.kod) ayri++;
+            }
+        }
+    }
+    ok(ayri <= 1, `partide iki üye aynı karşılaşmada aynı dünyada (ayrı: ${ayri})`);
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);
