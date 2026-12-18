@@ -5,7 +5,7 @@
 import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
-import { GK, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
+import { GK, HANLAR, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
 import { ESKI_ADIMLAR, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
@@ -670,6 +670,7 @@ export class Pencereler {
     sicraHedefi(): { kod: string } | { neden: string } {
         const yer = this.b.bag.yerKodu, gx = this.b.bag.gx;
         if (!yer || !gx) return { neden: '' };
+        if (this.b.bag.ben && adimBul(this.b.bag.ben.kayit.hikaye).kod === 'sicrama') return { kod: HANLAR[0].kod };
         const s = this.harita.rota.siradaki(), b = sistemBul(sistemKodu(yer));
         if (!s || !b) return { neden: 'Önce haritadan (H) bir yıldız seç (sistemin içinde: Shift)' };
         const bedel = yakitBedeli(uzaklik(b, s));

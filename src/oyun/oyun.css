@@ -755,6 +755,62 @@ body.sinema::before, body.sinema::after { transform: none; }
 .rihtim { transition: opacity .6s; }
 body.sinema .rihtim { opacity: 0; pointer-events: none; }
 body.sinema .telsiz { top: calc(9vh + 18px); }
+body.acilista .telsiz { top: auto; bottom: 64px; }
+
+/* Başlangıç rehberi: üst ortada öğretici kart ve hedef öğeyi aydınlatan karartma */
+.rehber {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9010;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(6, 10, 20, 0.88);
+  border: 1px solid rgba(255, 216, 138, 0.48);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  transition: border-color .25s, background .25s;
+}
+.rehber[hidden] { display: none; }
+.rehber.onay { border-color: #7ee787; background: rgba(10, 26, 18, 0.92); }
+.rehber .is { font-size: 16px; font-weight: 600; color: var(--yazi); letter-spacing: 0.2px; }
+.rehber .tusk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 216, 138, 0.65);
+  border-bottom-width: 2px;
+  background: rgba(255, 216, 138, 0.14);
+  color: #ffd88a;
+  font-size: 13px;
+  font-weight: 700;
+}
+.rehber.onay .tusk { border-color: #7ee787; background: rgba(126, 231, 135, 0.18); color: #7ee787; }
+.rehber-wasd { display: grid; grid-template-columns: repeat(3, 24px); gap: 3px; }
+.rehber-wasd .tusk { min-width: 24px; height: 22px; padding: 0; font-size: 11px; }
+.rehber-tuslar { display: flex; gap: 6px; }
+.nokta-sira { display: flex; gap: 4px; margin-top: 6px; }
+.nokta-sira i { display: block; width: 16px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); }
+.nokta-sira i.t { background: #7ee787; }
+.nokta-sira i.s { background: #ffd88a; }
+.rehber-isik {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 10px;
+  border: 2px solid #ffd88a;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
+  z-index: 9000;
+  transition: left .18s, top .18s, width .18s, height .18s;
+}
+.rehber-isik[hidden] { display: none; }
 
 /* Telsiz: ince şerit, tıklamayı yutmaz */
 .telsiz {

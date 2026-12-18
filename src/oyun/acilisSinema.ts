@@ -27,7 +27,7 @@ export class AcilisSinema {
             perde.addEventListener('animationend', () => perde.remove());
             document.body.appendChild(perde);
         }
-        document.body.classList.toggle('sinema', kod === 'uyanis' || kod === 'enkaz');
+        document.body.classList.toggle('sinema', kod === 'uyanis' || kod === 'kamera');
     }
 
     /** Motor şu an ateşlendiyse true (bir kez). */

@@ -10,6 +10,7 @@ import { ses } from '../ses';
 import type { BenPaketi } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
 import { HALKALAR, type HalkaTur } from '../../../shared/oyun/halka';
+import { adimBul } from '../../../shared/oyun/hikaye';
 import { acikKareler, kaldir, yerlestir } from '../../../shared/oyun/kayit';
 import type { Niyet } from '../../../shared/oyun/evren';
 import {
@@ -448,7 +449,7 @@ export class GemiPenceresi {
                     + simge('kilit', X + C / 2, Y + C / 2, 13, 'rgba(150,170,200,.6)');
                 return;
             }
-            zemin += `<rect x="${X + 1.5}" y="${Y + 1.5}" width="${C - 3}" height="${C - 3}" rx="6" fill="${zr ? `rgba(${zr},.16)` : 'rgba(150,170,200,.07)'}" stroke="${zr ? `rgba(${zr},.45)` : 'rgba(150,170,200,.2)'}" stroke-width=".6"/>`;
+            zemin += `<rect data-kare="${x},${y}" x="${X + 1.5}" y="${Y + 1.5}" width="${C - 3}" height="${C - 3}" rx="6" fill="${zr ? `rgba(${zr},.16)` : 'rgba(150,170,200,.07)'}" stroke="${zr ? `rgba(${zr},.45)` : 'rgba(150,170,200,.2)'}" stroke-width=".6"/>`;
             if (z && !this.dolu.has(anahtar(x, y))) zemin += simge(YUVA_IKON[z], X + C / 2, Y + C / 2, 15, `rgba(${zr},.6)`);
         }));
 
@@ -517,7 +518,8 @@ export class GemiPenceresi {
         const gSira = [...gruplar.values()].sort((a, b) => parcaSirala(a[0], b[0]));
         const secili = this.secili ? adlar.get(this.secili) : undefined;
         if (this.secili && (!secili || takili.has(secili.id))) this.secili = null;
-        const { acik: ambarAcik, liste } = this.ambarAyar;
+        const ambarAcik = this.ambarAyar.acik || adimBul(kayit.hikaye).kod === 'bagla';
+        const { liste } = this.ambarAyar;
         const ambar = gSira.map(g => {
             const p = g[0];
             const sec = secili && secili.id === p.id ? ' secili' : '';

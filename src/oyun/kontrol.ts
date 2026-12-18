@@ -18,7 +18,7 @@ import { SesSinir, ayarOku, kaydirici, konumKazanci, konumPan } from '../ses/mot
 import { SESLER, motorSesi, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
-import { Takilma, ipucuSec } from './arayuz/ipucu';
+import { rehberSec, type RehberDurum } from './arayuz/rehber';
 import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
 import { etiketSec, gorunurPencereler } from './arayuz/kademe';
@@ -229,14 +229,15 @@ function ok(kosul: unknown, mesaj: string): void {
     tk.ekle('enkaz');
     ok(tk.adim(0)?.soz === TELSIZ.uyanis[0].soz && tk.adim(60)?.soz === TELSIZ.enkaz[0].soz, 'yeni adım gelince söylenen satır biter, söylenmemiş eski satır atlanır');
 
-    const ip = { adim: 'uyanis', gecen: 1, yapti: false, menzilde: false };
-    ok(ipucuSec(ip) === null && ipucuSec({ ...ip, gecen: 3, yapti: true }) === null, 'takılmayan oyuncu ipucu görmez');
-    ok(JSON.stringify(ipucuSec({ ...ip, gecen: 3 })) === '{"tus":"Sol tık","is":"uç"}', 'takılana tek tuş, tek fiil');
-    const tm = { ...ip, adim: 'temas', gecen: 3 };
-    ok(ipucuSec(tm)?.is === 'seç' && ipucuSec({ ...tm, menzilde: true })?.is === 'ateş', 'önce hedef seçmeyi, sonra ateşi öğretir');
-    ok(ipucuSec({ ...ip, adim: 'yagma', gecen: 99 }) === null, 'açılıştan sonra ipucu yok');
-    const tl = new Takilma();
-    ok(tl.adim(2, 'uyanis', false) === 0 && tl.adim(2, 'uyanis', false) === 2 && tl.adim(2, 'uyanis', true) === 0 && tl.adim(5, 'enkaz', false) === 0, 'takılma süresi iş yapınca ve adım değişince sıfırlanır');
+    const rd: RehberDurum = { adim: 'uyanis', sema: 'wasd', kilit: false, menzilde: false, asama: 0, roket: false, alanda: false, gemiAcik: false, uzak: 900 };
+    const rk = (o: Partial<RehberDurum>) => rehberSec({ ...rd, ...o });
+    const ADIM9 = ['uyanis', 'kamera', 'enkaz', 'bagla', 'temas', 'hizli', 'bekci', 'sicrama', 'isik'];
+    ok(ADIM9.every((adim, i) => (['wasd', 'fare'] as const).every(sema => { const k = rk({ adim, sema }); return k && k.sira === i && k.tuslar.length && k.is.split(' ').length <= 4; })), 'her adımın iki şemada kartı var, en çok dört kelime');
+    ok(rk({})!.tuslar.join('') === 'WASD' && rk({ sema: 'fare' })!.tuslar[0] === 'Sol tık', 'kart seçili şemayı söyler');
+    ok(rk({ adim: 'bagla' })!.isik === 'gemiSimge' && rk({ adim: 'bagla', gemiAcik: true })!.isik === 'parca', 'ızgara dersi: önce simge, sonra parça');
+    const tm = (o: Partial<RehberDurum>) => rk({ adim: 'temas', ...o })!;
+    ok(tm({}).is === 'Düşmanı seç' && tm({ kilit: true, menzilde: true }).tuslar[0] === 'Boşluk' && tm({ asama: 1, kilit: true, menzilde: true }).tuslar[0] === 'Q' && tm({ asama: 2, alanda: true }).tuslar[0] === 'V', 'savaş dersi sırayla');
+    ok(rk({ adim: 'yagma' }) === null, 'açılıştan sonra kart yok');
 }
 
 // ---------------------------------------------------------------- aşamalı ekran ve uzaydaki yazılar
