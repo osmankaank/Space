@@ -260,6 +260,7 @@ export class Pencereler {
             const my = (e.clientY - r.top) / r.height * tuval.height;
             const kod = this.miniRadar.sec(mx, my);
             if (kod && !kod.startsWith('@')) { this.ucusHedefi(kod); return; }
+            if (this.yerHedef || this.b.bag.d?.g.find(x => x.id === this.b.bag.id)?.hp) { this.ucusHedefi(null); return; }
             if (sema() !== 'fare') return;
             const w = this.miniRadar.dunya(mx, my);
             if (w) this.b.git(w.x, w.z);

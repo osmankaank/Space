@@ -37,8 +37,8 @@ export const UC = {
 
 export interface Nokta { x: number; z: number }
 
-/** Hız tavanını indiren yer. `ic`: içine girilmeyen yarıçap (yalnız yıldız). */
-export interface Kuyu extends Nokta { r: number; kod: string; ic?: number }
+/** Hız tavanını indiren yer. */
+export interface Kuyu extends Nokta { r: number; kod: string }
 
 export interface UcusGemi extends Nokta {
     yon: number;
@@ -91,7 +91,7 @@ const dondur = (a: number, b: number, adim: number): number => {
 
 export function kuyular(sys: StarSystem, sis: Sistem, hikaye: ScPoi | null = null): Kuyu[] {
     const y = sys.star;
-    const l: Kuyu[] = [{ x: y.pos.x, z: y.pos.z, r: Math.max(y.koronaR, y.exR + 1_200), kod: yildizKodu(sis), ic: y.exR + 80 }];
+    const l: Kuyu[] = [{ x: y.pos.x, z: y.pos.z, r: Math.max(y.koronaR, y.exR + 1_200), kod: yildizKodu(sis) }];
     sys.planets.forEach((p, i) => l.push({ x: p.pos.x, z: p.pos.z, r: Math.max(1_800, p.radius * 1.1), kod: `${sis.kod}/${i + 1}` }));
     for (const m of sys.moons) l.push({ x: m.pos.x, z: m.pos.z, r: 1_100, kod: `${sis.kod}/${m.id}` });
     if (sys.hanPos) l.push({ x: sys.hanPos.x, z: sys.hanPos.z, r: 1_100, kod: sis.kod });
@@ -155,11 +155,12 @@ function adim(kl: readonly Kuyu[], g: UcusGemi, dt: number, o: UcusOrtam): Tavan
     if (g.olu) { g.hiz = g.vx = g.vz = g.scGaz = 0; g.seyir = 0; return t; }
     // Dışarıdan `hiz = 0` yazılan gemi (çapa, sıçrama, ışınlanma) eski hızıyla kaymasın.
     if (g.hiz === 0) g.vx = g.vz = 0;
-    if (g.seyir && o.hedef && hipot(o.hedef.x - g.x, o.hedef.z - g.z) <= o.hedef.r + 40) { g.seyir = 0; g.scGaz = 0; g.hedef = null; }
+    const hedefVardi = !!o.hedef && hipot(o.hedef.x - g.x, o.hedef.z - g.z) <= o.hedef.r + 40;
+    if (hedefVardi && (g.seyir || (g.scGaz > 0 && !g.surus && !g.hedef))) { g.seyir = 0; g.scGaz = 0; g.hedef = null; }
     const itki = g.scGaz > 0 && !o.kavga, tavan = itki ? t.v : normal;
     const hizli = g.hiz > SC.FTL_ESIK || (itki && tavan > SC.FTL_ESIK && g.hiz > SC.FTL_ESIK * 0.9);
 
-    // Yön: tuşlar, tıklanan nokta, seyrin hedefi; hiçbiri yoksa itki burnun yönünde
+    // Yön: tuşlar, tıklanan nokta, seçili hedef otopilotu (Shift / C); hiçbiri yoksa itki burnun yönünde
     let yon: number | null = null, kalan = Infinity;
     if (g.surus) yon = Math.atan2(g.surus.x, g.surus.z);
     else if (g.hedef) {
@@ -167,7 +168,7 @@ function adim(kl: readonly Kuyu[], g: UcusGemi, dt: number, o: UcusOrtam): Tavan
         kalan = hipot(dx, dz);
         yon = Math.atan2(dx, dz);
         if ((itki || hizli) && kalan < Math.max(80, g.hiz * 0.08)) { g.hedef = null; yon = g.scYon; kalan = Infinity; }
-    } else if (g.seyir && o.hedef) yon = seyirYonu(kl, g, o.hedef);
+    } else if ((g.seyir || itki) && o.hedef) yon = seyirYonu(kl, g, o.hedef);
     else if (itki) yon = g.scYon;
 
     if (hizli) {
@@ -182,7 +183,7 @@ function adim(kl: readonly Kuyu[], g: UcusGemi, dt: number, o: UcusOrtam): Tavan
         g.z += sz * yol;
         g.vx = sx * g.hiz;
         g.vz = sz * g.hiz;
-        if (!itki && !g.surus && !g.hedef && g.hiz <= SC.FTL_ESIK) g.hedef = { x: Math.round(g.x + sx * normal * UC.SUZUL), z: Math.round(g.z + sz * normal * UC.SUZUL) };
+        if (!itki && !g.surus && !g.hedef && !hedefVardi && g.hiz <= SC.FTL_ESIK) g.hedef = { x: Math.round(g.x + sx * normal * UC.SUZUL), z: Math.round(g.z + sz * normal * UC.SUZUL) };
     } else {
         // Alt-ışık: hız vektörü istenene üstel yaklaşır; tıklanan noktaya ~120 br kala yavaşlar, aşmaz
         const v = itki ? Math.min(tavan, SC.FTL_ESIK) : Math.min(normal, kalan * ivme * 0.25);
@@ -204,20 +205,12 @@ function adim(kl: readonly Kuyu[], g: UcusGemi, dt: number, o: UcusOrtam): Tavan
         } else if (!g.hedef && !g.surus && !itki && g.hiz < 1) g.vx = g.vz = g.hiz = 0;
         g.scYon = itki && yon !== null ? yon : g.yon;
     }
-    sinirla(kl[0], g);
+    sinirla(g);
     return t;
 }
 
-/** Yıldızın içine ve sistemin dışına çıkılmaz. */
-function sinirla(yildiz: Kuyu | undefined, g: UcusGemi): void {
-    if (yildiz?.ic) {
-        const d = hipot(g.x - yildiz.x, g.z - yildiz.z) || 1;
-        if (d < yildiz.ic) {
-            g.x = yildiz.x + (g.x - yildiz.x) / d * yildiz.ic;
-            g.z = yildiz.z + (g.z - yildiz.z) / d * yildiz.ic;
-            g.hiz = Math.min(g.hiz, 240);
-        }
-    }
+/** Sistemin dışına çıkılmaz (yıldızın üstünden kesintisiz uçulur). */
+function sinirla(g: UcusGemi): void {
     const R = SISTEM_YARICAPI * 1.12, d = hipot(g.x, g.z);
     if (d > R) { g.x *= R / d; g.z *= R / d; }
 }

@@ -3028,7 +3028,7 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     { const g = ug({ scGaz: 1, hiz: 181, vz: 181 }), t = sure(g, [], ACIK, () => g.hiz >= UC.ISIK); ok(t > 1.7 && t < 2.4, `açık uzayda 1c ~2 sn (${t.toFixed(2)})`); }
     ok(UC.V_MAX === 24_000 && hizYaz(UC.V_MAX) === '12,0c', 'en yüksek hız 12c');
     { const g = ug({ hiz: 10_000, vz: 10_000 }), z = g.z, t = sure(g, [], ACIK, () => g.hiz <= 187); ok(t < 2.2 && g.z - z < 4_500, 'bırakınca ~2 sn\'de normale iner'); sure(g, [], ACIK, () => g.hiz === 0); ok(g.hiz === 0, 'süzülüp durur'); }
-    for (const s of [...HANLAR, ...komsular(HANLAR[0])]) { const kl = kuyular(sistemUret(s), s); for (const k of kl) { const g = ug({ x: k.x + 30, z: k.z, scGaz: 1 }); for (let i = 0; i < 10; i++) ucusAdimi(kl, g, dt, ACIK); ok(g.hiz > 181 * 1.9 || !!k.ic, `${k.kod}: Shift yarım saniyede karşılık verir`); } }
+    for (const s of [...HANLAR, ...komsular(HANLAR[0])]) { const kl = kuyular(sistemUret(s), s); for (const k of kl) { const g = ug({ x: k.x + 30, z: k.z, scGaz: 1 }); for (let i = 0; i < 10; i++) ucusAdimi(kl, g, dt, ACIK); ok(g.hiz > 181 * 1.9, `${k.kod}: Shift yarım saniyede karşılık verir`); } }
     { const g = ug({ scGaz: 1 }); sure(g, [], { ...ACIK, kavga: true }, () => false, 0.5); ok(g.hiz === 0, 'kavgada Shift işlemez'); }
     {   // seyir 1c altına düşünce biter; kuyunun içinde başlayan seyir 1c'ye çıkmadan bitmez
         const k: Kuyu = { x: 150_000, z: -200_000, r: 1_800, kod: 'k' }, uzak = { ...ACIK, hedef: { x: 150_000, z: 0, r: 1_000 } }, g = ug({ x: k.x + 30, scGaz: 1, seyir: 1 });
@@ -3278,6 +3278,29 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
         }
     }
     ok(ayri <= 1, `partide iki üye aynı karşılaşmada aynı dünyada (ayrı: ${ayri})`);
+}
+
+// ---------------------------------------------------------------- Shift otopilotu ve yıldız üstünden geçiş (Faz 2)
+{
+    const sis = HANLAR[0], sys = sistemUret(sis);
+    sistemKonumlari(sys, 0);
+    const kl = kuyular(sys, sis);
+    // 1) Yıldız merkezinde çarpışma/itme yok: üstünden kesintisiz geçer
+    const gs: UcusGemi = { x: -4_000, z: 0, yon: Math.PI / 2, scYon: Math.PI / 2, hiz: 180, vx: 180, vz: 0, cekim: 0, olu: false, hizCarpani: 1, scGaz: 0, seyir: 0, surus: { x: 1, z: 0 }, hedef: null, yapi: { hiz: 180 } };
+    for (let i = 0; i < 60 * 20; i++) ucusAdimi(kl, gs, 0.05, { scHiz: 1, direnc: 0, kavga: false, hedef: null, bak: null });
+    ok(gs.x > 2_000, `yıldızın merkezinden kesintisiz geçer (x=${Math.round(gs.x)})`);
+
+    // 2) Seçili boş uzay hedefine yalnız Shift basılı tutarak otopilot gider ve varınca otomatik yavaşlayıp durur
+    const hedef = { x: 45_000, z: 25_000, r: 1_000 };
+    const go: UcusGemi = { x: 0, z: 25_000, yon: 0, scYon: 0, hiz: 0, vx: 0, vz: 0, cekim: 0, olu: false, hizCarpani: 1, scGaz: 1, seyir: 0, surus: null, hedef: null, yapi: { hiz: 180 } };
+    for (let i = 0; i < 30 * 20; i++) ucusAdimi(kl, go, 0.05, { scHiz: 1, direnc: 0, kavga: false, hedef, bak: null });
+    const dist = Math.hypot(go.x - hedef.x, go.z - hedef.z);
+    ok(dist <= hedef.r + 120 && go.scGaz === 0 && go.hiz < 25, `Shift otopilotu boş uzay hedefine varıp otomatik durur (dist=${Math.round(dist)}, hiz=${Math.round(go.hiz)})`);
+
+    // 3) Oyuncu başka yön verince otopilot hemen kontrolü bırakır
+    const gm: UcusGemi = { x: 0, z: 25_000, yon: 0, scYon: 0, hiz: 0, vx: 0, vz: 0, cekim: 0, olu: false, hizCarpani: 1, scGaz: 1, seyir: 0, surus: { x: -1, z: 0 }, hedef: null, yapi: { hiz: 180 } };
+    for (let i = 0; i < 2 * 20; i++) ucusAdimi(kl, gm, 0.05, { scHiz: 1, direnc: 0, kavga: false, hedef, bak: null });
+    ok(gm.x < -100, 'hareket tuşu basılıyken otopilot oyuncuyu zorlamaz');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti`);

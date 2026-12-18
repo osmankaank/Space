@@ -1465,9 +1465,9 @@ export function evrenAdim(e: Evren, dt: number): void {
                 else if (b.dunya.gemiler[p.id]) delete b.dunya.gemiler[p.id];
             }
             g.icBolge = enYakinKod;
-            // Varılan hedef rotadan kalkar (yavaşlamış ve yerin içinde)
-            const varis = enYakinKod === g.hedefPoi && g.hiz <= SC.FTL_ESIK && !g.scGaz ? poiByKod.get(enYakinKod ?? '') : undefined;
-            if (varis && enYakinD < Math.max(2_400, varis.localR * 0.6)) g.hedefPoi = null;
+            // Varılan hedef rotadan kalkar (yavaşlamış ve yerin/boş uzay hedefinin içinde)
+            const varisPoi = g.hedefPoi && g.hiz <= SC.FTL_ESIK && !g.scGaz ? poiByKod.get(g.hedefPoi) ?? pilotPoiListesi(su, p).find(q => q.kod === g.hedefPoi) : undefined;
+            if (varisPoi && Math.hypot(g.x - varisPoi.x, g.z - varisPoi.z) <= Math.max(varisR(varisPoi) + 120, Math.min(2_400, varisPoi.localR * 0.6))) g.hedefPoi = null;
             p.yer = enYakinKod ?? su.kod;
 
             // Hiçbir balonda değilken (açık uzay) kalkan/can yenilenmesi yine işlesin

@@ -110,7 +110,7 @@ export class Tahmin {
         if (ftl) g.hiz += (s.v - g.hiz) * 0.2;
         if (ftl || !g.hedef) g.yon += fark(g.yon, s.yon) * 0.2;
         // Yön verilmiyorken burun scYon'a döner: itki sunucuda birkaç derece başka yöne başladıysa o da düzelir
-        if (ftl && !g.hedef && !g.surus && !g.seyir) g.scYon += fark(g.scYon, s.yon) * 0.2;
+        if (ftl && !g.hedef && !g.surus && !g.seyir && !this.hedefYer) g.scYon += fark(g.scYon, s.yon) * 0.2;
     }
 
     git(x: number, z: number): void {
