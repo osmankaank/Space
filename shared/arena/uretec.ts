@@ -1,0 +1,98 @@
+// Rakip gemileri: tema seçer, iskeleti kurar, parçaları dizer. Silahlar kirişlerin ucuna konur: koparılacak yer görünsün.
+
+import { KODLAR, PARCA, tanim, type Esya, type GemiPlani, type ParcaKod, type Yer } from './tanim';
+import { enIyiYer } from './izgara';
+import { rastgele, type Kaya } from './savas';
+import type { Huy } from './pilot';
+
+export interface Tema { ad: string; silah: ParcaKod[]; destek: ParcaKod[]; ek: ParcaKod[]; zirh: number; motor: number; huy: Partial<Huy>; ilk: number }
+
+export const TEMA: Record<string, Tema> = {
+    acemi: { ad: 'Acemi', silah: ['lazer'], destek: ['hizlandirici'], ek: [], zirh: 0.6, motor: 1, huy: {}, ilk: 1 },
+    avci: { ad: 'Avcı', silah: ['lazer', 'lazer', 'isin'], destek: ['hizlandirici', 'cogaltici', 'delici'], ek: ['atilma', 'miknatis'], zirh: 0.5, motor: 1.4, huy: { mesafe: 0.95 }, ilk: 1 },
+    pompaci: { ad: 'Pompacı', silah: ['sacma', 'sacma', 'lazer'], destek: ['agirlastirici', 'cogaltici', 'atesleyici'], ek: ['atilma', 'kanca'], zirh: 1.2, motor: 1.2, huy: { mesafe: 0.8 }, ilk: 1 },
+    roketci: { ad: 'Roketçi', silah: ['roket', 'roket', 'lazer'], destek: ['genisletici', 'cogaltici', 'atesleyici'], ek: ['mayin', 'sok'], zirh: 0.8, motor: 1, huy: { mesafe: 1.15 }, ilk: 2 },
+    mayinci: { ad: 'Mayıncı', silah: ['lazer', 'roket'], destek: ['dondurucu', 'hizlandirici'], ek: ['mayin', 'mayin', 'sok'], zirh: 1, motor: 1.1, huy: { mesafe: 1 }, ilk: 2 },
+    bicici: { ad: 'Biçici', silah: ['testere', 'testere', 'sacma'], destek: ['genisletici', 'emici', 'atesleyici'], ek: ['atilma', 'kanca'], zirh: 1.3, motor: 1.6, huy: { mesafe: 0.6, kokpit: 0.2 }, ilk: 3 },
+    plazmaci: { ad: 'Plazmacı', silah: ['plazma', 'plazma', 'lazer'], destek: ['genisletici', 'agirlastirici', 'atesleyici', 'gudumleyici'], ek: ['kalkan', 'sok'], zirh: 1, motor: 0.9, huy: { mesafe: 1 }, ilk: 3 },
+    isinci: { ad: 'Işıncı', silah: ['isin', 'isin', 'lazer'], destek: ['delici', 'iletken', 'dondurucu', 'emici'], ek: ['kalkan', 'atilma'], zirh: 0.9, motor: 1.2, huy: { mesafe: 0.85 }, ilk: 3 },
+    keskin: { ad: 'Keskin', silah: ['ray', 'ray', 'lazer'], destek: ['agirlastirici', 'delici', 'hizlandirici', 'iletken'], ek: ['atilma', 'mayin'], zirh: 0.5, motor: 1.2, huy: { mesafe: 1.25, kokpit: 0.7 }, ilk: 4 },
+    droncu: { ad: 'Droncu', silah: ['dron', 'dron', 'roket'], destek: ['iletken', 'hizlandirici', 'sektirici'], ek: ['kalkan', 'onarim'], zirh: 1, motor: 1, huy: { mesafe: 1.2 }, ilk: 5 },
+    kale: { ad: 'Kale', silah: ['lazer', 'plazma', 'roket'], destek: ['sektirici', 'cogaltici', 'gudumleyici'], ek: ['kalkan', 'onarim', 'sok'], zirh: 2.4, motor: 0.9, huy: { mesafe: 0.9 }, ilk: 5 },
+};
+export type TemaAd = keyof typeof TEMA;
+
+const ADLAR = ['Poyraz', 'Karga', 'Kuzgun', 'Çakal', 'Barut', 'Bozkurt', 'Yılan', 'Kıvılcım', 'Fırtına', 'Gölge', 'Taş', 'Atmaca', 'Doru', 'Demir', 'Kül', 'Sis', 'Akrep', 'Tilki', 'Şahin', 'Buz', 'Diken', 'Kara', 'Rüzgâr', 'Kor', 'Yaban', 'Şimşek', 'Kaya', 'Ayaz', 'Deli', 'Toz'];
+
+export interface Rakip { ad: string; tema: TemaAd; plan: GemiPlani; huy: Huy; tohum: number; seviye: number; zor: number; gemi?: 'oyuncu' }
+
+const kademe = (sev: number, r: number): number => {
+    const o = (sev - 1) * 0.36 + r * 1.25 - 0.55;   // 1. dövüş hep gri, 10.'da mavi-mor
+    return Math.max(0, Math.min(4, Math.floor(o)));
+};
+
+let no = 1;
+export const yeniEsya = (kod: ParcaKod, renk = 0): Esya => ({ id: no++, kod, renk });
+/** Kayıttan dönünce kimlikler çakışmasın. */
+export const kimlikIlerlet = (en: number): void => { no = Math.max(no, en + 1); };
+
+export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => number): GemiPlani {
+    const T = TEMA[temaAd], plan: GemiPlani = { ad: '', yerler: [{ esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 }] };
+    const uygun = (l: ParcaKod[]): ParcaKod[] => { const u = l.filter(k => tanim(k).ilk <= sev + 1); return u.length ? u : l.slice(0, 1); };
+    const sec = (l: ParcaKod[]): ParcaKod => l[Math.floor(r() * l.length)];
+    const koy = (kod: ParcaKod, yan = 0, deg?: Yer): Yer | null => {
+        const y = enIyiYer(plan, yeniEsya(kod, tanim(kod).tur === 'govde' ? Math.min(2, kademe(sev, r())) : kademe(sev, r())), r, yan, deg);
+        if (y) plan.yerler.push(y);
+        return y;
+    };
+    let n = 0;
+    const ekle = (kod: ParcaKod, yan = 0, deg?: Yer): Yer | null => { const y = koy(kod, yan, deg); if (y) n++; return y; };
+    ekle(sec(uygun(T.silah)), 0);
+    ekle('motor', 0);
+    let adim = 0;
+    while (n < parca && adim++ < 60) {
+        const q = adim % 6;
+        if (q === 1 || q === 4) {
+            // Kanat: kiriş ve ucunda silah
+            const k = ekle(r() < 0.35 && sev > 2 ? 'uzunkiris' : 'kiris', 1);
+            if (k) { const s = ekle(sec(uygun(T.silah)), 1, k); if (s && r() < 0.75) ekle(sec(uygun(T.destek)), 1, s); }
+        } else if (q === 2) { if (r() < 0.9 * T.motor) ekle(r() < 0.7 || sev < 3 ? 'motor' : 'yanitici', r() < 0.6 ? 1 : 0); }
+        else if (q === 3) { if (r() < 0.75 * T.zirh) ekle(sev >= 5 && T.zirh > 1 && r() < 0.5 ? 'agirzirh' : sev >= 5 && r() < 0.15 ? 'ayna' : 'zirh', 1); }
+        else if (q === 5) { const u = T.ek.filter(k => tanim(k).ilk <= sev + 1); if (u.length) ekle(sec(u), tanim(u[0]).tur === 'pasif' ? 1 : 0); }
+        else { ekle(sec(uygun(T.destek)), r() < 0.5 ? 1 : 0); }
+    }
+    return plan;
+}
+
+/** `sev` 1..10. `zor` −1 kolay, 0 denk, 1 zor: parça sayısı ve pilotun ustalığı. */
+export function rakipUret(sev: number, zor: number, tohum: number, haric: TemaAd[] = []): Rakip {
+    const r = rastgele(tohum), aday = Object.keys(TEMA).filter(t => TEMA[t].ilk <= sev && !haric.includes(t) && (sev === 1 || t !== 'acemi'));
+    const tema = aday[Math.floor(r() * aday.length)] ?? 'avci', T = TEMA[tema];
+    const parca = Math.max(2, Math.round(2.2 + (sev - 1) * 2.5 + zor * (0.8 + sev * 0.28)));
+    const plan = gemiUret(sev, parca, tema, r), ad = ADLAR[Math.floor(r() * ADLAR.length)];
+    plan.ad = ad;
+    const huy: Huy = { beceri: Math.min(0.95, 0.1 + sev * 0.062 + zor * 0.09), toplar: sev >= 3, mesafe: 1, kokpit: 0.3 + r() * 0.3, ...T.huy };
+    return { ad, tema, plan, huy, tohum, seviye: sev, zor };
+}
+
+/** Dövüş yeri: ilk iki dövüş boş, sonra kaya düzenleri. */
+export function yerUret(sev: number, tohum: number): Kaya[] {
+    const r = rastgele(tohum ^ 0x5bd1), n = sev < 3 ? 0 : Math.floor(r() * 6), out: Kaya[] = [];
+    for (let i = 0; i < n * 8 && out.length < n; i++) {
+        const a = r() * 6.283, d = 60 + r() * 230, k = { x: Math.sin(a) * d, z: Math.cos(a) * d, r: 18 + r() * 26, tohum: Math.floor(r() * 1e6) };
+        if (Math.abs(Math.hypot(k.x, k.z) - 190) < k.r + 50 && Math.abs(k.x) < 90) continue;   // doğuş yerleri açık kalsın
+        if (out.every(o => Math.hypot(o.x - k.x, o.z - k.z) > o.r + k.r + 60)) out.push(k);
+    }
+    return out;
+}
+export const PARCA_SAYISI = KODLAR.length;
+export const oduller = (sev: number, r: () => number, adet: number, ek = 0): Esya[] => {
+    const h = KODLAR.filter(k => PARCA[k].sans > 0 && PARCA[k].ilk <= sev + 1), out: Esya[] = [];
+    while (out.length < adet && h.length) {
+        const top = h.reduce((a, k) => a + PARCA[k].sans, 0);
+        let q = r() * top, i = 0;
+        while (q > PARCA[h[i]].sans && i < h.length - 1) q -= PARCA[h[i++]].sans;
+        out.push(yeniEsya(h.splice(i, 1)[0], Math.min(4, kademe(sev, r()) + ek)));
+    }
+    return out;
+};

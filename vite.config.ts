@@ -10,7 +10,7 @@ export default defineConfig({
         target: 'esnext',
         sourcemap: true,
         rollupOptions: {
-            input: { cokus: resolve(__dirname, 'cokus.html') },
+            input: { cokus: resolve(__dirname, 'cokus.html'), arena: resolve(__dirname, 'arena.html') },
         },
     },
 });
