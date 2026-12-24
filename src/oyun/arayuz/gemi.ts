@@ -93,6 +93,7 @@ export function silahOzeti(s: SilahYapi): string {
     const l = [`${sayi(s.hasar)} hasar`, `her ${ondalik(s.sarj)} sn`];
     if (s.tur === 'dron') l.push(`${2 + s.coklu} dron, ${D.DRON_SURE} sn`);
     else if (s.coklu) l.push(`+${s.coklu} ${COKLU_ADI[s.tur]} (${yuzde(s.cokluPay)})`);
+    if (s.dev) l.push('Top\'ta %40 sert');
     if (s.zincir) l.push(`${s.zincir} sekme`);
     if (s.alan !== t.alan) l.push(`${s.alan} br ${t.alan ? 'alan' : 'patlama'}`);
     if (s.delici) l.push(`${s.delici} düşman deler`);
@@ -165,12 +166,12 @@ export function parcaKarti(p: Partial<Parca> & Pick<Parca, 'tur' | 'n'>, yapi: Y
         <div class="soluk">${t.aciklama}</div>${ezHtml}${deger ? `<div class="ac">${deger}</div>` : ''}${ek}`;
 }
 
-/** Adın ve simgenin karesi: ad sağında kendi karesi olan en üstteki karede, simge ortaya en yakın diğer karede. */
+/** Adın ve simgenin karesi: ad sağında kendi karesi olan en üstteki karede, simge ortaya en yakın diğer karede. Tek sütunluk parçaya ad sığmaz. */
 function etiketYeri(hs: readonly Hucre[]): { etiket: Hucre | null; simge: Hucre } {
     if (hs.length === 1) return { etiket: null, simge: hs[0] };
     const set = new Set(hs.map(h => anahtar(h[0], h[1])));
     const sirali = [...hs].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-    const etiket = sirali.find(h => set.has(anahtar(h[0] + 1, h[1]))) ?? sirali[0];
+    const etiket = sirali.find(h => set.has(anahtar(h[0] + 1, h[1]))) ?? null;
     const mx = hs.reduce((s, h) => s + h[0], 0) / hs.length, my = hs.reduce((s, h) => s + h[1], 0) / hs.length;
     const uzak = (h: Hucre) => Math.hypot(h[0] - mx, h[1] - my);
     const simgeK = hs.filter(h => h !== etiket).reduce((b, h) => (uzak(h) < uzak(b) ? h : b));
@@ -575,19 +576,21 @@ export class GemiPenceresi {
                         </div>
                         <div class="gp-kare-notu">${kareNotu}</div>
                     </div>
-                    <div class="gp-bag">${panel}</div>
-                </div>
-                <div class="gp-degerler">
-                    ${DEGERLER.map(([ad, oku, ipucu]) => `<div title="${ipucu}"><span>${ad}</span><b>${sayi(oku(yapi))}<em></em></b></div>`).join('')}
-                </div>
-                <div class="gp-halka-kutu">
-                    <div class="gp-halka-satir">${halkaKart}</div>
-                    ${yedekHtml ? `<div class="obj-eylem">${yedekHtml}</div>` : ''}
-                    <div class="obj-eylem"><span class="kucuk soluk">Halka Takası:</span>${takasHtml}</div>
+                    <div class="gp-yan">
+                        <div class="gp-bag">${panel}</div>
+                        <div class="gp-degerler">
+                            ${DEGERLER.map(([ad, oku, ipucu]) => `<div title="${ipucu}"><span>${ad}</span><b>${sayi(oku(yapi))}<em></em></b></div>`).join('')}
+                        </div>
+                        <div class="gp-halka-kutu">
+                            <div class="gp-halka-satir">${halkaKart}</div>
+                            ${yedekHtml ? `<div class="obj-eylem">${yedekHtml}</div>` : ''}
+                            <div class="obj-eylem"><span class="kucuk soluk">Halka Takası:</span>${takasHtml}</div>
+                        </div>
+                    </div>
                 </div>
             </div>`;
 
-        scrollKoru(this.p.govde, ['.gp-taslar'], () => {
+        scrollKoru(this.p.govde, ['.gp-taslar', '.gp-bag'], () => {
             this.p.govde.innerHTML = `<div class="gemi-pen">
                 ${icerik}
                 <div class="gp-ambar${ambarAcik ? ' acik' : ''}">

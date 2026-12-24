@@ -387,7 +387,8 @@ body {
 
 .gemi-pen { display: flex; align-items: stretch; }
 .gp-ana { display: flex; flex-direction: column; gap: 10px; }
-.gp-ust { display: flex; gap: 16px; align-items: flex-start; }
+.gp-ust { display: flex; gap: 16px; align-items: stretch; }
+.gp-yan { width: 286px; display: flex; flex-direction: column; gap: 10px; }
 .gp-sol { flex: none; }
 .gp-izgara { position: relative; margin: 26px 8px 8px; }
 .gp-izgara svg, .gp-hayalet svg { display: block; overflow: visible; }
@@ -421,7 +422,7 @@ tspan.kotu { fill: var(--tehlike); }
 .sv-cizgi { height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(150, 180, 220, 0.16); overflow: hidden; }
 .sv-cizgi > i { display: block; height: 100%; background: var(--vurgu); }
 
-.gp-bag { width: 270px; font-size: 12.5px; line-height: 1.5; }
+.gp-bag { flex: 1 1 0; min-height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; }
 .gp-silah { padding: 7px 0; border-bottom: 1px solid rgba(120, 200, 255, 0.1); }
 .gp-silah:first-child { padding-top: 0; }
 .gp-s-bas { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; }
@@ -458,10 +459,10 @@ tspan.kotu { fill: var(--tehlike); }
 .hikaye-s .ikon { vertical-align: -2px; }
 .hikaye-s[data-hikaye] { cursor: pointer; }
 
-.gp-degerler { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.gp-degerler > div { padding: 6px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
+.gp-degerler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gp-degerler > div { padding: 4px 10px; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
 .gp-degerler span { display: block; font-size: 11px; color: var(--soluk); }
-.gp-degerler b { font-size: 19px; font-weight: 500; }
+.gp-degerler b { font-size: 16px; font-weight: 500; }
 .gp-degerler small { font-size: 11px; color: var(--soluk); font-weight: 400; }
 .gp-degerler b em { font-style: normal; font-size: 13px; margin-left: 6px; color: #7ee787; }
 .gp-degerler b em.eksi { color: #ff8f99; }
@@ -1373,7 +1374,8 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 }
 /* Üretici rozeti ve rakibin gemisi */
 .tersane-satir { display: flex; align-items: center; gap: 10px; }
-.tersane-siluet { flex-shrink: 0; display: block; opacity: 0.95; }
+.tersane-siluet { flex: none; width: 104px; display: block; }
+.tersane-siluet text { display: none; }
 .incele-ortu {
   position: fixed;
   inset: 0;

@@ -29,7 +29,7 @@ export const HANEDANLAR: Record<HanedanId, Hanedan> = {
     },
     surgun: {
         ad: 'Sürgün', soz: 'Hanedanı olmayanlar. Enkazdan gemi yaparlar.', gemi: 5, yuvaAdim: 0.2, renk: 0x7fd08a,
-        kural: 'Bedelli destekler yarı bedelle çalışır. İki dronu hep yanındadır.',
+        kural: 'Kararsız Güç, Aşırı İvme ve Çöküş Kırığı yarı bedelle çalışır. İki dronu hep yanındadır.',
     },
 };
 export const HANEDAN_SIRA: readonly HanedanId[] = ['demirkor', 'ayaz', 'surgun'];
