@@ -891,7 +891,7 @@ export class Pencereler {
                 + `<div class="gp-tersane">${HANEDAN_SIRA.map(id => {
                     const h = HANEDANLAR[id], gm = gemiTanim(h.gemi), aktifMi = kayit.gemi === h.gemi, bedel = kayit.gemi === 1 ? 0 : HANEDAN_DEGISIM;
                     const btn = aktifMi ? '<button class="dugme kucuk-d" disabled>Takılı</button>'
-                        : `<button class="dugme kucuk-d" data-hanedan="${id}" ${!secer || kredi < bedel ? 'disabled' : ''}>${bedel ? `Değiştir · ${sayi(bedel)} Kredi` : 'Bunu al'}</button>`;
+                        : `<button class="dugme kucuk-d" data-hanedan="${id}" ${!secer || kredi < bedel || (d.gx.ar ?? 0) > 0 ? 'disabled' : ''}>${bedel ? `Değiştir · ${sayi(bedel)} Kredi` : 'Bunu al'}</button>`;
                     return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}">
                         <div class="tersane-satir">${gemiSiluetSvg(h.gemi)}<div style="flex:1;min-width:0">
                             <div class="satir">${hanedanRozeti(id)}<span class="kucuk soluk">${h.soz}</span><span class="ara"></span>${btn}</div>

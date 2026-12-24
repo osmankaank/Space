@@ -26,6 +26,9 @@
 | 17 | B | Dev Kruvazör | Tek enkaz seviye 5'te yaklaşık 2.600 Kredi bırakıyor, bir yer ortalaması 250 | `krediBaz × 2,4`, iki parça ve ara görev ödülü üst üste | ölçüldü, değişmedi: aynı seviyede Av 2.180, Kruvazör 2.380, Arena'nın ikinci turu 3.960 Kredi. Karşılaşmaların hepsi bu basamakta |
 | 18 | C | Çekilme mesajı | "−0 Kredi, −59 Öz" yazıyor | Sıfır kalem de yazılıyor | düzeldi |
 | 19 | C | Kuşak | Yeşil lekeli plazma kayaları yeni maden kayalarının yanında sırıtıyor | DarkOrbit modeli | açık, D3 |
+| 20 | B | Parti penceresi | Gelen takas ve düello isteği, üyenin satırına tıklanmadan görünmüyor | Kabul düğmesi kapalı menünün içinde | düzeldi |
+| 21 | B | Uçuş | Fare hareketi gelmeden basılan tık (dokunmatik, pencereye dönüş) gemiyi başka yere yolluyor | Basış konumu son hareketten okunuyordu | düzeldi |
+| 22 | B | Muhafızlar | Baştan sona mavi, en iyi dizilimli 10. seviye gemi dengi muhafızı 2–3 sn'de bitiriyor | Muhafız canı donanımla büyümüyor; eski gemide de böyleydi | açık, C4 |
 
 ## Bakılan yerler
 
@@ -33,14 +36,15 @@ Sorunsuz: pilot oluşturma, kontrol seçimi, ilk dört eğitim adımı, eğitimi
 penceresi, galaksi haritası (yakın ve uzak), Tab haritası, sıçrama ve varış, Sinyal Kulesi, ölüm ve çekilme ücreti, sayfayı
 yenileyip kaldığı yerden sürme.
 
-Yalnız otomatik denetimle bakılan: parti, takas, düello, kayıt göçü, damar, ekli düşmanlar, laboratuvar işleri.
+Yalnız otomatik denetimle bakılan: kayıt göçünün eski sürümleri, ekli düşmanlar, laboratuvar işleri.
 
 25 Aralık'ta canlıda: Arena (yaklaşınca başlıyor, tur ve kat yazıyor), dört duraklık tek yolculuk (170'ten 59 Öz'e), Dev Kruvazör baştan
 sona (muhafızlar, iki jeneratör, çekirdek, geri sayım, kaçış; başlangıç gemisi tek başına yenemiyor), maden kayası ve zincir.
 
+Aynı gün yeni gemiyle: eğitim baştan sona (Uyanış'tan Otrar'a, gövde ve ilk kare dersi dahil), vurulan konvoy ve Namtar, sayfayı
+yenileyip aynı adımda sürme, iki pilotla parti, gemi inceleme, takas (iki kayıtta da doğrulandı) ve düello.
+
 ## Bakılmadı
 
-Eğitimin 5–15. adımları ekranda (yeni gemi eğitimiyle birlikte bakılacak) · yağma ve Sessiz Kervan sahneleri · Kara Borsa'nın ekranı · yolda
-pusu (yalnız denetimde) · fareyle uçuş · iki
-gerçek pilotla parti, takas ve düello · uzun oturumda bellek · silinecek dört objektif (Eski Kapsül, Kopan Kargo, Sessiz
-Geçiş, Tutulma).
+VN-83-2'deki konvoy ve Nergal (C5'te değişecek) · Kara Borsa'nın ekranı · yolda pusu (yalnız denetimde) · iki ayrı bilgisayardan
+bağlantı · uzun oturumda bellek.
