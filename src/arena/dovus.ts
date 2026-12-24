@@ -77,7 +77,7 @@ export class Dovus {
     private kamHedef = new THREE.Vector3(); private kamUzak = 460;
     private girisT = 0;
     private elektrik: { x1: number; z1: number; x2: number; z2: number; t: number }[] = [];
-    private sonTakilan = -1; private uyariT = -9; private sonTop = false;
+    private sonTakilan = -1; private uyariT = -9; private sonTop = false; private kapaniyor = false;
     private kesim: { x: number; z: number; t: number; r: number }[] = [];
     private halkalar: { x: number; z: number; r: number; renk: number; t: number; omur: number; ice: boolean }[] = [];
     private namlular: { x: number; z: number; a: number; t: number; r: number; renk: number }[] = [];
@@ -451,6 +451,7 @@ export class Dovus {
         for (const e of this.cizgiler) this.isik.arasi(ISIK.ip, e.x1, e.z1, e.x2, e.z2, Y + 5, 2, e.renk, 1.4 * Math.min(1, e.t * 6));
         this.cizgiler = this.cizgiler.filter(e => (e.t -= sdt) > 0);
         this.sinir.guncelle(t, s.yaricap, ben.x, ben.z, s.t > 48 ? 0xff4426 : 0xffa850, s.t > 48 ? 0.95 + 0.25 * Math.sin(t * 5) : 0.5);
+        if (!this.kapaniyor && s.t > 50 && s.kazanan < 0) { this.kapaniyor = true; this.yazi(ben.x, ben.z, 'Duvar kapanıyor, vuruşlar sertleşiyor', 'kirmizi'); }
         this.patlama.guncelle(sdt, 0, 0, this.alan);
         this.alan.bitir(0, 0, t);
         this.isik.bitir();

@@ -7,6 +7,8 @@ import { YAN_GUC, anahtar, destekle, hucreHaritasi, komsular, kopanlar, modulYap
 export const DT = 1 / 60;
 export const ARENA_R = 330;
 const DARALMA = { bas: 50, sure: 60, son: 110 } as const;
+/** Duvar kapanırken her vuruş saniyede bu kadar sertleşir: 67. saniyede iki, 83. saniyede üç kat. */
+const SERTLESME = 0.06;
 export const SURE_TAVAN = 150;
 
 export interface Girdi {
@@ -373,6 +375,7 @@ export class Savas {
 
     vur(g: SGemi, m: Modul, hasar: number, x: number, z: number, tip: string, vuran: number, sessiz = false): void {
         if (g.olu || m.can <= 0 || this.t < g.dokunulmaz) return;
+        if (this.t > DARALMA.bas) hasar *= 1 + (this.t - DARALMA.bas) * SERTLESME;   // uzayan dövüş kendini bitirir
         m.can -= hasar;
         g.kalkan.son = this.t;
         if (vuran >= 0) g.sonVuran = vuran;
