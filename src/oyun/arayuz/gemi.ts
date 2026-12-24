@@ -363,8 +363,6 @@ export class GemiPenceresi {
     private rehberKareler: readonly Hucre[] | null = null;
     private rehberParcaId: string | null = null;
     private rehberImza = '';
-    private tersaneYeni = false;
-    private onTersaneGoruldu: (() => void) | null = null;
 
     constructor(private p: Pencere, private niyet: (n: Niyet) => void, private olcek: () => number) {
         try { Object.assign(this.ambarAyar, JSON.parse(localStorage.getItem(AMBAR) ?? '{}')); } catch { /* bozuk ayar: varsayılan */ }
@@ -408,14 +406,6 @@ export class GemiPenceresi {
         this.rehberKareler = kareler;
         this.rehberParcaId = parcaId;
         this.rehberUygula();
-    }
-
-    /** Eğitim dışında Tersane yeni açıldığında sarı işaret gösterir. */
-    tersaneYeniAyarla(yeni: boolean, onGoruldu?: () => void): void {
-        this.onTersaneGoruldu = onGoruldu ?? null;
-        if (yeni === this.tersaneYeni) return;
-        this.tersaneYeni = yeni;
-        if (this.p.acik) this.ciz();
     }
 
     private rehberUygula(): void {
@@ -638,7 +628,7 @@ export class GemiPenceresi {
 
         const sekmeCubuk = `<div class="gp-sekmeler">
             <button class="dugme kucuk-d${this.sekme === 'izgara' ? '' : ' ikincil'}" data-sekme="izgara">Izgara & Halka</button>
-            ${this.izinler.tersane ? `<button class="dugme kucuk-d${this.sekme === 'tersane' ? '' : ' ikincil'}${this.tersaneYeni && this.sekme !== 'tersane' ? ' yeni-sari' : ''}" data-sekme="tersane">Tersane (5 Gemi)</button>` : ''}
+            ${this.izinler.tersane ? `<button class="dugme kucuk-d${this.sekme === 'tersane' ? '' : ' ikincil'}" data-sekme="tersane">Tersane (5 Gemi)</button>` : ''}
             <span class="ara"></span>
             <span class="kucuk soluk">V: <b>${gemi.aktifAd}</b></span>
         </div>`;
@@ -751,7 +741,6 @@ export class GemiPenceresi {
         g.querySelectorAll<HTMLElement>('[data-sekme]').forEach(b => {
             b.onclick = () => {
                 this.sekme = b.dataset.sekme as 'izgara' | 'tersane';
-                if (this.sekme === 'tersane') this.onTersaneGoruldu?.();
                 this.ciz();
             };
         });

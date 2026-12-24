@@ -125,12 +125,6 @@ export interface Gemi {
     sonVuranT?: number;
     /** Son pilot vuruşundan sonra tayfanın donduğu süre (sn): takip etmek vuruşmayı kesmez. */
     pvpT?: number;
-    /** Kopan Kargo çekici ışın hedefi ("objId:dugumId") — aktifken silahlar kilitlenir. */
-    cekilenKargo?: string | null;
-    /** Tutulma Enkazı yüklenen kasa sayısı (her biri -%12 hız). */
-    tutulmaYuk?: number;
-    /** Tutulma gölgesinin içinde mi (biyomUygula tarafından ezilmesin). */
-    tutulmaGolge?: boolean;
 }
 
 export interface Dusman {
@@ -1313,7 +1307,7 @@ type AtisKaynagi = 'bosluk' | 'tus' | 'tetik' | 'oto';
  * Silah hazır değilse ya da hedef yoksa ateşlemez, bekleme de başlamaz.
  */
 function ates(w: Dunya, g: Gemi, s: SilahYapi, kaynak: AtisKaynagi, hedef: Dusman | null = null, oran = 1): boolean {
-    if (g.olu || g.sarj > 0 || g.halkaMontajT > 0 || g.cekilenKargo || g.hiz > D.FTL_ESIK || g.scGaz > 0.05 || (g.cd[s.pid] ?? 0) > 0) return false;
+    if (g.olu || g.sarj > 0 || g.halkaMontajT > 0 || g.hiz > D.FTL_ESIK || g.scGaz > 0.05 || (g.cd[s.pid] ?? 0) > 0) return false;
     const menzilCarpan = g.gemiId === 4 && g.vAktif ? 1.4 : 1;
     const sx = oran === 1 ? s : { ...s, hasar: s.hasar * oran };
     const kendi = kaynak === 'oto' || kaynak === 'tetik';
@@ -1968,7 +1962,7 @@ function biyomUygula(w: Dunya, dt: number): void {
     if (b.tur === 'iyon' || b.tur === 'gaz') {
         for (const g of canliGemiler(w)) {
             const ic = b.tur === 'iyon' ? iyonIcindeMi(b, g.x, g.z) : gazIcindeMi(b, g.x, g.z);
-            g.gizli = ic || !!g.tutulmaGolge;
+            g.gizli = ic;
             if (!ic) continue;
             if (b.tur === 'iyon') {
                 g.kalkanBekle = Math.max(g.kalkanBekle, 0.5);
@@ -1982,7 +1976,7 @@ function biyomUygula(w: Dunya, dt: number): void {
             }
         }
     } else {
-        for (const g of canliGemiler(w)) g.gizli = !!g.tutulmaGolge;
+        for (const g of canliGemiler(w)) g.gizli = false;
     }
 
     // 2b) Kadim Harabe: tarafsız otomatik savunma taretleri (420 m içindeki en yakın gemiye VEYA düşmana ateş eder!)

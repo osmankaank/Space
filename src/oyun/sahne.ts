@@ -493,7 +493,7 @@ export class Sahne {
         this.patlama.guncelle(dt, this.ox, this.oz, this.alan);
         this.kalkan.guncelle(dt, tSunucu);
         this.scVfx.guncelle(ben ?? (meSat ? { x: meSat.x, z: meSat.z, yon: meSat.yon, hiz: meSat.v, cekim: meSat.ck } : null), this.ox, this.oz, tSunucu);
-        this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, this.isaretler, !!meSat?.s || (ben?.hiz ?? 0) > 240);
+        this.objCiz.guncelle(d, this.ox, this.oz, dt, tSunucu, this.alan, this.isaretler);
         this.dekor.guncelle(d, this.ox, this.oz, tSunucu, Y, this.isaretler);
         this.alan.bitir(this.ox, this.oz, tSunucu);
         this.isaretler.bitir(this.ox, this.oz, dt, tSunucu, this.ekran.set(innerWidth, innerHeight));

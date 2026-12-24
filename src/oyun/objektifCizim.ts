@@ -88,11 +88,7 @@ function buildObjMesh(tur: ObjPaket['tur']): { g: THREE.Group; spin: THREE.Objec
     const g = new THREE.Group();
     let spin: THREE.Object3D | null = null;
 
-    if (tur === 'kasa') {
-        const m = fitDoModel(DO_GEMI.kasa, 155);
-        g.add(m);
-        spin = m;
-    } else if (tur === 'kervan') {
+    if (tur === 'kervan') {
         g.add(modelKur('demirkor', 210).g);
     } else if (tur === 'kruvazor') {
         const ana = fitDoModel(DO_GEMI.kruvazor, 235);
@@ -126,16 +122,6 @@ function buildObjMesh(tur: ObjPaket['tur']): { g: THREE.Group; spin: THREE.Objec
         const m = fitDoModel(DO_GEMI.karaborsa, 135);
         g.add(m);
         spin = m;
-    } else if (tur === 'kopan_kargo') {
-        const m = fitDoModel(DO_GEMI.role, 125);
-        g.add(m);
-        spin = m;
-    } else if (tur === 'sessiz_gecis') {
-        const m = fitDoModel(DO_GEMI.karaborsa, 115);
-        g.add(m);
-    } else if (tur === 'tutulma') {
-        const m = fitDoModel(DO_GEMI.batik, 175);
-        g.add(m);
     } else {
         // Sinyal Kulesi (kule)
         const m = fitDoModel(DO_GEMI.role, 165);
@@ -153,8 +139,6 @@ export class ObjektifCizim {
     private coreMeshes: THREE.InstancedMesh[];
     private neutronJet1: THREE.Mesh;
     private neutronJet2: THREE.Mesh;
-    private tetherLine: THREE.LineSegments;
-    private tetherPos = new Float32Array(12 * 3);
     private objGruplar = new Map<string, { tur: ObjPaket['tur']; g: THREE.Group; spin: THREE.Object3D | null; wx: number; wz: number; yon: number }>();
     private _gorulen = new Set<string>();
 
@@ -196,20 +180,9 @@ export class ObjektifCizim {
         this.coreMeshes = instancedFromGlb(DO_GEMI.cekirdek, MAX_NODES, 24, 0xffa838, 1.15);
         for (const im of this.coreMeshes) this.grup.add(im);
 
-        // 9. Kadim Kasa Harmonik Işınları (LineSegments)
-        const tGeo = new THREE.BufferGeometry();
-        tGeo.setAttribute('position', new THREE.BufferAttribute(this.tetherPos, 3));
-        this.tetherLine = new THREE.LineSegments(
-            tGeo,
-            new THREE.LineBasicMaterial({ color: 0xffd26a, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending }),
-        );
-        this.tetherLine.frustumCulled = false;
-        this.tetherLine.visible = false;
-        this.grup.add(this.tetherLine);
     }
 
-    /** `gurultu`: ben ateş ediyor ya da hızlı uçuyorum; sensör konileri bana karşı büyür. */
-    guncelle(d: DurumPaketi, ox: number, oz: number, dt: number, t: number, alan: AlanVfx, isaret: IsaretVfx, gurultu: boolean): void {
+    guncelle(d: DurumPaketi, ox: number, oz: number, dt: number, t: number, alan: AlanVfx, isaret: IsaretVfx): void {
 
         // ---- Biyomlar ----
         const biy = d.biy;
@@ -275,7 +248,7 @@ export class ObjektifCizim {
 
         // ---- Objektifler ----
         this._gorulen.clear();
-        let relI = harabeRelI, corI = 0, tetherIdx = 0;
+        let relI = harabeRelI, corI = 0;
 
         for (const o of d.obj ?? []) {
             const rx = o.x - ox, rz = o.z - oz;
@@ -322,11 +295,10 @@ export class ObjektifCizim {
             rec.g.position.set(rec.wx - ox, 14, rec.wz - oz);
             if (rec.spin) rec.spin.rotation.y += dt * 0.55;
 
-            // Alt düğümler (rezonatör/jeneratör/sensor_kule → low-relay, çekirdek/kargo/suruklenen_kargo/enkaz_ganimet → ore-palladium)
+            // Alt düğümler (jeneratör → low-relay, çekirdek/kargo → ore-palladium)
             let kargoIdx = 0;
-            for (const [, dTur, dx, dz, , aktif, etiket] of o.dg) {
+            for (const [, dTur, dx, dz, , aktif] of o.dg) {
                 if (dTur === 'kule_govde') continue;
-                if (!aktif && (dTur === 'suruklenen_kargo' || dTur === 'enkaz_ganimet')) continue;
                 let dRx = dx - ox, dRz = dz - oz;
                 // Kervan kargo kapsüllerini geminin enterpole konum ve açısından türet → sıfır 20 Hz titreme!
                 if (dTur === 'kargo' && o.tur === 'kervan') {
@@ -337,22 +309,14 @@ export class ObjektifCizim {
                     kargoIdx++;
                     if (!aktif) continue;
                 }
-                if (dTur === 'sensor_kule') {
-                    const g = gurultu ? 1.4 : 1;   // sunucudaki koniyle aynı büyüme (evren.ts, Sessiz Geçiş)
-                    alan.ekle({ tur: ALAN.koni, x: dx, z: dz, r: 440 * g, r2: Math.PI / 6 * g, aci: Number(etiket) || 0, renk: o.kr ? ALAN_RENK.tehlike : ALAN_RENK.sensor });
-                }
                 this._v3.set(dRx, 16, dRz);
-                const isRelay = dTur === 'rezonator' || dTur === 'jenerator' || dTur === 'sensor_kule';
+                const isRelay = dTur === 'jenerator';
                 this._e.set(0, t * (isRelay ? 0.65 : 1.1) + relI + corI, 0);
                 this._q.setFromEuler(this._e);
                 const boy = dTur === 'cekirdek' ? 1.45 : dTur === 'jenerator' ? 1.15 : 1.0;
                 this._s3.setScalar(boy * (aktif ? 1 + Math.sin(t * 5) * 0.08 : 0.72));
                 this._m4.compose(this._v3, this._q, this._s3);
-                const hex = dTur === 'rezonator' ? (aktif ? 0x60ffb8 : 0xffd26a)
-                    : dTur === 'jenerator' ? (aktif ? 0x70e2ff : 0x556677)
-                    : dTur === 'sensor_kule' ? 0xff627a
-                    : dTur === 'suruklenen_kargo' ? 0x58e6ff
-                    : dTur === 'enkaz_ganimet' ? 0xc0a8ff
+                const hex = dTur === 'jenerator' ? (aktif ? 0x70e2ff : 0x556677)
                     : dTur === 'cekirdek' ? (aktif ? 0xff7a5c : 0x664444)
                     : 0xffd26a;
                 this._col.setHex(hex);
@@ -374,32 +338,11 @@ export class ObjektifCizim {
                         corI++;
                     }
                 }
-
-                if (dTur === 'rezonator' && aktif && tetherIdx + 6 <= this.tetherPos.length) {
-                    this.tetherPos[tetherIdx++] = dRx; this.tetherPos[tetherIdx++] = 18; this.tetherPos[tetherIdx++] = dRz;
-                    this.tetherPos[tetherIdx++] = rx; this.tetherPos[tetherIdx++] = 24; this.tetherPos[tetherIdx++] = rz;
-                }
-                // Kopan Kargo çekici ışın çizgisi (gemi -> kapsül)
-                if (dTur === 'suruklenen_kargo' && aktif && etiket && etiket !== 'drift' && etiket !== 'saved' && etiket !== 'burned' && tetherIdx + 6 <= this.tetherPos.length) {
-                    const ceken = d.g.find(gm => gm.id === etiket);
-                    if (ceken) {
-                        this.tetherPos[tetherIdx++] = ceken.x - ox; this.tetherPos[tetherIdx++] = 16; this.tetherPos[tetherIdx++] = ceken.z - oz;
-                        this.tetherPos[tetherIdx++] = dRx; this.tetherPos[tetherIdx++] = 16; this.tetherPos[tetherIdx++] = dRz;
-                    }
-                }
             }
 
             const suruyor = o.d === 'a' || o.d === 'b';
             const sinir = (r: number, renk: number, guc = 1) => alan.ekle({ tur: ALAN.sinir, x: o.x, z: o.z, r, renk, guc });
             const karanlik = (x: number, z: number, r: number) => alan.ekle({ tur: ALAN.daire, x, z, r, renk: 0x2a1840, guc: 0.5 });
-            if (o.tur === 'kopan_kargo' && suruyor) {
-                sinir(240, ALAN_RENK.sensor);
-                if (o.hx !== undefined && o.hz !== undefined) alan.ekle({ tur: ALAN.daire, x: o.hx, z: o.hz, r: 180, k: 0.85, renk: ALAN_RENK.tehlike });
-            }
-            if (o.tur === 'tutulma' && suruyor && o.hx !== undefined && o.hz !== undefined) {
-                karanlik(o.hx, o.hz, 520);
-                alan.ekle({ tur: ALAN.sinir, x: o.hx, z: o.hz, r: 520, renk: 0xa79bff });
-            }
             if (o.tur === 'yarik' && suruyor) {
                 karanlik(o.x, o.z, Math.max(120, o.yr));
                 sinir(Math.max(120, o.yr), 0xb060ff);
@@ -417,12 +360,6 @@ export class ObjektifCizim {
             im.count = corI;
             im.instanceMatrix.needsUpdate = true;
             if (im.instanceColor) im.instanceColor.needsUpdate = true;
-        }
-
-        this.tetherLine.visible = tetherIdx > 0;
-        if (tetherIdx > 0) {
-            this.tetherLine.geometry.setDrawRange(0, tetherIdx / 3);
-            (this.tetherLine.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
         }
 
         for (const [id, rec] of this.objGruplar) {

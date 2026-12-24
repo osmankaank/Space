@@ -1,5 +1,4 @@
 // ÇÖKÜŞ — PoE Tarzı Sistem İçi Savaş Karşılaşmaları (Three.js YOK · Tek Kesintisiz Yıldız Sistemi):
-//   1. `kasa`: Kadim Kasa (3 rezonatörlü harmonik kilit + muhafızlar + şema/plaka/Öz)
 //   2. `kervan`: Kervan Baskını (yavaş pürüzsüz rota · Koru vs Bas seçimi)
 //   3. `kruvazor`: Dev Kruvazör Enkazı (jeneratörler → çekirdek → 20 sn erime kaçışı + sahipsiz Halka)
 //   4. `yarik`: Çöküş Yarığı (PoE Breach · öldürdükçe genişler +38 br, yoksa daralır -18 br/sn)
@@ -15,12 +14,11 @@ import { zarci, type StarSystem } from './sistem';
 import { sistemKarsilasmalari } from './yildiz';
 
 export type ObjTur =
-    | 'kasa' | 'kervan' | 'kruvazor' | 'yarik' | 'arena' | 'kule' | 'iz_surme' | 'karaborsa'
-    | 'kopan_kargo' | 'sessiz_gecis' | 'tutulma';
+    | 'kervan' | 'kruvazor' | 'yarik' | 'arena' | 'kule' | 'iz_surme' | 'karaborsa';
 
 export const OBJ_ADI: Record<ObjTur, string> = {
-    kasa: 'Eski Kapsül', kervan: 'Kervan Konvoyu', kruvazor: 'Dev Kruvazör Enkazı', yarik: 'Çöküş Yarığı', arena: 'Halka Arenası', kule: 'Sinyal Kulesi',
-    iz_surme: 'İz Sürme', karaborsa: 'Gizli Kara Borsa', kopan_kargo: 'Kopan Kargo', sessiz_gecis: 'Sessiz Geçiş', tutulma: 'Tutulma Enkazı',
+    kervan: 'Kervan Konvoyu', kruvazor: 'Dev Kruvazör Enkazı', yarik: 'Çöküş Yarığı', arena: 'Halka Arenası', kule: 'Sinyal Kulesi',
+    iz_surme: 'İz Sürme', karaborsa: 'Gizli Kara Borsa',
 };
 /** Sıra zarın parçası: yeni tür sona eklenir. */
 export const OBJ_TURLERI = Object.keys(OBJ_ADI) as ObjTur[];
@@ -32,8 +30,10 @@ export function olayTuru(kod: string): ObjTur | null {
 }
 
 export type DugumTur =
-    | 'rezonator' | 'jenerator' | 'cekirdek' | 'kargo' | 'halka_enkaz' | 'kule_govde'
-    | 'suruklenen_kargo' | 'sensor_kule' | 'enkaz_ganimet';
+    | 'jenerator' | 'cekirdek' | 'kargo' | 'halka_enkaz' | 'kule_govde';
+
+/** Kruvazörün düğümü ancak bu yakından (br) ve çevresinde (br) ayakta muhafız yokken patlatılır. */
+export const DUGUM_YAKIN = 260, DUGUM_KORUMA = 460;
 
 export interface ObjDugum {
     id: string;
@@ -43,7 +43,7 @@ export interface ObjDugum {
     can: number;
     maxCan: number;
     aktif: boolean;
-    /** Rezonatör sırası (1..3) veya Halka türü ('sessiz'|'derin'|'asiri'|'kervan'). */
+    /** Kruvazörde 'koru': muhafızı ayakta. */
     etiket?: string;
 }
 
@@ -102,8 +102,6 @@ export interface ObjektifDurum {
     havuzParca?: number;
     /** Çöküş Yarığı: son kontrol edilen toplamKesilen sayacı. */
     sonKesilen?: number;
-    /** Sessiz Geçiş: sensör alarmı tetiklendi mi. */
-    alarm?: boolean;
 }
 
 /** Ağ üzerinden istemciye giden kompakt objektif özeti. */
@@ -116,9 +114,6 @@ export interface ObjPaket {
     /** Hareketli hedefler (kervan, iz_surme) için hız vektörü (br/sn). */
     vx?: number;
     vz?: number;
-    /** Yardımcı konum (kopan_kargo yanma noktası, tutulma gölge merkezi). */
-    hx?: number;
-    hz?: number;
     d: 'b' | 'a' | 'p' | 't' | 'f';
     il: number;
     sr: number;
@@ -159,35 +154,6 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
         const d = ref.r * 0.45 + ekMesafe * (0.4 + zar() * 0.6);
         return { x: Math.round(ref.x + Math.cos(a) * d), z: Math.round(ref.z + Math.sin(a) * d) };
     };
-
-    // 1. Kadim Kasa (Harmonik Kilit Bulmacası) — her sistemde 1 adet (Tab ile açılır veya yakınlaşma)
-    {
-        const p = yerSec(0, 1800);
-        const dugumler: ObjDugum[] = [1, 2, 3].map((sira) => {
-            const a = ((sira - 1) / 3) * PI2 + 0.4;
-            return {
-                id: `rez_${sira}`,
-                tur: 'rezonator',
-                x: Math.round(p.x + Math.cos(a) * 380),
-                z: Math.round(p.z + Math.sin(a) * 380),
-                can: 100,
-                maxCan: 100,
-                aktif: false,
-                etiket: String(sira),
-            };
-        });
-        out.push({
-            id: `${sis.kod}/olay_kasa`,
-            tur: 'kasa',
-            ad: OBJ_ADI.kasa,
-            x: p.x, z: p.z,
-            gizli: !erken,
-            durum: 'bekliyor',
-            ilerleme: 0, sure: 0, carpan: 1, korsan: false,
-            vx: 0, vz: 0, hedefX: p.x, hedefZ: p.z, rotaIndeks: 0,
-            izler: [], dugumler, icT: 0, yarikR: 0,
-        });
-    }
 
     // 2. Canlı NPC Kervanı (Gezegenler arası fiziksel rota)
     if (gezegenler.length >= 2) {
@@ -383,99 +349,6 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
         });
     }
 
-    // 7. Kopan Kargo (Çekici Işın: 3 sürüklenen kapsülü yanma noktasından çapaya çek — çekerken silah kilitli)
-    {
-        const p = yerSec(1, 3100);
-        const a = zar() * PI2;
-        const hx = Math.round(p.x + Math.cos(a) * 1100);
-        const hz = Math.round(p.z + Math.sin(a) * 1100);
-        const mx = (p.x + hx) * 0.5, mz = (p.z + hz) * 0.5;
-        const dugumler: ObjDugum[] = [0, 1, 2].map(i => {
-            const perp = a + Math.PI / 2;
-            const yan = (i - 1) * 150;
-            return {
-                id: `sk_${i}`,
-                tur: 'suruklenen_kargo',
-                x: Math.round(mx + Math.cos(perp) * yan),
-                z: Math.round(mz + Math.sin(perp) * yan),
-                can: 100, maxCan: 100, aktif: true, etiket: 'drift',
-            };
-        });
-        out.push({
-            id: `${sis.kod}/olay_kopan_kargo`,
-            tur: 'kopan_kargo',
-            ad: OBJ_ADI.kopan_kargo,
-            x: p.x, z: p.z,
-            gizli: false,
-            durum: 'bekliyor',
-            ilerleme: 0, sure: 0, carpan: 1, korsan: false,
-            vx: 0, vz: 0, hedefX: hx, hedefZ: hz, rotaIndeks: 0,
-            izler: [], dugumler, icT: 0, yarikR: 240,
-        });
-    }
-
-    // 8. Sessiz Geçiş (3 dönen 60° sensör kulesi — ateş/hız koniyi +%40 genişletir, alarmsız tam gizlilik bonusu)
-    {
-        const p = yerSec(2, 3300);
-        const dugumler: ObjDugum[] = [];
-        for (let i = 0; i < 3; i++) {
-            const a = (i / 3) * PI2;
-            dugumler.push({
-                id: `skule_${i}`,
-                tur: 'sensor_kule',
-                x: Math.round(p.x + Math.cos(a) * 360),
-                z: Math.round(p.z + Math.sin(a) * 360),
-                can: 100, maxCan: 100, aktif: true,
-                etiket: (a + 1.1).toFixed(2),
-            });
-            const ga = a + Math.PI / 3;
-            dugumler.push({
-                id: `sgan_${i}`,
-                tur: 'enkaz_ganimet',
-                x: Math.round(p.x + Math.cos(ga) * 185),
-                z: Math.round(p.z + Math.sin(ga) * 185),
-                can: 100, maxCan: 100, aktif: true,
-            });
-        }
-        out.push({
-            id: `${sis.kod}/olay_sessiz_gecis`,
-            tur: 'sessiz_gecis',
-            ad: OBJ_ADI.sessiz_gecis,
-            x: p.x, z: p.z,
-            gizli: false,
-            durum: 'bekliyor',
-            ilerleme: 0, sure: 0, carpan: 1, korsan: false,
-            vx: 0, vz: 0, hedefX: p.x, hedefZ: p.z, rotaIndeks: 0,
-            izler: [], dugumler, icT: 0, yarikR: 440, alarm: false,
-        });
-    }
-
-    // 9. Tutulma Enkazı (sürüklenen gölge diski: içeride gizlilik ama kalkan dolmaz; her kasa -%12 hız → 13,5 km dışına kaç)
-    {
-        const p = yerSec(3, 3400);
-        const dugumler: ObjDugum[] = [0, 1, 2].map(i => {
-            const a = (i / 3) * PI2 + 0.4;
-            return {
-                id: `tkasa_${i}`,
-                tur: 'enkaz_ganimet',
-                x: Math.round(p.x + Math.cos(a) * 210),
-                z: Math.round(p.z + Math.sin(a) * 210),
-                can: 100, maxCan: 100, aktif: true,
-            };
-        });
-        out.push({
-            id: `${sis.kod}/olay_tutulma`,
-            tur: 'tutulma',
-            ad: OBJ_ADI.tutulma,
-            x: p.x, z: p.z,
-            gizli: false,
-            durum: 'bekliyor',
-            ilerleme: 0, sure: 0, carpan: 1, korsan: false,
-            vx: 0, vz: 0, hedefX: p.x - 420, hedefZ: p.z, rotaIndeks: 0,
-            izler: [], dugumler, icT: 0, yarikR: 520,
-        });
-    }
-
     return out;
 }
 
@@ -490,7 +363,7 @@ export function hareketliObjAdimi(obj: ObjektifDurum, sys: StarSystem, dt: numbe
 
     const dx = obj.hedefX - obj.x, dz = obj.hedefZ - obj.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 1400) {
+    if (dist < 6_000) {   // gezegenin balonuna girmez: bölge muhafızı kervana karışmasın
         const hedefler = [
             ...(sys.hanPos ? [sys.hanPos] : []),
             ...sys.planets.map(p => p.pos),
@@ -538,7 +411,6 @@ export function objPaketle(o: ObjektifDurum, oyuncuX: number, oyuncuZ: number): 
     const dist = Math.hypot(o.x - oyuncuX, o.z - oyuncuZ);
     const yakin = dist < 9500;
     const hareketli = o.tur === 'kervan' || o.tur === 'iz_surme';
-    const yardimci = o.tur === 'kopan_kargo' || o.tur === 'tutulma';
     return {
         id: o.id,
         tur: o.tur,
@@ -547,13 +419,11 @@ export function objPaketle(o: ObjektifDurum, oyuncuX: number, oyuncuZ: number): 
         z: Math.round(o.z * 10) / 10,
         vx: hareketli ? Math.round(o.vx * 10) / 10 : undefined,
         vz: hareketli ? Math.round(o.vz * 10) / 10 : undefined,
-        hx: yardimci ? Math.round(o.hedefX) : undefined,
-        hz: yardimci ? Math.round(o.hedefZ) : undefined,
         d: o.durum === 'aktif' ? 'a' : o.durum === 'durak' ? 'p' : o.durum === 'tamam' ? 't' : o.durum === 'basarisiz' ? 'f' : 'b',
         il: Math.round(o.ilerleme * 100) / 100,
         sr: Math.round(o.sure * 10) / 10,
         cp: Math.round(o.carpan * 100) / 100,
-        kr: (o.korsan || o.alarm) ? 1 : 0,
+        kr: o.korsan ? 1 : 0,
         yr: Math.round(o.yarikR),
         tn: o.turNo,
         dg: yakin

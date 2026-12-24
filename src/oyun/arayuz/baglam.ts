@@ -8,6 +8,7 @@ import { type Niyet } from '../../../shared/oyun/evren';
 import { GOREVLER } from '../../../shared/oyun/gorev';
 import { adimBul } from '../../../shared/oyun/hikaye';
 import type { Kayit } from '../../../shared/oyun/kayit';
+import { DUGUM_YAKIN } from '../../../shared/oyun/objektif';
 import { mesafeYaz } from '../../../shared/oyun/supercruise';
 
 export interface Eylem { ad: string; n: Niyet; kapali?: boolean; not?: string }
@@ -37,16 +38,16 @@ export function etkilesim(d: Pick<DurumPaketi, 'obj'>, ben: Pick<OyuncuSatiri, '
     else if (o.tur === 'kruvazor') {
         const jen = o.dg.find(q => q[1] === 'jenerator' && q[5] === 1), cek = o.dg.find(q => q[1] === 'cekirdek' && q[5] === 1);
         if (o.sr > 0) durum = `Çekirdek patlıyor: ${Math.ceil(o.sr)} sn · ${mesafeYaz(950)} dışına çık`;
-        else if (jen) eylemler = [dugum('Jeneratörü vur', jen[0])];
-        else if (cek) eylemler = [dugum('Çekirdeği patlat', cek[0])];
+        else {
+            // Muhafızı ayakta olan düğüm patlatılamaz; yanına gelince düğme çıkar
+            const q = o.dg.filter(v => v[1] === (jen ? 'jenerator' : 'cekirdek') && v[5] === 1).sort((s, t) => Math.hypot(s[2] - x, s[3] - z) - Math.hypot(t[2] - x, t[3] - z))[0];
+            const [ad, is] = jen ? ['Jeneratör', 'Jeneratörü patlat'] : ['Çekirdek', 'Çekirdeği patlat'];
+            if (q?.[6] === 'koru') durum = `${ad} korunuyor: muhafızlarını indir`;
+            else if (q && Math.hypot(q[2] - x, q[3] - z) > DUGUM_YAKIN) durum = `${ad} savunmasız: yanına git`;
+            else if (q) eylemler = [dugum(is, q[0])];
+        }
     } else if (o.tur === 'yarik' && o.d === 'a') durum = `×${o.cp.toFixed(1)} · ${mesafeYaz(o.yr)} · ${Math.ceil(o.sr)} sn`;
     else if (o.tur === 'iz_surme' && o.d === 'a') durum = 'Hedefi etkisizleştir';
-    else if (o.tur === 'kopan_kargo') {
-        const ceken = o.dg.find(q => q[6] === ben.id), pod = o.dg.find(q => q[1] === 'suruklenen_kargo' && q[5] === 1 && Math.hypot(q[2] - x, q[3] - z) <= 280);
-        durum = `${o.dg.filter(q => q[6] === 'saved').length}/3 · çekerken silah kilitli`;
-        eylemler = ceken ? [dugum('Çekici ışını bırak', ceken[0])] : pod ? [dugum('Çekici ışınla bağla', pod[0])] : [];
-    } else if (o.tur === 'sessiz_gecis') durum = `${o.kr ? 'Alarm' : 'Sessiz'} · ${o.dg.filter(q => q[1] === 'enkaz_ganimet' && q[5] === 0).length}/3`;
-    else if (o.tur === 'tutulma') durum = `${o.dg.filter(q => q[1] === 'enkaz_ganimet' && q[5] === 0).length}/3 kasa`;
     else if (o.tur === 'karaborsa' && o.kb?.length) {
         eylemler = o.kb.slice(0, 3).map((s, i) => ({
             ad: `${s.ad} · ${s.alindi ? 'alındı' : `${sayi(s.fiyat)} Kredi`}`, n: { t: 'karaborsaAl', objId: o.id, i }, kapali: s.alindi || ben.kr < s.fiyat, not: s.aciklama,

@@ -23,7 +23,7 @@ import { aciklamaIcerigi, hizBariSemasiHtml } from './arayuz/aciklamaPaneli';
 import { ogrenilenOku, ogrenilenYaz, rehberHedefKareler, rehberIsikSecici, rehberSec, type RehberDurum } from './arayuz/rehber';
 import { BUYUK_TUR_KOD, type PartiSatiri } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
-import { ACILIR, acikMi, etiketSec, hikayeHedefCoz, ozellikGorulmemisEkle, yeniAcilan, yeniOzellikOku, yeniOzellikYaz, type Ozellik } from './arayuz/kademe';
+import { ACILIR, acikMi, etiketSec, hikayeHedefCoz, yeniAcilan, type Ozellik } from './arayuz/kademe';
 import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
 import { cerceveSec, kenaraAl, zoomCerceve } from './arayuz/radar';
 import { uyeSatirlari } from './arayuz/partiPen';
@@ -303,16 +303,6 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(ak('galaksi', 'yagma', 'VM-91-4'), 'partiyle Sultanhanı\'ndan çıkmış yeni pilot haritasız kalmaz');
     ok((Object.keys(ACILIR) as Ozellik[]).every(o => ak(o, 'yagma', 'Sultanhanı', 1)), 'eski pilotta her şey açık');
     ok(yeniAcilan(adimNo('yagma'), adimNo('sonmus')).sort().join() === 'damar,lab,takas' && yeniAcilan(5, 5).length === 0, 'yeni açılan bir kez duyurulur');
-    // T12: Eğitim gezegeninde değilsek yeni açılan sistemler sarı işaretlenir
-    const egSari = ozellikGorulmemisEkle(new Set(), ['lab', 'galaksi', 'birlestir'], 'YL-28-6');
-    const disSari = ozellikGorulmemisEkle(new Set(), ['gorev', 'parti', 'ikmal', 'sistem', 'lab', 'galaksi', 'birlestir', 'sinyal', 'tersane', 'damar'], 'Sultanhanı');
-    ok(egSari.size === 0 && disSari.size === 9 && disSari.has('galaksi') && disSari.has('lab') && !disSari.has('damar'),
-        'T12: eğitim sisteminde sarı işaret eklenmez, dışarıda açılan tüm sistemler eklenir');
-    const ym = new Map<string, string>();
-    const yDepo = { getItem: (k: string) => ym.get(k) ?? null, setItem: (k: string, v: string) => { ym.set(k, v); } };
-    yeniOzellikYaz(yDepo, 'Pilot1', new Set(['galaksi', 'lab']));
-    ok(yeniOzellikOku(yDepo, 'pilot1').has('galaksi') && yeniOzellikOku(yDepo, 'pilot1').has('lab') && yeniOzellikOku(yDepo, 'Pilot2').size === 0,
-        'görülmemiş sarı özellikler pilota özel saklanır');
     const yer = (kod: string, x: number, tur: ScPoi['tur'] = 'gezegen'): ScPoi => ({ kod, ad: kod, tur, x, z: 0, localR: 0, exR: 0, kutleR: 0, r: 1 });
     const yerler = [yer('kusak', 500, 'kusak'), yer('a', 1_000), yer('b', 2_000), yer('c', 3_000), yer('uzak', 90_000), yer('d', 14_000)];
     const sec = (o: object) => etiketSec(yerler, { x: 0, z: 0, hedef: 'uzak', gorevYeri: null, savasta: false, damar: new Set<string>(), ...o }).join();

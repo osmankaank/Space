@@ -35,6 +35,7 @@ import { MAX_AKTIF_KONTRAT, istasyonPanosu, sistemBossAdi, type Kontrat, type Ko
 import {
     SEMA_LISTESI, hareketliObjAdimi, olayTuru, sistemObjektifleriKur,
     type ObjektifDurum,
+    DUGUM_KORUMA, DUGUM_YAKIN, type ObjDugum,
 } from './objektif';
 import {
     CUBUK_BOYU, ESSIZLER, GEMILER, essizVarMi, gemiTanim, parcaAdi, parcaFiyati, satisFiyati, turVarMi, yapiHesapla,
@@ -1438,11 +1439,9 @@ export function evrenAdim(e: Evren, dt: number): void {
             // Burç Siper Çapası (Bastion): gemi sabitlenir (hiz = 0)
             const sabit = (g.gemiId === 4 && g.vAktif) || g.halkaMontajT > 0;
             const sakaHiz = g.gemiId === 1 && g.vSure > 0 ? 1.2 : 1;
-            const cekiHiz = g.cekilenKargo ? 0.78 : 1;
-            const tutulmaHiz = (g.tutulmaYuk ?? 0) > 0 ? Math.max(0.55, 1 - 0.12 * (g.tutulmaYuk ?? 0)) : 1;
             const oncekiHizC = g.hizCarpani;
             if (sabit) { g.hedef = null; g.scGaz = g.seyir = 0; g.hiz = 0; }
-            else g.hizCarpani = oncekiHizC * sakaHiz * cekiHiz * tutulmaHiz * ((g.bagliT ?? 0) > 0 ? 0.55 : 1);
+            else g.hizCarpani = oncekiHizC * sakaHiz * ((g.bagliT ?? 0) > 0 ? 0.55 : 1);
             g.anlikHiz = g.yapi.hiz * g.hizCarpani;
 
             g.kavga = g.hiz <= SC.FTL_ESIK && kavgada(curBolge, g) ? 1 : 0;   // hızlanmış gemi geri çekilmez
@@ -1453,14 +1452,6 @@ export function evrenAdim(e: Evren, dt: number): void {
                 ucusAdimi(hy ? kuyular(su.sys, su.sistem, hy) : kuyu, g, dt, { ...ucusCarpani(p.kayit), kavga: !!g.kavga, hedef: hp ? { x: hp.x, z: hp.z, r: varisR(hp) } : null, bak });
             }
             g.hizCarpani = oncekiHizC;
-
-            // Çekici ışın aktifken silahlar kilitlenir; FTL'e geçilirse ışın kopar
-            if (g.cekilenKargo) {
-                g.saldiri = false;
-                g.kilit = null;
-                if (g.hiz > SC.FTL_ESIK || g.scGaz > 0.05) g.cekilenKargo = null;
-            }
-            g.tutulmaGolge = false;
 
             // Sistem içi Hızlı Uçuş Öz yakmaz ve Öz bitince durmaz; Aşırı Yük Halkası tam gazda yine ısınır.
             // Halka darbesi: 1c üstüne çıkıp hızlı uçuştan inince (en çok 10 sn'de bir) kendiliğinden atar.
@@ -1800,35 +1791,6 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
         }
         if (!yakinPilot) continue;
 
-        // 1. Kadim Kasa: 3 rezonatörü sırayla (1 → 2 → 3) yaklaşıp aktive et
-        if (o.tur === 'kasa' && yakinPilot.d < 2200) {
-            const siradaki = o.dugumler.find(x => !x.aktif);
-            if (siradaki && yakinPilot.g.hiz <= SC.FTL_ESIK) {
-                const dd = Math.hypot(yakinPilot.g.x - siradaki.x, yakinPilot.g.z - siradaki.z);
-                if (dd < 190) {
-                    siradaki.aktif = true;
-                    o.durum = 'aktif';
-                    const acik = o.dugumler.filter(x => x.aktif).length;
-                    o.ilerleme = acik / Math.max(1, o.dugumler.length);
-                    const b = bolgeGetir(o);
-                    objPilotaBagla(b, yakinPilot.p, yakinPilot.g);
-                    objDusmanDogur(b.dunya, 'avci', siradaki.x + 220, siradaki.z, yakinPilot.p.id);
-                    objDusmanDogur(b.dunya, 'suru', siradaki.x - 200, siradaki.z + 140, yakinPilot.p.id);
-                    mesajSistem(su, `Kadim Kasa: Rezonatör ${siradaki.etiket}/3 bağlandı!`);
-                    if (acik >= o.dugumler.length) {
-                        o.durum = 'tamam';
-                        const oz = 2.0 + su.zar() * 2.0;
-                        objGanimetBirak(b.dunya, o.x, o.z, krediBaz * 1.8, 2, true, true, oz);
-                        const semaKod = SEMA_LISTESI[Math.floor(su.zar() * SEMA_LISTESI.length) % SEMA_LISTESI.length];
-                        semaEkle(yakinPilot.p.kayit, semaKod);
-                        yakinPilot.p.degisti = true;
-                        kontratIlerleSistem(su, 'obj', o.tur, 1);
-                        mesajSistem(su, `Kadim Kasa açıldı! (+${oz.toFixed(1)} Öz, plaka & gemi şeması)`);
-                    }
-                }
-            }
-        }
-
         // 2. Kervan Baskını: Koru (Eskort) vs Bas (Korsanlık) — düğme ile seçilir; Yardım Çağrısı'nda yaklaşınca başlar
         if (o.tur === 'kervan' && o.sinyal && o.durum === 'bekliyor' && yakinPilot.d < 1600 && yakinPilot.g.hiz <= SC.FTL_ESIK) kervanKoru(su, bolgeGetir(o), o, yakinPilot.p, 2);
         if (o.tur === 'kervan' && o.durum === 'aktif' && !o.korsan) {
@@ -1846,7 +1808,23 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
             }
         }
 
-        // 3. Dev Kruvazör Enkazı: 20 sn erime geri sayımı + 950 br ölümcül şok dalgası
+        // 3. Dev Kruvazör Enkazı: yaklaşınca jeneratörlerin muhafızları uyanır; muhafızı ayaktayken düğüm patlatılamaz
+        if (o.tur === 'kruvazor' && o.sure <= 0) {
+            if (o.durum === 'bekliyor' && yakinPilot.d < 1_100 && yakinPilot.g.hiz <= SC.FTL_ESIK) {
+                o.durum = 'aktif';
+                const b = bolgeGetir(o);
+                objPilotaBagla(b, yakinPilot.p, yakinPilot.g);
+                for (const j of o.dugumler) {
+                    if (j.tur !== 'jenerator') continue;
+                    objDusmanDogur(b.dunya, 'kalkanli', j.x + 120, j.z + 60, yakinPilot.p.id);
+                    objDusmanDogur(b.dunya, 'avci', j.x - 110, j.z + 90, yakinPilot.p.id);
+                }
+                mesajSistem(su, 'Enkazın muhafızları uyandı. Jeneratörlere giden yolu aç.');
+            }
+            const w = su.bolgeler.get(o.id)?.dunya;
+            for (const j of o.dugumler) j.etiket = w?.dusmanlar.some(q => !q.olu && !q.gemi && Math.hypot(q.x - j.x, q.z - j.z) < DUGUM_KORUMA) ? 'koru' : undefined;
+        }
+        // Çekirdek kırılınca 20 sn erime geri sayımı + 950 br ölümcül şok dalgası
         if (o.tur === 'kruvazor' && o.durum === 'aktif' && o.sure > 0) {
             o.sure -= dt;
             o.ilerleme = Math.max(0, Math.min(1, 1 - o.sure / 20));
@@ -2055,181 +2033,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                 }
             }
         }
-
-        // 7. Kopan Kargo: 3 kapsül yanma noktasına sürüklenir (28 br/sn); çekici ışınla çapaya (<240 br) çek (silah kilitli!)
-        if (o.tur === 'kopan_kargo') {
-            if (o.durum === 'bekliyor' && yakinPilot.d < 1400) {
-                o.durum = 'aktif';
-                o.icT = 4;
-                mesajSistem(su, 'Kopan Kargo tespit edildi! Kapsülleri çekici ışınla çapaya çek (çekerken silahlar kilitlenir).');
-            }
-            if (o.durum === 'aktif') {
-                const b = bolgeGetir(o);
-                if (yakinPilot.d < 2200) objPilotaBagla(b, yakinPilot.p, yakinPilot.g);
-                o.icT += dt;
-                if (o.icT >= 11 && yakinPilot.d < 1800) {
-                    o.icT = 0;
-                    const a = su.zar() * Math.PI * 2;
-                    objDusmanDogur(b.dunya, su.zar() < 0.45 ? 'kapan' : 'avci', o.x + Math.cos(a) * 420, o.z + Math.sin(a) * 420, yakinPilot.p.id);
-                }
-                let aktifSayi = 0, kurtarilan = 0;
-                for (const pod of o.dugumler) {
-                    if (pod.etiket === 'saved') { kurtarilan++; continue; }
-                    if (!pod.aktif) continue;
-                    aktifSayi++;
-                    const ceken = pilotlar.map(pp => su.gemiler[pp.id]).find(gm => gm && !gm.olu && gm.cekilenKargo === `${o.id}:${pod.id}`);
-                    if (ceken && Math.hypot(ceken.x - pod.x, ceken.z - pod.z) < 420) {
-                        const tx = ceken.x - Math.sin(ceken.yon) * 85;
-                        const tz = ceken.z - Math.cos(ceken.yon) * 85;
-                        pod.x += (tx - pod.x) * Math.min(1, dt * 6);
-                        pod.z += (tz - pod.z) * Math.min(1, dt * 6);
-                        pod.etiket = ceken.id;
-                        if (Math.hypot(pod.x - o.x, pod.z - o.z) < 240) {
-                            pod.aktif = false;
-                            pod.etiket = 'saved';
-                            ceken.cekilenKargo = null;
-                            kurtarilan++;
-                            aktifSayi--;
-                            objGanimetBirak(b.dunya, o.x, o.z, Math.round(krediBaz * 0.65), 0, false, false, 0.9);
-                            mesajSistem(su, `Kargo kapsülü kurtarıldı! (${kurtarilan}/3)`);
-                        }
-                    } else {
-                        if (ceken) ceken.cekilenKargo = null;
-                        pod.etiket = 'drift';
-                        const dx = o.hedefX - pod.x, dz = o.hedefZ - pod.z, dist = Math.hypot(dx, dz) || 1;
-                        pod.x += (dx / dist) * 28 * dt;
-                        pod.z += (dz / dist) * 28 * dt;
-                        if (dist < 160) {
-                            pod.aktif = false;
-                            pod.etiket = 'burned';
-                            aktifSayi--;
-                            su.olaylar.push(['b', Math.round(pod.x), Math.round(pod.z), 140, ALAN_KODU.roket]);
-                            mesajSistem(su, 'Bir kargo kapsülü çekim çukurunda yandı!');
-                        }
-                    }
-                }
-                o.ilerleme = kurtarilan / Math.max(1, o.dugumler.length);
-                if (aktifSayi === 0) {
-                    if (kurtarilan >= 1) {
-                        o.durum = 'tamam';
-                        objGanimetBirak(b.dunya, o.x, o.z, Math.round(krediBaz * 0.7 * kurtarilan), kurtarilan >= 2 ? 1 : 0, kurtarilan === 3, false, 0.8 * kurtarilan);
-                        kontratIlerleSistem(su, 'obj', o.tur, 1);
-                        mesajSistem(su, `✦ Kopan Kargo tamamlandı: ${kurtarilan}/3 kapsül kurtarıldı!`);
-                    } else {
-                        o.durum = 'basarisiz';
-                        mesajSistem(su, 'Kopan Kargo başarısız — tüm kapsüller yandı.');
-                    }
-                }
-            }
-        }
-
-        // 8. Sessiz Geçiş: 3 dönen 60° sensör kulesi; ateş veya >240 br/sn hız koniyi +%40 genişletir; alarmsız tam gizlilik bonusu
-        if (o.tur === 'sessiz_gecis' && yakinPilot.d < 1600) {
-            o.icT = Math.max(0, o.icT - dt);
-            const kuleler = o.dugumler.filter(d => d.tur === 'sensor_kule');
-            const kasalar = o.dugumler.filter(d => d.tur === 'enkaz_ganimet');
-            for (const kl of kuleler) {
-                const a = (Number(kl.etiket) || 0) + 0.42 * dt;
-                kl.etiket = (a % (Math.PI * 2)).toFixed(2);
-            }
-            for (const pp of pilotlar) {
-                const gm = su.gemiler[pp.id];
-                if (!gm || gm.olu || gm.hiz > SC.FTL_ESIK) continue;
-                // Koni kontrolü
-                const gurultu = gm.saldiri || gm.hiz > 240;
-                const menzil = gurultu ? 440 * 1.4 : 440;
-                const yariAci = gurultu ? (Math.PI / 6) * 1.4 : Math.PI / 6;
-                for (const kl of kuleler) {
-                    const dx = gm.x - kl.x, dz = gm.z - kl.z, dd = Math.hypot(dx, dz);
-                    if (dd > menzil) continue;
-                    const ka = Number(kl.etiket) || 0;
-                    let df = Math.atan2(dx, dz) - ka;
-                    while (df > Math.PI) df -= Math.PI * 2;
-                    while (df < -Math.PI) df += Math.PI * 2;
-                    if (Math.abs(df) <= yariAci) {
-                        o.alarm = true;
-                        o.durum = 'aktif';
-                        if (o.icT <= 0) {
-                            o.icT = 10;
-                            const b = bolgeGetir(o);
-                            objPilotaBagla(b, pp, gm);
-                            objDusmanDogur(b.dunya, 'kapan', kl.x + 140, kl.z, pp.id);
-                            objDusmanDogur(b.dunya, 'yansitici', kl.x - 140, kl.z, pp.id);
-                            objDusmanDogur(b.dunya, 'avci', kl.x, kl.z + 140, pp.id);
-                            mesajSistem(su, 'Sensör alarmı tetiklendi! Gizlilik bonusu kayboldu!');
-                        }
-                        break;
-                    }
-                }
-                // Ganimet kapsülü toplama
-                for (const ks of kasalar) {
-                    if (!ks.aktif) continue;
-                    if (Math.hypot(gm.x - ks.x, gm.z - ks.z) <= 150) {
-                        ks.aktif = false;
-                        o.durum = 'aktif';
-                        const top = kasalar.filter(x => !x.aktif).length;
-                        o.ilerleme = top / Math.max(1, kasalar.length);
-                        mesajSistem(su, `Sessiz Geçiş: veri kapsülü alındı (${top}/${kasalar.length})`);
-                    }
-                }
-            }
-            if (kasalar.every(x => !x.aktif)) {
-                o.durum = 'tamam';
-                const b = bolgeGetir(o);
-                objPilotaBagla(b, yakinPilot.p, yakinPilot.g);
-                const sessiz = !o.alarm;
-                objGanimetBirak(b.dunya, o.x, o.z, Math.round(krediBaz * (sessiz ? 1.8 : 1.0)), sessiz ? 2 : 1, sessiz, false, sessiz ? 2.5 : 1.0);
-                kontratIlerleSistem(su, 'obj', o.tur, 1);
-                mesajSistem(su, sessiz ? '✦ Sessiz Geçiş alarmsız tamamlandı! Gizlilik Bonusu (+2,5 Öz & nadir modül)' : 'Sessiz Geçiş tamamlandı (+1,0 Öz)');
-            }
-        }
-
-        // 9. Tutulma Enkazı: sürüklenen gölge diski (r=520: gizlilik ama kalkan dolmaz) + ağır kasalar (-%12 hız) → 13,5 km dışına kaç
-        if (o.tur === 'tutulma') {
-            o.icT += dt;
-            o.hedefX = o.x + Math.sin(o.icT * 0.16) * 460;
-            o.hedefZ = o.z + Math.cos(o.icT * 0.11) * 260;
-            for (const pp of pilotlar) {
-                const gm = su.gemiler[pp.id];
-                if (!gm || gm.olu) continue;
-                const dMerkez = Math.hypot(gm.x - o.x, gm.z - o.z);
-                if (dMerkez < 1800) {
-                    const dGolge = Math.hypot(gm.x - o.hedefX, gm.z - o.hedefZ);
-                    if (dGolge <= 520) {
-                        gm.tutulmaGolge = true;
-                        gm.gizli = true;
-                        gm.kalkanBekle = Math.max(gm.kalkanBekle, 0.5);
-                    }
-                    if (gm.hiz <= SC.FTL_ESIK) {
-                        for (const ks of o.dugumler) {
-                            if (!ks.aktif) continue;
-                            if (Math.hypot(gm.x - ks.x, gm.z - ks.z) <= 150) {
-                                ks.aktif = false;
-                                o.durum = 'aktif';
-                                gm.tutulmaYuk = (gm.tutulmaYuk ?? 0) + 1;
-                                const b = bolgeGetir(o);
-                                objPilotaBagla(b, pp, gm);
-                                objDusmanDogur(b.dunya, 'tasiyici', o.x + 360, o.z, pp.id);
-                                objDusmanDogur(b.dunya, 'avci', o.x - 320, o.z + 220, pp.id);
-                                o.ilerleme = o.dugumler.filter(x => !x.aktif).length / Math.max(1, o.dugumler.length);
-                                mesajSistem(su, `Tutulma kasası yüklendi (${gm.tutulmaYuk}/3 · −%${gm.tutulmaYuk * 12} hız) — 13,5 km dışına kaç!`);
-                            }
-                        }
-                    }
-                }
-                if ((gm.tutulmaYuk ?? 0) >= 1 && dMerkez > 1350) {
-                    const yuk = gm.tutulmaYuk!;
-                    gm.tutulmaYuk = 0;
-                    o.durum = 'tamam';
-                    const b = bolgeGetir(o);
-                    objGanimetBirak(b.dunya, gm.x, gm.z, Math.round(krediBaz * 0.85 * yuk), yuk >= 3 ? 2 : 1, yuk >= 2, false, 1.1 * yuk);
-                    kontratIlerleSistem(su, 'obj', o.tur, 1);
-                    mesajSistem(su, `✦ Tutulma Enkazı kaçışı başarılı! (${yuk} kasa · +${(1.1 * yuk).toFixed(1)} Öz)`);
-                }
-            }
-        }
     }
-    void SEMA_LISTESI;
 }
 
 // ---------------------------------------------------------------- niyetler
@@ -2548,6 +2352,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                     o.korsan = true;
                     o.durum = 'aktif';
                     p.aranan = Math.max(p.aranan, 900);
+                    if (p.hanIcinde) { p.tuccar = null; p.degisti = true; }   // istasyonun dibinde basan da dükkânı kapalı bulur
                     const kargo = o.dugumler.find(d => d.tur === 'kargo' && d.aktif && (!n.dugumId || n.dugumId === 'bas' || d.id === n.dugumId));
                     if (kargo) {
                         kargo.can = 0; kargo.aktif = false;
@@ -2558,7 +2363,9 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                     }
                 }
             } else if (o.tur === 'kruvazor') {
-                const jen = o.dugumler.find(d => d.tur === 'jenerator' && d.aktif && (!n.dugumId || d.id === n.dugumId));
+                if (o.durum !== 'aktif' || o.sure > 0) return;
+                const uygun = (d: ObjDugum) => d.aktif && d.etiket !== 'koru' && Math.hypot(g.x - d.x, g.z - d.z) <= DUGUM_YAKIN;
+                const jen = o.dugumler.find(d => d.tur === 'jenerator' && d.id === n.dugumId && uygun(d));
                 if (jen) {
                     jen.can = 0; jen.aktif = false;
                     su.olaylar.push(['b', jen.x, jen.z, 220, ALAN_KODU.roket]);
@@ -2570,7 +2377,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                         mesajSistem(su, 'Kruvazör kalkan jeneratörleri düştü! Merkez Çekirdek açıldı!');
                     }
                 } else {
-                    const cek = o.dugumler.find(d => d.tur === 'cekirdek' && d.aktif);
+                    const cek = o.dugumler.find(d => d.tur === 'cekirdek' && uygun(d));
                     if (cek) {
                         cek.can = 0; cek.aktif = false;
                         o.durum = 'aktif';
@@ -2585,28 +2392,6 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                         p.degisti = true;
                         kontratIlerleSistem(su, 'obj', o.tur, 1);
                         mesajSistem(su, `KRUVAZÖR ÇEKİRDEĞİ KIRILDI! 20 sn içinde 950 br dışına kaç (+${oz.toFixed(1)} Öz, yarı dolu Halka & şema)!`);
-                    }
-                }
-            } else if (o.tur === 'kopan_kargo') {
-                if (g.cekilenKargo) {
-                    g.cekilenKargo = null;
-                    mesajSistem(su, `${p.ad}: Çekici ışın bırakıldı`);
-                } else {
-                    const pod = o.dugumler.find(d => d.tur === 'suruklenen_kargo' && d.aktif
-                        && (!n.dugumId || d.id === n.dugumId)
-                        && Math.hypot(g.x - d.x, g.z - d.z) <= 280);
-                    if (pod) {
-                        const ilk = o.durum === 'bekliyor';
-                        o.durum = 'aktif';
-                        g.cekilenKargo = `${o.id}:${pod.id}`;
-                        pod.etiket = g.id;
-                        g.saldiri = false;
-                        g.kilit = null;
-                        if (ilk) {
-                            objDusmanDogur(b.dunya, 'kapan', o.x + 320, o.z - 220, p.id);
-                            objDusmanDogur(b.dunya, 'avci', o.x - 280, o.z + 240, p.id);
-                        }
-                        mesajSistem(su, `${p.ad}: Çekici ışın bağlandı — çapaya çek (silahlar kilitli)`);
                     }
                 }
             }
@@ -2638,13 +2423,13 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             return;
         }
         case 'saldir': {
-            if (!su || !g || p.hanIcinde || g.cekilenKargo) return;
+            if (!su || !g || p.hanIcinde) return;
             const b = aktifBolge(su, p);
             if (b) saldir(b.dunya, g, n.ac === true);
             return;
         }
         case 'beceri': {
-            if (!su || !g || p.hanIcinde || g.cekilenKargo) return;
+            if (!su || !g || p.hanIcinde) return;
             const b = aktifBolge(su, p);
             if (b && sayi(n.i) && n.i >= 1 && n.i < CUBUK_BOYU) beceri(b.dunya, g, Math.floor(n.i));
             return;

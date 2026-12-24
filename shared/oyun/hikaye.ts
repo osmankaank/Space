@@ -1,7 +1,7 @@
 // Hikâye (docs/KITAP.md, TASARIM §11): pilot başına tek sıralı adım (kayıtta `hikaye`).
 // İlk 15 adım pilota özel `YL-28-6` 5 bölgeli PoE 2 Riverbank açılışıdır (egitim.ts, sahneler.ts; her an atlanabilir);
 // sonrakiler ortak dünyada bir hana yanaşınca ya da hikâye yerinin boss'u yenilince geçilir.
-// Üç büyük an tam ekrandır (istemci: arayuz/hikayeAni.ts); gerisi oynarken telsizden akar (TELSIZ).
+// Bütün anlatım oynarken telsizden akar (TELSIZ).
 
 import type { Nadirlik, TurId } from './parca';
 
@@ -19,18 +19,6 @@ export const HIKAYE_YERLERI: Record<string, HikayeYeri> = {
     // Ağzıkara ile Alay arasında, yoldan ~2.000 ışık yılı (tehlike 1,7, seviye 5, ganimet ●●).
     'VN-83-2/kervan': { sistem: 'VN-83-2', ad: 'Sessiz Kervan', boss: 'Özyiyen' },
 };
-
-/** Hikâye anının bir karesi: tam ekran görsel ve tek cümle (az okuma). */
-export interface Kare {
-    /** Görsel: dosya (`public/assets/hikaye/<dosya>.webp`, 16:9) ve ne olduğu (yoksa yer tutucu yazısı). */
-    gorsel: [string, string];
-    /** Konuşan; yoksa anlatıcı. */
-    kim?: string;
-    /** Tek kısa cümle (en çok ~20 kelime). */
-    soz: string;
-    /** Yazının yanı: görselin boş tarafı. Varsayılan sol. */
-    yan?: 'sol' | 'sag';
-}
 
 /** Telsizde tek satır. */
 export interface Satir {
@@ -53,8 +41,6 @@ export interface Adim {
     hedef: string;
     t: Tetik;
     yer: string;
-    /** Tam ekran an: yalnız büyük anlarda. Sırayla gösterilir; görev satırı ve düğmeler sonuncuda. */
-    kareler?: Kare[];
     /** Adım başlarken telsizden akan satırlar (TELSIZ). */
     telsiz?: string;
     /** Adım geçilince verilen parçalar: [tür, nadirlik] listesi. */
@@ -63,7 +49,6 @@ export interface Adim {
     plaka?: number;
 }
 
-export const PERDE_ADI: Record<number, string> = { 1: 'Son Kervan', 2: 'Kararan Yol' };
 
 /** surum 5-6 adım sırası. */
 export const ESKI_ADIMLAR: readonly string[] = ['uyanis', 'enkaz', 'bagla', 'temas', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
@@ -97,30 +82,12 @@ export const ADIMLAR: Adim[] = [
     { kod: 'sicrama', perde: 1, baslik: 'İlk Sıçrama', hedef: 'Sultanhanı sistemine sıçra · J', t: 'varis', yer: 'Sultanhanı', telsiz: 'sicrama' },
     { kod: 'isik', perde: 1, baslik: 'Sultanhanı', hedef: 'İstasyona uç ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
     // --- Ortak dünya: 1. Perde "Son Kervan" ---
-    {
-        kod: 'yagma', perde: 1, baslik: 'Yolun Dış Ucu',
-        kareler: [
-            { gorsel: ['sultanhani', 'Sultanhanı; arkasında sönük 1. Kadim Kapı'], soz: 'Sultanhanı. Sarmal Yol\'un dış ucu; ardında sönük 1. Kadim Kapı.' },
-            { gorsel: ['pervin', 'Pervin, Sultanhanı hancısı'], kim: 'Pervin', soz: 'Üç aydır içeriden kervan gelmiyor. Dün gece kendi göğümüzde bir kervan pusuya düşürüldü. Git bak.' },
-        ],
-        hedef: 'Yağmalanmış kervana git, Yağmacı\'yı yen · Harita (M)', t: 'yen', yer: 'Sultanhanı/yagma',
-    },
+    { kod: 'yagma', perde: 1, baslik: 'Yolun Dış Ucu', hedef: 'Yağmalanmış kervana git, Yağmacı\'yı yen · Harita (M)', t: 'yen', yer: 'Sultanhanı/yagma', telsiz: 'yagma' },
     { kod: 'sonmus', perde: 1, baslik: 'Sönmüş Devreler', hedef: 'Sultanhanı\'na yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus' },
     { kod: 'muhur', perde: 1, baslik: 'Ağzıkara Mührü', hedef: 'Ağzıkara Han\'a yanaş · Harita (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
     { kod: 'iz', perde: 1, baslik: 'Kervanbaşının İzi', hedef: 'Sessiz Kervan\'ı bul (VN-83-2), Özyiyen\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
-    {
-        kod: 'yuk', perde: 1, baslik: 'Mühürlü Yük',
-        kareler: [
-            { gorsel: ['kervan', 'Sessiz Kervan: turuncu yıldızın önünde ışıksız üç gemi'], soz: 'Üç gemi de hasarsız, ama karanlık. Yakıtları sonuna dek çekilmiş.', yan: 'sag' },
-            { gorsel: ['defter', 'Kervanbaşı Ilgaz\'ın astral kayıt levhası'], soz: 'Ilgaz\'ın kayıt levhası: «Yük: saf Öz. Ulu Han\'dan. Mühürlü.»' },
-        ],
-        hedef: 'Levhayı Alay Han\'a götür', t: 'yanas', yer: 'Alay Han', plaka: 1,
-    },
-    {
-        kod: 'sir', perde: 1, baslik: 'Ulu Han\'ın Sırrı',
-        kareler: [{ gorsel: ['selime', 'Selime, Alay hancısı'], kim: 'Selime', soz: 'Hanların özü Ulu Han\'dan gelirmiş; kimse bilmezdi. Ilgaz içeri, Çöküş\'e doğru gitti.', yan: 'sag' }],
-        hedef: 'Gövde Plakası senin: Gemi (G) penceresinde kilitli bir kareye bırak · 2. perde yazılıyor', t: 'son', yer: '',
-    },
+    { kod: 'yuk', perde: 1, baslik: 'Mühürlü Yük', hedef: 'Kaydı Alay Han\'a götür', t: 'yanas', yer: 'Alay Han', plaka: 1, telsiz: 'yuk' },
+    { kod: 'sir', perde: 1, baslik: 'Yükün Kaynağı', hedef: 'Gövde Plakası senin: Gemi (G) penceresinde kilitli bir kareye bırak · 2. perde yazılıyor', t: 'son', yer: '', telsiz: 'sir' },
 ];
 
 /** Telsiz metinleri, tek yerde. "Saka" geminin kendi sesidir. */
@@ -145,6 +112,18 @@ export const TELSIZ: Record<string, Satir[]> = {
         { kim: 'Pervin', soz: 'Sensen J tuşuyla sıçramayı başlat, gel.', yuz: 'pervin' },
     ],
     isik: [{ kim: 'Pervin', soz: 'Gördüm seni. İstasyon içeride, yanaş.', yuz: 'pervin' }],
+    yagma: [
+        { kim: 'Pervin', soz: 'Üç aydır içeriden kervan gelmiyor. Biri dün gece kendi sistemimizde vuruldu.', yuz: 'pervin' },
+        { kim: 'Pervin', soz: 'Enkaz haritanda. Git, ne kaldıysa bak, dön anlat.', yuz: 'pervin' },
+    ],
+    yuk: [
+        { kim: 'Saka', soz: 'Üç gemi de hasarsız. Depolarındaki Öz sonuna kadar çekilmiş.' },
+        { kim: 'Saka', soz: 'Seyir kaydına göre yük saf Öz, çıkış yeri Ulu Han. Kaydı Alay Han okuyabilir.' },
+    ],
+    sir: [
+        { kim: 'Selime', soz: 'Bütün hanların Öz\'ü Ulu Han\'dan geliyormuş. Bunu bize söyleyen olmadı.', yuz: 'selime' },
+        { kim: 'Selime', soz: 'Ilgaz yükü geri götürüyor. Merkeze, Çöküş\'ün içine.', yuz: 'selime' },
+    ],
     yagma_1: [{ kim: 'Saka', soz: 'İlk gemi sustu. Gövdesi sağlam, devreleri ölü.' }],
     yagma_2: [{ kim: 'Kayıt 9', soz: 'Bizi soymadılar. Işığımızı içtiler.', yuz: 'yagma' }],
     yagma_3: [{ kim: 'Kayıt 9', soz: 'Sandıkları Ağzıkara mühürledi. Bilen biri bulsun.', yuz: 'yagma' }],

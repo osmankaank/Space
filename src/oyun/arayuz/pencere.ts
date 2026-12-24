@@ -124,7 +124,6 @@ export class Pencere {
         this.ciz();
         this.y_.kaydet();
         this.onAc();
-        this.y_.onAcildi?.(this.ayar.id);
         // İçerik açılınca dolar ve pencere büyür: bir kare sonra ekrana sığdır.
         requestAnimationFrame(() => { this.sigdir(true); this.ciz(); });
     }
@@ -219,8 +218,6 @@ export class PencereYoneticisi {
     private z = 10;
     private kayitli: Record<string, Kayitli> = {};
     private kisit: ReadonlySet<string> | null = null;
-    private noktalar = new Set<string>();
-    onAcildi?: (id: string) => void;
     /** Üst katmanlar (inceleme, takas): Esc önce en sonuncuyu kapatır. */
     private katmanlar: (() => void)[] = [];
 
@@ -375,14 +372,6 @@ export class PencereYoneticisi {
         this.yasla();
     }
 
-    /** Rıhtım simgesinde "yeni bir şey var" noktası (kalıcı kümede tutulur). */
-    nokta(id: string, var_: boolean): void {
-        if (var_) this.noktalar.add(id); else this.noktalar.delete(id);
-        const btn = this.rihtim.querySelector(`[data-id="${id}"]`);
-        if (btn) btn.classList.toggle('nokta', var_);
-        this.rihtimHtml = '';
-    }
-
     /** Yalnız bu pencereler vardır (null: hepsi). Yerleşime dokunmaz; gizli pencerenin kısayolu da çalışmaz. */
     kisitla(izinli: ReadonlySet<string> | null): void {
         if (izinli === this.kisit) return;
@@ -410,8 +399,7 @@ export class PencereYoneticisi {
 
     rihtimCiz(): void {
         const ic = [...this.pencereler.values()].filter(p => p.gorunur && this.izinli(p)).map(p => {
-            const nokta = this.noktalar.has(p.ayar.id) ? ' nokta' : '';
-            return `<button class="r-simge${p.acik ? ' acik' : ''}${nokta}" data-id="${p.ayar.id}" title="${p.ayar.baslik}${p.ayar.tus ? ` (${p.ayar.tus.toUpperCase()})` : ''}">${ikon(p.ayar.ikon, 18)}</button>`;
+            return `<button class="r-simge${p.acik ? ' acik' : ''}" data-id="${p.ayar.id}" title="${p.ayar.baslik}${p.ayar.tus ? ` (${p.ayar.tus.toUpperCase()})` : ''}">${ikon(p.ayar.ikon, 18)}</button>`;
         }).join('');
         if (this.rihtimHtml === ic) return;
         this.rihtimHtml = ic;

@@ -291,17 +291,11 @@ export class Yazilar {
                 : o.tur === 'kruvazor' && o.d === 'a' && o.sr > 0 ? ` · ERİME ${Math.ceil(o.sr)} sn!`
                 : o.tur === 'kule' && o.d === 'a' ? ` · ${Math.ceil(o.sr)} sn${kuleHp}`
                 : o.tur === 'iz_surme' && o.d === 'a' ? ' · ÇATIŞMA'
-                : o.tur === 'kopan_kargo' ? ` · ${o.dg.filter(q => q[6] === 'saved').length}/3`
-                : o.tur === 'sessiz_gecis' ? (o.kr ? ' · ALARM' : ' · Sessiz')
-                : o.tur === 'tutulma' ? ` · ${o.dg.filter(q => q[1] === 'enkaz_ganimet' && q[5] === 0).length}/3`
                 : o.tur === 'kervan' ? (o.kr ? ' · BASKIN' : o.d === 'a' ? ' · KORUMA' : '') : '';
             const sinif = o.tur === 'kruvazor' && o.sr > 0 ? 'gemi-etiket dusman' : 'gemi-etiket kritik';
             yerlestir(`obj_${o.id}`, sinif, `<div>◈ ${esc(o.ad)}${ek}</div>`, o.x, o.z, 54);
             for (const [did, dTur, dx, dz, , aktif, etiket] of o.dg) {
-                if (dTur === 'rezonator') {
-                    yerlestir(`od_${o.id}_${did}`, aktif ? 'gemi-etiket' : 'gemi-etiket pasif ufak',
-                        `<div>${aktif ? '✓' : '◇'} Rezonatör ${etiket ?? ''}</div>`, dx, dz, 30);
-                } else if (dTur === 'jenerator' && aktif) {
+                if (dTur === 'jenerator' && aktif) {
                     yerlestir(`od_${o.id}_${did}`, 'gemi-etiket dusman ufak', '<div>⚡ Kalkan Jeneratörü</div>', dx, dz, 30);
                 } else if (dTur === 'cekirdek' && aktif) {
                     yerlestir(`od_${o.id}_${did}`, 'gemi-etiket kritik', '<div>✦ REAKTÖR ÇEKİRDEĞİ</div>', dx, dz, 34);

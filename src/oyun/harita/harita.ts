@@ -50,10 +50,6 @@ export interface HaritaBag {
     uc(kod: string): void;
     /** Galaksi düzeyi açılışta kapalıdır. */
     galaksiVar(): boolean;
-    /** Galaksi Haritası yeni açıldı ve henüz görülmedi mi (sarı işaret). */
-    galaksiYeni?: () => boolean;
-    /** Oyuncu Galaksi görünümüne geçtiğinde çağrılır. */
-    galaksiGoruldu?: () => void;
     olcek(): number;
 }
 
@@ -219,7 +215,6 @@ export class Harita {
         this.el.kok.dataset.duzey = this.duzey;
         this.galaksi.etkin(!sis);
         this.sistem.etkin(sis);
-        if (!sis && this.bag.galaksiVar()) this.bag.galaksiGoruldu?.();
         if (sis && s) { this.sistem.kur(s); this.sistem.guncelle(this.canli()); } else this.sistem.sok();
         this.arayuz();
     }
@@ -427,7 +422,6 @@ export class Harita {
             const h = x as HTMLElement;
             h.hidden = h.dataset.duzey === 'galaksi' && !galVar;
             h.classList.toggle('a', h.dataset.duzey === this.duzey);
-            h.classList.toggle('yeni-sari', h.dataset.duzey === 'galaksi' && galVar && this.duzey !== 'galaksi' && !!this.bag.galaksiYeni?.());
         }
         const kesifSuz = this.suzler.find((q): q is { tur: 'kesif'; kim: 'ben' | 'arkadas' | 'yeni' } => q.tur === 'kesif');
         [...this.el.ray.children].forEach((x, i) => {

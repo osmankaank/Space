@@ -1156,7 +1156,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     hepsiKur(suO);
     ok(suO.objektifler.length >= 6, `sistemde 6+ yaratıcı objektif doğar (${suO.objektifler.length})`);
     const objGizli = (t: string) => suO.objektifler.find(o => o.tur === t)?.gizli;
-    ok(suO.sistem.tehlike <= 2.2 && ['kasa', 'kruvazor', 'kule', 'kervan', 'yarik', 'arena', 'iz_surme'].every(t => objGizli(t) === false)
+    ok(suO.sistem.tehlike <= 2.2 && ['kruvazor', 'kule', 'kervan', 'yarik', 'arena', 'iz_surme'].every(t => objGizli(t) === false)
         && objGizli('karaborsa') === true,
         'tehlike 1 sistemde tüm savaş karşılaşmaları görünür; kara borsa gizli');
     ok(suO.objektifler.every(o => !o.ad.includes('Kırık Halka')), 'Kırık Halka tamamen kaldırıldı');
@@ -1169,14 +1169,6 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         darbe(eo, suO, eo.pilotlar.o1);
     }
     ok(suO.objektifler.every(o => !o.gizli), 'Tab Tarama Darbesi gizli sinyalleri açığa çıkarır');
-
-    // Kadim Kasa: 3 rezonatör sırayla bağlanınca açılır & şema verir
-    const kasa = suO.objektifler.find(o => o.tur === 'kasa')!;
-    for (const dug of kasa.dugumler) {
-        suO.gemiler.o1.x = dug.x; suO.gemiler.o1.z = dug.z; suO.gemiler.o1.hiz = 0;
-        evrenAdim(eo, dt);
-    }
-    ok(kasa.durum === 'tamam' && Object.keys(po.kayit.semalar).length >= 1, 'Kadim Kasa 3 rezonatörle açılır ve gemi şeması verir');
 
     // Kervan Baskını: Bas → Aranan + İstasyonda Kefaret
     const kervan = suO.objektifler.find(o => o.tur === 'kervan')!;
@@ -1192,9 +1184,18 @@ function don(w: Dunya, sn: number, her?: () => void): void {
 
     // Dev Kruvazör: jeneratörler → çekirdek → 20 sn erime + yarı dolu Halka sökümü
     const kruv = suO.objektifler.find(o => o.tur === 'kruvazor')!;
-    suO.gemiler.o1.x = kruv.x + 120; suO.gemiler.o1.z = kruv.z;
     const halkaOnce = po.kayit.halkalar.length;
-    for (let i = 0; i < 4; i++) evrenNiyet(eo, 'o1', { t: 'objEtkilesim', objId: kruv.id });
+    const dugumBas = () => { for (const q of kruv.dugumler) { suO.gemiler.o1.x = q.x + 100; suO.gemiler.o1.z = q.z; suO.gemiler.o1.hiz = 0; evrenAdim(eo, dt); evrenNiyet(eo, 'o1', { t: 'objEtkilesim', objId: kruv.id, dugumId: q.id }); } };
+    suO.gemiler.o1.olumsuz = true;
+    dugumBas();
+    ok(kruv.durum === 'aktif' && kruv.dugumler.filter(q => q.tur === 'jenerator').every(q => q.aktif), 'Kruvazör: muhafızı ayaktayken jeneratör patlatılamaz');
+    const kruvB = suO.bolgeler.get(kruv.id)!;
+    hepsiniOldur(kruvB.dunya);
+    suO.gemiler.o1.x = kruv.x + 1_000; evrenAdim(eo, dt);
+    for (const q of kruv.dugumler) evrenNiyet(eo, 'o1', { t: 'objEtkilesim', objId: kruv.id, dugumId: q.id });
+    ok(kruv.dugumler.filter(q => q.tur === 'jenerator').every(q => q.aktif), 'Kruvazör: uzaktan patlatılamaz');
+    for (let i = 0; i < 6 && kruv.sure <= 0; i++) { dugumBas(); hepsiniOldur(kruvB.dunya); }
+    suO.gemiler.o1.olumsuz = false;
     ok(kruv.durum === 'aktif' && kruv.sure > 18 && po.kayit.halkalar.length === halkaOnce + 1, 'Kruvazör çekirdeği kırılınca 20 sn erime + sahipsiz Halka sökülür');
 
     // Çöküş Yarığı: dokun → 280 br başlar, öldürdükçe genişler (+38 br), öldürmeyince daralır (-18 br/sn)
@@ -1616,6 +1617,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
     const eu = evrenKur(808);
     const pu = giris(eu, 'u1', 'UltPilot', () => deneyimli('UltPilot'));
     const suU = eu.sistemler[pu.sistem];
+    hepsiKur(suU);
     const arena = suU.objektifler.find(o => o.tur === 'arena')!;
     const gu = suU.gemiler.u1;
     gu.x = arena.x; gu.z = arena.z; gu.hiz = 0; gu.olumsuz = true;
@@ -1758,49 +1760,6 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         ok(vur(74) > 2 && vur(82) < 0.1, `ayna yayı ±78° (${vur(74).toFixed(2)}, ${vur(82).toFixed(2)})`);
     }
 
-    // 4) 3 yeni objektif: Kopan Kargo (çekici ışın + silah kilidi), Sessiz Geçiş (gizlilik bonusu), Tutulma (gölge + kaçış)
-    {
-        const en = evrenKur(910);
-        const pn = giris(en, 'n1', 'ObjYeni', () => deneyimli('ObjYeni'));
-        const suN = en.sistemler[pn.sistem];
-        hepsiKur(suN);
-        const gn = suN.gemiler.n1;
-        gn.olumsuz = true;
-
-        const kopan = suN.objektifler.find(o => o.tur === 'kopan_kargo')!;
-        const sessiz = suN.objektifler.find(o => o.tur === 'sessiz_gecis')!;
-        const tutulma = suN.objektifler.find(o => o.tur === 'tutulma')!;
-        ok(!!kopan && !!sessiz && !!tutulma, '3 yeni derin objektif sistemde doğar');
-
-        // Kopan Kargo: kapsüle bağlan → silah kilitli → çapaya çek → kurtarıldı
-        const pod0 = kopan.dugumler[0];
-        gn.x = pod0.x + 80; gn.z = pod0.z; gn.hiz = 0;
-        evrenNiyet(en, 'n1', { t: 'objEtkilesim', objId: kopan.id, dugumId: pod0.id });
-        ok(gn.cekilenKargo === `${kopan.id}:${pod0.id}`, 'Kopan Kargo çekici ışın bağlanır');
-        gn.hedef = { x: kopan.x, z: kopan.z };
-        for (let i = 0; i < 160 && pod0.aktif; i++) evrenAdim(en, dt);
-        gn.hedef = null;
-        ok(pod0.etiket === 'saved' && gn.cekilenKargo === null, 'kapsül çapaya çekilince kurtarılır');
-
-        // Sessiz Geçiş: 3 kapsülü alarmsız topla → gizlilik bonusuyla tamamlanır
-        for (const ks of sessiz.dugumler.filter(d => d.tur === 'enkaz_ganimet')) {
-            gn.x = ks.x; gn.z = ks.z; gn.hiz = 0;
-            evrenAdim(en, dt);
-        }
-        ok(sessiz.durum === 'tamam', 'Sessiz Geçiş 3 kapsülle tamamlanır');
-
-        // Tutulma: gölge içi gizlilik + kasa yükleme + 1350 br dışına kaçış
-        gn.x = tutulma.hedefX; gn.z = tutulma.hedefZ; gn.hiz = 0;
-        evrenAdim(en, dt);
-        ok(gn.gizli === true, 'Tutulma gölgesi içinde gemi gizli olur');
-        const tk0 = tutulma.dugumler[0];
-        gn.x = tk0.x; gn.z = tk0.z; gn.hiz = 0;
-        evrenAdim(en, dt);
-        ok((gn.tutulmaYuk ?? 0) === 1, 'Tutulma kasası yüklenir');
-        gn.x = tutulma.x + 1500; gn.z = tutulma.z; gn.hiz = 0;
-        evrenAdim(en, dt);
-        ok(tutulma.durum === 'tamam' && (gn.tutulmaYuk ?? 0) === 0, 'Tutulma 13,5 km dışına kaçınca tamamlanır');
-    }
 }
 
 // ---------------------------------------------------------------- gezegen ortamı gezegenin türünden gelir
@@ -1919,8 +1878,8 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     ok(ADIMLAR[kayitDuzelt({ ...yeniKayit('E'), surum: 4, hikaye: 5 }).hikaye].kod === 'sir', 'perdeyi bitirmiş eski kayıt sonda kalır');
     ok(JSON.stringify(kayitDuzelt(JSON.parse(JSON.stringify(e4)))) === JSON.stringify(e4) && e4.izgara.length === 3, 'surum 5 kaydı ikinci okumada kaymaz, ızgarası sıfırlanmaz');
     ok(ADIMLAR[yeniKayit().hikaye].kod === 'uyanis', 'yeni pilot açılışta');
-    ok(ADIMLAR.filter(a => a.kareler).map(a => a.kod).join() === 'yagma,yuk,sir', 'tam ekran yalnız üç büyük anda');
-    ok(ADIMLAR.every(a => a.kareler || !a.telsiz || TELSIZ[a.telsiz]?.length > 0), 'telsiz kodu olan her adımın metni var');
+    ok(['yagma', 'yuk', 'sir'].every(k => ADIMLAR[adimNo(k)].telsiz), 'üç büyük an telsizden söylenir');
+    ok(ADIMLAR.every(a => !a.telsiz || TELSIZ[a.telsiz]?.length > 0), 'telsiz kodu olan her adımın metni var');
     let hata = false;
     try { adimNo('yok'); } catch { hata = true; }
     ok(hata, 'bilinmeyen adım kodu hemen hata verir');
@@ -2007,7 +1966,7 @@ for (const tur of ['bekci', 'boss'] as const) {
     }
     const pay = zn.map(q => q / galaksi().length);
     ok(pay[3] > 0.05 && pay[3] < 0.08 && pay[2] > 0.26 && pay[2] < 0.33, `zengin damar seyrek (${pay.slice(1).map(q => q.toFixed(3))})`);
-    ok(uclu.size >= 60, `sistemler birbirinden ayrılır (${uclu.size} farklı birleşim)`);
+    ok(uclu.size >= 28, `sistemler birbirinden ayrılır (${uclu.size} farklı birleşim)`);
     ok(sistemKarsilasmalari(HANLAR[0]).join() === 'arena,kule,kervan' && sistemMadeni(HANLAR[0]).tur === 'kukurt', 'Sultanhanı\'nın kimliği sabit');
 
     const e = evrenKur(5, true, 1000), k = komsular(HANLAR[0]).find(s => !s.han)!;

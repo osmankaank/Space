@@ -109,24 +109,6 @@ body {
   height: 2px;
   background: var(--vurgu);
 }
-.r-simge.nokta {
-  color: #ffe27a;
-  opacity: 1;
-  border-radius: 7px;
-  box-shadow: inset 0 0 0 1px rgba(255, 216, 77, 0.72), 0 0 10px rgba(255, 216, 77, 0.35);
-  background: rgba(255, 216, 77, 0.10);
-}
-.r-simge.nokta::before {
-  content: '';
-  position: absolute;
-  top: 2px; right: 3px;
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: #ffd84d;
-  box-shadow: 0 0 8px #ffd84d, 0 0 2px #fff;
-  animation: nokta-nabiz 1.25s ease-in-out infinite;
-}
-@keyframes nokta-nabiz { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.32); opacity: 0.65; } }
 
 /* ---------------------------------------------------------------- pencere */
 
@@ -456,89 +438,6 @@ tspan.kotu { fill: var(--tehlike); }
 .hikaye-s { color: #ffb347; margin-top: 4px; }
 .hikaye-s .ikon { vertical-align: -2px; }
 .hikaye-s[data-hikaye] { cursor: pointer; }
-
-/* ---- Hikâye anı (tam ekran; arayuz/hikayeAni.ts). Frostpunk'ın olay ekranı gibi: görsel, öz tozu, nefes alan
-   ışık, gren, sinema şeritleri; yazı görselin boş yanında, sırayla belirir. Renk: öz altını. ---- */
-.hikaye-an {
-  --altin: #e8b85c; --px: 0; --py: 0; --g: -0.8s;   /* --g: başlıksız karelerde yazılar daha erken */
-  --yazi-baslik: 'Cinzel', 'Trajan Pro', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-  position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #000; color: #f1e6cf;
-  font-family: var(--yazi-tipi); user-select: none; animation: ha-gir 0.7s ease both;
-}
-.hikaye-an.ilk { --g: 0s; }
-.hikaye-an.kapaniyor { animation: ha-cik 0.45s ease both; pointer-events: none; }
-@keyframes ha-gir { from { opacity: 0; } }
-@keyframes ha-cik { to { opacity: 0; } }
-.ha-sahne { position: absolute; inset: -3%; transform: translate(calc(var(--px) * -22px), calc(var(--py) * -14px));
-  transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.ha-sahne img { width: 100%; height: 100%; object-fit: cover; opacity: 0; }
-/* Karanlıktan, bulanık ve soluk açılır; sonra 40 sn boyunca yavaşça yaklaşır. */
-.ha-sahne.yuklendi img { animation: ha-resim 1.8s cubic-bezier(0.2, 0.6, 0.2, 1) both, ha-yakin 40s linear both; }
-@keyframes ha-resim { from { opacity: 0; filter: blur(12px) brightness(0.3) saturate(0.6); } to { opacity: 1; filter: none; } }
-@keyframes ha-yakin { from { transform: scale(1.02); } to { transform: scale(1.14) translate(-1.2%, -0.8%); } }
-.ha-yok { position: absolute; inset: 0; display: none; place-items: center; font-size: 14px; letter-spacing: 0.12em;
-  color: rgba(241, 230, 207, 0.3); background: radial-gradient(ellipse at 60% 40%, #21180a, #000 70%); }
-.ha-sahne.yok .ha-yok { display: grid; }
-/* Öz ışığı: açılışta parlar, sonra nefes alır. */
-.ha-isik { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
-  background: radial-gradient(ellipse 50% 45% at 64% 44%, rgba(255, 186, 84, 0.2), transparent 70%);
-  animation: ha-parla 2.4s ease-out both, ha-nefes 7s ease-in-out 2.4s infinite; }
-.hikaye-an.sag .ha-isik { background: radial-gradient(ellipse 50% 45% at 36% 44%, rgba(255, 186, 84, 0.2), transparent 70%); }
-@keyframes ha-parla { from { opacity: 1; filter: brightness(4); } to { opacity: 1; } }
-@keyframes ha-nefes { 50% { opacity: 0.45; } }
-.ha-toz { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-  transform: translate(calc(var(--px) * 30px), calc(var(--py) * 20px)); transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
-/* Yazının yanı koyu, kenarlar kararır. */
-.ha-golge { position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.7) 28%, rgba(0, 0, 0, 0.12) 54%, transparent 66%),
-    radial-gradient(ellipse 115% 105% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.88)); }
-.hikaye-an.sag .ha-golge {
-  background: linear-gradient(270deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.7) 28%, rgba(0, 0, 0, 0.12) 54%, transparent 66%),
-    radial-gradient(ellipse 115% 105% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.88)); }
-.ha-gren { position: absolute; inset: -50%; pointer-events: none; opacity: 0.1; mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  animation: ha-gren 0.9s steps(5) infinite; }
-@keyframes ha-gren { 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -4%); } 60% { transform: translate(-4%, -1%); } 80% { transform: translate(3%, 3%); } }
-.ha-serit { position: absolute; left: 0; right: 0; height: 7vh; background: #000; pointer-events: none;
-  animation: ha-serit 1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.ha-serit.ust { top: 0; transform-origin: top; }
-.ha-serit.alt { bottom: 0; transform-origin: bottom; }
-@keyframes ha-serit { from { transform: scaleY(0); } }
-.ha-yazi { position: absolute; left: 7vw; top: 50%; transform: translateY(-50%); width: min(34vw, 560px);
-  text-align: center; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95); }
-.hikaye-an.sag .ha-yazi { left: auto; right: 7vw; }
-.ha-yazi > * { animation: ha-yukari 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-@keyframes ha-yukari { from { opacity: 0; transform: translateY(14px); } }
-.ha-perde { font-size: 12px; letter-spacing: 0.34em; color: var(--altin); animation-delay: calc(0.6s + var(--g)) !important; }
-.ha-baslik { margin: 12px 0 0; font: 600 clamp(34px, 3.6vw, 62px) / 1.08 var(--yazi-baslik); color: #fff4dc;
-  animation: ha-baslik 1.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.9s both !important; }
-@keyframes ha-baslik { from { opacity: 0; letter-spacing: 0.32em; filter: blur(6px); } }
-.ha-sus { display: flex; align-items: center; gap: 12px; width: 78%; margin: 16px auto 20px; color: var(--altin); animation-delay: 1.4s !important; }
-.ha-sus::before, .ha-sus::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--altin)); }
-.ha-sus::after { background: linear-gradient(270deg, transparent, var(--altin)); }
-.ha-sus svg { width: 22px; height: 22px; filter: drop-shadow(0 0 6px #ffb347); animation: ha-don 30s linear infinite; }
-@keyframes ha-don { to { transform: rotate(360deg); } }
-.ha-kim { margin-top: 6px; font-size: 13px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--altin); animation-delay: calc(1.6s + var(--g)) !important; }
-.ha-soz { margin: 10px 0 0; font: clamp(17px, 1.35vw, 23px) / 1.55 var(--yazi-baslik); color: #efe5d2; animation-delay: calc(1.8s + var(--g)) !important; }
-.ha-soz.konusma { font-style: italic; }
-.ha-hedef { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 24px; font-size: 15px;
-  color: #ffcf7a; animation-delay: calc(2.2s + var(--g)) !important; }
-.ha-hedef .ikon { flex: none; }
-.ha-secim { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 28px; animation-delay: calc(2.5s + var(--g)) !important; }
-.ha-dugme { min-width: 270px; padding: 13px 28px; font: 500 14px var(--yazi-tipi); letter-spacing: 0.16em; text-transform: uppercase;
-  color: #f6ead2; background: linear-gradient(180deg, rgba(38, 28, 13, 0.86), rgba(12, 9, 5, 0.92));
-  border: 1px solid rgba(232, 184, 92, 0.42); border-radius: 3px; cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s, color 0.2s, transform 0.2s; }
-.ha-dugme + .ha-dugme { margin-left: 70px; }   /* Frostpunk'taki gibi basamaklı seçenekler */
-.ha-dugme.ana { background: linear-gradient(180deg, rgba(150, 104, 32, 0.92), rgba(84, 56, 16, 0.94)); border-color: var(--altin);
-  box-shadow: 0 0 24px rgba(232, 184, 92, 0.22); }
-.ha-dugme:hover, .ha-dugme:focus-visible { outline: none; color: #fff; border-color: #ffd88a; box-shadow: 0 0 30px rgba(255, 190, 90, 0.5); transform: translateX(4px); }
-/* Tıklayınca ya da Enter: yazılar beklemeden belirir. */
-.hikaye-an.tam .ha-yazi > *, .hikaye-an.tam .ha-baslik { animation-delay: 0s !important; animation-duration: 0.25s !important; }
-@media (prefers-reduced-motion: reduce) {
-  .ha-sahne.yuklendi img { animation: ha-resim 0.4s both; }
-  .ha-isik, .ha-gren, .ha-sus svg { animation: none; }
-}
 
 .gp-degerler { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .gp-degerler > div { padding: 6px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
@@ -1617,28 +1516,3 @@ body.mini-acik .aciklama-paneli {
   animation: rehber-nabiz 1.25s ease-in-out infinite;
 }
 
-/* Eğitim dışında yeni açılan sistem ve sekmeler için kalıcı sarı işaret (T12-T13) */
-.yeni-sari, .hr-sekme button.yeni-sari {
-  position: relative;
-  border-color: rgba(255, 216, 77, 0.92) !important;
-  color: #ffe891 !important;
-  box-shadow: 0 0 12px rgba(255, 216, 77, 0.42), inset 0 0 8px rgba(255, 216, 77, 0.14);
-  animation: yeni-sari-nabiz 1.4s ease-in-out infinite;
-}
-.yeni-sari::after, .hr-sekme button.yeni-sari::after {
-  content: '';
-  position: absolute;
-  top: -3px; right: -3px;
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: #ffd84d;
-  box-shadow: 0 0 8px #ffd84d, 0 0 2px #fff;
-}
-@keyframes yeni-sari-nabiz {
-  0%, 100% { box-shadow: 0 0 10px rgba(255, 216, 77, 0.36), inset 0 0 6px rgba(255, 216, 77, 0.12); }
-  50% { box-shadow: 0 0 18px rgba(255, 216, 77, 0.7), inset 0 0 12px rgba(255, 216, 77, 0.24); }
-}
-.pencere.yeni-sari-pen {
-  border-color: rgba(255, 216, 77, 0.78);
-  box-shadow: 0 0 16px rgba(255, 216, 77, 0.28), 0 6px 18px rgba(0, 0, 0, 0.35);
-}

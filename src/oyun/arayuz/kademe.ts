@@ -57,35 +57,6 @@ export function yeniAcilan(once: number, simdi: number): Ozellik[] {
     });
 }
 
-/** Eğitim gezegeni dışında açıldığında kalıcı sarı işaretle vurgulanacak sistem ve sekmeler. */
-export const SARI_OZELLIKLER: ReadonlySet<Ozellik> = new Set([
-    'gorev', 'parti', 'ikmal', 'sistem', 'lab', 'galaksi', 'birlestir', 'sinyal', 'tersane',
-]);
-
-/** Pilota özel görülmemiş yeni özellik listesini okur. */
-export function yeniOzellikOku(depo: Pick<Storage, 'getItem'>, ad: string): Set<Ozellik> {
-    if (!ad) return new Set();
-    try {
-        const ham = JSON.parse(depo.getItem(`oyun.yeni.${ad.toLocaleLowerCase('tr')}`) ?? '[]');
-        return new Set(Array.isArray(ham) ? ham.filter((x): x is Ozellik => typeof x === 'string' && SARI_OZELLIKLER.has(x as Ozellik)) : []);
-    } catch {
-        return new Set();
-    }
-}
-
-export function yeniOzellikYaz(depo: Pick<Storage, 'setItem'>, ad: string, kume: ReadonlySet<Ozellik>): void {
-    if (!ad) return;
-    depo.setItem(`oyun.yeni.${ad.toLocaleLowerCase('tr')}`, JSON.stringify([...kume]));
-}
-
-/** Eğitim sisteminde (BASLANGIC) değilsek yeni açılan sistemleri görülmemiş sarı işaret listesine ekler. */
-export function ozellikGorulmemisEkle(mevcut: ReadonlySet<Ozellik>, acilanlar: readonly Ozellik[], sis: string): Set<Ozellik> {
-    const sonuc = new Set(mevcut);
-    if (!sis || sis === BASLANGIC) return sonuc;
-    for (const o of acilanlar) if (SARI_OZELLIKLER.has(o)) sonuc.add(o);
-    return sonuc;
-}
-
 const pencereOnbellek = new Map<string, ReadonlySet<string>>();
 
 /** Bu kayıt ve sistemde rıhtımda görünür pencere kimlikleri (aynı anahtar aynı küme). */

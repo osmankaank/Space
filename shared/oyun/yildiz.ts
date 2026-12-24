@@ -17,17 +17,17 @@ export interface YildizKimligi {
     /** Liderin ve muhafızın ekleri çoğunlukla buradan. */
     ek: readonly EkId[];
     egilim: Egilim;
-    karsilasma: readonly [ObjTur, ObjTur, ObjTur, ObjTur, ObjTur];
+    karsilasma: readonly ObjTur[];
 }
 
 export const KIMLIK: Record<StarType, YildizKimligi> = {
-    sari: { maden: 'kukurt', soz: 'Kervanların durağı', dusman: ['kalkanli', 'avci'], ek: ['onder', 'patlayan'], egilim: {}, karsilasma: ['kervan', 'kule', 'iz_surme', 'kasa', 'arena'] },
-    turuncu: { maden: 'bakir', soz: 'Yuvaların yıldızı', dusman: ['yuva', 'tasiyici'], ek: ['bolunen', 'onder'], egilim: { destek: 1.4 }, karsilasma: ['kervan', 'kopan_kargo', 'kule', 'yarik', 'kruvazor'] },
-    kizil_dev: { maden: 'yakut', soz: 'Yanan yer, yanan mermi', dusman: ['topcu', 'mayinci'], ek: ['korlu', 'patlayan'], egilim: { silah: 2 }, karsilasma: ['kruvazor', 'yarik', 'iz_surme', 'kopan_kargo', 'arena'] },
-    beyaz: { maden: 'elmas', soz: 'Sert kabuk, soğuk mermi', dusman: ['kalkanli', 'yansitici'], ek: ['kabuklu', 'donduran'], egilim: { kalkan: 2.5, zirh: 2.5 }, karsilasma: ['kasa', 'sessiz_gecis', 'tutulma', 'kule', 'iz_surme'] },
-    mavi: { maden: 'kobalt', soz: 'Hızlı ve keskin', dusman: ['baglayici', 'avci'], ek: ['atilgan', 'catalli'], egilim: { motor: 2.5, silah: 1.5 }, karsilasma: ['arena', 'iz_surme', 'kruvazor', 'sessiz_gecis', 'kasa'] },
-    notron: { maden: 'iridyum', soz: 'Her şeyi kendine çeker', dusman: ['kapan', 'baglayici'], ek: ['ceken', 'kabuklu'], egilim: { hasarTetik: 4, kritikTetik: 4 }, karsilasma: ['sessiz_gecis', 'kopan_kargo', 'kasa', 'kule', 'tutulma'] },
-    karadelik: { maden: 'oniks', soz: 'Dönüşü olmayan yer', dusman: ['kapan', 'elit'], ek: ['onaran', 'ceken', 'catalli'], egilim: { yukseltici: 4, kalite: 4, kopru: 4 }, karsilasma: ['yarik', 'tutulma', 'arena', 'iz_surme', 'kruvazor'] },
+    sari: { maden: 'kukurt', soz: 'Kervanların durağı', dusman: ['kalkanli', 'avci'], ek: ['onder', 'patlayan'], egilim: {}, karsilasma: ['arena', 'iz_surme', 'kervan', 'kule'] },
+    turuncu: { maden: 'bakir', soz: 'Yuvaların yıldızı', dusman: ['yuva', 'tasiyici'], ek: ['bolunen', 'onder'], egilim: { destek: 1.4 }, karsilasma: ['kervan', 'kule', 'yarik', 'kruvazor'] },
+    kizil_dev: { maden: 'yakut', soz: 'Yanan yer, yanan mermi', dusman: ['topcu', 'mayinci'], ek: ['korlu', 'patlayan'], egilim: { silah: 2 }, karsilasma: ['kruvazor', 'yarik', 'iz_surme', 'arena'] },
+    beyaz: { maden: 'elmas', soz: 'Sert kabuk, soğuk mermi', dusman: ['kalkanli', 'yansitici'], ek: ['kabuklu', 'donduran'], egilim: { kalkan: 2.5, zirh: 2.5 }, karsilasma: ['kule', 'iz_surme', 'kruvazor', 'kervan'] },
+    mavi: { maden: 'kobalt', soz: 'Hızlı ve keskin', dusman: ['baglayici', 'avci'], ek: ['atilgan', 'catalli'], egilim: { motor: 2.5, silah: 1.5 }, karsilasma: ['arena', 'iz_surme', 'kruvazor', 'yarik'] },
+    notron: { maden: 'iridyum', soz: 'Her şeyi kendine çeker', dusman: ['kapan', 'baglayici'], ek: ['ceken', 'kabuklu'], egilim: { hasarTetik: 4, kritikTetik: 4 }, karsilasma: ['yarik', 'kule', 'kruvazor', 'arena'] },
+    karadelik: { maden: 'oniks', soz: 'Dönüşü olmayan yer', dusman: ['kapan', 'elit'], ek: ['onaran', 'ceken', 'catalli'], egilim: { yukseltici: 4, kalite: 4, kopru: 4 }, karsilasma: ['yarik', 'arena', 'iz_surme', 'kruvazor'] },
 };
 
 const pay = (s: Sistem, a: number, b: number) => karis(s.tohum, a, b) / 4294967296;
@@ -38,10 +38,14 @@ export function sistemMadeni(s: Sistem): { tur: MadenTur; zengin: 1 | 2 | 3 } {
     return { tur: KIMLIK[s.yildiz].maden, zengin: h < 0.02 + 0.06 * z ? 3 : h < 0.24 + 0.16 * z ? 2 : 1 };
 }
 
-/** Sistemde bulunan karşılaşmalar: sınıfın beşinden üçü, seyrek bir de Kara Borsa. */
+/** Ara görevin istediği karşılaşma o yıldızda hep bulunur (gorev.ts). */
+export const GOREV_KARSILASMA: Readonly<Record<string, ObjTur>> = { 'VM-91-4': 'kule', 'VN-81-5': 'kruvazor', 'VP-24-5': 'iz_surme' };
+
+/** Sistemde bulunan karşılaşmalar: sınıfın dördünden üçü, seyrek bir de Kara Borsa. */
 export function sistemKarsilasmalari(s: Sistem): ObjTur[] {
-    const l: ObjTur[] = [...KIMLIK[s.yildiz].karsilasma], out: ObjTur[] = [];
-    for (let i = 0; i < 3; i++) out.push(l.splice(karis(s.tohum, i, 0x0b1e) % l.length, 1)[0]);
+    const l: ObjTur[] = [...KIMLIK[s.yildiz].karsilasma], out: ObjTur[] = [], sabit = GOREV_KARSILASMA[s.kod];
+    if (sabit) { out.push(sabit); if (l.includes(sabit)) l.splice(l.indexOf(sabit), 1); }
+    for (let i = out.length; i < 3; i++) out.push(l.splice(karis(s.tohum, i, 0x0b1e) % l.length, 1)[0]);
     if (pay(s, 9, 0x0b1e) < (s.yildiz === 'karadelik' ? 0.4 : 0.08)) out.push('karaborsa');
     return out;
 }

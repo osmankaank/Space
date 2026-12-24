@@ -1,11 +1,11 @@
-// Yere serilen her şey tek çizim çağrısında: tehlike alanları (plazma), sınırlar, sensör konileri, dalgalar, bulutlar.
+// Yere serilen her şey tek çizim çağrısında: tehlike alanları (plazma), sınırlar, dalgalar, bulutlar.
 // Anlık kip: her kare basla → ekle… → bitir. Ömür, harita ve dispose takibi yok.
 // Tehlikenin dili: kenarı gürültülü ışık ipi, içi zemini karartan perde; ilerleyen sıcak cephe ne zaman patlayacağını söyler.
 
 import * as THREE from 'three';
 import type { AlanSatiri } from '../../shared/oyun/ag';
 
-export const ALAN = { daire: 0, halka: 1, serit: 2, sinir: 3, koni: 4, dalga: 5, bulut: 6, akis: 7 } as const;
+export const ALAN = { daire: 0, halka: 1, serit: 2, sinir: 3, dalga: 5, bulut: 6, akis: 7 } as const;
 /** Alanların ortak renkleri. */
 export const ALAN_RENK = { tehlike: 0xff4a30, sinir: 0xffc060, sensor: 0x58d8ff } as const;
 
@@ -14,7 +14,7 @@ export interface AlanIstek {
     x: number; z: number;
     /** Yarıçap; halkada iç yarıçap, şeritte ve akışta yarım en. */
     r: number;
-    /** Halkada dış yarıçap, konide yarı açı. */
+    /** Halkada dış yarıçap. */
     r2?: number;
     /** Şeridin ve akışın boyu. */
     boy?: number;
@@ -109,15 +109,6 @@ void main() {
         float pr = h21(vec2(floor(a), 3.0)), kay = sin(uT * (0.6 + pr) + pr * 40.0) * 5.0;
         tel = ip(length(vec2((fract(a) - 0.5) * 6.2832 * r / n, ro - r + kay)), 1.2 + pr * 1.2) * (0.45 + 0.55 * sin(uT * (1.5 + pr * 2.0) + pr * 60.0));
         hale = ip(ro - r + dal * 8.0, 5.0) * 0.05 + ip(ro - r, 3.5) * exp(-mod(a / n * 6.2832 - uT * 0.5, 6.2832) * 2.6) * 0.30;
-    } else if (vTur < 4.5) {                                            // koni: tarayan ışık
-        float ro = length(vL), a = atan(vL.x, vL.y + 1e-5);
-        ic = smoothstep(r2 + 0.012, r2 - 0.03, abs(a)) * smoothstep(r, r * 0.55, ro) * smoothstep(8.0, 46.0, ro);
-        float sup = sin(uT * 1.7) * r2;
-        float cizgi = exp(-abs(a - sup) * ro / 5.0) + 0.25 * exp(-max(0.0, (sup - a) * sign(cos(uT * 1.7))) * 5.0);
-        float izg = max(ip(mod(ro + uT * 26.0, 44.0) - 22.0, 1.1), ip(mod(a * 22.0 + 0.5, 1.0) - 0.5, 0.035)) * 0.20;
-        hale = ic * (cizgi * 0.24 + izg * 0.55 + 0.010);
-        tel = ip((abs(a) - r2) * ro, 1.1) * smoothstep(r, r * 0.3, ro) * smoothstep(8.0, 30.0, ro) * 0.22;
-        ic *= 0.4;
     } else if (vTur < 5.5) {                                            // dalga: genişleyip sönen ince cephe
         float ro = length(vL), g = 1.0 - k, f = r * (1.0 - 0.86 * g * g * g) + dal * min(r * 0.08, 60.0);
         float en = 1.6 + r * 0.010;

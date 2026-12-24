@@ -6,7 +6,7 @@ import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePa
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
 import { GK, HANLAR, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
-import { ESKI_ADIMLAR, PERDE_ADI, adimBul } from '../../../shared/oyun/hikaye';
+import { ESKI_ADIMLAR, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
@@ -38,11 +38,10 @@ import { SINYALLER, sistemSinyali } from '../../../shared/oyun/sinyal';
 import { yildizRengi } from '../harita/galaksiKatman';
 import { tas } from '../harita/panel';
 import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
-import { HikayeAni } from './hikayeAni';
 import { HizBari } from './hizBari';
 import { EtkilesimCubugu, OlaySeridi, etkilesim, gorevSatirlari, olaySeridi } from './baglam';
 import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
-import { OZELLIK_ADI, SARI_OZELLIKLER, acikMi, hikayeHedefCoz, ozellikGorulmemisEkle, pencereIzinleri, yeniAcilan, yeniOzellikOku, yeniOzellikYaz, type Ozellik } from './kademe';
+import { OZELLIK_ADI, acikMi, hikayeHedefCoz, pencereIzinleri, yeniAcilan, type Ozellik } from './kademe';
 import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
@@ -115,10 +114,8 @@ export class Pencereler {
     private krediZaman = 0;
     private ekipAcildi = false;
     /** Tam ekran hikâye anı (K). */
-    private readonly an = new HikayeAni(() => this.hikayeGoster());
     readonly telsiz = new Telsiz();
     /** Açılmayı bekleyen tam ekran an: telsiz susunca ve kavga bitince açılır. */
-    private anBekliyor = false;
     private sonGovde = 0;
     private hasarZamani = -Infinity;
     /** Sistemin içinde haritadan seçilen yer. */
@@ -154,10 +151,6 @@ export class Pencereler {
     private sonHikaye: number | null = null;
     /** Açılış sineması sürerken telsiz/hikâye akışı bekler. */
     sinemaSuruyor = false;
-    private gorulmemis = new Set<Ozellik>();
-    private gorulmemisPilot = '';
-    private oncekiAcik: Set<Ozellik> | null = null;
-    private yeniParcaNokta = false;
 
     constructor(private b: Baglam) {
         const y = b.yon;
@@ -195,10 +188,7 @@ export class Pencereler {
             ucusHedefi: kod => this.ucusHedefi(kod),
             uc: kod => { this.ucusHedefi(kod); b.seyir(true); },
             galaksiVar: () => this.acik('galaksi'),
-            galaksiYeni: () => this.gorulmemis.has('galaksi'),
-            galaksiGoruldu: () => this.ozellikGoruldu('galaksi'),
         });
-        b.yon.onAcildi = (id) => this.pencereAcildi(id);
         b.yon.kok.appendChild(this.varis.el);
         this.takas = new TakasPenceresi({ kok: () => b.yon.kok, kayit: () => b.bag.ben?.kayit ?? null, niyet: n => b.niyet(n), katman: k => b.yon.katman(k) });
         this.lab = new Laboratuvar({
@@ -295,7 +285,6 @@ export class Pencereler {
         this.katmanEl.hidden = true;
         this.b.yon.kok.appendChild(this.katmanEl);
         this.p.ganimet.govde.innerHTML = `<div class="ganimet-liste"></div>`;
-        this.p.gorev.el.addEventListener('pointerdown', () => this.ozellikGoruldu('gorev'));
         this.p.gorev.govde.addEventListener('click', (e) => {
             const el = e.target as HTMLElement;
             const goster = el.closest<HTMLElement>('[data-goster]');
@@ -329,7 +318,6 @@ export class Pencereler {
 
         if (ben) {
             this.b.yon.kisitla(pencereIzinleri(ben.kayit, d.w.sis));
-            this.yeniAcilanlariKontrolEt(ben, d.w.sis);
         }
         this.hizBari.el.hidden = !this.acik('hiz') && !d.gx.hd;
         this.p.hedef.el.classList.toggle('bos', (me?.k ?? null) === null);
@@ -740,23 +728,17 @@ export class Pencereler {
         return hikayeHedefCoz(a?.yer, sistemKodu(this.b.bag.yerKodu ?? ''), this.b.bag.d?.poi);
     }
 
-    /** Yeni adım (bu tarayıcıda görülmemiş): telsizden akar, büyük ansa tam ekran açılır. K yeniden gösterir. */
+    /** Yeni adım (bu tarayıcıda görülmemiş): telsizden akar. K yeniden söyletir. */
     private hikaye(ben: BenPaketi | null): void {
         if (!ben || this.sinemaSuruyor) return;
         if (this.b.bag.d?.eg?.[0] === 'bekle') return;
         const anahtar = `oyun.hikaye.${ben.kayit.ad}`, a = adimBul(ben.kayit.hikaye), yazili = localStorage.getItem(anahtar);
         if (yazili === a.kod) return;
-        // Tam ekran an açılınca görülmüş sayılır: beklerken sekme kapanırsa sonraki girişte yine açılır
-        if (this.anBekliyor) {
-            if (this.telsiz.dolu || performance.now() - this.hasarZamani <= 3000) return;
-            this.anBekliyor = false;
-        } else if (yazili && /^\d+$/.test(yazili) && ESKI_ADIMLAR[Number(yazili) + 5] === a.kod) {
+        if (yazili && /^\d+$/.test(yazili) && ESKI_ADIMLAR[Number(yazili) + 5] === a.kod) {
             localStorage.setItem(anahtar, a.kod);   // surum 5'ten önce burada adımın sırası yazılıydı
             return;
-        } else {
-            this.telsiz.kirp();
-            if (a.kareler) { this.anBekliyor = true; return; }
         }
+        this.telsiz.kirp();
         localStorage.setItem(anahtar, a.kod);
         this.hikayeAc();
     }
@@ -771,19 +753,8 @@ export class Pencereler {
     hikayeAc(): void {
         const ben = this.b.bag.ben;
         if (!ben) return;
-        const a = adimBul(ben.kayit.hikaye);
-        if (a.kareler) this.an.ac(a, a.kareler, PERDE_ADI[a.perde] ?? '');
-        else if (a.telsiz) this.telsiz.soyle(a.telsiz);
-    }
-
-    /** Hikâye hedefini haritada göster: bu sistemdeyse uçuş hedefi, değilse rota. */
-    private hikayeGoster(): void {
-        const yerK = this.b.bag.yerKodu, yer = this.hikayeHedefi();
-        if (!yerK || !yer) return;
-        if (sistemKodu(yer) === sistemKodu(yerK)) {
-            this.ucusHedefi(yer === yerK ? null : yer);
-            this.harita.ac('sistem', sistemBul(sistemKodu(yer)));
-        } else this.haritadaHedef(sistemBul(yer));
+        const { telsiz } = adimBul(ben.kayit.hikaye);
+        if (telsiz) this.telsiz.soyle(telsiz);
     }
 
     // ---------------------------------------------------------------- kart (Tüccar)
@@ -818,10 +789,10 @@ export class Pencereler {
         if ((this.hanSekme === 'ocak' && !labAc) || (this.hanSekme === 'birlestir' && !birAc) || (this.hanSekme === 'kontrat' && !sinAc) || (this.hanSekme === 'tersane' && !terAc)) this.hanSekme = 'tuccar';
         const sekmeler = `<div class="han-sekmeler">
             <button class="dugme kucuk-d${this.hanSekme === 'tuccar' ? '' : ' ikincil'}" data-han-s="tuccar">İkmal</button>
-            ${labAc ? `<button class="dugme kucuk-d${this.hanSekme === 'ocak' ? '' : ' ikincil'}${this.gorulmemis.has('lab') && this.hanSekme !== 'ocak' ? ' yeni-sari' : ''}" data-han-s="ocak">Laboratuvar</button>` : ''}
-            ${birAc ? `<button class="dugme kucuk-d${this.hanSekme === 'birlestir' ? '' : ' ikincil'}${this.gorulmemis.has('birlestir') && this.hanSekme !== 'birlestir' ? ' yeni-sari' : ''}" data-han-s="birlestir">Birleştir</button>` : ''}
-            ${sinAc ? `<button class="dugme kucuk-d${this.hanSekme === 'kontrat' ? '' : ' ikincil'}${this.gorulmemis.has('sinyal') && this.hanSekme !== 'kontrat' ? ' yeni-sari' : ''}" data-han-s="kontrat">Sinyal${tamamSayi ? ` (${tamamSayi}✓)` : ''}</button>` : ''}
-            ${terAc ? `<button class="dugme kucuk-d${this.hanSekme === 'tersane' ? '' : ' ikincil'}${this.gorulmemis.has('tersane') && this.hanSekme !== 'tersane' ? ' yeni-sari' : ''}" data-han-s="tersane">Tersane</button>` : ''}
+            ${labAc ? `<button class="dugme kucuk-d${this.hanSekme === 'ocak' ? '' : ' ikincil'}" data-han-s="ocak">Laboratuvar</button>` : ''}
+            ${birAc ? `<button class="dugme kucuk-d${this.hanSekme === 'birlestir' ? '' : ' ikincil'}" data-han-s="birlestir">Birleştir</button>` : ''}
+            ${sinAc ? `<button class="dugme kucuk-d${this.hanSekme === 'kontrat' ? '' : ' ikincil'}" data-han-s="kontrat">Sinyal${tamamSayi ? ` (${tamamSayi}✓)` : ''}</button>` : ''}
+            ${terAc ? `<button class="dugme kucuk-d${this.hanSekme === 'tersane' ? '' : ' ikincil'}" data-han-s="tersane">Tersane</button>` : ''}
             <span class="ara"></span>
             <span class="kucuk vurgu">${ikon('kredi', 13)} ${sayi(kredi)}</span>
             <span class="kucuk" style="color:#ffd26a">◈ ${oz.toFixed(1)}/${ozKap}</span>
@@ -980,10 +951,6 @@ export class Pencereler {
             g.querySelectorAll<HTMLElement>('[data-han-s]').forEach(b => {
                 b.onclick = () => {
                     this.hanSekme = b.dataset.hanS as typeof this.hanSekme;
-                    if (this.hanSekme === 'ocak') this.ozellikGoruldu('lab');
-                    else if (this.hanSekme === 'birlestir') this.ozellikGoruldu('birlestir');
-                    else if (this.hanSekme === 'kontrat') this.ozellikGoruldu('sinyal');
-                    else if (this.hanSekme === 'tersane') this.ozellikGoruldu('tersane');
                     this.tuccar(d, ben);
                 };
             });
@@ -1084,60 +1051,6 @@ export class Pencereler {
         this.b.yon.kok.appendChild(el);
     }
 
-    // ---------------------------------------------------------------- Yeni özellik sarı işaretleri (T12-T13)
-
-    private ozellikGoruldu(...ozellikler: Ozellik[]): void {
-        let degisti = false;
-        for (const o of ozellikler) if (this.gorulmemis.delete(o)) degisti = true;
-        if (degisti && this.gorulmemisPilot) yeniOzellikYaz(localStorage, this.gorulmemisPilot, this.gorulmemis);
-        this.noktalariSenkronla();
-    }
-
-    private pencereAcildi(id: string): void {
-        if (id === 'gemi') this.yeniParcaNokta = false;
-        else if (id === 'gorev') this.ozellikGoruldu('gorev');
-        else if (id === 'ekip') this.ozellikGoruldu('parti');
-        else if (id === 'tuccar') this.ozellikGoruldu('ikmal');
-        else if (id === 'harita') this.ozellikGoruldu('sistem');
-        this.noktalariSenkronla();
-    }
-
-    private noktalariSenkronla(): void {
-        const g = this.gorulmemis;
-        this.b.yon.nokta('gorev', g.has('gorev'));
-        this.b.yon.nokta('ekip', g.has('parti'));
-        this.b.yon.nokta('tuccar', g.has('ikmal') || g.has('lab') || g.has('birlestir') || g.has('sinyal') || g.has('tersane'));
-        this.b.yon.nokta('harita', g.has('sistem') || g.has('galaksi'));
-        this.b.yon.nokta('gemi', this.yeniParcaNokta || g.has('tersane'));
-        this.gemi.tersaneYeniAyarla(g.has('tersane'), () => this.ozellikGoruldu('tersane'));
-        this.p.gorev.el.classList.toggle('yeni-sari-pen', g.has('gorev'));
-    }
-
-    private yeniAcilanlariKontrolEt(ben: BenPaketi, sis: string): void {
-        if (this.gorulmemisPilot !== ben.kayit.ad) {
-            this.gorulmemisPilot = ben.kayit.ad;
-            this.gorulmemis = yeniOzellikOku(localStorage, ben.kayit.ad);
-            this.oncekiAcik = null;
-        }
-        const simdiAcik = new Set<Ozellik>();
-        for (const o of SARI_OZELLIKLER) if (acikMi(o, ben.kayit, sis)) simdiAcik.add(o);
-        if (this.oncekiAcik === null) {
-            this.oncekiAcik = simdiAcik;
-            this.noktalariSenkronla();
-            return;
-        }
-        const yeni = [...simdiAcik].filter(o => !this.oncekiAcik!.has(o));
-        this.oncekiAcik = simdiAcik;
-        if (yeni.length > 0) {
-            const guncel = ozellikGorulmemisEkle(this.gorulmemis, yeni, sis);
-            if (guncel.size !== this.gorulmemis.size) {
-                this.gorulmemis = guncel;
-                yeniOzellikYaz(localStorage, this.gorulmemisPilot, this.gorulmemis);
-            }
-        }
-        this.noktalariSenkronla();
-    }
-
     // ---------------------------------------------------------------- Ganimet
 
     /** Yeni parça: 'ben' farkından. İlk paket sayılmaz. */
@@ -1147,7 +1060,6 @@ export class Pencereler {
             for (const p of ben.kayit.parcalar) {
                 if (this.gorulenParca.has(p.id)) continue;
                 this.ganimetSatiri(`${ikon(p.tur, 14)}<span>${parcaAdi(p)}</span>`, p.n);
-                if (!this.p.gemi.acik) this.yeniParcaNokta = true;
             }
         }
         this.lab.guncelle(ben.kayit);
@@ -1170,7 +1082,6 @@ export class Pencereler {
             if (adlar.length) this.b.mesaj?.(`${adlar[0]} açıldı`);
             this.ayarlar();
         }
-        this.noktalariSenkronla();
         this.sonHikaye = ben.kayit.hikaye;
     }
 
