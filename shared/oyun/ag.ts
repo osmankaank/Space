@@ -171,7 +171,7 @@ export interface DurumPaketi {
         k: [number, number, number, number, number?][];
         m: [number, number, number, string][];
         /** [id, x, z, tur, n, bayrak?] — bayrak 0 normal, 1 eşsiz, 2 mühür. */
-        p: [number, number, number, string, number, number?][];
+        p: [number, number, number, string, number, number?, string?][];
     };
     ol: Olay[];
     gx: Gx;
@@ -339,7 +339,7 @@ export function sistemDurumPaketi(
         pkt.L = {
             k: w ? w.krediler.map(k => k.m ? [k.id, k.x, k.z, k.deger, MADEN_TURLERI.indexOf(k.m) + 1] : [k.id, Math.round(k.x), Math.round(k.z), k.deger]) : [],
             m: w ? w.mayinlar.map(m => [m.id, Math.round(m.x), Math.round(m.z), m.sahip]) : [],
-            p: w ? w.dusenler.filter(x => x.sahip === p.id).map(x => [x.id, Math.round(x.x), Math.round(x.z), x.parca.tur, x.parca.n, x.bayrak]) : [],
+            p: w ? w.dusenler.filter(x => x.sahip === p.id).map(x => [x.id, Math.round(x.x), Math.round(x.z), x.parca.tur, x.parca.n, x.bayrak, x.parca.essiz]) : [],
         };
     }
     return pkt;

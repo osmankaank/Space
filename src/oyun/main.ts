@@ -33,6 +33,7 @@ import { Sahne, Y } from './sahne';
 import { ses } from './ses';
 import { motorSesi } from '../ses/tablo';
 import { SICRAMA_HAZIRLIK } from '../../shared/oyun/evren';
+import { D } from '../../shared/oyun/denge';
 import { Sicrama } from './sicrama';
 import { Tahmin } from './tahmin';
 import { Yazilar } from './yazilar';
@@ -126,6 +127,7 @@ class Oyun {
             this.vfx.triggerShockwave((YON_A.x + 1) / 2, (YON_A.y + 1) / 2, sok * pay, 0.35 + 0.25 * sok);
         };
         this.yazilar = new Yazilar();
+        this.yazilar.onTopla = id => this.topla(id);
         this.yazilar.damarVar = kod => this.pen.acik('damar') && this.bag.damarVar(kod);
 
         const yon = new PencereYoneticisi();
@@ -321,6 +323,18 @@ class Oyun {
         this.gitGonder(performance.now());
     }
 
+    /** Yerdeki parçanın adına basıldı: yanındaysa hemen, değilse gemi gidip alır. */
+    private topla(id: number): void {
+        const p = this.ist.dusenler.get(id), ben = this.tahmin.durum();
+        if (!p || !ben) return;
+        if (Math.hypot(p.x - ben.x, p.z - ben.z) > D.PARCA_TOPLAMA) {
+            if (this.motorYok()) return;
+            this.tahmin.git(p.x, p.z);
+            this.bekleyenGit = null;   // bekleyen eski yön toplamayı iptal etmesin
+        }
+        this.niyet({ t: 'topla', id });
+    }
+
     private motorYok(): boolean {
         if (this.bag.ben?.yapi.hiz !== 0) return false;
         const simdi = performance.now();
@@ -405,6 +419,7 @@ class Oyun {
             }
             if (this.pen.harita.tus(k)) return;
             if (k === 'shift' && this.bag.d?.g.find(x => x.id === this.bag.id)?.kv) { this.yazilar.mesaj('Kavgada hızlanılmaz'); return; }
+            if (k === 'alt') { this.yazilar.etiketAcik = !this.yazilar.etiketAcik; return; }
             if (k === 'l') { this.yorungeler = !this.yorungeler; return; }
             if (k === 'k') { this.pen.hikayeAc(); return; }
             if (k === 'j') { if (this.pen.acik('sicrama')) this.sicra(); return; }

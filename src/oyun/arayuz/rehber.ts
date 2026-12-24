@@ -154,7 +154,7 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
                 : { tuslar: [], is: 'Haritadan Kırık Çekirdek\'i seç', isaret: 'yer', isik: null, sira: 9 };
         case 'bekci':
             if (varMi(b, EG_BAYRAK.bekciGanimet)) {
-                return { tuslar: [], is: 'Yerdeki Yıldırım silahını topla', isaret: null, isik: null, sira: 10 };
+                return { tuslar: [], is: 'Yerdeki Yıldırım\'ın adına tıkla', isaret: null, isik: null, sira: 10 };
             }
             return null;
         case 'ikinci_silah':

@@ -25,8 +25,8 @@ export const D = {
     DOGUS_SURESI: 5,
     /** Kredi parçacığı bu yakınlıkta toplanır (istemci içeri uçurur). */
     MIKNATIS: 190,
+    /** Tıklanan parça bu yakınlıkta alınır. */
     PARCA_TOPLAMA: 70,
-    /** Öldüğün yerde kalan ekipman bu kadar yakından geri alınır. */
     /** Yanında arkadaşı olan düşen bu kadar sn bekler; biri bu yakınlıkta durursa kalkar. */
     KURTARMA_SN: 20,
     KURTARMA_R: 160,

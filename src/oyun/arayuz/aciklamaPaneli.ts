@@ -162,7 +162,7 @@ export function aciklamaIcerigi(adim: string, sema: Sema): AciklamaKarti | null 
                 ozet: 'Sistem Bekçisi\'ni yen ve düşürdüğü yeni silahı topla.',
                 maddeler: [
                     { baslik: 'İkinci Aşama', metin: 'Canı yarıya indiğinde yardımcı gemiler çağırır.' },
-                    { baslik: 'Garantili Ödül', metin: 'Yenildiğinde yere Sektirici özellikli Yıldırım silahı düşer; üstünden geçerek al.' },
+                    { baslik: 'Garantili Ödül', metin: 'Yenildiğinde yere Sektirici özellikli Yıldırım silahı düşer; adına tıkla, gemi gidip alır.' },
                 ],
             };
         case 'ikinci_silah':

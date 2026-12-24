@@ -97,11 +97,7 @@ function buildObjMesh(tur: ObjPaket['tur']): { g: THREE.Group; spin: THREE.Objec
         parca.rotation.set(0.22, 0.55, 0.14);
         g.add(ana, parca);
     } else if (tur === 'yarik') {
-        const m = fitDoModel(DO_GEMI.yarik, 145);
-        m.rotation.z = Math.PI / 2; // Yatay portal halkası
-        m.rotation.x = 0.18;
-        g.add(m);
-        spin = m;
+        // Gövdesi yok: yırtığın kendisi zeminde çizilir (alanVfx, ALAN.yarik)
     } else if (tur === 'arena') {
         const m = fitDoModel(DO_GEMI.arena, 165);
         m.rotation.x = Math.PI / 2;
@@ -342,10 +338,9 @@ export class ObjektifCizim {
 
             const suruyor = o.d === 'a' || o.d === 'b';
             const sinir = (r: number, renk: number, guc = 1) => alan.ekle({ tur: ALAN.sinir, x: o.x, z: o.z, r, renk, guc });
-            const karanlik = (x: number, z: number, r: number) => alan.ekle({ tur: ALAN.daire, x, z, r, renk: 0x2a1840, guc: 0.5 });
-            if (o.tur === 'yarik' && suruyor) {
-                karanlik(o.x, o.z, Math.max(120, o.yr));
-                sinir(Math.max(120, o.yr), 0xb060ff);
+            if (o.tur === 'yarik') {
+                alan.ekle({ tur: ALAN.yarik, x: o.x, z: o.z, r: suruyor ? Math.max(120, o.yr) : 150, renk: 0xb060ff, guc: suruyor ? 1 : 0.7 });
+                if (suruyor) sinir(Math.max(120, o.yr), 0xb060ff);
             }
             if (o.tur === 'arena' && (suruyor || o.d === 'p')) sinir(Math.max(320, o.yr || 650), o.d === 'p' ? 0x64f0a8 : ALAN_RENK.sinir);
             if (o.tur === 'kruvazor' && o.d === 'a' && o.sr > 0) sinir(950, ALAN_RENK.tehlike, 0.8 + Math.sin(t * 12) * 0.5);

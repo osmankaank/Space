@@ -52,6 +52,7 @@ export function tusListesi(s: Sema): { tus: string[]; ad: string; oz?: Ozellik }
         { tus: [KISAYOL.istasyon], ad: 'istasyon', oz: 'ikmal' },
         { tus: [KISAYOL.parti], ad: 'parti', oz: 'parti' },
         { tus: ['K'], ad: 'hikâye' },
+        { tus: ['Alt'], ad: 'yerdeki adlar' },
         { tus: ['L'], ad: 'yörüngeler' },
         { tus: [KISAYOL.ayarlar], ad: 'ayarlar' },
         { tus: ['Esc'], ad: 'hedefi bırak' },

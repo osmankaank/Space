@@ -123,6 +123,8 @@ export interface Gemi {
     /** Son vuran pilot ve bunun sayılacağı süre (sn). */
     sonVuran?: string;
     sonVuranT?: number;
+    /** Tıklanan yerdeki parça: gemi yanına varınca alınır. */
+    topla?: number | null;
     /** Son pilot vuruşundan sonra tayfanın donduğu süre (sn): takip etmek vuruşmayı kesmez. */
     pvpT?: number;
 }
@@ -279,7 +281,7 @@ export type Olay =
     | ['y', number[]]
     | ['k', number, number, number, number, number?]
     | ['K', number, string]
-    | ['p', number, number, number, string, number, string, (0 | 1 | 2)?]
+    | ['p', number, number, number, string, number, string, (0 | 1 | 2)?, string?]
     | ['P', number]
     | ['m', number, number, number, string]
     | ['M', number]
@@ -857,7 +859,7 @@ function parcaBirak(
             id: w.sonrakiId++, x: Math.round(x + Math.sin(a) * 40), z: Math.round(z + Math.cos(a) * 40), parca, sahip: g.id, bayrak,
         };
         w.dusenler.push(p);
-        w.olaylar.push(['p', p.id, p.x, p.z, parca.tur, parca.n, g.id, bayrak]);
+        w.olaylar.push(['p', p.id, p.x, p.z, parca.tur, parca.n, g.id, bayrak, parca.essiz]);
     }
 }
 
@@ -1927,8 +1929,10 @@ function ganimetler(w: Dunya): void {
     });
     w.dusenler = w.dusenler.filter(p => {
         const g = w.gemiler[p.sahip];
-        const r = g && g.gemiId === 5 && g.vDurus === 2 ? 480 : D.PARCA_TOPLAMA;
-        if (!g || g.olu || hipot(g.x - p.x, g.z - p.z) > r) return true;
+        if (!g || g.olu) return true;
+        const dron = g.gemiId === 5 && g.vDurus === 2;   // Toplama duruşundaki dronlar tıklamadan getirir
+        if ((!dron && g.topla !== p.id) || hipot(g.x - p.x, g.z - p.z) > (dron ? 480 : D.PARCA_TOPLAMA)) return true;
+        if (g.topla === p.id) g.topla = null;
         w.kazanc.parcalar.push({ oyuncu: g.id, parca: p.parca });
         w.olaylar.push(['P', p.id]);
         return false;

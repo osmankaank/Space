@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { DUSMAN_BAYRAK, type DurumPaketi } from '../../shared/oyun/ag';
 import { sistemBul } from '../../shared/oyun/galaksi';
 import { MADENLER, MADEN_TURLERI } from '../../shared/oyun/maden';
+import { TURLER, parcaAdi } from '../../shared/oyun/parca';
 import { SC, mesafeYaz } from '../../shared/oyun/supercruise';
 import { sistemMadeni } from '../../shared/oyun/yildiz';
 import { ekCoz } from '../../shared/oyun/ekler';
@@ -14,7 +15,7 @@ import { DUSMAN_ADI, damarAdi, dusmanBasligi } from './adlar';
 import { etiketSec } from './arayuz/kademe';
 import { ikonSvg, poiIkonu } from './arayuz/yerIkon';
 import { GEZEGEN_BUYUTME } from './gezegenCizim';
-import type { Istemci, SuruG } from './istemci';
+import type { Istemci, SuruG, YerdeParca } from './istemci';
 import type { Sahne } from './sahne';
 import { ses } from './ses';
 
@@ -26,6 +27,9 @@ const KARSILASMA_YAKIN = 3_200;
 
 interface Sayi { el: HTMLElement; x: number; z: number; t: number; aktif: boolean }
 interface EtiketKaydi { el: HTMLElement; html: string; cls: string; x: number; y: number; kare: number }
+
+/** Yerdeki etiketlerin satır yüksekliği (px). */
+const YP_BOY = 27;
 
 export class Yazilar {
     readonly kok: HTMLElement;
@@ -49,6 +53,11 @@ export class Yazilar {
     ipucu: { tus: string; is: string; yer: { x: number; z: number } | null } | null = null;
     /** Ekran dışında kalınca kenarda okla gösterilen yakın yer (ölü gemi). */
     isaret: { ad: string; x: number; z: number } | null = null;
+    /** Yerdeki parçanın etiketine basıldı. */
+    onTopla?: (id: number) => void;
+    /** Alt ile gizlenir; mor ve üstü hep görünür. */
+    etiketAcik = true;
+    private gorulenParca = new Set<number>();
     /** Kendi adım ve çubuklarım (açılışın ilk anlarında yok). */
     benEtiketi = true;
 
@@ -58,6 +67,14 @@ export class Yazilar {
         this.akis = document.createElement('div');
         this.akis.className = 'mesaj-akis';
         this.kok.appendChild(this.akis);
+        // Etiket her kare yer değiştirir: tık değil basış dinlenir
+        this.kok.addEventListener('pointerdown', e => {
+            const id = (e.target as HTMLElement).closest<HTMLElement>('[data-topla]')?.dataset.topla;
+            if (!id || e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            this.onTopla?.(Number(id));
+        });
         document.body.appendChild(this.kok);
         for (let i = 0; i < SAYI_HAVUZ; i++) {
             const el = document.createElement('div');
@@ -303,6 +320,8 @@ export class Yazilar {
             }
         }
 
+        this.yerdekiler(kamera, ox, oz, ist);
+
         if (this.ipucu) {
             const { tus, is, yer } = this.ipucu, html = `<kbd>${tus}</kbd> ${is}`;
             if (yer) yerlestir('ipucu', 'ipucu', html, yer.x, yer.z, 64);
@@ -314,6 +333,42 @@ export class Yazilar {
             rec.el.remove();
             this.etiketler.delete(id);
         }
+    }
+
+    /** Yerdeki parçaların adları (tıklanınca alınır). Üst üste binen yukarı kayar; şekil türü, renk nadirliği söyler. */
+    private yerdekiler(kamera: THREE.Camera, ox: number, oz: number, ist: Istemci): void {
+        const l: { id: number; p: YerdeParca; sx: number; sy: number; en: number; ad: string }[] = [];
+        for (const [id, p] of ist.dusenler) {
+            const degerli = p.n >= 3 || p.bayrak === 1;
+            if (!this.gorulenParca.has(id)) {
+                this.gorulenParca.add(id);
+                if (p.n >= 4 || p.bayrak === 1) this.dusus(p.bayrak === 1);
+            }
+            if (!this.etiketAcik && !degerli) continue;
+            const [sx, sy, onde] = this.ekran(kamera, p.x, p.z, ox, oz, 10);
+            if (!onde) continue;
+            const ad = parcaAdi(p);
+            l.push({ id, p, sx, sy: sy - 34, en: ad.length * (degerli ? 9 : 7.5) + 30, ad });
+        }
+        for (const id of this.gorulenParca) if (!ist.dusenler.has(id)) this.gorulenParca.delete(id);
+        const konan: { sx: number; sy: number; en: number }[] = [];
+        for (const q of l.sort((a, b) => b.sy - a.sy)) {
+            for (let i = 0; i < konan.length; i++) {
+                const k = konan[i];
+                if (Math.abs(k.sx - q.sx) < (k.en + q.en) / 2 && Math.abs(k.sy - q.sy) < YP_BOY) { q.sy = k.sy - YP_BOY; i = -1; }
+            }
+            konan.push(q);
+            const sinif = q.p.bayrak === 1 ? 'essiz' : `n${q.p.n}`;
+            this.etiketKoy(`yp${q.id}`, 'yp-kap', `<button class="yp ${TURLER[q.p.tur].sinif} ${sinif}" data-topla="${q.id}">${esc(q.ad)}</button>`, q.sx, q.sy);
+        }
+    }
+
+    /** Turuncu ya da Eşsiz düştü: ekran bir an kararır, kenarı parçanın renginde yanar. */
+    private dusus(essiz: boolean): void {
+        const el = document.createElement('div');
+        el.className = `dusus-isik ${essiz ? 'essiz' : 'n4'}`;
+        el.addEventListener('animationend', () => el.remove());
+        document.body.appendChild(el);
     }
 
     temizle(): void {

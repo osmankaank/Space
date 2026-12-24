@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const TUR = { kilit: 0, hareket: 1, parilti: 2, sutun: 3 } as const;
-const KAP = 160;
+const KAP = 1_200;   // yerdeki kredi kıvılcımları da burada
 
 const VS = /* glsl */ `
 attribute vec4 iYer;    // x, y, z, tür
@@ -145,6 +145,11 @@ export class IsaretVfx {
 
     ganimet(x: number, z: number, boy: number, en: number, guc: number, renk: number): void {
         this.oyun.ekle(TUR.sutun, x, 0, z, boy, 0, en, guc, renk);
+    }
+
+    /** Yerdeki küçük kıvılcım (kredi, maden, sıradan parça). `boy`: ekranda px. */
+    zerre(x: number, y: number, z: number, boy: number, guc: number, renk: number): void {
+        this.oyun.ekle(TUR.parilti, x, y, z, boy, 0, 0, guc, renk);
     }
 
     /** Tıklanan dünya noktası (bir kez çağrılır). */

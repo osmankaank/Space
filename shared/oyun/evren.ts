@@ -73,6 +73,8 @@ export type Niyet =
     | { t: 'yon'; x: number; z: number }
     | { t: 'kilit'; id: number | null }
     | { t: 'saldir'; ac: boolean }
+    /** Yerdeki parçayı al: yanındaysa hemen, değilse gemi varınca. Yeni bir yön vermek vazgeçirir. */
+    | { t: 'topla'; id: number }
     | { t: 'beceri'; i: number }
     | { t: 'lazer'; p: string }
     | { t: 'yerlestir'; p: string; x: number; y: number; r: number }
@@ -2400,6 +2402,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         case 'git': {
             if (!su || !g || g.olu || !sayi(n.x) || !sayi(n.z)) return;
             g.hedef = { x: n.x, z: n.z };
+            g.topla = null;
             g.seyir = 0;
             g.surus = null;
             if (g.scGaz > 0 || g.hiz > SC.FTL_ESIK) {
@@ -2412,6 +2415,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (!su || !g || g.olu || !sayi(n.x) || !sayi(n.z)) return;
             const l = Math.hypot(n.x, n.z);
             g.surus = l < 0.1 ? null : { x: n.x / l, z: n.z / l };   // uzunluk ne olursa olsun hız aynı
+            if (g.surus) g.topla = null;
             g.hedef = null;
             g.seyir = 0;
             return;
@@ -2420,6 +2424,14 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (!su || !g || p.hanIcinde) return;
             const b = aktifBolge(su, p);
             if (b && (n.id === null || sayi(n.id))) kilitle(b.dunya, g, n.id);
+            return;
+        }
+        case 'topla': {
+            if (!su || !g || g.olu || !sayi(n.id)) return;
+            const p1 = aktifBolge(su, p)?.dunya.dusenler.find(q => q.id === n.id && q.sahip === p.id);
+            if (!p1) return;
+            g.topla = p1.id;
+            if (Math.hypot(p1.x - g.x, p1.z - g.z) > D.PARCA_TOPLAMA) { g.hedef = { x: p1.x, z: p1.z }; g.surus = null; g.seyir = 0; }
             return;
         }
         case 'saldir': {

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { AlanSatiri } from '../../shared/oyun/ag';
 
-export const ALAN = { daire: 0, halka: 1, serit: 2, sinir: 3, dalga: 5, bulut: 6, akis: 7 } as const;
+export const ALAN = { daire: 0, halka: 1, serit: 2, sinir: 3, yarik: 4, dalga: 5, bulut: 6, akis: 7 } as const;
 /** Alanların ortak renkleri. */
 export const ALAN_RENK = { tehlike: 0xff4a30, sinir: 0xffc060, sensor: 0x58d8ff } as const;
 
@@ -109,6 +109,14 @@ void main() {
         float pr = h21(vec2(floor(a), 3.0)), kay = sin(uT * (0.6 + pr) + pr * 40.0) * 5.0;
         tel = ip(length(vec2((fract(a) - 0.5) * 6.2832 * r / n, ro - r + kay)), 1.2 + pr * 1.2) * (0.45 + 0.55 * sin(uT * (1.5 + pr * 2.0) + pr * 60.0));
         hale = ip(ro - r + dal * 8.0, 5.0) * 0.05 + ip(ro - r, 3.5) * exp(-mod(a / n * 6.2832 - uT * 0.5, 6.2832) * 2.6) * 0.30;
+    } else if (vTur < 4.5) {                                            // yarık: ortada üç kollu yırtık, kenarda yalayan alev
+        float ro = length(vL) / r, b1 = fbm(vL / 90.0 + uT * 0.06), b2 = fbm(vL / 28.0 - uT * 0.13 + b1 * 2.0);
+        float a = atan(vL.y, vL.x + 1e-5) + (b1 - 0.45) * 2.6 + uT * 0.05;
+        float kol = abs(sin(a * 1.5)) * ro, en = 0.115 * max(0.0, 1.0 - ro / 0.72);
+        float yirtik = smoothstep(en, en * 0.25, kol) * step(ro, 0.72), kenar = smoothstep(en + 0.10, en, kol) * smoothstep(0.80, 0.30, ro);
+        tel = kenar * (0.10 + 0.34 * b2);
+        hale = yirtik * (0.16 + 0.50 * b2) + pow(b2, 3.0) * smoothstep(1.0, 0.15, ro) * 0.4 + ip((ro - 1.0) * r + dal * 26.0, 9.0) * (0.12 + 0.55 * b2);
+        c = mix(c, vec3(0.16, 0.95, 0.62), yirtik * 0.9);
     } else if (vTur < 5.5) {                                            // dalga: genişleyip sönen ince cephe
         float ro = length(vL), g = 1.0 - k, f = r * (1.0 - 0.86 * g * g * g) + dal * min(r * 0.08, 60.0);
         float en = 1.6 + r * 0.010;

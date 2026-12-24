@@ -2967,7 +2967,7 @@ const Z0 = 1_797_000_000;
     gec('bekci', 'Bekçi ölünce anında kesilmez: yerdeki ganimet beklenir');
     const dusenYil = w().dusenler.find(q => q.sahip === 'y' && q.parca.tur === 'yildirim');
     ok(!!dusenYil && dusenYil.parca.taslar?.includes('zincir') && ((egPkt()?.[1] ?? 0) & EG_BAYRAK.bekciGanimet) !== 0, 'Bekçi ölünce Sektirici\'li Yıldırım kesin yere düşer');
-    for (const q of [...w().dusenler]) { g().x = q.x; g().z = q.z; kos(0.15); }
+    for (const q of [...w().dusenler]) { g().x = q.x; g().z = q.z; evrenNiyet(e, 'y', { t: 'topla', id: q.id }); kos(0.15); }
     gec('ikinci_silah', 'Bekçi ganimeti toplanınca Yıldırım takma dersi');
     kos(2.2);
     const yildirim = p.kayit.parcalar.find(q => q.tur === 'yildirim' && q.taslar?.includes('zincir'))!;
@@ -3498,6 +3498,32 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     const gm: UcusGemi = { x: 0, z: 25_000, yon: 0, scYon: 0, hiz: 0, vx: 0, vz: 0, cekim: 0, olu: false, hizCarpani: 1, scGaz: 1, seyir: 0, surus: { x: -1, z: 0 }, hedef: null, yapi: { hiz: 180 } };
     for (let i = 0; i < 2 * 20; i++) ucusAdimi(kl, gm, 0.05, { scHiz: 1, direnc: 0, kavga: false, hedef, bak: null });
     ok(gm.x < -100, 'hareket tuşu basılıyken otopilot oyuncuyu zorlamaz');
+}
+
+// ---------------------------------------------------------------- yerdeki parça tıklanınca alınır
+{
+    const e = evrenKur(41), p = giris(e, 't', 'T', () => deneyimli('T')), su = e.sistemler[p.sistem], g = su.gemiler.t, dt = 1 / D.TICK_HZ;
+    const av = [...su.bolgeler.values()].find(b => b.dunya.tur === 'savas') ?? null;
+    g.x += 30_000; g.hiz = 0; evrenAdim(e, dt);
+    const poi = pilotPoiListesi(su, p).find(q => q.tur === 'gezegen')!;
+    Object.assign(g, { x: poi.x + poi.r * 1.3, z: poi.z, hiz: 0, olumsuz: true }); evrenAdim(e, dt);
+    const w = aktifBolge(su, p)!.dunya, n0 = p.kayit.parcalar.length;
+    void av;
+    const birak = (id: number, uzak: number) => w.dusenler.push({ id, x: g.x + uzak, z: g.z, parca: { tur: 'lazer', n: 2 }, sahip: 't', bayrak: 0 });
+    birak(90_001, 10); birak(90_002, 400);
+    for (let i = 0; i < 20; i++) evrenAdim(e, dt);
+    ok(p.kayit.parcalar.length === n0, 'tıklanmayan parça üstünden geçerken alınmaz');
+    evrenNiyet(e, 't', { t: 'topla', id: 90_001 }); evrenAdim(e, dt);
+    ok(p.kayit.parcalar.length === n0 + 1 && !w.dusenler.some(q => q.id === 90_001), 'yanındaki parça tıklanınca hemen alınır');
+    evrenNiyet(e, 't', { t: 'topla', id: 90_002 });
+    evrenNiyet(e, 't', { t: 'yon', x: -1, z: 0 }); evrenNiyet(e, 't', { t: 'yon', x: 0, z: 0 });
+    for (let i = 0; i < 100; i++) evrenAdim(e, dt);
+    ok(p.kayit.parcalar.length === n0 + 1, 'yön vermek toplamaktan vazgeçirir');
+    evrenNiyet(e, 't', { t: 'topla', id: 90_002 });
+    for (let i = 0; i < 200 && p.kayit.parcalar.length === n0 + 1; i++) evrenAdim(e, dt);
+    ok(p.kayit.parcalar.length === n0 + 2, 'uzaktaki parçaya gemi gider ve alır');
+    evrenNiyet(e, 't', { t: 'topla', id: 123 }); evrenNiyet(e, 't', { t: 'topla', id: 'x' as unknown as number });
+    ok(!g.topla, 'olmayan parça istenemez');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti${SURE > 1 ? ' (süre sınırları 5 kat gevşek)' : ''}`);

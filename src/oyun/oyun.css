@@ -20,6 +20,7 @@
   --n2: #4aa8ff;
   --n3: #b86bff;
   --n4: #ff9a2e;
+  --essiz: #ff5a6e;
   --yazi-tipi: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
   --kose: 12px;
 }
@@ -578,6 +579,39 @@ tspan.kotu { fill: var(--tehlike); }
 .olcum { font-size: 11px; color: var(--soluk); margin-top: 6px; line-height: 1.5; }
 
 /* ---------------------------------------------------------------- sahne üstü yazılar */
+
+/* ---- Yerdeki parçanın etiketi: şekil türü, renk nadirliği söyler ---- */
+.yp-kap { position: absolute; left: 0; top: 0; }
+.yp {
+  pointer-events: auto;
+  cursor: pointer;
+  display: block;
+  padding: 3px 11px;
+  font: 500 12px/1.25 var(--yazi-tipi);
+  white-space: nowrap;
+  color: var(--yr);
+  background: rgba(4, 7, 12, 0.88);
+  border: 1px solid color-mix(in srgb, var(--yr) 45%, transparent);
+  border-radius: 3px;
+}
+.yp:hover, .yp:focus-visible { background: color-mix(in srgb, var(--yr) 26%, #04070c); outline: none; }
+.yp.silah { border-left: 4px solid var(--yr); border-radius: 2px; }
+.yp.destek { border-radius: 999px; padding: 3px 14px; }
+.yp.govde { border-width: 1px 0 2px; border-radius: 0; }
+.yp.n0 { --yr: var(--n0); color: #c9d0d8; }
+.yp.n1 { --yr: var(--n1); }
+.yp.n2 { --yr: var(--n2); box-shadow: 0 0 10px color-mix(in srgb, var(--yr) 30%, transparent); }
+.yp.n3 { --yr: var(--n3); font-size: 13.5px; background: rgba(24, 10, 38, 0.92); box-shadow: 0 0 16px color-mix(in srgb, var(--yr) 50%, transparent); }
+.yp.n4, .yp.essiz { font-size: 15px; font-weight: 600; box-shadow: 0 0 24px color-mix(in srgb, var(--yr) 65%, transparent); animation: yp-nabiz 1.8s ease-in-out infinite; }
+.yp.n4 { --yr: var(--n4); color: #1c0f02; background: var(--n4); }
+.yp.essiz { --yr: var(--essiz); color: #fff1f2; background: #7a1622; }
+@keyframes yp-nabiz { 50% { box-shadow: 0 0 36px color-mix(in srgb, var(--yr) 85%, transparent); } }
+.dusus-isik { position: fixed; inset: 0; z-index: 30; pointer-events: none; animation: dusus 0.9s ease-out both;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.62) 0 30%, color-mix(in srgb, var(--yr) 42%, rgba(0, 0, 0, 0.7)) 100%); }
+.dusus-isik.n4 { --yr: var(--n4); }
+.dusus-isik.essiz { --yr: var(--essiz); }
+@keyframes dusus { 0% { opacity: 0; } 14% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .yp { animation: none !important; } .dusus-isik { display: none; } }
 
 #sahne-yazi {
   position: fixed;

@@ -45,7 +45,18 @@ import type { TahminDurum } from './tahmin';
 
 export const Y = 14;                // gemilerin düzlemden yüksekliği (tıklama da bu düzleme düşer)
 const KREDI_KAP = 900;
-const KREDI_RENK = new THREE.Color(0xffc940);
+const KREDI_RENK = 0xd9b56a;
+/** Eşsiz parçanın rengi (etiketiyle aynı: oyun.css --essiz). */
+export const ESSIZ_RENK = 0xff5a6e;
+/** Yerdeki parçanın ışığı, nadirliğe göre: kıvılcım (px) ve sütun (br). Son satır Eşsiz. */
+const PARCA_ISIK = [
+    { zerre: 14, boy: 0, en: 0, guc: 0 },
+    { zerre: 24, boy: 0, en: 0, guc: 0 },
+    { zerre: 30, boy: 170, en: 18, guc: 0.9 },
+    { zerre: 38, boy: 290, en: 27, guc: 1.4 },
+    { zerre: 52, boy: 430, en: 38, guc: 2.0 },
+    { zerre: 60, boy: 480, en: 42, guc: 2.3 },
+] as const;
 const MADEN_RENK = Object.fromEntries(MADEN_TURLERI.map(m => [m, new THREE.Color(MADENLER[m].renk)])) as Record<MadenTur, THREE.Color>;
 // ---------------------------------------------------------------- sürü
 
@@ -118,9 +129,8 @@ export class Sahne {
     private havuz!: KivilcimHavuzu;
     /** Parçacıkların saati: sunucu saati düzeltilirken geri sıçrayabilir. */
     private saat = 0;
-    private parcalar = new Map<number, THREE.Object3D>();
+    private gorulenParca = new Set<number>();
     private mayinlar = new Map<number, { m: THREE.Group; matlar: THREE.MeshStandardMaterial[]; wx: number; wz: number }>();
-    private kredi!: THREE.InstancedMesh;
     private sonZincir = 0;
     /** Vurulabilen pilotların gölge id'si → pilot id'si. */
     private golge = new Map<number, string>();
@@ -188,39 +198,6 @@ export class Sahne {
         this.isaretler = new IsaretVfx(this.sahne, this.gok.sahne);
         this.objCiz = new ObjektifCizim(this.sahne);
         this.dekor = new DekorCizim(this.sahne);
-
-        // Kredi parçacıkları: gerçek DarkOrbit ore-prometium kristali (InstancedMesh — 1 çizim çağrısı)
-        let kg: THREE.BufferGeometry | null = null;
-        let km: THREE.Material | null = null;
-        const krediYol = doModel(DO_GEMI.kredi);
-        if (krediYol) {
-            const kModel = doKlon(krediYol, 15);
-            kModel.updateMatrixWorld(true);
-            kModel.traverse(o => {
-                const mesh = o as THREE.Mesh;
-                if (kg || !mesh.isMesh) return;
-                kg = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
-                const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-                if (src && (src as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-                    const c = (src as THREE.MeshStandardMaterial).clone();
-                    c.emissive = new THREE.Color(0xffffff);   // ışıma örneğin kendi renginde (aşağıda)
-                    c.emissiveIntensity = 1.15;
-                    c.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'); };
-                    km = c;
-                } else km = src;
-            });
-        }
-        this.kredi = new THREE.InstancedMesh(
-            kg ?? new THREE.BufferGeometry(),
-            km ?? new THREE.MeshBasicMaterial({ toneMapped: false }),
-            KREDI_KAP,
-        );
-        this.kredi.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.kredi.count = 0;
-        this.kredi.frustumCulled = false;
-        this.kredi.setColorAt(0, KREDI_RENK);
-        this.sahne.add(this.kredi);
-
 
     }
 
@@ -721,18 +698,11 @@ export class Sahne {
         this.dikkatler = this.dikkatler.filter(q => q.bitis > performance.now());
         for (const q of this.dikkatler) this.isaretler.ganimet(q.x - this.ox, q.z - this.oz, 420, 34, 0.9 + 0.3 * Math.sin(t * 5), 0x7fe0ff);
         let i = 0;
-        const sallan = (x: number, z: number, faz: number, olcek = 1, m?: MadenTur) => {
-            this.v.set(x - this.ox, 6 + Math.sin(t * 3 + faz) * 2, z - this.oz);
-            this.q.setFromAxisAngle(this.yukari, t * 2 + faz);
-            this.m4.compose(this.v, this.q, this.bir.set(olcek, olcek, olcek));
-            this.kredi.setColorAt(i, m ? MADEN_RENK[m] : KREDI_RENK);
-            this.kredi.setMatrixAt(i++, this.m4);
+        // Kredi: küçük, sönük kıvılcım. Maden kendi renginde, biraz daha belirgin.
+        const zerre = (x: number, z: number, faz: number, m?: MadenTur) => {
+            if (i++ < KREDI_KAP) this.isaretler.zerre(x - this.ox, 8 + Math.sin(t * 2 + faz) * 2, z - this.oz, m ? 17 : 9, m ? 0.9 : 0.55, m ? MADEN_RENK[m].getHex() : KREDI_RENK);
         };
-        for (const [id, k] of this.ist.krediler) {
-            if (i >= KREDI_KAP) break;
-            sallan(k.x, k.z, id, k.m || k.deger >= 20 ? 1.6 : 1, k.m);
-            if (k.m) this.isaretler.ganimet(k.x - this.ox, k.z - this.oz, 95, 15, 0.55, MADEN_RENK[k.m].getHex());
-        }
+        for (const [id, k] of this.ist.krediler) zerre(k.x, k.z, id, k.m);
         for (let j = this.ucanKredi.length - 1; j >= 0; j--) {
             const u = this.ucanKredi[j];
             u.t += dt;
@@ -742,31 +712,18 @@ export class Sahne {
             u.x += (h.x - u.x) * a;
             u.z += (h.z - u.z) * a;
             if (Math.hypot(h.x - u.x, h.z - u.z) < 12) { this.ucanKredi.splice(j, 1); continue; }
-            if (i < KREDI_KAP) sallan(u.x, u.z, j, 0.8, u.m);
+            zerre(u.x, u.z, j, u.m);
         }
-        this.kredi.count = i;
-        this.kredi.instanceMatrix.needsUpdate = true;
-        this.kredi.instanceColor!.needsUpdate = true;
 
+        // Yerdeki parçanın ışığı nadirlikle büyür; adını etiketi söyler (yazilar.ts)
         for (const [id, p] of this.ist.dusenler) {
-            let rec = this.parcalar.get(id);
-            const ozel = (p.bayrak ?? 0) > 0, nadir = p.n >= 3 || ozel;
-            if (!rec) {
-                rec = doKlon(DO_GEMI.ganimet, nadir ? 28 : 24);
-                this.sahne.add(rec);
-                this.parcalar.set(id, rec);
-                if (nadir) ses.ganimet(p.n, p.bayrak ?? 0, p);
-            }
-            rec.position.set(p.x - this.ox, 12, p.z - this.oz);
-            rec.rotation.y = t * 1.5;
-            this.isaretler.ganimet(p.x - this.ox, p.z - this.oz, ozel ? 340 : p.n >= 4 ? 300 : p.n === 3 ? 240 : 95, nadir ? 26 : 15,
-                (nadir ? 1.5 : 0.8) + Math.sin(t * 3 + id) * 0.12, p.bayrak === 1 ? 0xff5a6e : p.bayrak === 2 ? 0xff3b78 : N_RENK[p.n]);
+            const essiz = p.bayrak === 1, k = essiz ? 5 : p.n, x = p.x - this.ox, z = p.z - this.oz, renk = essiz ? ESSIZ_RENK : N_RENK[p.n];
+            if (!this.gorulenParca.has(id)) { this.gorulenParca.add(id); if (k >= 3) ses.ganimet(p.n, p.bayrak ?? 0, p); }
+            this.isaretler.zerre(x, 10, z, PARCA_ISIK[k].zerre, 0.9 + Math.sin(t * 3 + id) * 0.15, renk);
+            const { boy, en, guc } = PARCA_ISIK[k];
+            if (boy) this.isaretler.ganimet(x, z, boy, en, guc + Math.sin(t * 3 + id) * 0.12, renk);
         }
-        for (const [id, rec] of this.parcalar) {
-            if (this.ist.dusenler.has(id)) continue;
-            this.sahne.remove(rec);
-            this.parcalar.delete(id);
-        }
+        for (const id of this.gorulenParca) if (!this.ist.dusenler.has(id)) this.gorulenParca.delete(id);
 
         for (const [id, m] of this.ist.mayinlar) {
             let rec = this.mayinlar.get(id);

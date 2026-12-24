@@ -158,7 +158,7 @@ export class InputManager {
                 altKey: event.altKey,
             });
         }
-        if ([' ', 'tab'].includes(key)) event.preventDefault();
+        if ([' ', 'tab', 'alt'].includes(key)) event.preventDefault();
     };
 
     /** Screen point → point on the y=0 game plane. */

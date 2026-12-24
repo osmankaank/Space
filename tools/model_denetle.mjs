@@ -53,6 +53,16 @@ function denetleTek(yol, moduler) {
     const dugum = (d) => (j.nodes ?? []).filter(q => d.test(q.name ?? ''));
     const dugumAdlari = new Set((j.nodes ?? []).map(q => q.name));
 
+    // Uzunluğu sıfır normal NaN piksel üretir, ışıma onu ekrana siyah blok olarak yayar (Çöküş kapısında böyle oldu)
+    const bozuk = parca.reduce((t, p) => {
+        const a = j.accessors[p.attributes.NORMAL], v = a && j.bufferViews[a.bufferView];
+        if (!v || a.componentType !== 5126) return t;
+        for (let i = 0, o = veri + (v.byteOffset ?? 0) + (a.byteOffset ?? 0); i < a.count; i++, o += v.byteStride ?? 12)
+            if (!(Math.hypot(b.readFloatLE(o), b.readFloatLE(o + 4), b.readFloatLE(o + 8)) > 1e-4)) t++;
+        return t;
+    }, 0);
+    kotu(bozuk, `${bozuk} bozuk normal`);
+
     // Ters/negatif aynalama ölçeği kontrolü
     kotu((j.nodes ?? []).some(q => (q.scale ?? [1, 1, 1]).some(s => s < 0)), 'negatif scale (aynalama uygulanmamış)');
     kotu(!j.materials.some(m => m.name === 'govde') || j.materials.length > 2 || j.materials.some(m => !['govde', 'isik'].includes(m.name)), `malzemeler: ${j.materials.map(m => m.name)}`);
