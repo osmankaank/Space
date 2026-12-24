@@ -79,7 +79,9 @@
 .hr-ray button { width: 36px; height: 34px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--c); display: grid; place-items: center; font-size: 15px; cursor: pointer; }
 .hr-ray button:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
 .hr-ray button.a { background: color-mix(in srgb, var(--c) 20%, transparent); border-color: var(--c); }
-.hr-ray button:nth-child(7), .hr-ray button:nth-child(12) { margin-bottom: 9px; }
+.hr-ray button.grup { margin-top: 6px; }
+.hr-madenler { display: none; flex-direction: column; gap: 5px; }
+.hr-ray.acik .hr-madenler { display: flex; }
 [data-duzey="sistem"] .hr-ray, [data-duzey="sistem"] .hr-suz { display: none; }
 .hr-suz {
   position: absolute; left: 68px; top: 64px;
@@ -121,7 +123,8 @@
 .hr-gz { border-radius: 50%; flex: none; }
 .hr-gzl i { flex: 1; height: 1px; background: var(--kenar); min-width: 8px; }
 .hr-ilk { margin-top: 10px; }
-.hr-dugmeler { display: flex; gap: 6px; margin-top: 15px; }
+.hr-dugmeler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 15px; }
+.hr-dugmeler .dugme { flex: 1 1 45%; white-space: nowrap; }
 
 .hr-rota { position: absolute; left: 16px; right: 16px; bottom: 14px; margin: 0 auto; max-width: 1060px; background: var(--cam); border: 1px solid var(--kenar); border-radius: var(--kose); padding: 11px 15px; backdrop-filter: blur(7px); }
 .hr-ust, .hr-alt { display: flex; align-items: center; gap: 4px 9px; flex-wrap: wrap; }

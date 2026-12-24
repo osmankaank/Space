@@ -30,6 +30,8 @@ export interface GalaksiDurum {
     uyar: ((s: Sistem) => boolean) | null;
     /** Sistemdeki sinyalin adı ve kalan dakikası. */
     sinyal: (s: Sistem) => { ad: string; dk: number } | null;
+    /** Açık süzgeçlerin türleri: maden ve sinyal yalnız kendi süzgeci açıkken yazılır. */
+    acik: ReadonlySet<string>;
 }
 
 export class GalaksiGorunum {
@@ -241,7 +243,7 @@ export class GalaksiGorunum {
     };
 
     private yazilar(uzak: number): void {
-        const { burada, secili, rota, menzil, bilgi, takip, uyar, sinyal } = this.d(), l: Aday[] = [];
+        const { burada, secili, rota, menzil, bilgi, takip, uyar, sinyal, acik } = this.d(), l: Aday[] = [];
         const yer = (s: Sistem) => ({ x: s.x * OLCEK, y: s.y * OLCEK, z: s.z * OLCEK });
         const isaret = (id: string, s: Sistem | null, sinif: string, html = '') => { if (s) l.push({ id, sinif: `hr-im ${sinif}`, html, ...yer(s), en: 0, oncelik: 0, isaret: true }); };
         const yazi = (id: string, s: Sistem, sinif: string, html: string, harf: number, oncelik: number) => l.push({ id, sinif: `hr-et ${sinif}`, html, ...yer(s), en: harf * 6.8 + 6, oncelik, kod: s.kod });
@@ -251,7 +253,7 @@ export class GalaksiGorunum {
         if (secili && secili !== burada) yazi('secili-y', secili, 'secili', secili.ad, secili.ad.length * 1.1, -95);
         isaret('hedef', rota.hedef, 'hedef');
         for (const kod of bilgi.gorev) { const s = sistemBul(kod); isaret(`gorev${kod}`, s, 'gorev', ikonSvg('gorev', 16)); }
-        if (uzak < 60) for (const kod of bilgi.yerImi) { const s = sistemBul(kod); if (s && s !== burada) isaret(`imi${kod}`, s, 'yerimi', '☆'); }
+        if (acik.has('yerimi') && uzak < 60) for (const kod of bilgi.yerImi) { const s = sistemBul(kod); if (s && s !== burada) isaret(`imi${kod}`, s, 'yerimi', '☆'); }
         const gruplar = new Map<string, { adlar: string[]; parti: boolean }>();
         const partiId = bilgi.pilotlar.find(r => r[0] === takip)?.[4] ?? null;
         for (const r of bilgi.pilotlar) {
@@ -277,16 +279,18 @@ export class GalaksiGorunum {
             const er = new Set(burada ? komsular(burada, menzil).map(s => s.kod) : []), k = this.kamera.position, h = this.kontrol.target;
             for (const s of komsular({ x: h.x / OLCEK, y: h.y / OLCEK, z: h.z / OLCEK } as Sistem, YAKIN_ALAN)) {
                 if (s === burada || s === secili || (uyar && !uyar(s) && !s.han)) continue;
-                const sn = sinyal(s), m = sistemMadeni(s), tas = s.han ? '' : ` <u style="color:${MADENLER[m.tur].renk}">${'◆'.repeat(m.zengin)}</u>`;
+                // Süzgeç yokken yalın: istasyonlar, çok yakında menzildeki yıldızların adı. Maden ve sinyal kendi süzgeciyle görünür.
+                if (!uyar && !s.han && (uzak > 2.4 || !er.has(s.kod))) continue;
+                const sn = acik.has('sinyal') ? sinyal(s) : null, m = sistemMadeni(s), tas = s.han || !acik.has('maden') ? '' : ` <u style="color:${MADENLER[m.tur].renk}">${'◆'.repeat(m.zengin)}</u>`;
                 if (sn) isaret(`sn${s.kod}`, s, 'sinyal', ikonSvg('olay', 16));
                 const uz = Math.hypot(s.x * OLCEK - k.x, s.y * OLCEK - k.y, s.z * OLCEK - k.z);
                 const oncelik = (er.has(s.kod) ? 0 : 1.2) + uz * 0.6 - (s.han ? 3 : 0) - (sn ? 6 : 0) - (m.zengin - 1) * 0.5;
                 if (sn) yazi(s.kod, s, 'sinyal', `${sn.ad} <em>${sn.dk} dk</em>`, sn.ad.length + 6, oncelik);
-                else yazi(s.kod, s, s.han ? (s.han.dusmus ? 'dusmus' : 'han') : er.has(s.kod) ? 'yakin' : '', s.ad + tas, s.ad.length + (s.han ? 1 : 1 + m.zengin * 1.4), oncelik);
+                else yazi(s.kod, s, s.han ? (s.han.dusmus ? 'dusmus' : 'han') : er.has(s.kod) ? 'yakin' : '', s.ad + tas, s.ad.length + (tas ? 1 + m.zengin * 1.4 : 1), oncelik);
             }
         } else HANLAR.forEach((s, i) => {
             isaret(`h${i}`, s, s.han!.dusmus ? 'hd' : 'h');
-            if (uzak < 80 || i === 0) yazi(`h${i}-y`, s, s.han!.dusmus ? 'dusmus' : 'han', s.ad, s.ad.length, i);
+            if (s !== burada && (uzak < 80 || i === 0)) yazi(`h${i}-y`, s, s.han!.dusmus ? 'dusmus' : 'han', s.ad, s.ad.length, i);
         });
         if (uzak > 30) l.push({ id: 'cokus', sinif: 'hr-im cokus', html: 'ÇÖKÜŞ', x: 0, y: 0, z: 0, en: 0, oncelik: 0, isaret: true });
         this.yazi.yerlestir(l, this.izdus, this.kutular(), uzak < 13 ? 52 : 40);

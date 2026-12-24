@@ -36,7 +36,7 @@ export function barDurumu(d: BarGirdi): { dolgu: number; tavan: number | null; h
         tavan: d.tavan.neden ? hizOrani(d.tavan.v) : null,
         hiz: hizYaz(d.hiz),
         sag: h ? `${h.ad} · ${mesafeYaz(h.uzak)}${d.hiz >= UC.ISIK ? ` · ${Math.round(h.uzak / d.hiz)} sn` : ''}`
-            : s ? `J ${s.ad} · ${s.kalan} sıçrama` : '',
+            : s ? `J ${s.ad} · ${s.kalan} durak` : '',
         sicrama: false,
     };
 }

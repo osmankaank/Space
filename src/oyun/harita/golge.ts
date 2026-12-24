@@ -27,6 +27,9 @@ varying vec3 vRenk;
 varying float vBoy;
 varying float vParlak;
 void main() {${GORUNUR}
+#ifdef SONUK
+    a *= smoothstep(14.0, 34.0, uMesafe);   // kırmızı cüceler: yalnız uzaktan, tıklanacak yıldızların arasına karışmaz
+#endif
     float uy = uSuz * step(0.5, uyar);
     a = max(a, uy * 0.95);
     if (a <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }

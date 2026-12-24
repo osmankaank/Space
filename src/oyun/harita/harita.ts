@@ -44,7 +44,10 @@ export interface HaritaBag {
     /** İlk kez taranmış yıldız sınıfları. */
     atlas(): readonly StarType[];
     /** null: hazırlığı kes. */
-    sicra(kod: string | null): void;
+    sicra(kod: string | null, yol?: string[]): void;
+    /** Bu istasyona sefer bedeli (Kredi); gidilemiyorsa null. */
+    sefer(s: Sistem): number | null;
+    seferYap(kod: string): void;
     /** Sistemin içinde uçuş hedefi (yer kodu) ve oraya uçuş. */
     ucusHedefi(kod: string | null): void;
     uc(kod: string): void;
@@ -57,6 +60,7 @@ type Duzey = 'galaksi' | 'sistem';
 const SAKIN = matchMedia('(prefers-reduced-motion: reduce)');
 /** Haritadayken oyuna geçen tuşlar: sıçra, hikâye, ayarlar. */
 const OYUNA = ['j', 'k', 'o'];
+const SUZ_ANAHTAR = 'oyun.harita.suz';
 const ayni = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export class Harita {
@@ -65,6 +69,8 @@ export class Harita {
     private secili: Sistem | null = null;
     private sonOdak: Sistem | null = null;
     private suzler: Suzgec[] = [];
+    /** Rayda yedi madenin listesi açık mı. */
+    private madenAcik = false;
     private suzEslesen = 0;
     private tehlike = false;
     private aramaSec = 0;
@@ -159,12 +165,12 @@ export class Harita {
         if (sis !== this.sonSistem) { this.sonSistem = sis; this.secili = this.p.acik ? this.burada() : null; this.sonOdak = null; }
         const govde = me ? me.can + me.kal : 0, vuruldu = govde < this.sonGovde - 1;
         this.sonGovde = govde;
+        if (degisti && this.r) this.galaksi.rotaCiz();   // harita kapalıyken varılan rota da silinsin
         if (!this.p.acik || !this.r) return;
         if (me?.olu || (d?.gx.yd ?? 0) > 0 || basladi) { this.kapat(); return; }   // hazırlık başlayınca bir kez; oyuncu yeniden açabilir
         if (vuruldu) this.el.darbe.animate([{ opacity: 1 }, { opacity: 0 }], 400);
         const cubuk = (ad: string, oran: number, renk: string) => `<span title="${ad}"><i style="width:${Math.round(100 * Math.max(0, Math.min(1, oran)))}%;background:${renk}"></i></span>`;
         if (me) this.yaz(this.el.durum, cubuk('Can', me.can / me.mc, 'var(--can)') + cubuk('Kalkan', me.kal / Math.max(1, me.mk), 'var(--kalkan)'));
-        if (degisti) this.galaksi.rotaCiz();
         this.arayuz();
         if (this.duzey === 'sistem') this.sistem.guncelle(this.canli());
         else this.galaksi.yaziKirle();
@@ -201,7 +207,7 @@ export class Harita {
         if (!this.r) this.kur();
         const b = this.burada();
         this.secili ??= b;
-        if (b && !this.sonOdak) { this.sonOdak = b; this.galaksi.odakla(b, 3, true); }   // sıçradıktan sonra yeni yıldıza bak
+        if (b && !this.sonOdak) { this.sonOdak = b; this.galaksi.odakla(b, 5.2, true); }   // sıçradıktan sonra yeni yıldıza bak
         this.olcu = '';
         this.sonGovde = 0;
         this.duzeyKur();
@@ -251,14 +257,18 @@ export class Harita {
             const bilgi = this.bilgi;
             return {
                 burada: this.burada(), secili: this.secili, rota: this.rota, menzil: this.bag.halka()?.menzil ?? GK.SICRAMA, bilgi, takip: this.bag.d()?.gx.pt?.[0]?.[0] ?? null,
-                uyar: suzgeclerUyar(this.suzler, bilgi), sinyal: s => this.bag.sinyal(s),
+                uyar: suzgeclerUyar(this.suzler, bilgi), sinyal: s => this.bag.sinyal(s), acik: new Set(this.suzler.map(f => f.tur)),
             };
         }, this.kutular);
         this.sistem = new SistemGorunum(this.el.tuval, this.el.katman, this.kutular, this.bag.damarVar);
         const b = this.burada();
-        if (b) { this.sonOdak = b; this.galaksi.odakla(b, 3, true); }
+        if (b) { this.sonOdak = b; this.galaksi.odakla(b, 5.2, true); }
         this.galaksi.rotaCiz();
-        this.yaz(this.el.ray, RAY.map((x, i) => `<button data-ray="${i}" style="--c:${x.renk}" title="${x.ad}${x.f === 'tehlike' ? '' : ' · Shift+Tık: çoklu'}" aria-label="${x.ad}">${x.ic}</button>`).join(''));
+        const dugme = (i: number) => { const x = RAY[i]; return `<button data-ray="${i}" style="--c:${x.renk}" title="${x.ad}${x.f === 'tehlike' ? '' : ' · Shift+Tık: çoklu'}" aria-label="${x.ad}">${x.ic}</button>`; };
+        const maden = RAY.map((x, i) => i).filter(i => { const f = RAY[i].f; return f !== 'tehlike' && f.tur === 'maden'; });
+        this.yaz(this.el.ray, RAY.map((x, i) => (maden.includes(i) ? '' : dugme(i))).join('')
+            + `<button class="grup" data-is="madenler" style="--c:#8fd0ff" title="Madenler" aria-label="Madenler">◆</button><div class="hr-madenler">${maden.map(dugme).join('')}</div>`);
+        this.suzgecOku();
         this.fareBagla();
         this.aramaBagla();
         k.addEventListener('click', e => this.tikla(e.target as HTMLElement, (e as MouseEvent).shiftKey || inputManager.isKeyDown('shift')));
@@ -327,13 +337,20 @@ export class Harita {
         switch (is) {
             case 'kapat': this.kapat(); break;
             case 'suz-temizle': this.suzgecKur([]); break;
+            case 'madenler': this.madenAcik = !this.madenAcik; this.arayuz(); break;
             case 'imi': if (this.secili) { yerImiDegistir(localStorage, this.bag.ad(), this.secili.kod); this.arayuz(); this.galaksi.kirle(); } break;
             case 'rota': this.hedefSec(this.secili); break;
             case 'isaretle': if (this.secili) this.bag.isaretle(this.bag.isaretim() === this.secili.kod ? null : this.secili.kod); break;
             case 'isaretle-yer': { const hp = this.canli()?.hedef; if (hp) this.bag.isaretle(this.bag.isaretim() === hp ? null : hp); break; }
             case 'birak': this.hedefSec(null); break;
             case 'duzey': this.gec(this.duzey === 'galaksi' ? 'sistem' : 'galaksi'); break;
-            case 'sicra': this.bag.sicra(this.bag.d()?.gx.hd ? null : this.rota.siradaki()?.kod ?? null); break;
+            case 'sicra': {
+                const yol = this.rota.gidilecek().map(s => s.kod);
+                if (this.bag.d()?.gx.hd) this.bag.sicra(null);
+                else if (yol.length) this.bag.sicra(yol[yol.length - 1], yol);
+                break;
+            }
+            case 'sefer': if (this.secili) { this.bag.seferYap(this.secili.kod); this.kapat(); } break;
             case 'ucus-birak': this.bag.ucusHedefi(null); break;
             case 'uc': { const hp = this.canli()?.hedef; if (hp) { this.bag.uc(hp); this.kapat(); } break; }
         }
@@ -341,7 +358,7 @@ export class Harita {
 
     private rayTikla(i: number, shift = false): void {
         const f = RAY[i].f;
-        if (f === 'tehlike') { this.tehlike = !this.tehlike; this.galaksi.tehlikeRengi(this.tehlike); this.arayuz(); return; }
+        if (f === 'tehlike') { this.tehlike = !this.tehlike; this.galaksi.tehlikeRengi(this.tehlike); this.suzgecYaz(); this.arayuz(); return; }
         const mevcut = this.suzler.find(q => f.tur === 'kesif' ? q.tur === 'kesif' : ayni(q, f));
         if (f.tur === 'kesif') {
             const sonraki: Suzgec | null = !mevcut ? f
@@ -386,9 +403,23 @@ export class Harita {
         this.yaz(this.el.sonuc, sonucHtml(this.sonuclar, this.aramaSec, s => { const r = b && h ? rotaBul(b, s, h.menzil, h.ilk ?? h.menzil) : null; return r && r.length - 1; }));
     }
 
+    /** Açık süzgeçler tarayıcıda saklanır: harita ilk açılışta yalındır, sonra oyuncunun bıraktığı gibi gelir. */
+    private suzgecYaz(): void {
+        localStorage.setItem(SUZ_ANAHTAR, JSON.stringify({ suz: this.suzler, tehlike: this.tehlike }));
+    }
+    private suzgecOku(): void {
+        try {
+            const k = JSON.parse(localStorage.getItem(SUZ_ANAHTAR) ?? 'null') as { suz?: Suzgec[]; tehlike?: boolean } | null;
+            if (k?.tehlike) { this.tehlike = true; this.galaksi.tehlikeRengi(true); }
+            const l = (Array.isArray(k?.suz) ? k!.suz : []).filter(q => RAY.some(x => x.f !== 'tehlike' && x.f.tur === q?.tur));
+            if (l.length) this.suzgecKur(l);
+        } catch { /* bozuk ayar: yalın harita */ }
+    }
+
     private suzgecKur(l: Suzgec[]): void {
         this.bilgiTazele();
         this.suzler = l;
+        this.suzgecYaz();
         this.suzEslesen = this.galaksi.suzgec(suzgeclerUyar(l, this.bilgi));
         this.arayuz();
     }
@@ -424,11 +455,13 @@ export class Harita {
             h.classList.toggle('a', h.dataset.duzey === this.duzey);
         }
         const kesifSuz = this.suzler.find((q): q is { tur: 'kesif'; kim: 'ben' | 'arkadas' | 'yeni' } => q.tur === 'kesif');
-        [...this.el.ray.children].forEach((x, i) => {
-            const f = RAY[i].f;
+        this.el.ray.classList.toggle('acik', this.madenAcik);
+        this.el.ray.querySelector('.grup')!.classList.toggle('a', this.madenAcik || this.suzler.some(q => q.tur === 'maden'));
+        this.el.ray.querySelectorAll<HTMLElement>('[data-ray]').forEach(x => {
+            const f = RAY[Number(x.dataset.ray)].f;
             x.classList.toggle('a', f === 'tehlike' ? this.tehlike : f.tur === 'kesif' ? !!kesifSuz : this.suzler.some(q => ayni(f, q)));
             if (f !== 'tehlike' && f.tur === 'maden') x.classList.toggle('yeni', !this.bag.atlas().some(y => KIMLIK[y].maden === f.maden));
-            if (f !== 'tehlike' && f.tur === 'kesif') (x as HTMLElement).title = `${KESIF_ADI[kesifSuz ? kesifSuz.kim : 'ben']} · Shift+Tık: çoklu`;
+            if (f !== 'tehlike' && f.tur === 'kesif') x.title = `${KESIF_ADI[kesifSuz ? kesifSuz.kim : 'ben']} · Shift+Tık: çoklu`;
         });
         const suzAcik = this.duzey === 'galaksi' && this.suzler.length > 0;
         this.el.suz.hidden = !suzAcik;
@@ -437,7 +470,7 @@ export class Harita {
         }
         if (s) this.yaz(this.el.panel, panelHtml(s, panelVerisi(s, b, bilgi.pilotlar, this.bag.biten()), {
             buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, sinyal: this.bag.sinyal(s), gorev: this.bag.gorev(s.kod), atlas: this.bag.atlas().includes(s.yildiz), isaretli: this.bag.isaretim() === s.kod, duzey: this.duzey, galaksiVar: galVar,
-            rotaYazi: hedef?.kod === s.kod && r ? `Rota çizili · ${r.length - 1} sıçrama` : 'Rota çiz',
+            sefer: this.bag.sefer(s), rotaYazi: hedef?.kod === s.kod && r ? `Rota çizili · ${r.length - 1} durak` : 'Rota çiz',
         }));
         if (this.duzey === 'sistem') {
             const c = this.canli();

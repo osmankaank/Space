@@ -429,12 +429,12 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
 // ---------------------------------------------------------------- harita: rota, etiket, panel, arama, yer imi
 {
     let yer = 'Sultanhanı', oz = 100;
-    const rd = new RotaDurumu(() => yer, () => ({ dolu: oz, kap: 100, menzil: 1000 }));
+    const rd = new RotaDurumu(() => yer, () => ({ dolu: oz, kap: 100, menzil: 2000 }));
     rd.sec(sistemBul('Ağzıkara Han'));
-    ok(rd.rota!.length === 7 && rd.hesap()!.gerek === 77 && rd.hesap()!.yeter === 6, 'altı sıçrama, 77 Öz, depo yeter');
-    oz = 20; ok(rd.guncelle() && rd.hesap()!.yeter === 1 && !rd.guncelle(), 'yakıt değişince bir kez haber verir');
+    ok(rd.rota!.length === 4 && rd.hesap()!.gerek === 75 && rd.gidilecek().map(s => s.kod).pop() === 'Ağzıkara Han', 'üç durak, 75 Öz, depo bütün yola yeter');
+    oz = 32; ok(rd.guncelle() && rd.hesap()!.yeter === 1 && rd.gidilecek().length === 1 && !rd.guncelle(), 'yakıt azalınca yolculuk yettiği durakta biter');
     const ilk = rd.siradaki()!.kod; yer = ilk;
-    ok(rd.guncelle() && rd.rota![0].kod === ilk && rd.rota!.length === 6, 'sıçrayınca rota ilerler');
+    ok(rd.guncelle() && rd.rota![0].kod === ilk && rd.rota!.length === 3, 'yol kesilince rota kaldığı duraktan sürer');
     yer = 'Alay Han'; rd.guncelle(); ok(rd.rota![0].kod === 'Alay Han', 'rota dışına çıkınca yeniden çizilir');
     yer = 'Ağzıkara Han'; rd.guncelle(); ok(rd.hedef === null && rd.siradaki() === null, 'varınca hedef düşer');
 
@@ -442,9 +442,9 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     yer = 'Sultanhanı'; oz = 100;
     rd.sec(sistemBul('Ağzıkara Han'));
     const beyaz = (s: Sistem) => s.yildiz === 'beyaz', say = () => rd.rota!.slice(1, -1).filter(beyaz).length;
-    ok(say() === 1 && rd.yolUstu(beyaz) === 2 && say() === 2 && rd.rota!.length === 7, 'yol üstünde arama durakları değiştirir');
+    ok(say() === 0 && rd.yolUstu(beyaz) === 1 && say() === 1 && rd.rota!.length === 4, 'yol üstünde arama durakları değiştirir');
     yer = rd.siradaki()!.kod; rd.guncelle();
-    ok(rd.rota!.length === 6 && say() >= 1 && rd.yolUstu(null) <= 2, 'sıçrayınca seçilmiş duraklar kalır');
+    ok(rd.rota!.length === 3 && rd.yolUstu(null) === 0, 'sıçrayınca rota kısalır, arama kapanınca düz rotaya döner');
 }
 {
     const ad = (x: number, y: number, oncelik: number) => ({ x, y, en: 60, oncelik });
@@ -465,15 +465,15 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
 {
     const bos: HaritaBilgi = { pilotlar: [['k', 'Kaan', 'YM-00-8', 0, null]], gorev: new Set(), sinyal: () => false, kesif: () => [], yerImi: new Set(), ben: 'Ali' };
     const bul = (m: string) => ara(m, HANLAR[0], bos).map(q => q.s.kod);
-    ok(bul('elmas').slice(0, 3).join() === 'YL-25-3,YL-29-6,YL-18-1' && bul('BEYAZ cüce')[0] === 'YL-25-3', 'zengin damar biraz uzakta olsa da öne çıkar');
+    ok(bul('elmas').slice(0, 2).join() === 'YL-29-6,YL-19-4' && bul('BEYAZ cüce')[0] === 'YL-29-6', 'zengin damar biraz uzakta olsa da öne çıkar');
     ok(bul('SUYA')[0] === 'Ağzıkara Han' && bul('yl-18').every(k => k.startsWith('YL-18')) && bul('kaan')[0] === 'YM-00-8', 'han, adres ve arkadaş adıyla bulunur');
     ok(bul('').length === 0 && bul('zzzz').length === 0, 'boş ya da bilinmeyen arama boş döner');
-    const f = (s: Parameters<typeof suzgecUyar>[0]) => suzgecUyar(s, { ...bos, kesif: k => (k === 'YM-00-8' ? ['Kaan'] : k === 'YL-18-1' ? ['Ali', 'Kaan'] : []) });
-    const [ym, yl, yok] = ['YM-00-8', 'YL-18-1', 'YL-25-3'].map(k => sistemBul(k)!);
+    const f = (s: Parameters<typeof suzgecUyar>[0]) => suzgecUyar(s, { ...bos, kesif: k => (k === 'YM-00-8' ? ['Kaan'] : k === 'YL-18-3' ? ['Ali', 'Kaan'] : []) });
+    const [ym, yl, yok] = ['YM-00-8', 'YL-18-3', 'YL-29-6'].map(k => sistemBul(k)!);
     ok(f({ tur: 'arkadas' })(ym) && !f({ tur: 'arkadas' })(yl) && f({ tur: 'maden', maden: 'elmas' })(yok), 'arkadaş ve maden süzgeci');
     ok([ym, yl, yok].map(f({ tur: 'kesif', kim: 'ben' })).join() === 'false,true,false' && [ym, yl, yok].map(f({ tur: 'kesif', kim: 'arkadas' })).join() === 'true,false,false' && [ym, yl, yok].map(f({ tur: 'kesif', kim: 'yeni' })).join() === 'false,false,true', 'keşif: gezdiğim, yalnız arkadaşımın gezdiği, el değmemiş');
     const m = new Map<string, string>(), depo = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
-    ok(yerImiDegistir(depo, 'Ali', 'YL-25-3').join() === 'YL-25-3' && yerImiOku(depo, 'ALİ').length === 1 && !yerImiOku(depo, 'Veli').length && !yerImiDegistir(depo, 'Ali', 'YL-25-3').length, 'yer imi pilota özel, ikinci basış kaldırır');
+    ok(yerImiDegistir(depo, 'Ali', 'YL-25-2').join() === 'YL-25-2' && yerImiOku(depo, 'ALİ').length === 1 && !yerImiOku(depo, 'Veli').length && !yerImiDegistir(depo, 'Ali', 'YL-25-2').length, 'yer imi pilota özel, ikinci basış kaldırır');
     m.set('oyun.yerimi.ali', 'bozuk'); ok(!yerImiOku(depo, 'Ali').length, 'bozuk yer imi listesi haritayı düşürmez');
 }
 {
@@ -534,7 +534,7 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
     ok(Math.abs(b1.dolgu - 0.23) < 0.01 && Math.abs(b1.tavan! - 0.34) < 0.01 && b1.hiz === '1,8 km/sn' && b1.sag === 'Yağmalanmış kervan · 642 km', `normal uçuşta bar dolu, top gök cisminin tavanında (${JSON.stringify(b1)})`);
     const b2 = barDurumu({ ...bg, hiz: 14_356, tavan: { v: UC.V_MAX, neden: null, kod: null } });
     ok(b2.tavan === null && b2.hiz === '7,2c' && b2.sag.endsWith(' · 4 sn'), 'açık uzayda top yok; 1c üstünde varış süresi var');
-    ok(barDurumu({ ...bg, hedef: null, sicrama: { ad: 'Ağzıkara Han', kalan: 6 } }).sag === 'J Ağzıkara Han · 6 sıçrama', 'rota barda');
+    ok(barDurumu({ ...bg, hedef: null, sicrama: { ad: 'Ağzıkara Han', kalan: 6 } }).sag === 'J Ağzıkara Han · 6 durak', 'rota barda');
     ok(barDurumu({ ...bg, hedef: null }).sag === '', 'hedef yoksa sağ boş');
     const b3 = barDurumu({ ...bg, sicramaSarj: { oran: 0.5, kalan: 2.4, hedefAd: 'Sultanhanı' } });
     ok(b3.sicrama && b3.tavan === null && b3.dolgu > 0.5 && b3.hiz.includes('3 sn') && b3.sag === '→ Sultanhanı', 'yıldız sıçraması şarjı hız barında görünür');

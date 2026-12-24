@@ -21,7 +21,7 @@ export const GK = {
     /** Hücre kenarı (ışık yılı). 10×10 hücre bir sektör. */
     HUCRE: 500,
     /** Sıçrama menzili (ışık yılı). */
-    SICRAMA: 1_000,
+    SICRAMA: 2_000,
     /** Bir kolun tam ortasındaki hücrede beklenen sistem sayısı. */
     TEPE: 10,
     /** Çubuğun yönü (atan2(z, x)) ve yarı boyu, yarı eni (R'nin kesri). */
@@ -231,8 +231,21 @@ function yildizSec(h: number): StarType {
     return 'sari';
 }
 
-/** Bir hücrenin sistemleri (cx, cz: 0-199). Aynı hücre her zaman aynı listeyi verir. */
-export function hucreSistemleri(cx: number, cz: number): Sistem[] {
+/**
+ * Samanyolu'ndaki yaklaşık paylar (yüz yıldızda), kırmızı cüceler hariç: K 14 · G ve F 10 · beyaz cüce 5,5 · dev 0,8 · A, B, O 0,7 ·
+ * nötron 0,25 · kara delik 0,08. Kalan ~%70 kırmızı cüce: uçulamaz, haritada sönük tozdur (`sonukYildizlar`).
+ */
+export const GERCEK_PAY: Readonly<Record<StarType, number>> = { turuncu: 14, sari: 10, beyaz: 5.5, kizil_dev: 0.8, mavi: 0.7, notron: 0.25, karadelik: 0.08 };
+/** Zarlanan yıldızın sistem olarak kalma olasılığı. Yalnız çıkarılır: kalanların adresi ve içi değişmez. */
+const KALMA = (() => {
+    const oran = YILDIZLAR.map(y => [y.kind, GERCEK_PAY[y.kind] / y.agirlik] as const), en = Math.max(...oran.map(q => q[1]));
+    return Object.fromEntries(oran.map(([k, o]) => [k, o / en])) as Record<StarType, number>;
+})();
+/** Hikâyenin ve ara görevlerin yıldızları hep kalır. */
+const SABIT: ReadonlySet<string> = new Set([BASLANGIC, 'VN-83-2', 'VM-91-4', 'YL-39-6', 'VN-81-5', 'VM-78-3', 'VP-24-5']);
+
+/** Bir hücrenin sistemleri (cx, cz: 0-199). Aynı hücre her zaman aynı listeyi verir. `sonuk`: çıkarılanların yeri (x, y, z) buraya eklenir. */
+export function hucreSistemleri(cx: number, cz: number, sonuk?: number[]): Sistem[] {
     const x0 = -GK.R + cx * GK.HUCRE, z0 = -GK.R + cz * GK.HUCRE;
     // shortcut: yoğunluk kayan noktayla hesaplanır; iki tarayıcı arasında 1 ulp fark sayıyı ancak
     // tam tamsayı sınırında değiştirir (olasılığı ~1e-15). Sorun çıkarsa yoğunluğu tamsayı tabloya çevir.
@@ -245,26 +258,30 @@ export function hucreSistemleri(cx: number, cz: number): Sistem[] {
         // Disk ~600 ışık yılı, çekirdek ~3000 kalın; kalınlık da öbek öbek değişir.
         const sy = GK.R * (0.012 + 0.05 * Math.exp(-((r / 0.13) ** 2))) * (0.6 + 0.8 * obek(x + 7777, zz - 3333));
         const y = bukulme(x, zz) + sy * Math.sqrt(-2 * Math.log(1 - z())) * Math.cos(2 * Math.PI * z());
-        const kod = kodYap(cx, cz, i), yd = yolMesafesi(x, zz);
-        out.push({ kod, ad: kod, x, y, z: zz, yildiz: yildizSec(karis(h, 7, 11)), tohum: karis(h, 13, 17),
+        const kod = kodYap(cx, cz, i), yildiz = yildizSec(karis(h, 7, 11));
+        if (karis(h, 23, 29) / 4294967296 >= KALMA[yildiz] && !SABIT.has(kod)) { sonuk?.push(x, y, zz); continue; }
+        const yd = yolMesafesi(x, zz);
+        out.push({ kod, ad: kod, x, y, z: zz, yildiz, tohum: karis(h, 13, 17),
             tehlike: tehlike(x, zz, yd), bolge: bolgeBul(x, zz, yd) });
     }
     return out;
 }
 
 const butun: Sistem[] = [];
+/** Kırmızı cüceler (x, y, z ardışık): yalnız haritanın uzak görünümü için. `galaksi()` bitince dolu. */
+export const sonukYildizlar: number[] = [];
 let sutun = 0;
 /** Galaksinin üretimini en çok ~`ms` ilerletir; bittiyse true. Boşta çağrılırsa harita ilk açılışta donmaz. */
 export function galaksiIlerlet(ms: number): boolean {
     const son = performance.now() + ms;
     while (sutun < HUCRE_SAYISI) {
-        for (let cz = 0; cz < HUCRE_SAYISI; cz++) butun.push(...hucreSistemleri(sutun, cz));
+        for (let cz = 0; cz < HUCRE_SAYISI; cz++) butun.push(...hucreSistemleri(sutun, cz, sonukYildizlar));
         sutun++;
         if (performance.now() >= son) break;
     }
     return sutun >= HUCRE_SAYISI;
 }
-/** Bütün üretilen sistemler (64.407, ~0,3 sn; hazır değilse kalanı hemen hesaplanır). */
+/** Bütün üretilen sistemler (~31.800, ~0,3 sn; hazır değilse kalanı hemen hesaplanır). */
 export function galaksi(): Sistem[] {
     galaksiIlerlet(Infinity);
     return butun;
@@ -336,7 +353,7 @@ export function sistemBul(kod: string): Sistem | null {
     const sx = HARF.indexOf(m[1]), sz = HARF.indexOf(m[2]);
     const cx = sx * 10 + Number(m[3]), cz = sz * 10 + Number(m[4]);
     if (sx < 0 || sz < 0 || cx >= HUCRE_SAYISI || cz >= HUCRE_SAYISI) return null;
-    return hucreSistemleri(cx, cz)[Number(m[5]) - 1] ?? null;
+    return hucreSistemleri(cx, cz).find(s => s.kod === kod) ?? null;
 }
 
 /** Açık (çalışan) han: yanaşılır, ölünce burada doğulur. */
@@ -361,10 +378,10 @@ function dizinKur(): Map<number, Sistem[]> {
     return dizin;
 }
 
-/** Bir sıçramada gidilebilen sistemler; `menzil` takılı Halkanınki. */
 /** Tehlikeden (1-…) düşman seviyesi. */
 export const tehlikeSeviyesi = (t: number): number => Math.max(1, Math.round(1 + (t - 1) * 5));
 
+/** Bir sıçramada gidilebilen sistemler; `menzil` takılı Halkanınki. */
 export function komsular(s: Sistem, menzil: number = GK.SICRAMA): Sistem[] {
     const d = dizinKur(), cx = hucreNo(s.x), cz = hucreNo(s.z), n = Math.ceil(menzil / GK.HUCRE);
     const out: Sistem[] = [];

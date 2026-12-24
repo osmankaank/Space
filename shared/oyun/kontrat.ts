@@ -65,7 +65,7 @@ export interface Kontrat {
 
 export const MAX_AKTIF_KONTRAT = 3;
 
-const PANO_UZAK = 3_600, PANO_SICRAMA = 4;
+const PANO_UZAK = 5_000, PANO_SICRAMA = 4;
 /** Dört sıçramalık yol bu kadar sistemin içinde bulunur; ıssız yerde aramak bütün galaksiyi gezerdi. */
 const PANO_ARAMA = 1_500;
 /** Maskedeki kırılmamış kristal. */

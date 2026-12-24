@@ -34,7 +34,7 @@ export class RotaDurumu {
         const yer = this.burasi(), h = this.halka(), menzil = `${h?.menzil}/${h?.ilk}`;
         if (yer !== this.yer || menzil !== this.menzil) {
             if (this.hedef?.kod === yer) { this.hedef = null; this.rota = null; }
-            else if (this.rota?.[1]?.kod === yer && menzil === this.menzil) this.rota.shift();
+            else if (this.rota?.some(s => s.kod === yer) && menzil === this.menzil) this.rota.splice(0, this.rota.findIndex(s => s.kod === yer));
             else this.hesapla();
             this.yer = yer;
             this.menzil = menzil;
@@ -47,6 +47,11 @@ export class RotaDurumu {
 
     siradaki(): Sistem | null {
         return this.rota?.[1] ?? null;
+    }
+
+    /** Tek yolculukta geçilecek duraklar: deponun yettiği yere kadar. */
+    gidilecek(): Sistem[] {
+        return (this.rota ?? []).slice(1, 1 + (this.hesap()?.yeter ?? 0));
     }
 
     /** Toplam yakıt ve deponun kaç sıçramaya yettiği. */

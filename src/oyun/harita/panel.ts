@@ -24,14 +24,15 @@ export const tas = (m: MadenTur, boy = 14): string => {
 const zenginlikTasi = (s: Sistem): string => { const m = sistemMadeni(s); return `<u style="color:${MADENLER[m.tur].renk}">${'◆'.repeat(m.zengin)}</u>`; };
 
 export interface RayDugmesi { ad: string; renk: string; ic: string; f: Suzgec | 'tehlike' }
+/** Süzgeç rayı: önce sık kullanılanlar; yedi maden tek düğmenin altında. */
 export const RAY: RayDugmesi[] = [
-    ...MADEN_TURLERI.map((m): RayDugmesi => ({ ad: `${MADENLER[m].ad} · ${YILDIZLAR.find(y => KIMLIK[y.kind].maden === m)!.ad}`, renk: MADENLER[m].renk, ic: tas(m, 20), f: { tur: 'maden', maden: m } })),
     { ad: 'Sinyaller', renk: '#ffd36b', ic: '◎', f: { tur: 'sinyal' } },
     { ad: 'Görev', renk: '#ffb347', ic: '◈', f: { tur: 'gorev' } },
     { ad: 'Arkadaşlar', renk: '#7dffb0', ic: '☺', f: { tur: 'arkadas' } },
     { ad: 'Gezdiklerim', renk: '#9fe8ff', ic: '✧', f: { tur: 'kesif', kim: 'ben' } },
     { ad: 'Yer imleri', renk: '#ffffff', ic: '☆', f: { tur: 'yerimi' } },
     { ad: 'Tehlike renkleri', renk: '#ff9a2e', ic: '▲', f: 'tehlike' },
+    ...MADEN_TURLERI.map((m): RayDugmesi => ({ ad: `${MADENLER[m].ad} · ${YILDIZLAR.find(y => KIMLIK[y.kind].maden === m)!.ad}`, renk: MADENLER[m].renk, ic: tas(m, 20), f: { tur: 'maden', maden: m } })),
 ];
 /** Keşif düğmesi üç hâli gezer. */
 export const KESIF_ADI = { ben: 'Gezdiklerim', arkadas: 'Arkadaşlarımın gezdikleri', yeni: 'El değmemiş' } as const;
@@ -41,7 +42,9 @@ export interface PanelEk {
     /** Bu sınıf daha önce tarandı mı. */
     atlas: boolean;
     /** Arkadaşlara gösteriyor muyum. */
-    isaretli: boolean; buradami: boolean; yerImi: boolean; ilkGoren: string | null; rotaYazi: string; duzey: 'galaksi' | 'sistem'; galaksiVar?: boolean }
+    isaretli: boolean; buradami: boolean; yerImi: boolean; ilkGoren: string | null; rotaYazi: string;
+    /** Bu istasyona sefer (Kredi); gidilemiyorsa null. */
+    sefer: number | null; duzey: 'galaksi' | 'sistem'; galaksiVar?: boolean }
 
 export function panelHtml(s: Sistem, v: PanelVerisi, d: PanelEk): string {
     const renk = yildizRengi(s.yildiz), m = MADENLER[v.maden], g = sistemUret(s);
@@ -64,13 +67,13 @@ export function panelHtml(s: Sistem, v: PanelVerisi, d: PanelEk): string {
         <h3>Gök cisimleri <small>${v.gezegen} gezegen · ${v.ay} ay · ${v.kusak} kuşak</small></h3>
         <div class="hr-gzl">${govde(20, `${renk};box-shadow:0 0 10px ${renk}`, v.sinif)}${g.planets.map(p => `<i></i>${govde(8 + (p.radius - 1100) / 180, `radial-gradient(circle at 32% 30%, ${hex(p.renk)}, ${hex(p.renk2)} 70%)`, p.ad)}`).join('')}</div>
         ${d.ilkGoren ? `<div class="soluk hr-ilk">İlk gören: ${esc(d.ilkGoren)}</div>` : ''}
-        <div class="hr-dugmeler">${d.buradami ? '' : `<button class="dugme" data-is="rota">${d.rotaYazi}</button>`}<button class="dugme ikincil${d.isaretli ? ' a' : ''}" data-is="isaretle" title="Partinin haritasında görünür">${d.isaretli ? 'Gösterimi kaldır' : 'Partiye göster'}</button>${d.duzey === 'galaksi' || d.galaksiVar !== false ? `<button class="dugme ikincil" data-is="duzey">${d.duzey === 'galaksi' ? 'Sisteme bak' : 'Galaksiye dön'}</button>` : ''}</div>`;
+        <div class="hr-dugmeler">${d.buradami ? '' : `<button class="dugme" data-is="rota">${d.rotaYazi}</button>`}${d.sefer === null ? '' : `<button class="dugme" data-is="sefer" title="Doğrudan istasyona, Öz yakmadan">Sefer · ${sayi(d.sefer)} Kredi</button>`}<button class="dugme ikincil${d.isaretli ? ' a' : ''}" data-is="isaretle" title="Partinin haritasında görünür">${d.isaretli ? 'Gösterimi kaldır' : 'Partiye göster'}</button>${d.duzey === 'galaksi' || d.galaksiVar !== false ? `<button class="dugme ikincil" data-is="duzey">${d.duzey === 'galaksi' ? 'Sisteme bak' : 'Galaksiye dön'}</button>` : ''}</div>`;
 }
 
 export const sonucHtml = (l: readonly { s: Sistem; uzak: number }[], secili: number, sicrama: (s: Sistem) => number | null): string =>
     l.map(({ s, uzak }, i) => {
         const n = sicrama(s);
-        return `<button data-kod="${s.kod}" class="${i === secili ? 'a' : ''}"><span class="hr-dd">${zenginlikTasi(s)}</span>${s.ad}<em>${n === null ? '' : `${n} sıçrama · `}${sayi(uzak)} ışık yılı</em></button>`;
+        return `<button data-kod="${s.kod}" class="${i === secili ? 'a' : ''}"><span class="hr-dd">${zenginlikTasi(s)}</span>${s.ad}<em>${n === null ? '' : `${n} durak · `}${sayi(uzak)} ışık yılı</em></button>`;
     }).join('') || '<div class="soluk">Bulunamadı</div>';
 
 /** Yol üstünde ne aranıyor: düğmenin anahtarı, adı, kaç durağa yerleşti. */
@@ -98,7 +101,7 @@ export function rotaHtml(d: RotaBilgi): string {
         ? `<span class="soluk">Yol üstünde ara: ${d.aramalar.map(a => `<button class="hr-cip${a.acik ? ' a' : ''}" data-ara="${a.anahtar}">${a.ad}${a.acik ? ` · ${a.say} durak` : ''}</button>`).join('')}</span>` : '';
     return `<div class="hr-ust"><b class="vurgu">${d.burada.ad}</b>${parca.map(s => (s ? durak(s) : `<em>› ${r.length - 10} durak</em>`)).join('')}<span class="ara"></span>
             <button class="dugme ikincil" data-is="birak">Bırak</button><button class="dugme" data-is="sicra" ${h.yeter ? '' : 'disabled title="Öz yetmiyor"'}>Sıçra <kbd>J</kbd></button></div>
-        <div class="hr-alt"><span><b>${r.length - 1}</b> sıçrama</span><span${yetmez ? ' class="uyari-k"' : ''}>Öz <b>${h.gerek}</b> · depoda ${Math.floor(h.depo)}${yetmez ? `, ${h.yeter} sıçramaya yeter` : ''}</span>${aramalar}<span class="ara"></span>${TUSLAR}</div>`;
+        <div class="hr-alt"><span><b>${r.length - 1}</b> durak, tek yolculuk</span><span${yetmez ? ' class="uyari-k"' : ''}>Öz <b>${h.gerek}</b> · depoda ${Math.floor(h.depo)}${yetmez ? `, ${h.yeter} durağa yeter` : ''}</span>${aramalar}<span class="ara"></span>${TUSLAR}</div>`;
 }
 
 /** Sistem düzeyinde alt şerit: uçuş hedefi. */

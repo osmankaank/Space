@@ -4,8 +4,8 @@
 
 import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
-import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
-import { GK, HANLAR, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
+import { SICRAMA_HAZIRLIK, seferBedeli, type Niyet } from '../../../shared/oyun/evren';
+import { GK, HANLAR, acikHan, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
 import { ESKI_ADIMLAR, adimBul } from '../../../shared/oyun/hikaye';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
@@ -184,7 +184,9 @@ export class Pencereler {
             atlas: () => b.bag.ben?.kayit.atlas ?? [],
             isaretim: () => b.bag.pilotlar.find(r => r[0] === b.bag.id)?.[5] ?? null,
             isaretle: kod => b.niyet({ t: 'isaret', kod }),
-            sicra: kod => b.niyet({ t: 'sicra', kod }),
+            sicra: (kod, yol) => b.niyet({ t: 'sicra', kod, yol }),
+            sefer: s => this.seferBedeli(s),
+            seferYap: kod => b.niyet({ t: 'sefer', kod }),
             ucusHedefi: kod => this.ucusHedefi(kod),
             uc: kod => { this.ucusHedefi(kod); b.seyir(true); },
             galaksiVar: () => this.acik('galaksi'),
@@ -355,7 +357,7 @@ export class Pencereler {
 
     private hizGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
         const kod = me?.hp ?? this.yerHedef, q = kod ? d.poi.find(p => p.kod === kod) : undefined, ben = this.b.bag.ben;
-        const siradaki = this.harita.rota.siradaki();
+        const yol = this.harita.rota.gidilecek();
         const sicramaSarj = d.gx.hd && me && !me.olu
             ? {
                 oran: Math.max(0, Math.min(1, (SICRAMA_HAZIRLIK - me.sj) / SICRAMA_HAZIRLIK)),
@@ -367,7 +369,7 @@ export class Pencereler {
             ...this.b.tavan(),
             hiz: loc?.hiz ?? me?.v ?? 0,
             hedef: q ? { ikon: poiIkonu(q, { gorevYeri: ben ? adimBul(ben.kayit.hikaye).yer || null : null, damarVar: k => this.b.bag.damarVar(k) }) ?? 'gezegen', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
-            sicrama: siradaki && { ad: siradaki.ad, kalan: this.harita.rota.rota!.length - 1 },
+            sicrama: yol.length ? { ad: yol[yol.length - 1].ad, kalan: yol.length } : null,
             sicramaSarj,
         });
     }
@@ -703,7 +705,7 @@ export class Pencereler {
     }
 
     /** J: YALNIZ yıldızlar arası Witchspace Hyperspace hedefi. */
-    sicraHedefi(): { kod: string } | { neden: string } {
+    sicraHedefi(): { kod: string; yol?: string[] } | { neden: string } {
         const yer = this.b.bag.yerKodu, gx = this.b.bag.gx;
         if (!yer || !gx) return { neden: '' };
         if (this.b.bag.ben && adimBul(this.b.bag.ben.kayit.hikaye).kod === 'sicrama') return { kod: HANLAR[0].kod };
@@ -711,10 +713,17 @@ export class Pencereler {
         if (!s || !b) return { neden: 'Önce haritadan (H) bir yıldız seç (sistemin içinde: Shift)' };
         const bedel = yakitBedeli(uzaklik(b, s));
         if (gx.yk < bedel) return { neden: `Öz yetmiyor: ${bedel} gerek, depoda ${gx.yk.toFixed(1)}. İstasyonda Krediyle veya yıldız koronasında çok yavaş dolar.` };
-        return { kod: s.kod };
+        const yol = this.harita.rota.gidilecek().map(q => q.kod);
+        return yol.length ? { kod: yol[yol.length - 1], yol } : { kod: s.kod };
     }
 
     // ---------------------------------------------------------------- Hikâye (H3, K)
+
+    /** İstasyondayken, daha önce yanaşılmış çalışan istasyona sefer kaç Kredi; gidilemiyorsa null. */
+    private seferBedeli(s: Sistem): number | null {
+        const gx = this.b.bag.gx, k = this.b.bag.ben?.kayit, b = sistemBul(sistemKodu(this.b.bag.yerKodu ?? ''));
+        return gx?.hn === 1 && !gx.ar && k && b && s.kod !== b.kod && acikHan(b) && acikHan(s) && k.istasyonlar?.[s.kod] ? seferBedeli(b, s) : null;
+    }
 
     /** Açık ara görevler, yakındaki önce. */
     private acikGorevler(): Gorev[] {

@@ -460,7 +460,7 @@ class Oyun {
         if (!gx) return;
         if (gx.hd) { this.niyet({ t: 'sicra', kod: null }); return; }
         const h = this.pen.sicraHedefi();
-        if ('kod' in h) this.niyet({ t: 'sicra', kod: h.kod });
+        if ('kod' in h) this.niyet({ t: 'sicra', kod: h.kod, yol: h.yol });
         else if (h.neden) this.yazilar.mesaj(h.neden);
     }
 

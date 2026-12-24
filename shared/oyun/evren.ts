@@ -9,7 +9,7 @@
 import type { Gx, IncelePaketi, PartiSatiri, PilotSatiri } from './ag';
 import { biyomSec } from './biyom';
 import { DAMAR_BITTI, damarKur, damarMaskesi } from './damar';
-import { D, seviyeKredi } from './denge';
+import { D, kalabalik, seviyeKredi } from './denge';
 import {
     ALAN_KODU, adim, beceri, bossuCagir, dunyaKaydir, ekliDogur, elitDogur, gemiOlustur, gemiOldu, gemiYapisi,
     gemiyeHasar, git, hepsiniOldur, kilitle, objDusmanDogur, objGanimetBirak, saldir, sezenGrup,
@@ -109,7 +109,9 @@ export type Niyet =
     | { t: 'al'; i: number }
     | { t: 'god'; k: string; a?: string[] }
     /** Yıldızlar arası Hyperspace sıçrama (sistem kodu); null hazırlığı keser. */
-    | { t: 'sicra'; kod: string | null }
+    | { t: 'sicra'; kod: string | null; yol?: string[] }
+    /** Yanaşılmış istasyonlar arasında Krediyle yolculuk; yalnız istasyondayken. */
+    | { t: 'sefer'; kod: string }
     /** Başlangıç eğitimi niyeti (istemci bildirir; 'atla' her an açılışı bitirir). */
     | { t: 'ders'; ne: 'kamera' | 'dondur' | 'gemiKapat' | 'tabAc' | 'tabZoom' | 'atla' }
     /** İtki (basılı tutulur), seyir (kendiliğinden sürer, seçili yere döner) ve uçuş hedefi. */
@@ -162,6 +164,10 @@ export interface Pilot {
     sicrama: string | null;
     /** Yolculuğa kalan sn; 0: yolda değil. */
     yolda: number;
+    /** Hazırlanan rotanın durakları (son durak `sicrama`): hepsi tek yolculukta geçilir. */
+    yol?: string[];
+    /** Bu yolculuk pusuda bitiyor / istasyon seferi (doğrudan yanaşır). */
+    varis?: 'pusu' | 'sefer';
     /** Handa doğuşa kalan sn; -1: ölü değil. */
     olum: number;
     /** Bulunduğu partinin kimliği (yoksa null). */
@@ -942,7 +948,39 @@ function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
     p.kaydet = true;
 }
 
-function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<string>()): void {
+/** Rotanın Öz bedeli: her durak ayrı ödenir, toplam yola bağlıdır. */
+function yolBedeli(bas: Sistem, yol: readonly Sistem[]): number {
+    let once = bas, n = 0;
+    for (const s of yol) { n += yakitBedeli(uzaklik(once, s)); once = s; }
+    return n;
+}
+const yolSistemleri = (p: Pilot): Sistem[] => (p.yol ?? (p.sicrama ? [p.sicrama] : [])).map(k => sistemBul(k)).filter((s): s is Sistem => !!s);
+
+/** Yolun kesilme olasılığı, geçilen her durakta: tehlike 1,2'nin altında yok, sonra her tehlike için bu kadar. */
+const PUSU_SANS = 0.05, PUSU_ALT = 1.2;
+/** Durakta pusu var mı. Zaman dilimi ve yıldızdan hesaplanır: birlikte sıçrayan parti aynı yerde durur. */
+export const pusuVar = (s: Sistem, zaman: number): boolean =>
+    !s.han && karis(s.tohum, Math.floor(zaman / 60), 0x9a5) / 4294967296 < PUSU_SANS * Math.max(0, s.tehlike - PUSU_ALT);
+const pusuKodu = (s: Sistem) => `${s.kod}/pusu`;
+
+/** Yolu kesenler: varış yerinde kendi balonunda bekleyen saldırgan grup. Partide ilk varan kurar. */
+function pusuKur(e: Evren, su: SistemOdasi, p: Pilot, g: Gemi): void {
+    const kod = pusuKodu(su.sistem);
+    let b = su.bolgeler.get(kod);
+    if (!b) {
+        b = bolgeAc(e, su, { kod, ad: 'Pusu', tur: 'hikaye', x: Math.round(g.x), z: Math.round(g.z), localR: 3200, exR: 0, kutleR: 0, r: 420 }, 1, true);
+        const sv = tehlikeSeviyesi(su.sistem.tehlike), n = kalabalik(sv).boy[1] + 1;
+        for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2 + su.zar() * 0.4, r = 620 + su.zar() * 160;
+            objDusmanDogur(b.dunya, i === 0 && sv >= 4 ? 'elit' : i % 3 === 0 ? 'avci' : 'suru', g.x + Math.cos(a) * r, g.z + Math.sin(a) * r, p.id);
+        }
+    }
+    b.dunya.gemiler[p.id] = g;
+    g.icBolge = kod;
+    mesajSistem(su, `Yol kesildi: ${su.sistem.ad}. Saldırganları temizle ya da uzaklaş, sonra yola devam et.`);
+}
+
+function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<string>(), yol?: string[]): void {
     gorulen.add(p.id);
     if (p.yolda > 0 || p.olum >= 0) return;
     const su = e.sistemler[p.oda];
@@ -952,9 +990,11 @@ function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<st
     if (hedef) {
         const hs = sistemBul(hedef);
         if (!hs || hs.kod === su.kod || g.rakip) return;
-        const bedel = yakitBedeli(uzaklik(su.sistem, hs));
+        if (aktifBolge(su, p)?.kod === pusuKodu(su.sistem) && kavgada(aktifBolge(su, p), g)) { mesajSistem(su, `${p.ad}: peşinde düşman varken sıçranmaz`); return; }
+        const bedel = yolBedeli(su.sistem, (yol ?? [hedef]).map(k => sistemBul(k)!));
         if (p.kayit.yakit < bedel) { mesajSistem(su, `${p.ad}: Öz yetmiyor (${bedel} gerek)`); return; }
     }
+    p.yol = hedef ? yol : undefined;
     const onceki = p.sicrama;
     p.sicrama = hedef;
     g.sarj = hedef ? SICRAMA_HAZIRLIK : 0;
@@ -963,20 +1003,24 @@ function hazirlan(e: Evren, p: Pilot, hedef: string | null, gorulen = new Set<st
     if (p.lider && p.parti !== null) {
         for (const f of Object.values(e.pilotlar)) {
             if (f.parti !== p.parti || gorulen.has(f.id) || !f.cevrimici || f.oda !== su.oda) continue;
-            if (hedef ? f.sicrama !== hedef : f.sicrama === onceki) hazirlan(e, f, hedef, gorulen);
+            if (hedef ? f.sicrama !== hedef : f.sicrama === onceki) hazirlan(e, f, hedef, gorulen, yol);
         }
     }
 }
 
 function kalkis(e: Evren, p: Pilot, hedefSisKod: string): void {
     const su = e.sistemler[p.oda];
-    const hs = sistemBul(hedefSisKod);
+    let hs = sistemBul(hedefSisKod);
     if (!su || !hs || hs.kod === su.kod) { p.sicrama = null; return; }
-    const bedel = yakitBedeli(uzaklik(su.sistem, hs));
+    let yol = yolSistemleri(p);
+    const kesen = yol.slice(0, -1).findIndex(s => pusuVar(s, e.zaman));
+    if (kesen >= 0) { yol = yol.slice(0, kesen + 1); hs = yol[kesen]; }
+    p.varis = kesen >= 0 ? 'pusu' : undefined;
+    const bedel = yolBedeli(su.sistem, yol);
     if (p.kayit.yakit < bedel) { p.sicrama = null; mesajSistem(su, `${p.ad}: Öz yetmiyor`); return; }
 
     yakitDegistir(p.kayit, -bedel);
-    p.kayit.sicramaSayaci = (p.kayit.sicramaSayaci ?? 0) + 1;
+    p.kayit.sicramaSayaci = (p.kayit.sicramaSayaci ?? 0) + yol.length;
     const ah = aktifHalka(p.kayit.halkalar, p.kayit.takiliHalkalar);
     if (ah) ah.superSarj = 0;
     p.superSarj = 0;
@@ -987,6 +1031,28 @@ function kalkis(e: Evren, p: Pilot, hedefSisKod: string): void {
     p.sistem = p.oda = hs.kod;
     p.yer = hs.kod;
     p.sicrama = null;
+    p.yol = undefined;
+    p.yolda = SICRAMA_YOLU;   // durak sayısı ne olursa olsun tek tünel
+}
+
+/** İstasyondan istasyona yolculuğun Kredi bedeli: yolun Öz'ü, kalkılan istasyonun yakıt fiyatıyla. */
+export const seferBedeli = (a: Sistem, b: Sistem): number =>
+    Math.ceil(uzaklik(a, b) / 100 * 1.5 * GK.YAKIT_FIYAT * seviyeKredi(tehlikeSeviyesi(a.tehlike)));
+
+/** Sefer: yalnız yanaşılmış, çalışan istasyonlar arasında; Öz yakmaz, ganimet ve pusu yok. */
+function seferYap(e: Evren, p: Pilot, kod: string): void {
+    const su = e.sistemler[p.oda], hs = sistemBul(kod);
+    if (!su || !p.hanIcinde || !acikHan(su.sistem) || !hs || !acikHan(hs) || hs.kod === su.kod || p.sicrama) return;
+    if (!Object.prototype.hasOwnProperty.call(p.kayit.istasyonlar ?? {}, hs.kod)) { mesajSistem(su, `${p.ad}: ${hs.ad} istasyonuna daha önce yanaşmadın`); return; }
+    if (p.aranan > 0) { mesajSistem(su, `${p.ad}: aranırken sefere alınmazsın`); return; }
+    const bedel = seferBedeli(su.sistem, hs);
+    if (p.kayit.kredi < bedel) { mesajSistem(su, `${p.ad}: sefer ${bedel} Kredi`); return; }
+    p.kayit.kredi -= bedel;
+    p.degisti = p.kaydet = true;
+    mesajSistem(su, `${p.ad} ${hs.ad} seferine bindi`);
+    sistemdenCik(e, su, p);
+    p.sistem = p.oda = p.yer = hs.kod;
+    p.varis = 'sefer';
     p.yolda = SICRAMA_YOLU;
 }
 
@@ -1003,6 +1069,9 @@ function hyperspaceVaris(e: Evren, p: Pilot): void {
     const hs = sistemBul(p.sistem);
     if (!hs) { handaDog(e, p, false); return; }
     hikayeIlerle(p, 'varis', hs.kod);
+    const varis = p.varis;
+    p.varis = undefined;
+    if (varis === 'sefer') { sistemeKoy(e, p, hs.kod); return; }
     const su = sistemAc(e, hs);
     const v = varisNoktasi(su.sys, Object.keys(su.gemiler).length);
     sistemeKoy(e, p, hs.kod, v.x, v.z, v.yon);
@@ -1017,6 +1086,7 @@ function hyperspaceVaris(e: Evren, p: Pilot): void {
     }
     mesajSistem(su, `${p.ad} ${hs.ad} sistemine vardı`);
     darbe(e, su, p);
+    if (g && varis === 'pusu') pusuKur(e, su, p, g);
 }
 
 const DARBE_BEKLE = 10;
@@ -2043,6 +2113,8 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
 const sayi = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 /** Takas ve düello isteği bu kadar sn geçerli. */
 const ISTEK_SN = 15, PARTI_ISTEK_SN = 30;
+/** Bir yolculukta en çok bu kadar durak (en dar Halkayla bir uçtan öbür uca sığar). */
+const YOL_EN_COK = 120;
 const metin = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 60;
 
 export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
@@ -2088,9 +2160,22 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (!h || !su || h.sistem.kod === su.kod || h.yer.sira !== 0) return;
             const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
             const menzil = ho.menzil * (p.superSarj || ho.superSarj ? 2 : 1);
-            const uzak = uzaklik(su.sistem, h.sistem);
-            if (uzak > menzil) { mesajSistem(su, `${p.ad}: Halkanın menzili yetmiyor (${Math.round(uzak)} / ${menzil} ışık yılı)`); return; }
-            hazirlan(e, p, h.sistem.kod);
+            // Rota: her durak bir öncekinin menzilinde olmalı; aşırı yük yalnız ilk sıçramayı uzatır
+            const kodlar = Array.isArray(n.yol) && n.yol.length ? n.yol : [h.sistem.kod];
+            if (kodlar.length > YOL_EN_COK || kodlar[kodlar.length - 1] !== h.sistem.kod) return;
+            let once = su.sistem;
+            for (const [i, k] of kodlar.entries()) {
+                const s = metin(k) ? sistemBul(k) : null;
+                if (!s || s.kod === once.kod) return;
+                const uzak = uzaklik(once, s), m = i ? ho.menzil : menzil;
+                if (uzak > m) { mesajSistem(su, `${p.ad}: Halkanın menzili yetmiyor (${Math.round(uzak)} / ${m} ışık yılı)`); return; }
+                once = s;
+            }
+            hazirlan(e, p, h.sistem.kod, undefined, kodlar);
+            return;
+        }
+        case 'sefer': {
+            if (metin(n.kod)) seferYap(e, p, n.kod);
             return;
         }
         case 'parti': {
