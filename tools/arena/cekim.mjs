@@ -12,7 +12,7 @@ const [url, cikti, ham] = process.argv.slice(2), adimlar = JSON.parse(existsSync
 const [EN, BOY] = (process.env.BOYUT ?? '1600x900').split('x').map(Number);
 const profil = mkdtempSync(join(tmpdir(), 'kopus-')), port = 9300 + Math.floor(Math.random() * 600);
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync);
-const p = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`, `--window-size=${EN},${BOY}`, '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', 'about:blank'], { stdio: 'ignore' });
+const p = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`, `--window-size=${EN},${BOY}`, '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', 'about:blank'], { stdio: 'ignore' });
 const bekle = ms => new Promise(r => setTimeout(r, ms));
 mkdirSync(cikti, { recursive: true });
 let kod = 0;

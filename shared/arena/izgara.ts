@@ -119,8 +119,9 @@ export function modulYap(id: number, e: Esya, hucre: Hucre[], yan: -1 | 0 | 1, d
 }
 
 /** Plandan modüller; bağlı olmayanlar uçmaz. `kokpitCan`: dövüş ilerledikçe iki tarafın kokpiti de sağlamlaşır. */
-export function modullereCevir(plan: GemiPlani, kokpitCan = 1): Modul[] {
-    const bagli = bagliYerler(plan), out: Modul[] = [];
+/** `hepsi`: bağlı olmayanlar da (hangarda çizmek için). */
+export function modullereCevir(plan: GemiPlani, kokpitCan = 1, hepsi = false): Modul[] {
+    const bagli = hepsi ? new Set(plan.yerler) : bagliYerler(plan), out: Modul[] = [];
     let id = 0;
     for (const y of plan.yerler) {
         if (!bagli.has(y)) continue;

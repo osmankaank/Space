@@ -1,0 +1,167 @@
+// Bir turun durumu: on av, üç can, gemi ve ambar. Saf veri + saf geçişler; kayıt düz JSON'dur.
+
+import { PARCA, tanim, type Esya, type GemiPlani, type ParcaKod, type Yer } from './tanim';
+import { bagliYerler, enIyiYer, sigar } from './izgara';
+import { kimlikIlerlet, oduller, rakipUret, yeniEsya, type Rakip } from './uretec';
+import { rastgele } from './savas';
+
+export const DOVUS_SAYISI = 10, CAN = 3, AMBAR = 18;
+
+export interface Tur {
+    v: 1;
+    tohum: number;
+    /** Sıradaki dövüş, 1..10; 11 tur bitti. */
+    dovus: number;
+    can: number;
+    /** Aynı dövüşte kaçıncı deneme: rakipler değişsin. */
+    deneme: number;
+    gemi: GemiPlani;
+    ambar: Esya[];
+    /** Alınmayı bekleyen seçim: üçten biri. */
+    secim: Esya[] | null;
+    secimNeden: 'zafer' | 'yenilgi' | null;
+    koparilan: number;
+    galibiyet: number;
+    sure: number;
+    bitti: 'sampiyon' | 'kayip' | null;
+    /** Her dövüşe girilen geminin küçük resmi: sonda geminin hikâyesi. */
+    album: string[];
+}
+
+export function baslangicGemi(ad: string): GemiPlani {
+    return { ad, yerler: [{ esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 }, { esya: yeniEsya('lazer'), x: 0, z: 2, d: 0 }, { esya: yeniEsya('motor'), x: 0, z: -2, d: 0 }] };
+}
+
+export const yeniTur = (ad: string, tohum: number): Tur =>
+    ({ v: 1, tohum, dovus: 1, can: CAN, deneme: 0, gemi: baslangicGemi(ad), ambar: [yeniEsya('kiris'), yeniEsya('zirh')], secim: null, secimNeden: null, koparilan: 0, galibiyet: 0, sure: 0, bitti: null, album: [] });
+
+export const turTohum = (t: Tur, ek = 0): number => (t.tohum * 7919 + t.dovus * 104729 + t.deneme * 1299709 + ek * 15485863) >>> 0;
+
+/** Bu dövüşün üç avı: kolay, denk, zor. Zor olanın parçaları daha iyi. */
+export function avlar(t: Tur): Rakip[] {
+    if (t.dovus === 1) return ilkAvlar(t);
+    const out: Rakip[] = [];
+    for (let i = 0; i < 3; i++) {
+        const z = i - 1, r = rakipUret(Math.min(10, t.dovus), z, turTohum(t, i + 1), out.map(o => o.tema));
+        out.push(r);
+    }
+    return out;
+}
+
+/** İlk dövüş: üç basit gemi, her birinin kirişinin ucunda başka bir silah. Seçim aynı zamanda ilk silahını seçmektir. */
+function ilkAvlar(t: Tur): Rakip[] {
+    const r = rastgele(turTohum(t, 9)), ad = ['Taş', 'Kül', 'Diken', 'Toz', 'Kaya', 'Doru'].sort(() => r() - 0.5);
+    return (['sacma', 'roket', 'lazer'] as ParcaKod[]).map((k, i) => {
+        const iki = tanim(k).sekil.length === 2 && tanim(k).sekil[1][0] === 1;
+        const yerler: Yer[] = [
+            { esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 }, { esya: yeniEsya('motor'), x: 0, z: -2, d: 0 },
+            { esya: yeniEsya('kiris'), x: 1, z: 0, d: 1 }, { esya: yeniEsya(k), x: 3, z: 0, d: 0 },
+        ];
+        if (k === 'lazer') yerler.push({ esya: yeniEsya('hizlandirici'), x: 4, z: 0, d: 0 });
+        if (iki) yerler.push({ esya: yeniEsya('zirh'), x: 3, z: -1, d: 0 });
+        return { ad: ad[i], tema: (['pompaci', 'roketci', 'avci'] as const)[i], plan: { ad: ad[i], yerler }, huy: { beceri: 0.1, toplar: false, mesafe: k === 'sacma' ? 0.8 : 0.9, kokpit: 0.5 }, tohum: turTohum(t, i + 1), seviye: 1, zor: -1 };
+    });
+}
+
+export function sonucla(t: Tur, kazandi: boolean, ganimet: { kod: ParcaKod; renk: number }[], kalan: { kod: ParcaKod; renk: number }[], sure: number): void {
+    const r = rastgele(turTohum(t, 77));
+    t.sure += sure;
+    if (kazandi) {
+        t.galibiyet++;
+        t.koparilan += ganimet.length;
+        for (const g of ganimet) if (g.kod !== 'kokpit') t.ambar.push(yeniEsya(g.kod, g.renk));
+        // Kokpit patlayınca üstünde kalanlar yanar; enkazdan yalnız biri kurtarılır
+        const k = kalan.filter(q => q.kod !== 'kokpit' && q.kod !== 'kiris');
+        const sec: Esya[] = [];
+        while (sec.length < 3 && k.length) { const q = k.splice(Math.floor(r() * k.length), 1)[0]; if (!sec.some(e => e.kod === q.kod)) sec.push(yeniEsya(q.kod, q.renk)); }
+        while (sec.length < 3) sec.push(...oduller(t.dovus, r, 1));
+        if (t.dovus >= DOVUS_SAYISI) { t.bitti = 'sampiyon'; t.dovus++; return; }
+        t.secim = sec; t.secimNeden = 'zafer';
+        t.dovus++; t.deneme = 0;
+    } else {
+        t.can--; t.deneme++;
+        if (t.can <= 0) { t.bitti = 'kayip'; return; }
+        // Yenilen güçlenir: üç parçadan biri, bir üst renkte
+        t.secim = oduller(Math.min(10, t.dovus + 1), r, 3, 1); t.secimNeden = 'yenilgi';
+    }
+}
+
+export function secimAl(t: Tur, i: number): void {
+    if (!t.secim?.[i]) return;
+    t.ambar.push(t.secim[i]);
+    t.secim = null; t.secimNeden = null;
+}
+
+// ---------------------------------------------------------------- hangar işlemleri
+
+export const birlesir = (a: Esya, b: Esya): boolean => a !== b && a.id !== b.id && a.kod === b.kod && a.renk === b.renk && a.renk < 4 && a.kod !== 'kokpit';
+
+/** Ambardan ya da gemiden alıp ızgaraya koyar. Aynı parçanın üstüne konursa birleşir. Dönüş: ne oldu. */
+export function koy(t: Tur, esya: Esya, x: number, z: number, d: 0 | 1, ustunde?: Yer): 'kondu' | 'birlesti' | 'sigmaz' {
+    const eski = t.gemi.yerler.find(y => y.esya === esya);
+    if (ustunde && ustunde !== eski && birlesir(ustunde.esya, esya)) {
+        kaldir(t, esya);
+        ustunde.esya.renk++;
+        return 'birlesti';
+    }
+    const y: Yer = { esya, x, z, d };
+    if (!sigar(t.gemi, y, eski)) return 'sigmaz';
+    if (eski) { eski.x = x; eski.z = z; eski.d = d; }
+    else { t.ambar = t.ambar.filter(e => e !== esya); t.gemi.yerler.push(y); }
+    return 'kondu';
+}
+export function ambaraBirles(t: Tur, esya: Esya, hedef: Esya): boolean {
+    if (!birlesir(esya, hedef)) return false;
+    kaldir(t, esya);
+    hedef.renk++;
+    return true;
+}
+export function ambara(t: Tur, esya: Esya): boolean {
+    if (esya.kod === 'kokpit') return false;
+    if (t.ambar.includes(esya)) return true;
+    kaldir(t, esya);
+    t.ambar.push(esya);
+    return true;
+}
+function kaldir(t: Tur, esya: Esya): void {
+    t.ambar = t.ambar.filter(e => e !== esya);
+    t.gemi.yerler = t.gemi.yerler.filter(y => y.esya !== esya);
+}
+
+/** Üç parça ver, bir üst renkten rastgele bir parça al. Rengi en düşük olan belirler. */
+export function donustur(t: Tur, uc: Esya[]): Esya | null {
+    if (uc.length !== 3 || uc.some(e => e.kod === 'kokpit' || !t.ambar.includes(e))) return null;
+    const r = rastgele((turTohum(t, 501) + uc.reduce((a, e) => a * 31 + e.id, 7)) >>> 0), renk = Math.min(4, Math.min(...uc.map(e => e.renk)) + 1);
+    const y = oduller(Math.min(10, t.dovus + 1), r, 1)[0];
+    y.renk = renk;
+    t.ambar = t.ambar.filter(e => !uc.includes(e));
+    t.ambar.push(y);
+    return y;
+}
+
+/** Ambardakileri gemiye kendiliğinden dizer; sığmayan ve yeri iyi olmayan ambarda kalır. */
+export function kendinDiz(t: Tur, enCok = 99): number {
+    const r = rastgele(turTohum(t, 40)), sira = ['govde', 'silah', 'motor', 'pasif', 'beceri', 'destek', 'cekirdek'];
+    let n = 0;
+    for (const e of [...t.ambar].sort((a, b) => sira.indexOf(tanim(a.kod).tur) - sira.indexOf(tanim(b.kod).tur) || b.renk - a.renk)) {
+        if (n >= enCok) break;
+        const y = enIyiYer(t.gemi, e, r, tanim(e.kod).tur === 'motor' ? 0 : 1) ?? enIyiYer(t.gemi, e, r, 0);
+        if (!y) continue;
+        t.ambar = t.ambar.filter(q => q !== e); t.gemi.yerler.push(y); n++;
+    }
+    return n;
+}
+
+export const bagsizlar = (t: Tur): Yer[] => { const b = bagliYerler(t.gemi); return t.gemi.yerler.filter(y => !b.has(y)); };
+
+export function turOku(ham: string | null): Tur | null {
+    try {
+        const t = JSON.parse(ham ?? 'null') as Tur | null;
+        if (!t || t.v !== 1 || t.bitti || !t.gemi?.yerler?.length) return null;
+        const hep = [...t.gemi.yerler.map(y => y.esya), ...t.ambar, ...(t.secim ?? [])];
+        if (hep.some(e => !(e.kod in PARCA))) return null;
+        kimlikIlerlet(Math.max(...hep.map(e => e.id)));
+        return t;
+    } catch { return null; }
+}
+export const turAdi = (k: ParcaKod): string => tanim(k).ad;

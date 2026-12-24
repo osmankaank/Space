@@ -1,0 +1,497 @@
+// Dövüş ekranı: hesabı yürütür, çizer, sesini ve yazılarını verir. Hesabı değiştirmez; girdiyi ve olayları taşır.
+
+import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { HUCRE, RENK, tanim, type GemiPlani, type ParcaKod } from '../../shared/arena/tanim';
+import { anahtar, kopanlar, type Modul } from '../../shared/arena/izgara';
+import { DT, Savas, seviyeCan, type Enkaz, type Kaya, type Olay, type SGemi } from '../../shared/arena/savas';
+import { Pilot, parcaDegeri, type Huy } from '../../shared/arena/pilot';
+import { AlanVfx } from '../oyun/alanVfx';
+import { PatlamaVfx } from '../oyun/patlamaVfx';
+import { KivilcimHavuzu, type Kivilcim } from '../vfx/KivilcimHavuzu';
+import { sarsintiPayi } from '../vfx/sarsinti';
+import { ses } from '../oyun/ses';
+import { isinSesi, sesEk, testereSesi } from './sesEk';
+import { BOYA, GemiModel, type Boya } from './gemiModel';
+import { Cerceve, ISIK, IsikCiz, KabukCiz, SinirCiz } from './isikCiz';
+import { Girdiler } from './girdi';
+import { Y, type Kare } from './kare';
+import { boru, dik, halka, kure, kutu, Orgu } from './geo';
+import { parcaResmi } from './resim';
+
+export interface DovusKur {
+    ben: GemiPlani;
+    rakipler: { plan: GemiPlani; huy: Huy; boya?: Boya }[];
+    seviye: number; tohum: number; kayalar: Kaya[];
+    ust: string;
+    /** Kendi yerime yapay pilot (deneme ve tanıtım). */
+    otomatik?: Huy;
+    /** Menünün arkası: yazı ve ses yok. */
+    sessiz?: boolean;
+    /** İlk dövüş: ne yapılacağı tek satırla, yapıldıkça ilerler. */
+    ogret?: boolean;
+}
+export interface DovusSonuc { kazandi: boolean; ganimet: { kod: ParcaKod; renk: number }[]; kalan: { kod: ParcaKod; renk: number }[]; sure: number; parcalandi: number }
+
+const BEN_RENK = 0x4fd2ff, RAKIP_RENK = 0xff5a34, ALTIN = 0xffd35a;
+const rast = (a: number, b: number) => a + Math.random() * (b - a);
+
+interface GCiz { m: GemiModel; kabuk: KabukCiz; parla: Map<number, number>; itki: number; olT: number }
+interface ECiz { g: THREE.Group; m: GemiModel; c: Cerceve; et: HTMLElement | null; benim: boolean }
+
+export class Dovus {
+    readonly s: Savas;
+    private pilot: (Pilot | null)[] = [];
+    private kok = new THREE.Group();
+    private havuz: KivilcimHavuzu;
+    private patlama: PatlamaVfx;
+    private alan: AlanVfx;
+    private isik: IsikCiz;
+    private sinir: SinirCiz;
+    private gem = new Map<number, GCiz>();
+    private enk = new Map<number, ECiz>();
+    private dronOrg: THREE.InstancedMesh; private mayinOrg: THREE.InstancedMesh; private roketOrg: THREE.InstancedMesh;
+    private hedefC: Cerceve; private dusC: Cerceve;
+    private girdi: Girdiler;
+    private birikim = 0;
+    private yavas: { t: number; k: number }[] = [];
+    private kilit: { g: SGemi; m: Modul } | null = null;
+    private ustunde: { g: SGemi; m: Modul } | null = null;
+    private nisan = { x: 0, z: 0 };
+    private bitT = -1;
+    private bitti = false;
+    private hud: HTMLElement;
+    private el: Record<string, HTMLElement> = {};
+    private takilan = 0; private takilanT = -9;
+    private kamHedef = new THREE.Vector3(); private kamUzak = 460;
+    private girisT = 0;
+    private elektrik: { x1: number; z1: number; x2: number; z2: number; t: number }[] = [];
+    private cizgiler: { x1: number; z1: number; x2: number; z2: number; t: number; renk: number }[] = [];
+    private yok: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
+    durak = false;
+
+    constructor(private kare: Kare, ui: HTMLElement, tuval: HTMLElement, private kur: DovusKur, private bitince: (s: DovusSonuc) => void) {
+        const can = seviyeCan(kur.seviye);
+        this.s = new Savas({ gemiler: [{ plan: kur.ben, takim: 0, canCarpan: can }, ...kur.rakipler.map(r => ({ plan: r.plan, takim: 1, canCarpan: can * (kur.rakipler.length > 1 ? 0.6 : 1) }))], tohum: kur.tohum, kayalar: kur.kayalar });
+        this.pilot = [kur.otomatik ? new Pilot(kur.otomatik, kur.tohum + 5) : null, ...kur.rakipler.map((r, i) => new Pilot(r.huy, kur.tohum + 11 + i))];
+        kare.sahne.add(this.kok);
+        const sah = this.kok as unknown as THREE.Scene;
+        this.alan = new AlanVfx(sah);
+        this.havuz = new KivilcimHavuzu(sah);
+        this.patlama = new PatlamaVfx(sah, this.havuz);
+        this.patlama.onEtki = (x, z, tr, sok) => { const b = this.s.gemiler[0], p = sarsintiPayi(Math.hypot(x - b.x, z - b.z)); kare.sarsinti.ekle(tr * p); if (sok) kare.sok(x, z, sok * p); };
+        this.isik = new IsikCiz(sah);
+        this.sinir = new SinirCiz(this.kok);
+        this.s.gemiler.forEach((g, i) => {
+            const m = new GemiModel(g.takim === 0 ? BOYA.ben : kur.rakipler[i - 1].boya ?? BOYA.rakip);
+            m.kur(g.m);
+            this.kok.add(m.g);
+            this.gem.set(g.id, { m, kabuk: new KabukCiz(m.g, g.takim === 0 ? 0x5fb8ff : 0xff7a5a), parla: new Map(), itki: 0, olT: 0 });
+        });
+        const org = (o: Orgu, n: number): THREE.InstancedMesh => { const mt = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.45 }); mt.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aIsi; varying float vIsi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIsi = aIsi;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIsi;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vIsi;'); }; const im = new THREE.InstancedMesh(o.bitir(), mt, n); im.count = 0; im.frustumCulled = false; this.kok.add(im); this.yok.push(im); return im; };
+        this.dronOrg = org(new Orgu().ekle(kutu(3.4, 1.8, 6, 0.6, 0.5), 0xaab2c0).cift(kutu(3, 0.6, 2.6, 0.2), 0x59616f, { x: 2.8, z: -0.6, ry: 0.3 }).ekle(boru(0.9, 0.9, 0.5), 0xffffff, { z: -3 }, 3), 32);
+        this.mayinOrg = org(new Orgu().ekle(kure(3), 0x2b303a).ekle(halka(3.2, 0.5), 0x7b8494).ekle(dik(1, 1, 7), 0x59616f).ekle(boru(1, 1, 7), 0x59616f).ekle(kure(1.1), 0xff3020, { y: 3.4 }, 4), 24);
+        this.roketOrg = org(new Orgu().ekle(boru(1.1, 1.0, 6), 0xd4d9e2).ekle(boru(1.0, 0.1, 2.2), 0xff5330, { z: 4 }, 0.7).cift(kutu(1.6, 0.3, 1.8, 0.1), 0x59616f, { x: 1.4, z: -2.4 }), 80);
+        for (const k of kur.kayalar) this.kaya(k);
+        this.hedefC = new Cerceve(this.kok, 0xff4d5e, 0.2); this.dusC = new Cerceve(this.kok, ALTIN, 0.14);
+        this.girdi = new Girdiler(tuval);
+        this.hud = document.createElement('div');
+        this.hud.className = 'hud';
+        ui.append(this.hud);
+        this.hudKur();
+        const b = this.s.gemiler[0], h = this.s.gemiler[1];
+        this.kamHedef.set((b.x + h.x) / 2, 0, (b.z + h.z) / 2);
+        kare.bak.copy(this.kamHedef); kare.uzak = 760; kare.egim = 0.62; kare.don = 0;
+    }
+
+    private kaya(k: Kaya): void {
+        const g = mergeVertices(new THREE.IcosahedronGeometry(1, 12).deleteAttribute('normal').deleteAttribute('uv')), p = g.attributes.position, t = (k.tohum % 97) * 0.31, v = new THREE.Vector3(), renk = new Float32Array(p.count * 3);
+        // Krater ve kırık yüzler: birkaç düzlemle kesilmiş, gürültülü taş
+        const kes = Array.from({ length: 7 }, (_, i) => new THREE.Vector4(Math.sin(t * 3 + i * 2.1), Math.cos(t * 2 + i * 1.7), Math.sin(t + i * 4.3), 0.62 + ((k.tohum >> i) % 7) * 0.045));
+        for (const q of kes) { const l = Math.hypot(q.x, q.y, q.z); q.x /= l; q.y /= l; q.z /= l; }
+        for (let i = 0; i < p.count; i++) {
+            v.fromBufferAttribute(p, i).normalize();
+            let r = 1 + Math.sin(v.x * 2.3 + t) * Math.cos(v.y * 2.9 - t) * 0.14 + Math.sin(v.z * 4.7 + t * 2) * Math.sin(v.x * 5.3 + t) * 0.06;
+            for (const q of kes) { const d = v.x * q.x + v.y * q.y + v.z * q.z; if (d > 0.1) r = Math.min(r, (q.w + 0.18) / d); }
+            const ince = Math.sin(v.x * 17 + t) * Math.sin(v.y * 19 - t) * Math.sin(v.z * 15 + t) * 0.022 + Math.sin(v.x * 37 + v.z * 31) * Math.sin(v.y * 41 + t) * 0.009;
+            r += ince;
+            v.multiplyScalar(r); p.setXYZ(i, v.x, v.y * 0.78, v.z);
+            const c = 0.62 + ince * 14; renk.set([c, c * 0.96, c * 0.9], i * 3);
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(renk, 3));
+        g.computeVertexNormals();
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x4e4a48, vertexColors: true, roughness: 0.96, metalness: 0.04 }));
+        m.scale.setScalar(k.r * 1.1); m.position.set(k.x, Y - 2, k.z); m.rotation.y = t; m.castShadow = m.receiveShadow = true;
+        this.kok.add(m); this.yok.push(m as never);
+    }
+
+    // ---------------------------------------------------------------- kare
+
+    adim(dt: number): void {
+        this.girisT += dt;
+        let k = 1;
+        this.yavas = this.yavas.filter(y => (y.t -= dt) > 0);
+        for (const y of this.yavas) k = Math.min(k, y.k);
+        if (this.durak) k = 0;
+        this.birikim += Math.min(0.05, dt) * k * (this.girisT < 1.1 ? 0 : 1);
+        while (this.birikim >= DT) { this.birikim -= DT; this.birAdim(); }
+        this.hedefSec();
+        this.ciz(dt, dt * k);
+        this.girdi.kareSonu();
+        if (this.bitT >= 0 && !this.bitti && (this.bitT -= dt) <= 0) this.bitir();
+    }
+
+    private birAdim(): void {
+        const s = this.s, b = s.gemiler[0];
+        s.gemiler.forEach((g, i) => {
+            if (g.olu) return;
+            const p = this.pilot[i];
+            if (p) { g.girdi = { ...p.karar(s, g) }; return; }
+            const y = this.girdi.yon(), at = b.beceri.findIndex(q => q.kod === 'atilma');
+            this.nisanla(b);
+            g.girdi = { yx: y.x, yz: y.z, ax: this.nisan.x, az: this.nisan.z, ates: this.girdi.ates, beceri: this.girdi.beceri(at) };
+        });
+        s.adim();
+        for (const o of s.olay) this.olay(o);
+        if (this.kur.ogret) this.ogretAdim();
+    }
+
+    /** İlk dövüşün üç cümlesi: uç ve ateş et, kirişi vur, kopanı al. */
+    private ogr = 0; private ogrT = 0;
+    private ogretAdim(): void {
+        const b = this.s.gemiler[0], e = this.el.ogret, y = ['<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> uç, fareyle nişan al, <kbd>sol tık</kbd> ateş', 'İnce kirişi vur. Ucundaki silah <b>sağlam kopar</b>', 'Koptu. <b>Üstünden geç</b>, gemine takılsın', 'Şimdi kokpiti vur, bitir'];
+        if (this.ogr === 0 && Math.hypot(b.vx, b.vz) > 40 && this.girdi.ates) this.ogrT += DT;
+        if (this.ogr === 0 && this.ogrT > 0.7) this.ogr = 1;
+        for (const o of this.s.olay) { if (o.t === 'koptu' && o.g !== 0 && this.ogr < 2) this.ogr = 2; if (o.t === 'takildi' && o.g === 0) this.ogr = 3; }
+        if (this.s.kazanan >= 0) this.ogr = 4;
+        if (e.dataset.i !== String(this.ogr)) { e.dataset.i = String(this.ogr); e.innerHTML = y[this.ogr] ?? ''; e.classList.toggle('acik', this.ogr < 4); }
+    }
+
+    private nisanla(b: SGemi): void {
+        const n = this.nisan;
+        if (this.kilit && (this.kilit.g.olu || !this.kilit.g.m.includes(this.kilit.m))) this.kilit = null;
+        if (!this.kilit) { this.kare.duzlem(this.girdi.fx, this.girdi.fy, n); return; }
+        // Kilitli parçaya ön hesapla nişan: ortalama mermi hızı kadar ileri
+        const { g, m } = this.kilit, [x, z] = this.s.modulYeri(g, m);
+        let h = 0, a = 0;
+        for (const q of b.m) if (q.silah?.hiz) { h += q.silah.hiz; a++; }
+        const t = a ? Math.hypot(x - b.x, z - b.z) / (h / a) : 0;
+        n.x = x + (g.vx - b.vx * 0.25) * t * 0.9; n.z = z + (g.vz - b.vz * 0.25) * t * 0.9;
+    }
+
+    /** İmlecin altındaki rakip parça; tıklanınca kilitlenir. */
+    private hedefSec(): void {
+        const p = { x: 0, z: 0 };
+        this.kare.duzlem(this.girdi.fx, this.girdi.fy, p);
+        let en: Modul | null = null, eg: SGemi | null = null, ed = 9;
+        for (const g of this.s.gemiler) {
+            if (g.takim === 0 || g.olu) continue;
+            const [lx, lz] = this.s.yerel(g, p.x, p.z);
+            for (const m of g.m) for (const [a, c] of m.hucre) { const d = Math.max(Math.abs(lx - a * HUCRE), Math.abs(lz - c * HUCRE)) - 5; if (d < ed) { ed = d; en = m; eg = g; } }
+        }
+        this.ustunde = en && eg ? { g: eg, m: en } : null;
+        if (this.girdi.tik) { if (this.ustunde) { if (this.kilit?.m !== this.ustunde.m) ses.cal('kilit'); this.kilit = this.ustunde; } else this.kilit = null; }
+        if (this.girdi.sagTik) this.kilit = null;
+    }
+
+    // ---------------------------------------------------------------- olaylar
+
+    private olay(o: Olay): void {
+        const sustur = this.kur.sessiz && !ses.ayar.sessiz;
+        if (sustur) ses.ayar.sessiz = true;   // menünün arkasındaki dövüş duyulmaz
+        try { this.olayIsle(o); } finally { if (sustur) ses.ayar.sessiz = false; }
+    }
+    private olayIsle(o: Olay): void {
+        const s = this.s, ben = s.gemiler[0], yer = (x: number, z: number) => ({ x: x - ben.x, z: z - ben.z });
+        switch (o.t) {
+            case 'ates': {
+                const b = o.g === 0, y = yer(o.x, o.z), g = Math.min(1, 0.45 + 0.25 * o.guc);
+                if (o.tip === 'mermi') { const sac = o.guc > 0 && this.sacmaMi(o); if (sac) { if (b) sesEk.sacma(); else ses.cal('dusman_ates', y, 1, 0.7); } else ses.cal(b ? 'lazer' : 'dusman_ates', y, g * (b ? 0.75 : 0.6)); if (sac) this.kare.sarsinti.ekle(b ? 0.1 : 0); }
+                else if (o.tip === 'roket') ses.cal('roket', y, b ? 0.9 : 0.55);
+                else if (o.tip === 'plazma') { if (b) sesEk.plazma(); else ses.cal('sok', y, 0.35, 1.5); }
+                else if (o.tip === 'ray') { sesEk.ray(); this.kare.sarsinti.ekle(b ? 0.3 : 0.12); this.patlama.dalga(o.x, o.z, 26, b ? BEN_RENK : RAKIP_RENK, 0.2); }
+                else if (o.tip === 'dron') ses.cal('dusman_ates', y, 0.25, 1.4);
+                const r = b ? 0x9fe8ff : 0xffb090;
+                this.havuz.sac(o.tip === 'ray' ? 16 : 3, () => { const a = o.a + rast(-0.3, 0.3), v = rast(60, 190); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.06, 0.16), rast(0.5, 1), r, 1.8); });
+                break;
+            }
+            case 'dolum': if (o.g === 0) sesEk.dolum(o.sure); break;
+            case 'isabet': {
+                const c = this.gem.get(o.g)!, sur = o.tip === 'isin' || o.tip === 'testere';
+                c.parla.set(o.modul, Math.max(c.parla.get(o.modul) ?? 0, sur ? 0.22 : Math.min(1, 0.45 + o.hasar / 40)));
+                if (!sur) { ses.cal('isabet_govde', yer(o.x, o.z), Math.min(1, 0.4 + o.hasar / 50), 1.15); if (o.g === 0) this.kare.sarsinti.ekle(Math.min(0.3, o.hasar / 120)); }
+                const g = s.gemiler[o.g], a0 = Math.atan2(o.x - g.x, o.z - g.z);
+                this.havuz.sac(sur ? (Math.random() < 0.4 ? 1 : 0) : 3 + Math.min(8, Math.floor(o.hasar / 9)), () => { const a = a0 + rast(-1.1, 1.1), v = rast(50, 230); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.12, 0.4), rast(0.5, 1.1), Math.random() < 0.6 ? 0xffc27a : 0xfff0d8, 2); });
+                break;
+            }
+            case 'patlak':
+                if (o.r >= 14) { this.patlama.olum(o.x, o.z, 'kucuk', o.r * 1.15); ses.cal('patlama_kucuk', yer(o.x, o.z), 0.6, 1.2); }
+                else this.havuz.sac(4, () => { const a = rast(0, 6.28), v = rast(30, 120); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.1, 0.3), 0.7, 0xffc890, 1.4); });
+                break;
+            case 'parca': {
+                this.modelYenile(o.g);
+                const b = 16 + o.modul.hucre.length * 7;
+                this.patlama.olum(o.x, o.z, 'kucuk', b);
+                ses.cal('patlama_kucuk', yer(o.x, o.z), 0.9);
+                this.kare.sarsinti.ekle(o.g === 0 ? 0.32 : 0.14);
+                if (o.g !== 0 && o.vuran === 0 && o.modul.kod !== 'kiris' && o.modul.kod !== 'uzunkiris') this.yazi(o.x, o.z, `${tanim(o.modul.kod).ad} patladı`, 'sonuk');
+                break;
+            }
+            case 'koptu': {
+                this.modelYenile(o.g);
+                const deg = s.enkazlar.find(e => e.id === o.enkaz)?.m.reduce((a, m) => a + parcaDegeri(m), 0) ?? 1, guc = Math.min(1, 0.4 + deg / 14), ad = this.enIyi(o.kodlar);
+                sesEk.kopma(guc);
+                this.patlama.dalga(o.x, o.z, 44 + deg * 4, o.g === 0 ? 0xff4d5e : ALTIN, 0.4);
+                this.kare.sarsinti.ekle(0.25 + guc * 0.3);
+                this.havuz.sac(26, () => { const a = rast(0, 6.28), v = rast(40, 260); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.25, 0.8), rast(0.6, 1.4), Math.random() < 0.5 ? 0xffd890 : 0xff8a40, 2.2, Math.random() < 0.3 ? 2 : 0); });
+                if (o.g !== 0) { if (deg > 2.2) { this.yavas.push({ t: 0.16 + guc * 0.16, k: 0.16 }); this.kare.sok(o.x, o.z, 0.25 * guc); } this.yazi(o.x, o.z, o.kodlar.length > 1 ? `${ad} +${o.kodlar.length - 1} koptu` : `${ad} koptu`, 'altin'); }
+                else this.yazi(o.x, o.z, `${ad} koptu, geri al`, 'kirmizi');
+                break;
+            }
+            case 'takildi': {
+                this.modelYenile(o.g);
+                const c = this.gem.get(o.g)!;
+                c.parla.set(o.modul.id, 1.3);
+                if (o.g === 0) { if (s.t - this.takilanT > 1.2) this.takilan = 0; sesEk.takma(this.takilan++); this.takilanT = s.t; this.yazi(o.x, o.z, `+ ${tanim(o.modul.kod).ad}`, 'altin'); this.kare.sarsinti.ekle(0.12); }
+                this.patlama.dalga(o.x, o.z, 26, o.g === 0 ? BEN_RENK : RAKIP_RENK, 0.28);
+                this.havuz.sac(14, () => { const a = rast(0, 6.28), v = rast(30, 120); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.15, 0.4), 0.8, o.g === 0 ? 0xaef0ff : 0xffb090, 2); });
+                break;
+            }
+            case 'kalkan': { const g = s.gemiler[o.g], [lx, lz] = s.yerel(g, o.x, o.z); if (o.hasar > 1 || Math.random() < 0.12) { this.gem.get(o.g)!.kabuk.vur(lx, lz); ses.cal('isabet_kalkan', yer(o.x, o.z), Math.min(1, 0.4 + o.hasar / 40)); } break; }
+            case 'kalkanKir': ses.cal('kalkan_kir', yer(o.x, o.z)); this.patlama.dalga(o.x, o.z, 90, o.g === 0 ? 0x5fb8ff : 0xff8a6a, 0.45); this.kare.sarsinti.ekle(0.3); break;
+            case 'beceri':
+                if (o.kod === 'atilma') { if (o.g === 0) sesEk.atilma(); this.patlama.dalga(o.x, o.z, 40, 0xffb347, 0.25); }
+                else if (o.kod === 'kanca') sesEk.kanca();
+                else if (o.kod === 'sok') { ses.cal('sok', yer(o.x, o.z)); this.patlama.dalga(o.x, o.z, 150, 0x9fd8ff, 0.45); this.kare.sok(o.x, o.z, 0.5); this.kare.sarsinti.ekle(0.35); }
+                else if (o.kod === 'mayin') ses.cal('parca_tak', undefined, 0.6, 0.7);
+                break;
+            case 'kanca': { const g = s.gemiler[o.g]; this.cizgiler.push({ x1: g.x, z1: g.z, x2: o.x, z2: o.z, t: 0.35, renk: ALTIN }); if (!o.kopardi) { ses.cal('isabet_govde', yer(o.x, o.z)); this.yazi(o.x, o.z, 'tuttu', 'sonuk'); } this.kare.sarsinti.ekle(0.2); break; }
+            case 'atladi': this.elektrik.push({ ...o, t: 0.12 }); ses.cal('yildirim', yer(o.x1, o.z1), 0.35, 1.3); break;
+            case 'yansidi': ses.cal('isabet_kalkan', yer(o.x, o.z), 0.8, 1.5); this.patlama.dalga(o.x, o.z, 18, 0xffffff, 0.2); break;
+            case 'carpma': ses.cal('patlama_kucuk', yer(o.x, o.z), Math.min(1, o.guc), 0.7); this.kare.sarsinti.ekle(Math.min(0.5, o.guc * 0.5)); this.havuz.sac(18, () => { const a = rast(0, 6.28), v = rast(40, 220); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.2, 0.5), 0.9, 0xffc27a, 2); }); break;
+            case 'testere': this.havuz.sac(3, () => { const a = o.a + 1.4 + rast(-0.35, 0.35), v = rast(120, 380); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.15, 0.45), rast(0.6, 1.2), 0xffb050, 2.4); }); if (Math.random() < 0.35) sesEk.testere(); break;
+            case 'mayin': this.patlama.olum(o.x, o.z, 'agir', 34); ses.cal('alan_patla', yer(o.x, o.z)); this.kare.sarsinti.ekle(0.2); break;
+            case 'oldu': {
+                const g = s.gemiler[o.g], c = this.gem.get(o.g)!;
+                c.olT = 0.001;
+                this.patlama.olum(o.x, o.z, 'boss', Math.min(120, g.yaricap * 1.5));
+                ses.cal('patlama_boss', yer(o.x, o.z));
+                this.yavas.push({ t: 1.15, k: 0.13 });
+                break;
+            }
+            case 'bitti':
+                this.bitT = o.kazanan === 0 ? 3.4 : 2.6;
+                if (!this.kur.sessiz) setTimeout(() => (o.kazanan === 0 ? sesEk.zafer() : sesEk.yenilgi()), 800);
+                this.hud.classList.add('bitti');
+                this.el.buyuk.textContent = o.kazanan === 0 ? 'SENİN' : 'KAYBETTİN';
+                this.el.buyuk.className = `buyuk acik ${o.kazanan === 0 ? 'zafer' : 'yenilgi'}`;
+                break;
+        }
+    }
+    private sacmaMi(o: { g: number; x: number; z: number }): boolean {
+        const g = this.s.gemiler[o.g], [lx] = this.s.yerel(g, o.x, o.z);
+        return g.m.some(m => m.kod === 'sacma' && Math.abs(m.mx - lx) < 2 && m.bekle > (m.silah?.ara ?? 0) * 0.94);
+    }
+    private enIyi(k: ParcaKod[]): string { return tanim([...k].sort((a, b) => parcaDegeri({ kod: b, renk: 0, yan: 0 }) - parcaDegeri({ kod: a, renk: 0, yan: 0 }))[0]).ad; }
+
+    private modelYenile(g: number): void { this.gem.get(g)!.m.kur(this.s.gemiler[g].m); }
+
+    // ---------------------------------------------------------------- çizim
+
+    private ciz(dt: number, sdt: number): void {
+        const s = this.s, k = this.kare, on = this.birikim, t = k.t, ben = s.gemiler[0];
+        this.isik.basla(t);
+        this.alan.basla();
+        this.havuz.guncelle(0, 0, this.simT(sdt));
+        let isinG = 0, tesG = 0;
+        for (const g of s.gemiler) {
+            const c = this.gem.get(g.id)!, x = g.x + g.vx * on, z = g.z + g.vz * on, a = g.a + g.va * on;
+            if (g.olu) { if (c.olT > 0) { c.olT += sdt; c.m.g.visible = c.olT < 0.34; c.m.durumYaz(g.m, () => ({ parla: Math.min(1, c.olT * 4), yara: 0.8, yangin: 1, sus: false })); } continue; }
+            c.m.g.position.set(x, Y, z); c.m.g.rotation.y = a;
+            c.m.dondur(sdt);
+            for (const [i, v] of c.parla) { const y = v - dt * 7; if (y <= 0) c.parla.delete(i); else c.parla.set(i, y); }
+            c.m.durumYaz(g.m, m => ({ parla: Math.max(0, c.parla.get(m.id) ?? 0) + (m.dolum > 0 && m.silah ? (1 - m.dolum / m.silah.dolum) * 0.35 : 0), yara: 1 - m.can / m.canMax, yangin: m.yanik > 0 ? 1 : 0, sus: s.t < m.sus }));
+            c.kabuk.guncelle(dt, t, g.kalkan.max > 0 ? g.kalkan.can / g.kalkan.max : 0, g.yaricap + 5);
+            // Motor alevi: gidiş isteği kadar uzun
+            const it = Math.hypot(g.girdi.yx, g.girdi.yz) > 0.1 ? 1 : 0.25, atil = s.t < g.atilT ? 2.4 : 1;
+            c.itki += (it * atil - c.itki) * Math.min(1, dt * 9);
+            const alev = g.takim === 0 ? 0x4fb4ff : 0xff7a3a;
+            for (const m of c.m.motorlar) {
+                const l = (7 + 17 * c.itki) * (m.r / 3) * rast(0.92, 1.08), [mx, mz] = s.dunya({ x, z, a }, m.x, m.z - l * 0.92);
+                this.isik.ekle(ISIK.alev, mx, Y + 2.6, mz, a + Math.PI, m.r * 1.25, l, alev, 1.6, m.x * 0.13);
+            }
+            const r = g.takim === 0 ? BEN_RENK : RAKIP_RENK;
+            for (const q of g.isin) { this.isik.arasi(ISIK.isin, q.x1, q.z1, q.x2, q.z2, Y + 4, 3.4 * (q.r / 1.5), r, 1.7); this.isik.ekle(ISIK.top, q.x2, Y + 5, q.z2, 0, q.vurdu ? 7 : 3, q.vurdu ? 7 : 3, r, 1.5, 2); if (g.id === 0) isinG = 0.12; else isinG = Math.max(isinG, 0.04); }
+            if (g.m.some(m => m.kod === 'testere')) tesG = Math.max(tesG, g.id === 0 ? 0.05 : Math.max(0, 0.07 - Math.hypot(g.x - ben.x, g.z - ben.z) / 4000));
+            for (const m of g.m) if (m.dolum > 0 && m.silah) { const o = 1 - m.dolum / m.silah.dolum, [mx, mz] = s.dunya({ x, z, a }, m.mx, m.mz + 21); this.isik.ekle(ISIK.top, mx, Y + 5, mz, 0, 2 + 6 * o, 2 + 6 * o, r, 0.6 + 2 * o, 1); }
+            if (Math.random() < 0.3) for (const m of g.m) if (m.yanik > 0 || m.can < m.canMax * 0.35) if (Math.random() < 0.3) { const [mx, mz] = s.modulYeri(g, m); this.havuz.sac(1, () => ({ x: mx + rast(-4, 4), y: Y + 5, z: mz + rast(-4, 4), vx: rast(-9, 9), vy: rast(8, 22), vz: rast(-9, 9), omur: rast(0.5, 1.1), boy: rast(3, 6), uzama: 0, surtunme: 0.8, renk: m.yanik > 0 ? 0x5a2a14 : 0x26262c, guc: 0.5, tur: 1 })); }
+        }
+        isinSesi.ver(this.kur.sessiz ? 0 : isinG); testereSesi.ver(this.kur.sessiz ? 0 : tesG);
+        this.mermileriCiz(on, sdt);
+        this.enkazCiz(on, dt, t);
+        this.hedefCiz(t);
+        for (const e of this.elektrik) this.simsek(e.x1, e.z1, e.x2, e.z2, e.t / 0.12);
+        this.elektrik = this.elektrik.filter(e => (e.t -= sdt) > 0);
+        for (const e of this.cizgiler) this.isik.arasi(ISIK.ip, e.x1, e.z1, e.x2, e.z2, Y + 5, 2, e.renk, 1.4 * Math.min(1, e.t * 6));
+        this.cizgiler = this.cizgiler.filter(e => (e.t -= sdt) > 0);
+        this.sinir.guncelle(t, s.yaricap, ben.x, ben.z, s.t > 48 ? 0xff4426 : 0xffa850, s.t > 48 ? 0.95 + 0.25 * Math.sin(t * 5) : 0.5);
+        this.patlama.guncelle(sdt, 0, 0, this.alan);
+        this.alan.bitir(0, 0, t);
+        this.isik.bitir();
+        this.kameraAdim(dt);
+        this.hudCiz(dt);
+    }
+    private st = 0;
+    private simT(sdt: number): number { return (this.st += sdt); }
+
+    private mermileriCiz(on: number, sdt: number): void {
+        const s = this.s, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), o = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+        let n = 0;
+        for (const m of s.mermiler) {
+            const x = m.x + m.vx * on, z = m.z + m.vz * on, a = Math.atan2(m.vx, m.vz), ben = m.takim === 0, r = ben ? (m.yakar ? 0xffa53a : BEN_RENK) : m.yakar ? 0xff8a20 : RAKIP_RENK, g = 1 + m.renk * 0.18;
+            if (m.tip === 'mermi') { const b = m.r > 2.9 ? 1 : 0.8; this.isik.ekle(ISIK.mermi, x, Y + 4, z, a, 2.6 * (m.r / 3) * b, 10 * b + m.r, r, 1.9 * g); }
+            else if (m.tip === 'plazma') { this.isik.ekle(ISIK.top, x, Y + 5, z, 0, m.r * 2, m.r * 2, r, 1.7 * g, m.id % 7); this.isik.ekle(ISIK.mermi, x - m.vx * 0.03, Y + 4, z - m.vz * 0.03, a, m.r * 1.1, m.r * 2.4, r, 0.6); }
+            else if (m.tip === 'ray') { this.isik.ekle(ISIK.cizgi, x - Math.sin(a) * 26, Y + 4, z - Math.cos(a) * 26, a, 3.4 * (m.r / 2.4), 34, r, 3 * g); this.havuz.sac(sdt > 0 ? 1 : 0, () => kiv(x, z, rast(-24, 24), rast(-24, 24), rast(0.3, 0.6), 1.1, r, 1.6, 2)); }
+            else if (m.tip === 'roket') {
+                if (n < 80) { m4.compose(p.set(x, Y + 4, z), q.setFromEuler(e.set(0, a, m.t * 6)), o); this.roketOrg.setMatrixAt(n, m4); this.roketOrg.setColorAt(n++, c.setHex(0xffffff)); }
+                this.isik.ekle(ISIK.alev, x - Math.sin(a) * 8, Y + 4, z - Math.cos(a) * 8, a + Math.PI, 1.6, 7, ben ? 0x7fc8ff : 0xff9a4a, 1.6, m.id % 9);
+                if (sdt > 0 && Math.random() < 0.7) this.havuz.sac(1, () => ({ x: x - Math.sin(a) * 6, y: Y + 3, z: z - Math.cos(a) * 6, vx: rast(-8, 8), vy: rast(-3, 6), vz: rast(-8, 8), omur: rast(0.35, 0.75), boy: rast(1.6, 3), uzama: 0, surtunme: 1, renk: 0x50525c, guc: 0.45, tur: 1 }));
+            } else { const g2 = s.gemiler[m.sahip]; this.isik.arasi(ISIK.ip, g2.x, g2.z, x, z, Y + 4, 1.8, ALTIN, 1.2); this.isik.ekle(ISIK.halka, x, Y + 5, z, 0, 6, 6, ALTIN, 2); }
+        }
+        this.roketOrg.count = n; this.roketOrg.instanceMatrix.needsUpdate = true;
+        n = 0;
+        for (const d of s.dronlar) { if (n >= 32) break; const h = Math.atan2(d.vx, d.vz); m4.compose(p.set(d.x + d.vx * on, Y + 9, d.z + d.vz * on), q.setFromEuler(e.set(0, h, 0)), o); this.dronOrg.setMatrixAt(n, m4); this.dronOrg.setColorAt(n++, c.setHex(d.takim === 0 ? 0x9fdcff : 0xff9a80)); this.isik.ekle(ISIK.alev, d.x - Math.sin(h) * 5, Y + 9, d.z - Math.cos(h) * 5, h + Math.PI, 1.1, 5, d.takim === 0 ? BEN_RENK : RAKIP_RENK, 1.4, d.faz); }
+        this.dronOrg.count = n; this.dronOrg.instanceMatrix.needsUpdate = true; if (this.dronOrg.instanceColor) this.dronOrg.instanceColor.needsUpdate = true;
+        n = 0;
+        for (const d of s.mayinlar) { if (n >= 24) break; m4.compose(p.set(d.x, Y + 2, d.z), q.setFromEuler(e.set(d.t, d.t * 0.7, 0)), o); this.mayinOrg.setMatrixAt(n++, m4); this.isik.ekle(ISIK.halka, d.x, Y, d.z, 0, 34, 34, d.takim === 0 ? BEN_RENK : 0xff3020, 0.1 + 0.18 * Math.max(0, Math.sin(d.t * 9))); }
+        this.mayinOrg.count = n; this.mayinOrg.instanceMatrix.needsUpdate = true;
+    }
+
+    private enkazCiz(on: number, dt: number, t: number): void {
+        const var_ = new Set<number>();
+        for (const e of this.s.enkazlar) {
+            var_.add(e.id);
+            let c = this.enk.get(e.id);
+            if (!c) {
+                const g = new THREE.Group(), benim = e.m[0].kaynak === 0, m = new GemiModel(benim ? BOYA.ben : BOYA.rakip);
+                m.kur(e.m); m.g.position.set(-e.ox, 0, -e.oz); g.add(m.g);
+                const cr = new Cerceve(m.g, benim ? 0xff4d5e : ALTIN, 0.1);
+                this.kok.add(g);
+                c = { g, m, c: cr, et: null, benim };
+                this.enk.set(e.id, c);
+            }
+            c.g.position.set(e.x + e.vx * on, Y - 1 + Math.sin(t * 1.4 + e.id) * 1.5, e.z + e.vz * on);
+            c.g.rotation.set(Math.sin(t * 0.7 + e.id) * 0.12, e.a, Math.cos(t * 0.6 + e.id) * 0.12);
+            c.m.durumYaz(e.m, m => ({ parla: Math.max(0, 0.7 - e.t * 2.4), yara: 1 - m.can / m.canMax, yangin: 0, sus: false }));
+            c.c.goster(e.m.flatMap(m => m.hucre), t, 0.55 + 0.45 * Math.sin(t * 5));
+            this.isik.ekle(ISIK.halka, e.x, Y - 6, e.z, 0, e.yaricap + 8, e.yaricap + 8, c.benim ? 0xff4d5e : ALTIN, 0.28 + 0.14 * Math.sin(t * 5));
+        }
+        for (const [id, c] of this.enk) if (!var_.has(id)) { c.m.sok(); this.kok.remove(c.g); this.enk.delete(id); }
+    }
+
+    /** İmlecin ya da kilidin altındaki parça kırmızı, o giderse kopacaklar altın. */
+    private hedefCiz(t: number): void {
+        const h = this.kilit ?? this.ustunde, et = this.el.ipucu;
+        if (!h || h.g.olu || !h.g.m.includes(h.m)) { this.hedefC.goster(null); this.dusC.goster(null); et.style.opacity = '0'; return; }
+        const g = this.gem.get(h.g.id)!;
+        if (this.hedefC.mesh.parent !== g.m.g) { g.m.g.add(this.hedefC.mesh, this.dusC.mesh); }
+        const dus = h.m.kod === 'kokpit' ? [] : kopanlar(h.g.m, h.m).flat();
+        this.hedefC.goster(h.m.hucre, t, this.kilit ? 1 : 0.6);
+        this.dusC.goster(dus.length ? dus.flatMap(m => m.hucre) : null, t, 0.9);
+        const p = { x: 0, y: 0 }, [x, z] = this.s.modulYeri(h.g, h.m);
+        this.kare.ekran(x, Y + 8, z, p);
+        const kod = h.m.kod === 'kokpit' ? '<b>Kokpit</b><i>vurursan biter, kalan parçalar yanar</i>' : `<b>${tanim(h.m.kod).ad}</b>${dus.length ? `<em>${ozetle(dus.map(m => m.kod))} kopar</em>` : '<i>vurursan patlar</i>'}`;
+        if (et.dataset.k !== kod) { et.dataset.k = kod; et.innerHTML = kod; }
+        et.style.opacity = '1'; et.style.transform = `translate(${Math.min(this.kare.boyut.w - 230, p.x + 34)}px, ${p.y - 46}px)`;
+        et.style.setProperty('--can', String(h.m.can / h.m.canMax));
+    }
+
+    private simsek(x1: number, z1: number, x2: number, z2: number, g: number): void {
+        let ax = x1, az = z1;
+        for (let i = 1; i <= 4; i++) { const k = i / 4, q = i < 4 ? 4 : 0, bx = x1 + (x2 - x1) * k + rast(-q, q), bz = z1 + (z2 - z1) * k + rast(-q, q); this.isik.arasi(ISIK.cizgi, ax, az, bx, bz, Y + 7, 1.6, 0x8fb8ff, 2.4 * g); ax = bx; az = bz; }
+    }
+
+    private kameraAdim(dt: number): void {
+        const s = this.s, k = this.kare, b = s.gemiler[0], h = s.gemiler.filter(g => g.takim === 1 && !g.olu);
+        let hx = b.x, hz = b.z, ay = 120, r = b.yaricap;
+        if (h.length) { const cx = h.reduce((a, g) => a + g.x, 0) / h.length, cz = h.reduce((a, g) => a + g.z, 0) / h.length; hx = b.x + (cx - b.x) * 0.44; hz = b.z + (cz - b.z) * 0.44; for (const g of h) { ay = Math.max(ay, Math.hypot(g.x - b.x, (g.z - b.z) * 1.5)); r = Math.max(r, g.yaricap); } }
+        else if (s.kazanan === 0) { ay = 60; }
+        const uz = Math.min(640, Math.max(300, 175 + ay * 0.86 + r * 1.5));
+        const e = 1 - Math.exp(-dt * (s.kazanan >= 0 ? 1.4 : 4.2));
+        this.kamHedef.x += (hx - this.kamHedef.x) * e; this.kamHedef.z += (hz - this.kamHedef.z) * e;
+        this.kamUzak += (uz - this.kamUzak) * (1 - Math.exp(-dt * (this.girisT < 1.6 ? 3.4 : 1.9)));
+        k.bak.set(this.kamHedef.x, 0, this.kamHedef.z);
+        k.uzak = this.kamUzak; k.egim += (0.56 - k.egim) * e;
+        k.hiz.x = b.vx; k.hiz.z = b.vz;
+    }
+
+    // ---------------------------------------------------------------- yazılar
+
+    private hudKur(): void {
+        const r = this.kur.rakipler;
+        this.hud.innerHTML = `<div class="ust"><span class="ust-sol">${this.kur.ust}</span><div class="rakip"><b>${r.map(q => q.plan.ad).join(' ve ')}</b><div class="cubuk kirmizi"><i></i></div></div></div>
+            <div class="buyuk"></div><div class="ipucu"></div><div class="yazilar"></div>
+            <div class="alt"><div class="can"><div class="cubuk mavi"><i></i></div><div class="cubuk yesil"><i></i></div><small>Kokpit</small></div><div class="kutular"></div></div><div class="kizar"></div><div class="ogret"></div><div class="nisan"></div>`;
+        const q = (s: string) => this.hud.querySelector<HTMLElement>(s)!;
+        this.el = { rakip: q('.kirmizi i'), can: q('.yesil i'), kalkan: q('.mavi'), kalkanI: q('.mavi i'), kutular: q('.kutular'), ipucu: q('.ipucu'), yazilar: q('.yazilar'), buyuk: q('.buyuk'), kizar: q('.kizar'), nisan: q('.nisan'), ogret: q('.ogret') };
+        if (this.kur.sessiz) this.hud.style.display = 'none';
+        this.el.buyuk.textContent = r.map(x => x.plan.ad).join(' ve '); this.el.buyuk.className = 'buyuk acik giris';
+        setTimeout(() => { if (this.s.kazanan < 0) this.el.buyuk.className = 'buyuk'; }, 1250);
+    }
+    private kutuAnahtar = '';
+    private hudCiz(dt: number): void {
+        const s = this.s, b = s.gemiler[0], h = s.gemiler.filter(g => g.takim === 1), y = (e: HTMLElement, v: number) => { e.style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; };
+        y(this.el.can, b.olu ? 0 : b.kokpit.can / b.kokpit.canMax);
+        y(this.el.rakip, h.reduce((a, g) => a + (g.olu ? 0 : g.kokpit.can), 0) / h.reduce((a, g) => a + g.kokpit.canMax, 0));
+        this.el.kalkan.style.opacity = b.kalkan.max > 0 ? '1' : '0';
+        y(this.el.kalkanI, b.kalkan.max ? b.kalkan.can / b.kalkan.max : 0);
+        const o = b.kokpit.can / b.kokpit.canMax;
+        this.el.kizar.style.opacity = String(b.olu ? 0 : Math.max(0, 0.42 - o) * 1.9);
+        const n = this.el.nisan, px = this.girdi;
+        n.style.transform = `translate(${px.fx}px, ${px.fy}px)`; n.classList.toggle('ates', this.girdi.ates); n.classList.toggle('kilit', !!this.kilit);
+        const k = b.beceri.map(q => q.kod + q.modul[0].renk + q.esya).join();
+        if (k !== this.kutuAnahtar) {
+            this.kutuAnahtar = k;
+            this.el.kutular.innerHTML = b.beceri.map((q, i) => `<div class="kutu" style="--r:#${RENK[q.modul[0].renk].toString(16)}"><img src="${parcaResmi(q.kod, q.modul[0].renk)}" alt=""><u></u><b>${q.kod === 'atilma' ? 'Shift' : i + 1}</b><small>${tanim(q.kod).ad}</small></div>`).join('');
+        }
+        b.beceri.forEach((q, i) => { const e = this.el.kutular.children[i] as HTMLElement | undefined; if (e) { const d = q.bekle / q.sure; e.style.setProperty('--d', String(d)); e.classList.toggle('hazir', d <= 0); } });
+        // Yüzen yazılar
+        const p = { x: 0, y: 0 };
+        this.yaz = this.yaz.filter(w => { w.t += dt; const g = w.t / w.s; if (g >= 1) { w.e.remove(); return false; } this.kare.ekran(w.x, Y + 14, w.z, p); w.e.style.transform = `translate(${p.x}px, ${p.y - 26 - w.t * 26}px) translateX(-50%) scale(${1 + Math.max(0, 0.16 - w.t) * 3})`; w.e.style.opacity = String(Math.min(1, (1 - g) * 3)); return true; });
+    }
+    private yaz: { e: HTMLElement; x: number; z: number; t: number; s: number }[] = [];
+    private yazi(x: number, z: number, m: string, sinif: string): void {
+        const e = document.createElement('span'); e.className = sinif; e.textContent = m; this.el.yazilar.append(e);
+        while (this.yaz.length > 7) this.yaz.shift()!.e.remove();
+        for (const w of this.yaz) if (Math.hypot(w.x - x, w.z - z) < 40 && w.t < 0.5) z += 14;
+        this.yaz.push({ e, x, z, t: 0, s: sinif === 'sonuk' ? 0.9 : 1.7 });
+    }
+
+    // ---------------------------------------------------------------- bitiş
+
+    private bitir(): void {
+        this.bitti = true;
+        const s = this.s, k = s.kazanan === 0, g = s.ganimet(0);
+        this.bitince({ kazandi: k, ganimet: g, kalan: s.gemiler.filter(q => q.takim === 1).flatMap(q => q.m.filter(m => m.kaynak === 1)).map(m => ({ kod: m.kod, renk: m.renk })), sure: s.t, parcalandi: g.length });
+    }
+
+    sok(): void {
+        isinSesi.ver(0); testereSesi.ver(0);
+        this.girdi.sok();
+        for (const c of this.gem.values()) c.m.sok();
+        for (const c of this.enk.values()) c.m.sok();
+        for (const y of this.yok) { y.geometry.dispose(); y.material.dispose(); }
+        this.kare.sahne.remove(this.kok);
+        this.kok.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.material && !Array.isArray(m.material)) { m.geometry.dispose(); m.material.dispose(); } });
+        this.hud.remove();
+    }
+}
+
+const kiv = (x: number, z: number, vx: number, vz: number, omur: number, boy: number, renk: number, guc: number, tur: 0 | 1 | 2 = 0): Kivilcim => ({ x, y: Y + 4 + rast(-2, 4), z, vx, vy: rast(-20, 40), vz, omur, boy, uzama: 0.045, surtunme: 3, renk, guc, tur });
+export function ozetle(k: ParcaKod[]): string {
+    const n = new Map<string, number>();
+    for (const x of [...k].sort((a, b) => parcaDegeri({ kod: b, renk: 0, yan: 0 }) - parcaDegeri({ kod: a, renk: 0, yan: 0 }))) n.set(tanim(x).ad, (n.get(tanim(x).ad) ?? 0) + 1);
+    const l = [...n].map(([a, b]) => (b > 1 ? `${b} ${a}` : a));
+    return l.length > 3 ? `${l.slice(0, 3).join(', ')} ve ${l.length - 3} parça` : l.join(', ');
+}
+export { anahtar, type Enkaz };
