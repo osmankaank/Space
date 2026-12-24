@@ -154,7 +154,7 @@ const HIZ_RENK = [1, 1.1, 1.2, 1.4, 1.6];
 export const govdeRengi = (tur: TurId, n: number) => (tur === 'motor' ? HIZ_RENK : NADIRLIK.map(x => x.carpan))[Math.max(0, Math.min(4, n))];
 
 /** Geminin kendi canı, parçasız. Hız ve kalkan yalnızca Motor ve Kalkan'dan gelir. */
-export const GEMI_TEMEL = { can: 2500 };
+export const GEMI_TEMEL = { can: 3000 };
 
 /** Kritik vuruş (§3): her silahın taban şansı ve çarpanı. */
 export const KRITIK_SANS = 0.05, KRITIK_CARPAN = 2;

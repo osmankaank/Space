@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
-import { acilista, adimBul } from '../../shared/oyun/hikaye';
+import { acilista, adimBul, adimNo } from '../../shared/oyun/hikaye';
 import { bosKare } from '../../shared/oyun/seviye';
 import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
 import { SC } from '../../shared/oyun/supercruise';
@@ -684,11 +684,15 @@ class Oyun {
         const hedefSecili = kod === 'harita' ? me?.hp?.endsWith('/kusak') === true
             : kod === 'cekirdek' ? me?.hp?.endsWith('/cekirdek') === true : false;
 
+        const k = ben?.kayit;
+        if (k && k.acilan.length) this.ogrendiIsaretle('kare');
         const kart = ben && me && !me.olu ? rehberSec({
             adim: kod, bekle, bayrak, sema: sema(), kilit: me.k !== null, menzilde,
             alanda, gemiAcik, dondurdu: this.pen.gemi.yuvaDonduMu(),
             tutuyor: this.pen.gemi.tutuyor(), hedefSecili, ikinciTus,
             uzak: yerHedef ? uzak(yerHedef) : 0,
+            govde: !k || egitimde || k.hikaye < adimNo('yagma') ? undefined : k.gemi === 1 ? 'yok' : bosKare(k) > 0 ? 'kare' : undefined,
+            istasyon: d.gx.hn !== 1 ? undefined : this.pen.istasyonAcik() ? 'acik' : 'yanasik',
             ogrenilen: this.ogrenilen,
         }) : null;
 

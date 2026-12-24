@@ -107,7 +107,7 @@ export function aciklamaIcerigi(adim: string, sema: Sema): AciklamaKarti | null 
                 adim, ustBaslik: 'BÖLGE 2 · EKİPMAN', baslik: 'Gemi Izgarası ve Yuvalar',
                 ozet: 'G tuşuyla Gemi penceresini aç ve sarı ile parlayan yerlere yeni parçaları sürükle.',
                 maddeler: [
-                    { baslik: 'Renkli Yuvalar', metin: 'Mavi K kareleri Kalkan, yeşil M kareleri Motor içindir. Doğru yuvaya konulan parça +%20 daha güçlü olur; yanlış yuvada −%20 zayıflar.' },
+                    { baslik: 'Renkli Yuvalar', metin: 'Mavi kareler Kalkan, yeşil kareler Motor içindir. Parça doğru yuvada her kare için %20 güçlenir, yanlış yuvada %20 zayıflar.' },
                     { baslik: 'Destek Parçası', metin: 'Çoğaltıcı gibi tek karelik destekler, kenarıyla dokunduğu silahlara ekstra atış veya güç ekler.' },
                     { baslik: 'Döndürme', metin: 'Bir parçayı sürüklerken R tuşu veya Sağ Tık ile döndürebilirsin.' },
                 ],
@@ -188,7 +188,7 @@ export function aciklamaIcerigi(adim: string, sema: Sema): AciklamaKarti | null 
                 adim, ustBaslik: 'SON ADIM · İSTASYON', baslik: 'Otrar',
                 ozet: 'İstasyona doğru uç; yaklaşınca gemin kendiliğinden yanaşır.',
                 maddeler: [
-                    { baslik: 'İstasyonda Neler Var?', metin: 'Yakıt doldurma, parça alma-satma, görevler ve yeni gemi sistemleri burada açılır.' },
+                    { baslik: 'İstasyonda Neler Var?', metin: 'Öz doldurursun, parça alıp satarsın. Tersanede kokpitine bir gövde takarsın.' },
                 ],
             };
         default:

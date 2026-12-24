@@ -24,6 +24,9 @@ export interface RehberDurum {
     hedefSecili: boolean;
     ikinciTus: string;
     uzak: number;
+    /** Açılıştan sonraki gemi dersi: gövde alınmadı ya da açılacak kare var. */
+    govde?: 'yok' | 'kare';
+    istasyon?: 'yanasik' | 'acik';
     /** Bu pilotun daha önce uyguladığı temel kontroller: tekrar gösterilmez. */
     ogrenilen?: ReadonlySet<string>;
 }
@@ -170,7 +173,18 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
             return { tuslar: ['J'], is: "Otrar'a sıçra", isaret: null, isik: 'hizBari', sira: 12 };
         case 'isik':
             return { tuslar: [], is: 'İstasyona yanaş', isaret: 'yer', isik: null, sira: 13 };
+        // --- Açılış bitti: gövde ve ilk kare ---
         default:
+            if (d.govde === 'yok' && d.istasyon) {
+                return d.istasyon === 'acik'
+                    ? { tuslar: [], is: 'Tersane sekmesinden bir gövde seç', alt: 'İlki bedava. Izgara kuralın ve V yeteneğin ondan gelir', isaret: null, isik: null, sira: 14 }
+                    : { tuslar: ['F'], is: 'İstasyonu aç, Tersaneden bir gövde al', isaret: null, isik: null, sira: 14 };
+            }
+            if (d.govde === 'kare' && !ogrendi(d, 'kare')) {
+                return d.gemiAcik
+                    ? { tuslar: [], is: 'Parlayan bir kareye tıkla', alt: 'Her seviye bir kare açar', isaret: null, isik: null, sira: 15 }
+                    : { tuslar: ['G'], is: 'Gemi penceresini aç', alt: 'Açabileceğin bir kare var', isaret: null, isik: 'gemiSimge', sira: 15 };
+            }
             return null;
     }
 }
@@ -249,7 +263,7 @@ export class Rehber {
         this.atlaKutu.hidden = !egitimde || yolda;
         if (!egitimde || yolda || (this.atlaOnayBitis > 0 && simdi >= this.atlaOnayBitis)) this.atlaSifirla();
 
-        if (!egitimde || olu || !k) {
+        if (olu || !k) {
             this.el.hidden = true;
             this.isikEl.hidden = true;
             return;

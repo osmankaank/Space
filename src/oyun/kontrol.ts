@@ -244,6 +244,10 @@ function ok(kosul: unknown, mesaj: string): void {
         return !!ac && ac.baslik.length > 0 && ac.ozet.length > 0;
     })), '14 eğitim adımının tamamı için sağ açıklama paneli içeriği var (ekli kaldırıldı)');
     ok(aciklamaIcerigi('ekli', 'wasd') === null && rk({ adim: 'ekli' }) === null, 'kaldırılan ekli (Mavi/Mor) adımı için rehber ve açıklama yok');
+    // Açılıştan sonra: gövdesi olmayan yanaşınca Tersane'ye yollanır, sonra bir kez kare açması gösterilir
+    ok(rk({ adim: 'yagma' }) === null && rk({ adim: 'yagma', govde: 'yok' }) === null && rk({ adim: 'yagma', govde: 'yok', istasyon: 'yanasik' })!.tuslar[0] === 'F'
+        && rk({ adim: 'sir', govde: 'yok', istasyon: 'acik' })!.is === 'Tersane sekmesinden bir gövde seç', 'gövde dersi yalnız istasyonda');
+    ok(rk({ adim: 'yagma', govde: 'kare' })!.isik === 'gemiSimge' && rk({ adim: 'yagma', govde: 'kare', gemiAcik: true })!.is === 'Parlayan bir kareye tıkla' && rk({ adim: 'yagma', govde: 'kare', ogrenilen: new Set(['kare']) }) === null, 'kare açma dersi bir kez');
     ok(ADIM14.every(adim => rk({ adim, bekle: true }) === null), 'zorunlu sessiz beklemede (bekle=true) hiçbir adımda kart görünmez');
     ok(rk({})!.tuslar.join('') === 'WASD' && rk({ sema: 'fare' })!.tuslar[0] === 'Sol tık', 'kart seçili şemayı söyler');
 

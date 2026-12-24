@@ -93,14 +93,14 @@ const dt = 1 / D.TICK_HZ;
 // ---------------------------------------------------------------- ızgara, yuvalar, bağlantılar
 {
     const ilk = yeniKayit('Deneme'), yi = yapiOf(ilk);
-    ok(ilk.izgara.length === 4 && yi.silahlar.length === 2 && yi.maxCan === 2500 && yi.maxKalkan === 0 && yi.hiz === 168, `kokpit: Lazer, Roket, iki Motor (${yi.maxCan}/${yi.maxKalkan}/${yi.hiz})`);
+    ok(ilk.izgara.length === 4 && yi.silahlar.length === 2 && yi.maxCan === 3000 && yi.maxKalkan === 0 && yi.hiz === 168, `kokpit: Lazer, Roket, iki Motor (${yi.maxCan}/${yi.maxKalkan}/${yi.hiz})`);
     ok(yi.silahlar.map(s => s.hasar).join() === '390,1500', 'başlangıç silahları tam güçte: hiçbiri yanlış yuvada değil');
 
     const k = donanimli('Deneme');
     const y = yapiOf(k);
     ok(k.izgara.length === 8, 'donanımlı çekirdekte 8 parça takılı');
     ok(y.silahlar.length === 2, 'iki silah');
-    ok(y.maxCan === 2860 && y.maxKalkan === 1400 && y.hiz === 168 && y.yenileme === 30, `gövde toplamları ${y.maxCan}/${y.maxKalkan}/${y.hiz}/${y.yenileme}`);
+    ok(y.maxCan === 3360 && y.maxKalkan === 1400 && y.hiz === 168 && y.yenileme === 30, `gövde toplamları ${y.maxCan}/${y.maxKalkan}/${y.hiz}/${y.yenileme}`);
     ok(y.baglar.length === 0, 'destek yokken ışık yok');
     const lazerId = k.parcalar.find(p => p.tur === 'lazer')!.id, roketId = k.parcalar.find(p => p.tur === 'roket')!.id;
     ok(y.cubuk[0] === lazerId && y.cubuk[1] === roketId && y.cubuk[2] === null, 'Boşluk Lazer, Q Roket');
@@ -148,7 +148,7 @@ const dt = 1 / D.TICK_HZ;
     const k7 = donanimli();
     for (const q of [...k7.izgara]) if (TURLER_GOVDE.includes(k7.parcalar.find(p => p.id === q.p)!.tur)) kaldir(k7, q.p);
     const y7 = yapiOf(k7);
-    ok(y7.hiz === 0 && y7.maxKalkan === 0 && y7.yenileme === 0 && y7.maxCan === 2500, 'gövde parçası yoksa hız, kalkan, yenileme 0');
+    ok(y7.hiz === 0 && y7.maxKalkan === 0 && y7.yenileme === 0 && y7.maxCan === 3000, 'gövde parçası yoksa hız, kalkan, yenileme 0');
     const w7 = sistemKur({ tohum: 1, seviye: 1, tur: 'istasyon' });
     const g7 = gemiEkle(w7, 'a', 'A', y7);
     const x7 = g7.x;
@@ -3226,7 +3226,7 @@ const Z0 = 1_797_000_000;
         g.olumsuz = true; g.x = y.x + 3_000; g.z = y.z; bekle(0.1);
         const b = aktifBolge(s, p)!, w = b.dunya, kervan = b.sahne!.dekor.filter(q => q.tur === 'kervan'), boss = w.dusmanlar[0];
         ok(kervan.length === 3 && w.dusmanlar.length === 1, 'üç ölü gemi, bir Namtar, başka düşman yok');
-        ok(boss.maxCan === D.BOSS.can * 1.5 && boss.can === boss.maxCan, 'açılışın hediyesi ateşi bir buçuk katına çıkarır, Namtar da o kadar dayanır');
+        ok(boss.maxCan === D.BOSS.can * 1.2 && boss.can === boss.maxCan, 'hikâyenin muhafızı sıradan muhafızdan dayanıklıdır');
         const yerel = (q: { x: number; z: number }) => `${Math.round(q.x - w.merkezX)},${Math.round(q.z - w.merkezZ)}`, ara = kervan.map(yerel).join(' ');
         for (const q of kervan) { ok(boss.uyuyor, 'Namtar üçüncü gemiye kadar uyur'); g.x = q.x + 80; g.z = q.z; bekle(0.1); ok(q.isik === 1, 'yaklaşılan geminin ışığı yanar'); }
         ok(soz.join() === 'yagma_1,yagma_2,yagma_3' && !boss.uyuyor, 'üç kayıt birer kez; üçüncüde Namtar uyanır');
@@ -3264,7 +3264,7 @@ const Z0 = 1_797_000_000;
     git(sk[2], 3.3);
     ok(sk[2].isik === 1 && w.dusmanlar.length === 1 && w.dusmanlar[0].tur === 'boss', 'üçüncü ışık yanınca Nergal gelir');
     const normal = objDusmanDogur(sistemKur({ tohum: 3, seviye: 5, tur: 'savas', bos: true }), 'boss', 0, 0, null).maxCan;
-    ok(w.dusmanlar[0].maxCan === normal * 1.5 && w.dusmanlar[0].can > normal * 1.2, 'Nergal de bir buçuk kat dayanır');
+    ok(w.dusmanlar[0].maxCan === normal * 1.2 && w.dusmanlar[0].can > normal * 1.0, 'Nergal de o kadar dayanır');
 
     // İlk kaçış: Topçu menzil dışından gelir ve ilk alanını hemen atar, roketle vurulmadan önce
     const wt = sistemKur({ tohum: 4, seviye: 1, tur: 'savas', bos: true }), gt = gemiEkle(wt, 'k', 'K', yapiOf(donanimli('K'))), st = sahneKur('acilis', wt, 0)!;

@@ -23,7 +23,7 @@
 | 14 | B | Hikâye | Yağma ve Sessiz Kervan aynı "üç ölü gemi, sonra boss" kalıbı | `sahneler.ts` | açık, Faz 2 |
 | 15 | C | Mesajlar | "KRUVAZÖR ÇEKİRDEĞİ KIRILDI! 20 sn içinde 950 br dışına kaç" gibi büyük harfli, birimli metinler | — | açık, Faz 2 |
 | 16 | C | Tasarım belgesi | Düşme oranları koddakinden dört kat yüksek yazıyor | Belge eskidi | düzeldi |
-| 17 | B | Dev Kruvazör | Tek enkaz seviye 5'te yaklaşık 2.600 Kredi bırakıyor, bir yer ortalaması 250 | `krediBaz × 2,4`, iki parça ve ara görev ödülü üst üste | açık, B7'de ölçülecek |
+| 17 | B | Dev Kruvazör | Tek enkaz seviye 5'te yaklaşık 2.600 Kredi bırakıyor, bir yer ortalaması 250 | `krediBaz × 2,4`, iki parça ve ara görev ödülü üst üste | ölçüldü, değişmedi: aynı seviyede Av 2.180, Kruvazör 2.380, Arena'nın ikinci turu 3.960 Kredi. Karşılaşmaların hepsi bu basamakta |
 | 18 | C | Çekilme mesajı | "−0 Kredi, −59 Öz" yazıyor | Sıfır kalem de yazılıyor | düzeldi |
 | 19 | C | Kuşak | Yeşil lekeli plazma kayaları yeni maden kayalarının yanında sırıtıyor | DarkOrbit modeli | açık, D3 |
 

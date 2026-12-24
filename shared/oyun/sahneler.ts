@@ -105,8 +105,8 @@ function seyrekSuruYerlestir(w: Dunya, noktalar: readonly (readonly [number, num
     }
 }
 
-/** Açılışın verdiği yeşil Çoğaltıcı'ya göre: kaçan bot Namtar'ı 18-19, Nergal'i 34 sn'de yener (Çoğaltıcı zayıflamadan önce ×2 ile de böyleydi). */
-const HIKAYE_BOSS_KAT = 1.5;
+/** Açılıştan çıkan geminin (4. seviye, Roket Top'ta) gücüne göre: kaçan bot Namtar'ı 14 sn'de yener, Nergal'i 40 denemede 0-17 kez. Eski gemide 13 sn ve 4 kezdi. */
+const HIKAYE_BOSS_KAT = 1.2;
 
 export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
     const s = DEKOR[ad];
