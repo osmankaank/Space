@@ -11,6 +11,6 @@ data/
 .claude/
 .agents/
 skills-lock.json
-docs/superpowers/
+docs/arsiv/
 .env*
 __pycache__/

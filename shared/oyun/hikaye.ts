@@ -1,4 +1,4 @@
-// Hikâye (docs/KITAP.md, TASARIM §11, CLAUDE_DUZELTME_PLANI.md): pilot başına tek sıralı adım (kayıtta `hikaye`).
+// Hikâye (docs/KITAP.md, TASARIM §11): pilot başına tek sıralı adım (kayıtta `hikaye`).
 // İlk 15 adım pilota özel `YL-28-6` 5 bölgeli PoE 2 Riverbank açılışıdır (egitim.ts, sahneler.ts; her an atlanabilir);
 // sonrakiler ortak dünyada bir hana yanaşınca ya da hikâye yerinin boss'u yenilince geçilir.
 // Üç büyük an tam ekrandır (istemci: arayuz/hikayeAni.ts); gerisi oynarken telsizden akar (TELSIZ).
