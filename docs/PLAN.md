@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, Three.js, ws, tsx, Vite; modeller Blender 5.3 (`tools/*.py`) ve Meshy.
 
-**Spec:** `docs/TASARIM.md` (bugünkü oyun ve kararlar), `docs/PERDE1_METIN.md` (1. perde metni), `docs/taslak/gemi-1.png` (geminin ilk çizimi). Bu planla TASARIM çelişirse bu plan geçerlidir; her bölümün sonunda TASARIM ona göre düzeltilir.
+**Spec:** `docs/TASARIM.md` (bugünkü oyun ve kararlar), `docs/PERDE1_METIN.md` (1. perde metni), `docs/taslak/gemi-2.png` (gemi ve parçaları, kullanıcının cevabını bekliyor; `gemi-1.png` reddedildi). Bu planla TASARIM çelişirse bu plan geçerlidir; her bölümün sonunda TASARIM ona göre düzeltilir.
 
 ---
 
@@ -128,7 +128,9 @@ ok(yakin(eliteDengesi(ekRoket), 0.35 / 2), 'zayıf atış denge çubuğunu da az
 
 **Fikir:** Küçük beyaz kokpit senin. 1. perdenin sonunda bir hanedan seçersin; kokpitin onun kara gövdesine kenetlenir ve her seviyede açtığın kareyle büyür. Silahların gövdenin üstünde görünür.
 
-**İlk çizimden sonraki düzeltme** (kullanıcı fikri onaylarsa, 9 kredi): iki çatal ile arkadaki yuvarlak kapak Millennium Falcon'u andırıyor. Çatalların boyu eşit olmayacak, kapak kalkıp yerine gövdeye gömülü yarım ay Öz oluğu gelecek, sağ omuz soldan kalın olacak.
+**Görünüş kuralı** (ilk çizim "çöp kamyonu gibi" diye reddedildi): üst üste binen keskin plakalar, aralarından görünen koyu iskelet, asimetrik ama dengeli siluet, plakalara dağılmış yuvarlak silah yuvaları (dolu ya da boş). Uçak kabini, kuyruk kanadı, geniş boş yüzey, düz kutu yok.
+
+**Çizim beğenilirse ızgara ona uyar:** gemi-2'de dört parça var (bıçak, top, iki kanatlı motor). O zaman 20 kilitli kanat karesi üç ada yerine dört adaya, beşer kareyle bölünür; aşağıdaki maskeler B1 başlarken buna göre çizilir ve "her kareye ulaşılır" denetiminden geçer. Yuvarlak silah yuvaları ızgaradaki silahların modelde durduğu yerdir.
 
 ### Task B1: Çekirdek, hanedan gövdeleri ve kenetler
 
