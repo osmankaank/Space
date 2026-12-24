@@ -54,6 +54,15 @@ wss.on('connection', s => {
 });
 setInterval(() => { for (const [k, o] of odalar) if (Date.now() - o.t > 30 * 60_000) { for (const u of o.uye) u?.close(); odalar.delete(k); } }, 60_000).unref();
 
+// Hatayı ws de yayar: ikisi aynı yere bağlanır
+const kapiHatasi = (h: NodeJS.ErrnoException): void => {
+    if (h.code !== 'EADDRINUSE') throw h;
+    console.log(`\n  KOPUŞ zaten açık (kapı ${PORT}). Öbür pencereyi kapatma: http://localhost:${PORT}\n`);
+    if (process.env.KOPUS_AC) exec(`start http://localhost:${PORT}`);
+    setTimeout(() => process.exit(0), 500);
+};
+let soylendi = false;
+for (const q of [http, wss]) q.on('error', h => { if (!soylendi) { soylendi = true; kapiHatasi(h); } });
 http.listen(PORT, () => {
     const l = Object.values(networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a!.address);
     console.log(`\n  KOPUŞ açık: http://localhost:${PORT}\n`);
