@@ -10,7 +10,7 @@ import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { BASLANGIC, GERCEK_PAY, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sonukYildizlar, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, pusuVar, seferBedeli, bedelAl, cekmeBedeli, darbe, karsilasmaAcik, ozelMi, pilotPoiListesi, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, gemiEkle, gemiHareket, gemiOlustur, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type Gemi } from './dunya';
-import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, yukselt, type Kayit } from './kayit';
+import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, hepsiniBirlestir, kaldir, kalibreEt, kayitDuzelt, lazerSec, muhurle, parcaEkle, pilotOzeti, plakaAc, plakaUret, sekilTasi, semaEkle, sok, verimle, yakitAyarla, yeniKayit, yerlestir, ucluler, yukselt, type Kayit } from './kayit';
 import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
 import { ADLI_BOSSLAR, istasyonPanosu, sistemBossAdi, type Kontrat } from './kontrat';
 import { OBJ_TURLERI, olayTuru, sistemObjektifleriKur } from './objektif';
@@ -218,6 +218,27 @@ const dt = 1 / D.TICK_HZ;
     parcaEkle(k2, 'lazer', 0); parcaEkle(k2, 'lazer', 0);
     const lz = birlestir(k2, k2.cubuk[0]!);
     ok(lz.tamam && k2.cubuk[0] === lz.yeni!.id, 'birleşen Lazer Boşluk\'ta kaldı');
+    // Hazır üçlüler: ambar yetiyorsa takılıya dokunulmaz, yetmezse takılı girer ve çıkan parça onun yerine oturur
+    const k3 = yeniKayit();
+    k3.kredi = 10_000;
+    k3.parcalar = []; k3.izgara = [];
+    const tk = parcaEkle(k3, 'coklu', 0), y1 = parcaEkle(k3, 'coklu', 0);
+    yerlestir(k3, { p: tk.id, x: 3, y: 1, r: 0 });
+    ok(ucluler(k3).length === 1 && ucluler(k3)[0].secilen.length === 2, 'iki aynı parça "bir eksik" diye görünür');
+    const y2 = parcaEkle(k3, 'coklu', 0);
+    const u = ucluler(k3)[0];
+    ok(u.secilen.length === 3 && u.takili && u.secilen.some(q => q.id === tk.id), 'ambar yetmezse takılı parça listeye girer');
+    ok(!hepsiniBirlestir(k3, zarci(1)).kez, 'hepsini birleştir takılıya dokunmaz');
+    const bt = birlestir(k3, u.secilen[0].id, k3.kredi, zarci(1), [u.secilen[1].id, u.secilen[2].id]);
+    ok(bt.tamam && k3.izgara.some(z => z.p === bt.yeni!.id && z.x === 3 && z.y === 1) && !k3.parcalar.some(q => q.id === y1.id || q.id === y2.id), 'takılı üçlünün çıktısı gemide aynı yere oturur');
+    for (let i = 0; i < 9; i++) parcaEkle(k3, 'delici', 0);
+    parcaEkle(k3, 'delici', 2); parcaEkle(k3, 'delici', 2); parcaEkle(k3, 'delici', 2);
+    const once = k3.kredi, hb = hepsiniBirlestir(k3, zarci(1));
+    ok(hb.kez === 4 && once - k3.kredi === hb.bedel && k3.parcalar.filter(q => q.tur === 'delici' && q.n === 2).length === 4, '9 gri → 3 yeşil → 1 mavi; maviler kendiliğinden birleşmez');
+    k3.kredi = 0; for (let i = 0; i < 3; i++) parcaEkle(k3, 'delici', 0);
+    ok(!hepsiniBirlestir(k3, zarci(1)).kez, 'Kredi yoksa hiçbiri birleşmez');
+    const lz3 = [90, 112, 99, 95].map(z => { const q = parcaEkle(k3, 'lazer', 1); q.zar = z; return q; });
+    ok(ucluler(k3).find(q => q.tur === 'lazer')!.zar === 112 && ucluler(k3).find(q => q.tur === 'lazer')!.secilen.every(q => q.id !== lz3[2].id), 'en iyi verim geçer, yem en zayıflardan seçilir');
 }
 
 // ---------------------------------------------------------------- Faz B: zar, gömülü taş, kalite, Han Ocağı

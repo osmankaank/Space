@@ -601,6 +601,46 @@ function pasifDuzenlerdenTemizle(k: Kayit, silinen: Set<string>): void {
     }
 }
 
+/** Birleştirme ekranının bir satırı: aynı tür ve renkteki parçalar. `secilen` üç parça değilse eksik var demektir. */
+export interface Uclu { tur: TurId; n: Nadirlik; adet: number; secilen: Parca[]; takili: boolean; bedel: number; zar?: number; kalite: number }
+
+/**
+ * Birleşebilecek parçalar, hazır üçlüler önce. Seçim: en iyi verimli parça ve en zayıf ikisi (üçünün en iyisi sonuca geçer).
+ * Takılı parçaya ancak ambardakiler yetmezse dokunulur; çıkan parça onun yerine oturur.
+ */
+export function ucluler(k: Kayit): Uclu[] {
+    const gruplar = new Map<string, Parca[]>();
+    for (const p of k.parcalar) {
+        if (p.n >= 4 || p.muhurlu || p.essiz || TURLER[p.tur].sinif === 'plaka') continue;
+        const a = `${p.tur}|${p.n}`;
+        (gruplar.get(a) ?? gruplar.set(a, []).get(a)!).push(p);
+    }
+    const deger = (p: Parca) => (p.zar ?? 100) + (p.kalite ?? 0);
+    return [...gruplar.values()].filter(l => l.length > 1).map(l => {
+        const bos = l.filter(p => !takiliMi(k, p.id)).sort((a, b) => deger(b) - deger(a)), dolu = l.filter(p => takiliMi(k, p.id)).sort((a, b) => deger(a) - deger(b));
+        const secilen = bos.length >= 3 ? [bos[0], ...bos.slice(-2)] : [...bos, ...dolu.slice(0, 3 - bos.length)];
+        return {
+            tur: l[0].tur, n: l[0].n, adet: l.length, secilen, takili: secilen.some(p => takiliMi(k, p.id)), bedel: BIRLESTIRME_BEDELI[l[0].n],
+            zar: l[0].zar === undefined ? undefined : Math.max(...secilen.map(p => p.zar ?? 100)), kalite: Math.max(...secilen.map(p => p.kalite ?? 0)),
+        };
+    }).sort((a, b) => Number(b.secilen.length === 3) - Number(a.secilen.length === 3) || b.n - a.n || b.adet - a.adet || a.tur.localeCompare(b.tur));
+}
+
+/** Gri ve Yeşil üçlülerin hepsi, takılılara dokunmadan; Kredi bitince durur. Kaç kez birleştiğini ve toplam bedeli verir. */
+export function hepsiniBirlestir(k: Kayit, zar: () => number): { kez: number; bedel: number } {
+    let kez = 0, bedel = 0;
+    for (;;) {
+        const u = ucluler(k).filter(q => q.n <= 1 && q.secilen.length === 3 && !q.takili && k.kredi >= q.bedel).sort((a, b) => a.n - b.n)[0];
+        if (!u) return { kez, bedel };
+        const r = birlestir(k, u.secilen[0].id, k.kredi, zar, [u.secilen[1].id, u.secilen[2].id]);
+        if (!r.tamam) return { kez, bedel };
+        k.kredi -= r.bedel;
+        bedel += r.bedel;
+        kez++;
+    }
+}
+
+
 export function birlestir(
     k: Kayit, pid: string, kredi = k.kredi, zar: () => number = Math.random, ekstraPids?: [string, string],
 ): { tamam: boolean; bedel: number; yeni?: Parca } {
@@ -614,7 +654,6 @@ export function birlestir(
         const p3 = k.parcalar.find(x => x.id === ekstraPids[1]);
         if (!p2 || !p3 || p2.id === p.id || p3.id === p.id || p2.id === p3.id) return { tamam: false, bedel };
         if (p2.tur !== p.tur || p3.tur !== p.tur || p2.n !== p.n || p3.n !== p.n || p2.muhurlu || p3.muhurlu) return { tamam: false, bedel };
-        if (takiliMi(k, p.id) || takiliMi(k, p2.id) || takiliMi(k, p3.id)) return { tamam: false, bedel };
         gidenler = [p, p2, p3];
     } else {
         const ayni = k.parcalar.filter(x => x.tur === p.tur && x.n === p.n && !x.muhurlu)

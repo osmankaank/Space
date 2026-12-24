@@ -26,7 +26,7 @@ import { EK_SIRA, liderYap } from './ekler';
 import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, ikinciHalka, type HalkaTur } from './halka';
 import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from './hikaye';
 import {
-    acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak,
+    acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, hepsiniBirlestir,
     kaldir, kalibreEt, kopya, lazerSec, muhurle, parcaEkle, plakaAc, plakaUret, sat, sekilTasi, semaEkle, sok, yakitAyarla, yakitDegistir, yakitEsitle,
     verimle, yeniKayit, yerlestir, yukselt, type IstasyonKaydi, type Kayit, type MuhurSonuc,
 } from './kayit';
@@ -82,6 +82,8 @@ export type Niyet =
     | { t: 'ac'; p: string; x: number; y: number }
     | { t: 'cubuk'; i: number; j: number }
     | { t: 'birlestir'; p: string; p2?: string; p3?: string }
+    /** Takılı olmayan bütün gri ve yeşil üçlüler. */
+    | { t: 'birlestirHepsi' }
     | { t: 'sat'; p: string }
     | { t: 'geriAl'; id: string }
     /** Han Ocağı: Sök (parça → Öz), Bile (kalite +2), Döv (zar ve taşlar yeniden), Mühürle (4 sonuçlu kumar). */
@@ -2568,6 +2570,14 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                 yapiYenile(e, p);
                 mesajSistem(su, `${p.ad}: ${parcaAdi(r.yeni!)} birleştirildi`);
             }
+            return;
+        }
+        case 'birlestirHepsi': {
+            if (!p.hanIcinde || !su) return;
+            const r = hepsiniBirlestir(p.kayit, su.zar);
+            if (!r.kez) return;
+            yapiYenile(e, p);
+            mesajSistem(su, `${p.ad}: ${r.kez} birleştirme (−${r.bedel} Kredi)`);
             return;
         }
         case 'sat': {

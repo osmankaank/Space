@@ -7,6 +7,7 @@ import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, seferBedeli, type Niyet } from '../../../shared/oyun/evren';
 import { GK, HANLAR, acikHan, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
 import { ESKI_ADIMLAR, adimBul } from '../../../shared/oyun/hikaye';
+import { ucluler, type Uclu } from '../../../shared/oyun/kayit';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
@@ -14,7 +15,7 @@ import { SC } from '../../../shared/oyun/supercruise';
 import type { Tavan } from '../../../shared/oyun/ucus';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
-    BIRLESTIRME_BEDELI, ESSIZLER, NADIRLIK, TURLER,
+    ESSIZLER, NADIRLIK, TURLER,
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
 import { URETICILER, tersane } from '../../../shared/oyun/uretici';
@@ -145,8 +146,6 @@ export class Pencereler {
     private lab: Laboratuvar;
     readonly takas: TakasPenceresi;
     private varis = new VarisKarti();
-    private birlestirYuva: (string | null)[] = [null, null, null];
-    private birlestirAnim = false;
     private inceleEl: HTMLElement | null = null;
     private sonHikaye: number | null = null;
     /** Açılış sineması sürerken telsiz/hikâye akışı bekler. */
@@ -786,12 +785,6 @@ export class Pencereler {
         const kayit = ben.kayit;
         const takili = new Set(kayit.izgara.map(z => z.p));
         const ambar = kayit.parcalar.filter(p => !takili.has(p.id) && TURLER[p.tur].sinif !== 'plaka').sort(parcaSirala);
-        // Birleştir yuvalarındaki silinmiş / takılmış / aşırı yüklü modülleri temizle
-        for (let i = 0; i < 3; i++) {
-            const id = this.birlestirYuva[i];
-            if (id && !ambar.some(p => p.id === id && !p.muhurlu && p.n < 4)) this.birlestirYuva[i] = null;
-        }
-
         const aktifKontratlar = kayit.kontratlar ?? [];
         const tamamSayi = aktifKontratlar.filter(c => c.durum === 'tamam').length;
         const labAc = this.acik('lab'), birAc = this.acik('birlestir'), sinAc = this.acik('sinyal'), terAc = this.acik('tersane');
@@ -833,67 +826,18 @@ export class Pencereler {
         } else if (this.hanSekme === 'ocak') {
             govdeHtml = portreBaslik('Baş Mühendis', 'Modül Laboratuvarı', 'Her maden parçanın bir satırını değiştirir.', 'usta') + this.lab.html(kayit, kredi);
         } else if (this.hanSekme === 'birlestir') {
-            const yuvaParca = this.birlestirYuva.map(id => (id ? ambar.find(p => p.id === id) ?? null : null));
-            const ref = yuvaParca.find(p => p !== null) ?? null;
-            const doluSayi = yuvaParca.filter(Boolean).length;
-            const seciliSet = new Set(this.birlestirYuva.filter((x): x is string => x !== null));
-            const bedel = ref ? BIRLESTIRME_BEDELI[ref.n] : 0;
-            const hazir = doluSayi === 3 && !!ref && ref.n < 4 && kredi >= bedel && !this.birlestirAnim;
-            const yuvaKutu = (idx: number, sinif: string) => {
-                const p = yuvaParca[idx];
-                return p
-                    ? `<button class="birlestir-yuva dolu n${p.n} ${sinif}" data-bir-cikar="${idx}" title="Çıkarmak için tıkla">
-                        ${ikon(p.tur, 22)}<span class="kucuk">${parcaAdi(p)}</span>
-                        <span class="kucuk soluk">${p.zar ? `%${p.zar}` : ''}${p.kalite ? ` +${p.kalite}` : ''}</span>
-                       </button>`
-                    : `<div class="birlestir-yuva bos ${sinif}"><span class="kucuk soluk">Yuva ${idx + 1}</span></div>`;
-            };
-            const ciktiHtml = ref && ref.n < 4
-                ? (() => {
-                    const sonrakiN = (ref.n + 1) as Nadirlik;
-                    const doluParcalar = yuvaParca.filter((x): x is Parca => x !== null);
-                    const maxKal = Math.max(...doluParcalar.map(p => p.kalite ?? 0));
-                    const maxZar = Math.max(...doluParcalar.map(p => p.zar ?? 100));
-                    return `<div class="birlestir-cikti n${sonrakiN}${doluSayi === 3 ? ' hazir' : ''}">
-                        ${ikon(ref.tur, 26)}
-                        <b>${parcaAdi({ tur: ref.tur })}${maxKal > 0 ? ` +${maxKal}` : ''}</b>
-                        ${centik(sonrakiN)}
-                        <span class="kucuk soluk">Verim ~%${maxZar}+</span>
-                    </div>`;
-                })()
-                : `<div class="birlestir-cikti bos"><span class="kucuk soluk">3 aynı modül seç</span></div>`;
-            const uygunAmbar = ambar.filter(p => !p.muhurlu && p.n < 4);
-            const listeHtml = uygunAmbar.length
-                ? `<div class="birlestir-liste">${uygunAmbar.map(p => {
-                    const secili = seciliSet.has(p.id);
-                    const uyumlu = !ref || (p.tur === ref.tur && p.n === ref.n);
-                    return `<button class="ocak-oge n${p.n}${secili ? ' secili' : ''}${!uyumlu ? ' uyumsuz' : ''}" data-bir-sec="${p.id}" ${!uyumlu && !secili ? 'disabled' : ''}>
-                        ${ikon(p.tur, 16)}<span class="ad">${parcaAdi(p)}${p.kalite ? ` +${p.kalite}` : ''}</span>
-                        ${centik(p.n)}
-                        <span class="ara"></span>
-                        ${p.zar ? `<span class="kucuk soluk">%${p.zar}</span>` : ''}
-                    </button>`;
-                }).join('')}</div>`
-                : '<div class="kucuk soluk" style="padding:8px 0">Birleştirilebilecek (ambarda, aşırı yüksüz, Kademe &lt; 5) modül yok.</div>';
-            govdeHtml = portreBaslik('Birleştirme Ünitesi', '3 → 1 Kademe Yükseltme', 'Aynı tür ve kademeden 3 modülü tek bir üst kademeye birleştir.', 'usta')
-                + `<div class="birlestir-sahne${this.birlestirAnim ? ' birlesiyor' : ''}">
-                    <svg class="birlestir-svg" viewBox="0 0 360 156" preserveAspectRatio="none">
-                        <line x1="72" y1="34" x2="180" y2="78" class="bir-hat${yuvaParca[0] ? ' aktif' : ''}"/>
-                        <line x1="288" y1="34" x2="180" y2="78" class="bir-hat${yuvaParca[1] ? ' aktif' : ''}"/>
-                        <line x1="180" y1="138" x2="180" y2="78" class="bir-hat${yuvaParca[2] ? ' aktif' : ''}"/>
-                    </svg>
-                    ${yuvaKutu(0, 'y-sol')}
-                    ${yuvaKutu(1, 'y-sag')}
-                    ${ciktiHtml}
-                    ${yuvaKutu(2, 'y-alt')}
-                </div>
-                <div class="satir" style="margin:6px 0;gap:8px">
-                    <span class="kucuk soluk">${doluSayi}/3 yuva dolu${ref ? ` · ${NADIRLIK[ref.n].ad} → ${NADIRLIK[Math.min(4, ref.n + 1)].ad}` : ''}</span>
-                    <span class="ara"></span>
-                    ${doluSayi > 0 ? '<button class="dugme ikincil kucuk-d" data-bir-temizle>Temizle</button>' : ''}
-                    <button class="dugme kucuk-d" data-bir-onay ${hazir ? '' : 'disabled'}>${this.birlestirAnim ? 'Birleştiriliyor...' : `Birleştir${bedel ? ` · ${sayi(bedel)} Kr` : ''}`}</button>
-                </div>`
-                + listeHtml;
+            const l = ben ? ucluler(ben.kayit) : [], hazir = l.filter(q => q.secilen.length === 3), eksik = l.filter(q => q.secilen.length < 3);
+            const toplu = hazir.filter(q => q.n <= 1 && !q.takili);
+            const cip = (tur: TurId, n: number, alt: string) => `<span class="bl-cip n${n}">${ikon(tur, 20)}<b>${parcaAdi({ tur })}</b>${centik(n)}<small>${alt}</small></span>`;
+            const deger = (zar: number | undefined, kalite: number) => `${zar === undefined ? '' : `%${zar}`}${kalite ? ` +${kalite}` : ''}`;
+            const satir = (q: Uclu) => `<div class="bl-satir${q.takili ? ' takili' : ''}">
+                ${cip(q.tur, q.n, `×3 <i>/ ${q.adet}</i>`)}${q.takili ? '<em class="bl-takili" title="Çıkan parça gemide aynı yere oturur">TAKILI</em>' : ''}
+                <span class="bl-ok" aria-hidden="true">→</span>${cip(q.tur, q.n + 1, deger(q.zar, q.kalite))}
+                <button class="dugme kucuk-d" data-bir="${q.secilen.map(x => x.id).join(',')}" ${kredi < q.bedel ? 'disabled title="Kredi yetmiyor"' : ''}>${sayi(q.bedel)} Kredi</button></div>`;
+            govdeHtml = portreBaslik('Birleştirme', 'Üç aynı parça, bir üst renk', 'En iyi verim ve kalibrasyon yeni parçaya geçer.', 'usta')
+                + `<div class="birlestir-liste">${hazir.map(satir).join('') || '<div class="kucuk soluk bl-bos">Hazır üçlü yok. Aynı tür ve renkten üç parça gerekir.</div>'}
+                    ${eksik.length ? `<div class="bl-baslik">Bir parça eksik</div><div class="bl-eksik">${eksik.map(q => cip(q.tur, q.n, '2 / 3')).join('')}</div>` : ''}</div>`
+                + (toplu.length ? `<div class="satir" style="margin-top:8px"><span class="kucuk soluk">Takılı parçalara dokunmaz</span><span class="ara"></span><button class="dugme kucuk-d" data-bir-hepsi>Gri ve yeşillerin hepsini birleştir</button></div>` : '');
         } else if (this.hanSekme === 'kontrat') {
             const pano = ben.kontratlar ?? [], zaman = this.b.bag.saat(), burasi = sistemBul(d.w.sis);
             const yerHap = (kod: string) => { const s = sistemBul(kod); return s ? ` <span class="yildiz-hap" style="--c:${yildizRengi(s.yildiz)}"><i></i></span><span class="kucuk soluk">${s.ad}${burasi && s !== burasi ? ` · ${this.sicramaSayisi(burasi, s)} sıçrama` : ''}</span>` : ''; };
@@ -968,43 +912,10 @@ export class Pencereler {
                 b.onclick = () => this.b.niyet({ t: 'geriAl', id: b.dataset.geriAl! });
             });
             this.lab.bagla(g);
-            g.querySelectorAll<HTMLElement>('[data-bir-cikar]').forEach(b => {
-                b.onclick = () => {
-                    if (this.birlestirAnim) return;
-                    this.birlestirYuva[Number(b.dataset.birCikar)] = null;
-                    this.tuccar(d, ben);
-                };
+            g.querySelectorAll<HTMLElement>('[data-bir]').forEach(b => {
+                b.onclick = () => { const [p, p2, p3] = b.dataset.bir!.split(','); this.b.niyet({ t: 'birlestir', p, p2, p3 }); };
             });
-            g.querySelectorAll<HTMLElement>('[data-bir-sec]').forEach(b => {
-                b.onclick = () => {
-                    if (this.birlestirAnim) return;
-                    const id = b.dataset.birSec!;
-                    const mevcut = this.birlestirYuva.indexOf(id);
-                    if (mevcut >= 0) this.birlestirYuva[mevcut] = null;
-                    else {
-                        const bos = this.birlestirYuva.indexOf(null);
-                        if (bos >= 0) this.birlestirYuva[bos] = id;
-                    }
-                    this.tuccar(d, ben);
-                };
-            });
-            g.querySelector<HTMLElement>('[data-bir-temizle]')?.addEventListener('click', () => {
-                if (this.birlestirAnim) return;
-                this.birlestirYuva = [null, null, null];
-                this.tuccar(d, ben);
-            });
-            g.querySelector<HTMLElement>('[data-bir-onay]')?.addEventListener('click', () => {
-                if (this.birlestirAnim) return;
-                const [p, p2, p3] = this.birlestirYuva;
-                if (!p || !p2 || !p3) return;
-                this.birlestirAnim = true;
-                this.tuccar(d, ben);
-                window.setTimeout(() => {
-                    this.b.niyet({ t: 'birlestir', p, p2, p3 });
-                    this.birlestirYuva = [null, null, null];
-                    this.birlestirAnim = false;
-                }, 850);
-            });
+            g.querySelector<HTMLElement>('[data-bir-hepsi]')?.addEventListener('click', () => this.b.niyet({ t: 'birlestirHepsi' }));
             g.querySelectorAll<HTMLElement>('[data-kon-al]').forEach(b => {
                 b.onclick = () => this.b.niyet({ t: 'kontratAl', kod: b.dataset.konAl! });
             });

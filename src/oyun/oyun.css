@@ -1410,36 +1410,23 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .gerial-satir.n2 { border-left: 3px solid #49a6ff; }
 .gerial-satir.n3 { border-left: 3px solid #c678ff; }
 .gerial-satir.n4 { border-left: 3px solid #ffb84d; }
-.birlestir-sahne {
-  position: relative; height: 156px; margin-bottom: 6px; border-radius: 8px;
-  background: radial-gradient(circle at 50% 50%, rgba(79, 214, 255, 0.09), rgba(8, 12, 22, 0.85) 72%);
-  border: 1px solid rgba(120, 190, 240, 0.25); overflow: hidden;
-}
-.birlestir-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.bir-hat { stroke: rgba(130, 180, 230, 0.22); stroke-width: 2; stroke-dasharray: 4 4; transition: stroke 0.25s; }
-.bir-hat.aktif { stroke: #5ef0d5; stroke-dasharray: none; filter: drop-shadow(0 0 4px rgba(94, 240, 213, 0.7)); }
-.birlestir-yuva {
-  position: absolute; width: 112px; height: 48px; padding: 4px 6px; border-radius: 6px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  background: rgba(12, 18, 30, 0.88); border: 1px dashed rgba(150, 185, 225, 0.35); color: #dce8f8;
-  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-}
-.birlestir-yuva.dolu { border-style: solid; cursor: pointer; }
-.birlestir-yuva.dolu:hover { border-color: #ffd26a; }
-.birlestir-yuva.y-sol { left: 16px; top: 10px; }
-.birlestir-yuva.y-sag { right: 16px; top: 10px; }
-.birlestir-yuva.y-alt { left: 50%; bottom: 8px; transform: translateX(-50%); }
-.birlestir-cikti {
-  position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
-  min-width: 116px; padding: 6px 10px; border-radius: 8px;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  background: rgba(8, 14, 26, 0.94); border: 1px solid rgba(150, 185, 225, 0.3);
-  transition: box-shadow 0.25s, border-color 0.25s;
-}
-.birlestir-cikti.hazir { border-color: #ffd26a; box-shadow: 0 0 14px rgba(255, 210, 100, 0.32); }
-.birlestir-sahne.birlesiyor .bir-hat.aktif { stroke: #ffd86b; stroke-width: 3; }
-.birlestir-sahne.birlesiyor .birlestir-cikti { box-shadow: 0 0 26px rgba(255, 216, 107, 0.85); border-color: #fff2b2; }
-.birlestir-liste { max-height: 155px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.birlestir-liste { max-height: 330px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+.bl-satir { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 7px; background: rgba(10, 16, 28, 0.78); border: 1px solid rgba(150, 180, 220, 0.18); }
+.bl-satir.takili { border-color: rgba(255, 210, 106, 0.5); }
+.bl-satir .bl-cip { flex: 1 1 0; }
+.bl-satir .dugme { flex: 0 0 auto; min-width: 92px; }
+.bl-cip { display: flex; align-items: center; flex-wrap: wrap; gap: 1px 7px; min-width: 0; padding-left: 7px; border-left: 3px solid #96a4b5; font-size: 12px; }
+.bl-cip.n1 { border-color: #4fdc7a; }
+.bl-cip.n2 { border-color: #49a6ff; }
+.bl-cip.n3 { border-color: #c678ff; }
+.bl-cip.n4 { border-color: #ffb84d; }
+.bl-cip small { opacity: 0.8; }
+.bl-cip small i { font-style: normal; opacity: 0.65; }
+.bl-ok { opacity: 0.6; }
+.bl-takili { font-style: normal; font-size: 10px; letter-spacing: 0.06em; padding: 1px 6px; border-radius: 4px; color: #201703; background: #ffd26a; }
+.bl-baslik { margin-top: 8px; font-size: 12px; opacity: 0.7; }
+.bl-eksik { display: flex; flex-wrap: wrap; gap: 6px 14px; opacity: 0.7; }
+.bl-bos { padding: 8px 0; }
 
 /* Sağ tarafta sabit, sakin Açıklama Paneli (PoE 2 eğitim paneli) */
 .aciklama-paneli {
