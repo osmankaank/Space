@@ -42,10 +42,9 @@ import { buildGemi3D, gemi3DGuncelle, type Gemi3DKaydi } from './gemiler3d';
 import type { HalkaTur } from '../../shared/oyun/halka';
 import type { Istemci, SuruG } from './istemci';
 import type { TahminDurum } from './tahmin';
+import { YerdekiCizim } from './yerdekiCizim';
 
 export const Y = 14;                // gemilerin düzlemden yüksekliği (tıklama da bu düzleme düşer)
-const KREDI_KAP = 900;
-const KREDI_RENK = 0xd9b56a;
 /** Eşsiz parçanın rengi (etiketiyle aynı: oyun.css --essiz). */
 export const ESSIZ_RENK = 0xff5a6e;
 /** Yerdeki parçanın ışığı, nadirliğe göre: kıvılcım (px) ve sütun (br). Son satır Eşsiz. */
@@ -118,6 +117,7 @@ export interface BenimGemi { x: number; z: number; yon: number; hareket: boolean
 export class Sahne {
     readonly gok = new GokKatmani();
     private suru!: SuruCizim;
+    private yerdeki!: YerdekiCizim;
     private patlama!: PatlamaVfx;
     private gemiler = new Map<string, GemiCizim>();
     private buyukler = new Map<number, { g: THREE.Group; govde: BuyukGovde; x: number; z: number; yon: number; boss: boolean; onAci: number; vurus: { value: number }; yari: number }>();
@@ -185,6 +185,7 @@ export class Sahne {
     init(atlas: VfxTextureAtlas): void {
         this.sahne.background = null;
         this.suru = new SuruCizim(this.sahne);
+        this.yerdeki = new YerdekiCizim(this.sahne);
         this.alan = new AlanVfx(this.sahne);
         this.havuz = new KivilcimHavuzu(this.sahne);
         this.ekler = new EkVfx(this.havuz, this.kalkan);
@@ -699,11 +700,9 @@ export class Sahne {
     private yerdekiler(dt: number, t: number): void {
         this.dikkatler = this.dikkatler.filter(q => q.bitis > performance.now());
         for (const q of this.dikkatler) this.isaretler.ganimet(q.x - this.ox, q.z - this.oz, 420, 34, 0.9 + 0.3 * Math.sin(t * 5), 0x7fe0ff);
-        let i = 0;
-        // Kredi: küçük, sönük kıvılcım. Maden kendi renginde, biraz daha belirgin.
-        const zerre = (x: number, z: number, faz: number, m?: MadenTur) => {
-            if (i++ < KREDI_KAP) this.isaretler.zerre(x - this.ox, 8 + Math.sin(t * 2 + faz) * 2, z - this.oz, m ? 17 : 9, m ? 0.9 : 0.55, m ? MADEN_RENK[m].getHex() : KREDI_RENK);
-        };
+        this.yerdeki.basla();
+        const zerre = (x: number, z: number, faz: number, m?: MadenTur, olcek = 1) =>
+            this.yerdeki.ekle(x - this.ox, 8 + Math.sin(t * 2 + faz) * 2, z - this.oz, faz, t, m && MADEN_RENK[m], olcek);
         for (const [id, k] of this.ist.krediler) zerre(k.x, k.z, id, k.m);
         for (let j = this.ucanKredi.length - 1; j >= 0; j--) {
             const u = this.ucanKredi[j];
@@ -714,8 +713,9 @@ export class Sahne {
             u.x += (h.x - u.x) * a;
             u.z += (h.z - u.z) * a;
             if (Math.hypot(h.x - u.x, h.z - u.z) < 12) { this.ucanKredi.splice(j, 1); continue; }
-            zerre(u.x, u.z, j, u.m);
+            zerre(u.x, u.z, j, u.m, 1 - u.t);
         }
+        this.yerdeki.bitir();
 
         // Yerdeki parçanın ışığı nadirlikle büyür; adını etiketi söyler (yazilar.ts)
         for (const [id, p] of this.ist.dusenler) {

@@ -26,6 +26,9 @@ export const MODEL = {
     bekci: M('bekci', 150, 8_500, 4),
     /** Damar kristali (tools/esya_pisir.py): ışığının rengi madenin. */
     kristal: M('kristal', 92, 1_500, 1),
+    /** Yerdeki Kredi külçesi ve maden parçası (tools/yerdeki_pisir.py); madenin kristali türünün renginde. */
+    kredi: M('kredi', 12, 700, 0),
+    maden: M('maden', 20, 900, 0.6),
     /** Az üçgenli hâller: sürü ve dronlar. */
     demirkor_uzak: M('demirkor_uzak', 20, 1_900, 5),
     ayaz_uzak: M('ayaz_uzak', 20, 1_900, 3),

@@ -274,7 +274,9 @@ ok(JSON.stringify(kayitDuzelt(yeni)) === JSON.stringify(yeni), 'ikinci açılı�
 - [ ] **Step 2:** Uygula, geçir. **Step 3:** Canlı bakış: dolu ızgarayla üç hanedan, 1280×720'de pencere taşmaz.
 - [ ] **Step 4:** Commit: `feat(hanedan): secim ekrani ve adali izgara`
 
-### Task B6: Gemi modelleri
+### Task B6: Gemi modelleri (ertelendi: D bölümünün başında yapılacak)
+
+> Kullanıcı 25 Aralık'ta görselleri sonraki faza bıraktı. O güne kadar gemi bugünkü modellerle çizilir: çekirdek küçük Karkas gövdesi, Zemheri `ayaz`, Karkas ve Sürgün `demirkor`. Kurallar modeli beklemez.
 
 **Files:** Create `public/assets/model/{cekirdek,kanat,bicak,top,govde_karkas,govde_zemheri,govde_surgun}.glb`, `silah_{lazer,roket,mayin,yildirim,sok,dron}.glb`; Modify `tools/model_hazirla.py` (kenet yüzünü hizalama), `src/oyun/modeller.ts`, `src/oyun/gemiler3d.ts`, `src/oyun/sahne.ts`, `shared/oyun/ag.ts` (`OyuncuSatiri`)
 
@@ -502,8 +504,8 @@ Hatra'dan merkeze 335 Öz gerekir, depo 100. Yıldızdan doldurmak bir saat sür
 
 ## Sıra ve durma noktaları
 
-A1 → A2 → A3 → **sen oynarsın** → B1 … B7 → **sen oynarsın** → C1 … C5 → **sen oynarsın** → D1 … D3 → **sen oynarsın** → E1 … E6.
+A1 → A2 → A3 → B1 … B5, B7 → **sen oynarsın** → C1 … C5 → **sen oynarsın** → B6 → D1 … D3 → **sen oynarsın** → E1 … E6.
 
 Senin onayını bekleyen yerler: A1'de iki eşyanın görüntüsü · B6'dan önce parça görselleri (senden), sonra birleşik gemi ve kredi · C2'de açılışın kareleri · C5'te kitap · D1'de istasyon görseli (senden) · E2–E5'te her perdenin metni.
 
-**En büyük risk B bölümü:** eski kayıtlar, ızgara ve eğitim birlikte değişiyor. Bu yüzden önce kurallar ve kayıt göçü biter (B1–B3), model en sona kalır (B6). Görseller gecikse de oyun eski gövdeyle oynanır.
+**En büyük risk B bölümü:** eski kayıtlar, ızgara ve eğitim birlikte değişiyor. Bu yüzden önce kurallar ve kayıt göçü biter (B1–B3). Gemi modeli (B6) D bölümünün başına kaldı; o güne kadar oyun eski gövdelerle oynanır.
