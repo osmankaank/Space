@@ -2,7 +2,7 @@
 // Gemi parçalardan oluşur. Vurulan parça patlar; kokpite bağlantısı kesilen parça sağlam kopar ve üstünden geçenin olur.
 
 import { DAYANIM, GUC, HUCRE, tanim, type GemiPlani, type ParcaKod } from './tanim';
-import { YAN_GUC, anahtar, destekle, hucreHaritasi, komsular, kopanlar, modullereCevir, takilacakYer, ucus, type Modul, type SilahHesap, type UcusHesap } from './izgara';
+import { YAN_GUC, anahtar, destekle, hucreHaritasi, komsular, kopanlar, modullereCevir, takilacakGrup, takilacakYer, ucus, type Modul, type SilahHesap, type UcusHesap } from './izgara';
 
 export const DT = 1 / 60;
 export const ARENA_R = 390;
@@ -40,6 +40,9 @@ export interface SGemi {
     girdi: Girdi;
     oncekiBeceri: number;
     olu: boolean;
+    /** Kokpiti patladı: alev kokpitten uçlara yürür. Alev varmadan kesilen parça kurtulur. */
+    sonuk: boolean;
+    yanar: boolean;
     /** Kokpiti kaç kez fırlayabilir: gemi dağılır, pilot enkazdan yenisini toplar. */
     kacis: number;
     /** Bu ana kadar vurulamaz (fırlayan kokpit). */
@@ -59,6 +62,8 @@ export interface Mermi {
     x: number; z: number; vx: number; vz: number;
     r: number; hasar: number; yol: number; delme: number; alan: number; gudum: number; sekme: number;
     yakar: number; dondurur: number; iletir: number; emer: number; renk: number;
+    /** Silaha bağlı destek sayısı: mermi görüntüsü büyür. */
+    guc?: number;
     vurulan: number[];
     t: number;
 }
@@ -87,6 +92,7 @@ export type Olay =
     | { t: 'mayin'; x: number; z: number }
     | { t: 'delik'; x: number; z: number; ne: 'acildi' | 'kapandi' }
     | { t: 'geri'; g: number; x: number; z: number; guc: number }
+    | { t: 'sondu'; g: number; x: number; z: number; vuran: number; sure: number }
     | { t: 'firladi'; g: number; x: number; z: number; vuran: number }
     | { t: 'oldu'; g: number; x: number; z: number; vuran: number }
     | { t: 'bitti'; kazanan: number };
@@ -94,12 +100,19 @@ export type Olay =
 /** Dövüş ilerledikçe silahlar çoğalır; parçalar da sağlamlaşır ki dövüşün boyu korunsun. İki tarafa eşit. */
 export const seviyeCan = (sev: number): number => 1 + (sev - 1) * 0.5 + (sev - 1) ** 2 * 0.03;
 
-export interface SavasKur { gemiler: { plan: GemiPlani; takim: number; kokpitCan?: number; canCarpan?: number; kacis?: number }[]; tohum: number; kayalar?: Kaya[]; arenaR?: number }
+export interface SavasKur { gemiler: { plan: GemiPlani; takim: number; kokpitCan?: number; canCarpan?: number; kacis?: number; yanar?: boolean; /** Parçalarında yazacak ad. */ sahip?: string }[]; tohum: number; kayalar?: Kaya[]; arenaR?: number }
 
 const kis = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const aciFark = (a: number, b: number): number => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 export type Rast = (() => number) & { durum(): number; kur(v: number): void };
 export const rastgele = (s: number): Rast => Object.assign(() => { s |= 0; s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }, { durum: () => s, kur: (v: number) => { s = v; } });
+
+/** Birbirine değen parçalar aynı kümede. */
+function kumele(m: Modul[]): Modul[][] {
+    const h = hucreHaritasi(m), gor = new Set<Modul>(), out: Modul[][] = [];
+    for (const x of m) { if (gor.has(x)) continue; const k = [x], s = [x]; gor.add(x); while (s.length) for (const q of komsular(s.pop()!, h)) if (!gor.has(q)) { gor.add(q); s.push(q); k.push(q); } out.push(k); }
+    return out;
+}
 
 export class Savas {
     t = 0;
@@ -123,12 +136,12 @@ export class Savas {
         const say = [0, 0], top = [0, 1].map(t => k.gemiler.filter(g => g.takim === t).length);
         k.gemiler.forEach((g, i) => {
             const m = modullereCevir(g.plan, g.kokpitCan ?? 1), n = say[g.takim]++, yan = (n - (top[g.takim] - 1) / 2) * 110;
-            for (const x of m) { x.kaynak = g.takim; if (g.canCarpan) { x.canMax *= g.canCarpan; x.can = x.canMax; } if (x.silah) x.bekle = 0.4 + this.r() * 0.5; }
+            for (const x of m) { x.kaynak = g.takim; if (g.sahip) x.sahip ??= g.sahip; if (g.canCarpan) { x.canMax *= g.canCarpan; x.can = x.canMax; } if (x.silah) x.bekle = 0.4 + this.r() * 0.5; }
             const yon = g.takim === 0 ? 1 : -1;   // takım 0 ekranın altında başlar (z +), yukarı bakar
             const s: SGemi = {
                 id: i, takim: g.takim, ad: g.plan.ad, x: yan, z: yon * 190, vx: 0, vz: 0, a: g.takim === 0 ? Math.PI : 0, va: 0,
                 m, h: hucreHaritasi(m), u: ucus(m), kokpit: m.find(x => x.kod === 'kokpit')!, beceri: [], kalkan: { can: 0, max: 0, son: -9 },
-                yavas: 0, yavasT: 0, atilT: 0, carpT: 0, girdi: { ...BOS_GIRDI }, oncekiBeceri: 0, olu: false, kacis: g.kacis ?? 0, dokunulmaz: 0, kirli: false, yaricap: 0, isin: [],
+                yavas: 0, yavasT: 0, atilT: 0, carpT: 0, girdi: { ...BOS_GIRDI }, oncekiBeceri: 0, olu: false, sonuk: false, yanar: g.yanar ?? false, kacis: g.kacis ?? 0, dokunulmaz: 0, kirli: false, yaricap: 0, isin: [],
             };
             this.yenile(s);
             s.kalkan.can = s.kalkan.max;
@@ -158,7 +171,7 @@ export class Savas {
         g.u = ucus(g.m);
         g.yaricap = g.u.yaricap;
         let kal = 0;
-        for (const m of g.m) if (m.kod === 'kalkan' || m.kod === 'yutankalkan') kal += (m.kod === 'kalkan' ? 115 : 150) * DAYANIM[m.renk] * (m.yan ? YAN_GUC : 1);
+        for (const m of g.m) if (!g.sonuk && (m.kod === 'kalkan' || m.kod === 'yutankalkan')) kal += (m.kod === 'kalkan' ? 115 : 150) * DAYANIM[m.renk] * (m.yan ? YAN_GUC : 1);
         g.kalkan.max = kal;
         g.kalkan.can = Math.min(g.kalkan.can, kal);
         const eski = g.beceri, eb = new Map(eski.flatMap(b => b.birim.map(q => [q.esya, q.bekle] as const))), grup = new Map<ParcaKod, Map<number, Modul[]>>();
@@ -181,7 +194,7 @@ export class Savas {
         this.t += DT;
         for (const g of this.gemiler) if (!g.olu) this.hareket(g);
         this.carpismalar();
-        for (const g of this.gemiler) if (!g.olu) { this.beceriler(g); this.silahlar(g); }
+        for (const g of this.gemiler) if (!g.olu && !g.sonuk) { this.beceriler(g); this.silahlar(g); }
         this.mermiAdim();
         this.dronAdim();
         this.mayinAdim();
@@ -193,6 +206,7 @@ export class Savas {
     }
 
     private hareket(g: SGemi): void {
+        if (g.sonuk) { const f = Math.exp(-1.1 * DT); g.vx *= f; g.vz *= f; g.va *= Math.exp(-0.5 * DT); g.x += g.vx * DT; g.z += g.vz * DT; g.a += g.va * DT; return; }
         const n = g.girdi, l = Math.hypot(n.yx, n.yz), k = l > 1 ? 1 / l : 1, yv = this.t < g.yavasT ? 1 - g.yavas : 1;
         if (this.t < g.atilT) { /* atılma sürerken hız korunur */ }
         else {
@@ -259,7 +273,7 @@ export class Savas {
                 id: this.no++, tip: s.tip as MermiTip, takim: g.takim, sahip: g.id, modul: m.id, x, z,
                 vx: Math.sin(a2) * hiz + g.vx * 0.25, vz: Math.cos(a2) * hiz + g.vz * 0.25,
                 r: s.r, hasar: s.hasar, yol: s.menzil, delme: s.delme, alan: s.alan, gudum: s.gudum, sekme: s.sekme,
-                yakar: s.yakar, dondurur: s.dondurur, iletir: s.iletir, emer: s.emer, renk: m.renk, vurulan: [], t: 0,
+                yakar: s.yakar, dondurur: s.dondurur, iletir: s.iletir, emer: s.emer, renk: m.renk, guc: s.destekler.length + (s.ucta ? 1 : 0), vurulan: [], t: 0,
             });
         }
         const tep = s.tepme / Math.max(6, g.u.kutle) * (m.yan ? 0.5 : 1) * 3;
@@ -377,9 +391,30 @@ export class Savas {
     }
 
     private oldur(g: SGemi, vuran: number): void {
+        if (g.yanar && !g.sonuk && g.m.length > 1) { this.sondur(g, vuran); return; }
         g.olu = true;
         this.dronlar = this.dronlar.filter(d => d.sahip !== g.id);
         this.olay.push({ t: 'oldu', g: g.id, x: g.x, z: g.z, vuran });
+    }
+
+    /** Alevin sırası: kokpitten başlayıp komşudan komşuya. */
+    private sondur(g: SGemi, vuran: number): void {
+        g.sonuk = true; g.isin = []; g.kalkan.can = 0; g.kalkan.max = 0; g.kokpit.can = 0; g.kokpit.kul = true;
+        g.va += (this.r() - 0.5) * 1.6;
+        const uz = new Map<Modul, number>([[g.kokpit, 0]]), sira = [g.kokpit];
+        while (sira.length) { const m = sira.shift()!; for (const k of komsular(m, g.h)) if (!uz.has(k)) { uz.set(k, uz.get(m)! + 1); sira.push(k); } }
+        const en = Math.max(1, ...uz.values()), sure = Math.min(3.6, 1.5 + en * 0.42);
+        for (const [m, d] of uz) { m.alev = this.t + 0.35 + (sure - 0.35) * (d / en); m.sus = 1e9; m.dolum = 0; }
+        this.dronlar = this.dronlar.filter(d => d.sahip !== g.id);
+        this.olay.push({ t: 'sondu', g: g.id, x: g.x, z: g.z, vuran, sure });
+    }
+    private sonukAdim(g: SGemi): void {
+        let kalan = 0;
+        for (const m of g.m) {
+            if (m.kul) continue;
+            if (this.t >= m.alev) { m.kul = true; m.can = 0; const [x, z] = this.modulYeri(g, m); this.olay.push({ t: 'patlak', x, z, r: 9, tip: 'alev' }); } else kalan++;
+        }
+        if (!kalan) { g.sonuk = false; g.yanar = false; this.oldur(g, g.sonVuran ?? -1); }
     }
 
     private onar(g: SGemi, miktar: number): void {
@@ -398,8 +433,12 @@ export class Savas {
 
     /** Kokpitle bağı kalmayan parçalar kopar. */
     private ayikla(g: SGemi, vuran: number): void {
-        const grup = kopanlar(g.m);
-        for (const k of grup) this.kopar(g, k, vuran);
+        for (const k of kopanlar(g.m)) {
+            for (const m of k) if (m.kul) { g.m = g.m.filter(q => q !== m); const [x, z] = this.modulYeri(g, m); this.olay.push({ t: 'parca', g: g.id, modul: m, x, z, vuran: -1 }); }
+            const sag = k.filter(m => !m.kul);
+            // Yanan parça aradan düşünce kol da bölünebilir
+            for (const q of sag.length && sag.length < k.length ? kumele(sag) : sag.length ? [sag] : []) this.kopar(g, q, vuran);
+        }
         this.yenile(g);
     }
 
@@ -411,7 +450,7 @@ export class Savas {
             id: this.no++, x, z, a: g.a, va: (this.r() - 0.5) * 2.4, vx: g.vx * 0.5 + (dx / l) * hiz, vz: g.vz * 0.5 + (dz / l) * hiz,
             m: k, ox, oz, t: 0, cek: hedef ? hedef.id : -1, yaricap: Math.max(9, ...k.flatMap(m => m.hucre.map(h => Math.hypot(h[0] * HUCRE - ox, h[1] * HUCRE - oz) + 6))),
         };
-        for (const m of k) { m.sus = 0; m.yanik = 0; m.dolum = 0; m.silah = null; this.dronlar = this.dronlar.filter(d => d.sahip !== g.id || d.modul !== m.id); }
+        for (const m of k) { m.alev = 0; m.sus = 0; m.yanik = 0; m.dolum = 0; m.silah = null; this.dronlar = this.dronlar.filter(d => d.sahip !== g.id || d.modul !== m.id); }
         this.enkazlar.push(e);
         this.olay.push({ t: 'koptu', g: g.id, enkaz: e.id, x, z, kodlar: k.map(m => m.kod), vuran });
         return e;
@@ -421,7 +460,7 @@ export class Savas {
 
     private hedefBul(takim: number, x: number, z: number): SGemi | null {
         let en: SGemi | null = null, ed = 1e9;
-        for (const g of this.gemiler) if (!g.olu && g.takim !== takim) { const d = Math.hypot(g.x - x, g.z - z); if (d < ed) { ed = d; en = g; } }
+        for (const g of this.gemiler) if (!g.olu && !g.sonuk && g.takim !== takim) { const d = Math.hypot(g.x - x, g.z - z); if (d < ed) { ed = d; en = g; } }
         return en;
     }
 
@@ -673,6 +712,7 @@ export class Savas {
     // ---------------------------------------------------------------- süren durumlar
 
     private durumlar(g: SGemi): void {
+        if (g.sonuk) { this.sonukAdim(g); return; }
         for (const m of [...g.m]) {
             if (m.yanik > 0) {
                 m.yanik -= DT;
@@ -760,7 +800,7 @@ export class Savas {
             e.vx *= s; e.vz *= s; e.va *= Math.exp(-0.4 * DT);
             let al: SGemi | null = null;
             for (const g of this.gemiler) {
-                if (g.olu || (this.kazanan >= 0 && g.takim !== this.kazanan)) continue;
+                if (g.olu || g.sonuk || (this.kazanan >= 0 && g.takim !== this.kazanan)) continue;
                 const mik = g.m.reduce((a, m) => a + (m.kod === 'miknatis' ? GUC[m.renk] * (m.yan ? 0.6 : 1) : 0), 0);
                 const d = Math.hypot(e.x - g.x, e.z - g.z), cek = e.cek === g.id ? 900 : this.kazanan >= 0 ? 1200 : mik > 0 ? 90 + 80 * mik : g.toplar === false ? 0 : this.t < g.dokunulmaz + 5 && g.m.length < 6 ? 80 : 34;
                 if (e.t < (g.m.length === 1 ? 0.7 : 0.45) && e.cek !== g.id) continue;
@@ -781,24 +821,29 @@ export class Savas {
     }
 
     private tak(g: SGemi, e: Enkaz): boolean {
-        const [lx, lz] = this.yerel(g, e.x, e.z);
+        const [lx, lz] = this.yerel(g, e.x, e.z), kay = takilacakGrup(g.m, e.m, lx, lz);
         let n = 0;
         for (const m of e.m) {
-            const y = takilacakYer(g.m, m.kod, lx + (m.mx - e.ox), lz + (m.mz - e.oz));
+            const y = kay ? { hucre: m.hucre.map(([a, b]) => [a + kay[0], b + kay[1]] as [number, number]), d: m.d } : takilacakYer(g.m, m.kod, lx + (m.mx - e.ox), lz + (m.mz - e.oz));
             if (!y) continue;
             n++;
             const c = y.hucre.length;
             m.hucre = y.hucre; m.d = y.d;
             m.mx = y.hucre.reduce((a, h) => a + h[0], 0) / c * HUCRE; m.mz = y.hucre.reduce((a, h) => a + h[1], 0) / c * HUCRE;
             m.id = 1000 + this.no++; m.esya = m.kaynak === g.takim ? m.esya : -m.id;
-            m.gecici = true; m.yan = 0; m.bekle = 0.25;
-            m.can = Math.max(m.can, m.canMax * 0.55);
+            m.gecici = true; m.yan = 0; m.bekle = 0.3;
+            m.can = Math.max(m.can, m.canMax * 0.6);
             g.m.push(m);
-            this.yenile(g);
+        }
+        if (!n) return false;
+        this.yenile(g);
+        for (const m of e.m) if (g.m.includes(m)) {
             const [x, z] = this.modulYeri(g, m);
             this.olay.push({ t: 'takildi', g: g.id, enkaz: e.id, modul: m, x, z });
+            // Oturduğu an bedava salvo
+            if (m.silah && m.silah.tip !== 'testere' && m.silah.tip !== 'isin' && m.silah.tip !== 'dron') { m.ikizN = 3; m.ikizT = 0.12; }
         }
-        return n > 0;
+        return true;
     }
 
     // ---------------------------------------------------------------- bitiş
@@ -806,7 +851,9 @@ export class Savas {
     private bitis(): void {
         const sag = [0, 1].map(t => this.gemiler.some(g => g.takim === t && !g.olu));
         if (sag[0] && sag[1] && this.t < SURE_TAVAN) return;
-        if (sag[0] !== sag[1]) this.kazanan = sag[0] ? 0 : 1;
+        const ucan = [0, 1].map(t => this.gemiler.some(g => g.takim === t && !g.olu && !g.sonuk));
+        // Rakip çoktan sönmüşken ölen yine kazanmıştır
+        if (sag[0] !== sag[1]) { const t = sag[0] ? 0 : 1; this.kazanan = ucan[t] ? t : 1 - t; }
         else {
             const c = [0, 1].map(t => this.gemiler.filter(g => g.takim === t && !g.olu).reduce((a, g) => a + g.kokpit.can / g.kokpit.canMax, 0));
             this.kazanan = c[0] >= c[1] ? 0 : 1;
@@ -843,11 +890,11 @@ export class Savas {
     }
 
     /** Kazananın ganimeti: rakipten kopup takılan ya da boşlukta kalan sağlam parçalar. */
-    ganimet(takim: number, gemi = -1): { kod: ParcaKod; renk: number }[] {
-        const out: { kod: ParcaKod; renk: number }[] = [], dost = this.gemiler.filter(g => g.takim === takim).map(g => g.id);
-        for (const g of this.gemiler) if (g.takim === takim && (gemi < 0 || g.id === gemi)) for (const m of g.m) if (m.gecici && m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
+    ganimet(takim: number, gemi = -1): { kod: ParcaKod; renk: number; sahip?: string }[] {
+        const out: { kod: ParcaKod; renk: number; sahip?: string }[] = [], dost = this.gemiler.filter(g => g.takim === takim).map(g => g.id);
+        for (const g of this.gemiler) if (g.takim === takim && (gemi < 0 || g.id === gemi)) for (const m of g.m) if (m.gecici && m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk, sahip: m.sahip });
         // Boşlukta kalanlar takım arkadaşlarına sırayla
-        if (this.kazanan === takim) for (const [i, e] of this.enkazlar.entries()) if (gemi < 0 || dost[i % dost.length] === gemi) for (const m of e.m) if (m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
+        if (this.kazanan === takim) for (const [i, e] of this.enkazlar.entries()) if (gemi < 0 || dost[i % dost.length] === gemi) for (const m of e.m) if (m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk, sahip: m.sahip });
         return out;
     }
 }

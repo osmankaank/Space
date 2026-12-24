@@ -5,7 +5,7 @@ import { BOY, EN, HUCRE, RENK, tanim, type Esya, type ParcaKod, type Yer } from 
 import { anahtar, donebilir, modullereCevir, ozet, saniyelik, sekil, sigar, yerHucre, type Hucre, type Modul } from '../../shared/arena/izgara';
 import { parcaDegeri } from '../../shared/arena/pilot';
 import { TEMA, type Rakip } from '../../shared/arena/uretec';
-import { AMBAR, CAN, DOVUS_SAYISI, ambara, ambaraBirles, avlar, bagsizlar, birlesir, donustur, kendinDiz, koy, secimAl, type Tur } from '../../shared/arena/tur';
+import { AMBAR, CAN, DOVUS_SAYISI, ambara, ambaraBirles, avlar, bagsizlar, besinOrani, besle, birlesir, kendinDiz, koy, secimAl, type Tur } from '../../shared/arena/tur';
 import { ses } from '../oyun/ses';
 import { sesEk } from './sesEk';
 import { BOYA, GemiModel } from './gemiModel';
@@ -13,6 +13,7 @@ import { Cerceve, ISIK, IsikCiz } from './isikCiz';
 import { Y, type Kare } from './kare';
 import { gemiResmi, parcaResmi } from './resim';
 import { RAUNT, type KarsiBilgi } from './karsi';
+import { adDan } from '../../shared/arena/paylas';
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const TUR_AD = { cekirdek: '', govde: 'Gövde', silah: 'Silah', destek: 'Destek', motor: 'Motor', beceri: 'Beceri', pasif: 'Sistem' } as const;
@@ -28,11 +29,10 @@ export class Hangar {
     private el: HTMLElement;
     private moduller: Modul[] = [];
     private parla = new Map<number, number>();
-    private tut: { esya: Esya; d: 0 | 1; aday: Yer | null; ustunde: Yer | null; ambarda: Esya | null; bx: number; by: number; oynadi: boolean } | null = null;
+    private tut: { esya: Esya; d: 0 | 1; aday: Yer | null; ustunde: Yer | null; ambarda: Esya | null; besle: boolean; bx: number; by: number; oynadi: boolean } | null = null;
     private fx = 0; private fy = 0;
     private av: Rakip[] = [];
     private don: (() => void)[] = [];
-    private potada: Esya[] = [];
     private taban = { can: 0, hiz: 0, guc: 0 };
     private kapali = false;
     private kalan = -1;
@@ -74,7 +74,7 @@ export class Hangar {
         const t = this.tur;
         this.el.innerHTML = `
             ${this.karsi && !this.karsi.oy ? `<header class="skor"><b>${t.gemi.ad}</b><span>${this.karsi.skor[0]}</span><small>${RAUNT} alan kazanır</small><span>${this.karsi.skor[1]}</span><b>${this.karsi.rakip}</b></header>` : `<header><b>${t.gemi.ad}</b><div class="yol">${Array.from({ length: DOVUS_SAYISI }, (_, i) => `<i class="${i + 1 < t.dovus ? 'gecti' : i + 1 === t.dovus ? 'simdi' : ''}${[5, 10].includes(i + 1) ? ' dev' : ''}"></i>`).join('')}</div><span class="canlar" title="Kalan can">${Array.from({ length: CAN }, (_, i) => `<i class="${i < t.can ? 'var' : ''}"></i>`).join('')}</span></header>`}
-            <section class="ambar"><h2>Ambar</h2><div class="raf"></div><div class="dugmeler"><button class="ikincil diz">Benim yerime diz</button></div><div class="pota"><h3>Dönüştürücü</h3><p>Üç parça ver, bir üst renkten bir parça al.</p><div class="yuvalar"><i></i><i></i><i></i></div></div></section>
+            <section class="ambar"><h2>Ambar</h2><div class="raf"></div><div class="dugmeler"><button class="ikincil diz">Benim yerime diz</button></div></section>
             <section class="olcu"></section>
             <section class="avlar">${this.karsi && !this.karsi.oy ? `<h2>${this.karsi.raunt}. raunt</h2><p class="karsi-not">${this.karsi.raunt === 1 ? 'İkinizin de elinde aynı parçalar var.' : 'Kopardıkların sende kaldı.'} Gemini diz, hazır olunca başla.</p><button class="ana hazirim">Hazırım<small></small></button>` : `<h2>${this.karsi ? `${this.karsi.rakip} ile sıradaki avınız` : 'Sıradaki avın'}</h2><div class="kartlar"></div>`}</section>
             <div class="bilgi"></div><div class="surukle"></div>`;
@@ -90,13 +90,13 @@ export class Hangar {
             if (r.konuk) b.classList.add('konuk');
             const p = [r.plan, ...(r.ekip ?? [])].flatMap(q => q.yerler).filter(y => !['kokpit', 'kiris', 'uzunkiris'].includes(y.esya.kod)).sort((a, c) => parcaDegeri({ ...c.esya, yan: 0 }) - parcaDegeri({ ...a.esya, yan: 0 })), gor = new Map<ParcaKod, Esya>();
             for (const y of p) if (!gor.has(y.esya.kod)) gor.set(y.esya.kod, y.esya);
-            b.innerHTML = `<img class="gemi" src="${gemiResmi(r.plan, r.dev ? BOYA.dev : BOYA.rakip, 300)}" alt=""><div><b>${r.ad}</b><small>${r.konuk ? 'Bir oyuncunun gemisi' : r.dev ? `Dev · ${tanim(r.dev).ad} taşıyor` : r.ekip ? `${r.ekip.length + 1} gemi birden` : t.dovus === 1 ? 'Acemi' : `${ZOR_AD[r.zor + 1]} · ${TEMA[r.tema].ad}`}</small><div class="esyalar">${[...gor.values()].slice(0, 5).map(e => `<span data-kod="${e.kod}" data-renk="${e.renk}" style="--r:${hex(RENK[e.renk])}"><img src="${parcaResmi(e.kod, e.renk, BOYA.rakip)}" alt=""></span>`).join('')}</div></div>`;
+            b.innerHTML = `<img class="gemi" src="${gemiResmi(r.plan, r.dev ? BOYA.dev : BOYA.rakip, 300)}" alt=""><div><b>${r.ad}</b><small>${r.konuk ? 'Bir oyuncunun gemisi' : r.dev ? `Dev · ${tanim(r.dev).ad} taşıyor, bir kez kaçar` : r.ekip ? `${r.ekip.length + 1} gemi birden` : t.dovus === 1 ? 'Acemi' : `${ZOR_AD[r.zor + 1]} · ${TEMA[r.tema].ad}`}</small><div class="esyalar">${[...gor.values()].slice(0, 5).map(e => `<span data-kod="${e.kod}" data-renk="${e.renk}" style="--r:${hex(RENK[e.renk])}"><img src="${parcaResmi(e.kod, e.renk, BOYA.rakip)}" alt=""></span>`).join('')}</div></div>`;
             b.onclick = () => { if (this.kapali || this.tur.secim) return; this.kapali = true; ses.cal('kilit'); if (this.karsi?.oy) { b.classList.add('secili'); this.karsi.oy(i); } else this.avla(r); };
             b.onpointerenter = () => ses.cal('tik');
             k.append(b);
             void i;
         });
-        this.el.addEventListener('pointerover', e => { const s = (e.target as HTMLElement).closest<HTMLElement>('[data-kod]'); if (s && !this.tut) this.bilgiGoster(s.dataset.kod as ParcaKod, Number(s.dataset.renk), null); else if (!s && !this.tut) this.bilgiGizle(); });
+        this.el.addEventListener('pointerover', e => { const s = (e.target as HTMLElement).closest<HTMLElement>('[data-kod]'); if (s && !this.tut) this.bilgiGoster(s.dataset.kod as ParcaKod, Number(s.dataset.renk), null, s.dataset.sahip); else if (!s && !this.tut) this.bilgiGizle(); });
     }
 
     /** Plan değişince: 3B gemi, ambar ve ölçüler yeniden. */
@@ -109,9 +109,8 @@ export class Hangar {
         const raf = this.el.querySelector<HTMLElement>('.raf')!;
         raf.innerHTML = '';
         for (const e of [...t.ambar].sort((a, b) => b.renk - a.renk || a.kod.localeCompare(b.kod))) {
-            if (this.potada.includes(e)) continue;
             const d = document.createElement('div');
-            d.className = 'esya'; d.dataset.kod = e.kod; d.dataset.renk = String(e.renk); d.style.setProperty('--r', hex(RENK[e.renk]));
+            d.className = 'esya'; d.dataset.kod = e.kod; d.dataset.renk = String(e.renk); if (e.sahip) d.dataset.sahip = e.sahip; d.style.setProperty('--r', hex(RENK[e.renk]));
             const es = [...t.ambar, ...t.gemi.yerler.map(y => y.esya)].some(q => birlesir(q, e));
             d.innerHTML = `<img src="${parcaResmi(e.kod, e.renk)}" alt="${tanim(e.kod).ad}">${es ? '<u title="Aynısı var: üst üste koyunca birleşir"></u>' : ''}`;
             d.onpointerdown = q => { q.preventDefault(); this.fx = q.clientX; this.fy = q.clientY; if (!this.tur.secim) this.al(e, 0); };
@@ -121,8 +120,7 @@ export class Hangar {
         }
         if (raf.children.length && t.dovus <= 2 && !t.secim) raf.insertAdjacentHTML('beforeend', '<p class="bos">Parçayı tutup geminin üstüne sürükle. Yana koyduğun iki yana da çıkar.</p>');
         if (!raf.children.length) raf.innerHTML = '<p class="bos">Ambar boş.<br>Rakipten kopardıkların buraya iner.</p>';
-        this.el.querySelectorAll<HTMLElement>('.yuvalar i').forEach((y, i) => { const e = this.potada[i]; y.innerHTML = e ? `<img src="${parcaResmi(e.kod, e.renk)}" alt="">` : ''; y.style.setProperty('--r', e ? hex(RENK[e.renk]) : '#4a5a70'); y.onclick = () => { if (e) { this.potada.splice(i, 1); this.yenile(); } }; });
-        this.el.querySelector<HTMLElement>('.pota')!.style.display = t.dovus >= 3 ? '' : 'none';
+        this.el.querySelector<HTMLElement>('.diz')!.style.display = t.dovus <= 4 || this.karsi ? '' : 'none';
         this.olcuYaz();
         this.kaydet();
         if (t.secim) this.secimGoster();
@@ -130,7 +128,7 @@ export class Hangar {
 
     private olcuYaz(): void {
         const o = ozet(this.tur.gemi), satir = (ad: string, v: number, e: number, tavan: number) => { const f = v - e; return `<div><small>${ad}</small><b>${v}</b>${f ? `<em class="${f > 0 ? 'art' : 'azal'}">${f > 0 ? '+' : ''}${f}</em>` : ''}<span><i style="transform:scaleX(${Math.min(1, v / tavan)})"></i></span></div>`; };
-        this.el.querySelector('.olcu')!.innerHTML = satir('Can', o.can, this.taban.can, 4200) + satir('Hız', o.hiz, this.taban.hiz, 200) + satir('Güç', o.guc, this.taban.guc, 620);
+        this.el.querySelector('.olcu')!.innerHTML = satir('Can', o.can, this.taban.can, 5200) + satir('Hız', o.hiz, this.taban.hiz, 190) + satir('Ateş', o.guc, this.taban.guc, 900);
         const bz = bagsizlar(this.tur).length;
         if (bz) this.el.querySelector('.olcu')!.innerHTML += `<p>${bz === 1 ? 'Bir parça' : `${bz} parça`} kokpite bağlı değil, uçmaz.</p>`;
     }
@@ -138,8 +136,8 @@ export class Hangar {
     private secimGoster(): void {
         const t = this.tur, d = document.createElement('div');
         d.className = 'secim';
-        const z = t.secimNeden === 'zafer';
-        d.innerHTML = `<h1>${z ? 'Enkazdan bir parça daha al' : 'Yenildin, güçlenerek dön'}</h1><p>${z ? 'Kopardıkların ambarda. Kokpitle birlikte yananlardan birini kurtarabilirsin.' : `${this.karsi && !this.karsi.oy ? 'Rakibin bunu alamıyor.' : t.can === 1 ? 'Son canın.' : `${t.can} canın kaldı.`} Birini al, yeniden dene.`}</p><div></div>`;
+        const z = t.secimNeden === 'yandi', rn = t.secimNeden === 'raunt';
+        d.innerHTML = `<h1>${z ? 'Hepsi yandı' : rn ? 'Rauntu aldın' : 'Yenildin, güçlenerek dön'}</h1><p>${z ? 'Hiçbir parça kurtaramadın. Küllerden birini al. Bir dahaki sefere kirişi önce kes.' : rn ? 'Bir parça seç.' : `${this.karsi && !this.karsi.oy ? 'Rakibin bunu alamıyor.' : t.can === 1 ? 'Son canın.' : `${t.can} canın kaldı.`} Birini al, yeniden dene.`}</p><div></div>`;
         t.secim!.forEach((e, i) => {
             const b = document.createElement('button');
             b.style.setProperty('--r', hex(RENK[e.renk])); b.style.animationDelay = `${i * 0.08}s`;
@@ -151,10 +149,10 @@ export class Hangar {
         this.el.append(d);
     }
 
-    private bilgiGoster(kod: ParcaKod, renk: number, m: Modul | null): void {
+    private bilgiGoster(kod: ParcaKod, renk: number, m: Modul | null, sahip?: string): void {
         const t = tanim(kod), b = this.el.querySelector<HTMLElement>('.bilgi')!, s = m?.silah;
-        const ek = s && t.tur === 'silah' ? `<p class="sayi">Saniyede ${Math.round(saniyelik(s) * (m!.yan ? 2 : 1))} hasar${s.destekler.length ? `<br><em>${s.destekler.map(d => tanim(d).ad).join(', ')} bağlı</em>` : '<br>Bağlı destek yok'}</p>` : '';
-        b.innerHTML = `<b style="color:${hex(RENK[renk])}">${t.ad}</b><small>${TUR_AD[t.tur]}${t.bekleme ? ` · ${t.bekleme.toFixed(0)} sn` : ''}</small><p>${t.ne}.</p>${ek}`;
+        const ek = s && t.tur === 'silah' ? `<p class="sayi">Saniyede ${Math.round(saniyelik(s) * (m!.yan ? 2 : 1))} hasar${s.destekler.length ? `<br><em>${s.destekler.map(d => tanim(d).ad).join(', ')} bağlı</em>` : '<br>Bağlı destek yok'}${s.ucta ? '<br><em>Kiriş ucunda: daha sert vurur</em>' : ''}</p>` : '';
+        b.innerHTML = `<b style="color:${hex(RENK[renk])}">${t.ad}</b><small>${TUR_AD[t.tur]}${t.bekleme ? ` · ${t.bekleme.toFixed(0)} sn` : ''}</small><p>${t.ne}.</p>${ek}${kod === 'kokpit' ? `<p class="sayi">İstemediğin parçayı buraya bırak: kokpit yutar, sağlamlaşır.</p><span class="besin"><i style="transform:scaleX(${besinOrani(this.tur)})"></i></span>` : ''}${sahip ? `<p class="sahip">${adDan(sahip)} koparıldı</p>` : ''}`;
         b.classList.add('acik');
         const x = Math.min(innerWidth - 270, this.fx + 22), y = Math.min(innerHeight - 170, this.fy + 18);
         b.style.transform = `translate(${x}px, ${y}px)`;
@@ -173,8 +171,7 @@ export class Hangar {
     private panelde(): boolean { const r = this.el.querySelector('.ambar')!.getBoundingClientRect(); return this.fx < r.right + 6; }
 
     private al(e: Esya, d: 0 | 1): void {
-        this.tut = { esya: e, d, aday: null, ustunde: null, ambarda: null, bx: this.fx, by: this.fy, oynadi: false };
-        this.potada = this.potada.filter(p => p !== e);
+        this.tut = { esya: e, d, aday: null, ustunde: null, ambarda: null, besle: false, bx: this.fx, by: this.fy, oynadi: false };
         ses.cal('parca_al');
         this.bilgiGizle();
         const s = this.el.querySelector<HTMLElement>('.surukle')!;
@@ -191,16 +188,17 @@ export class Hangar {
             s.style.opacity = '0';
             if (this.tur.secim) return;
             const y = (document.elementFromPoint(this.fx, this.fy) === this.tuval) ? this.altinda() : null;
-            if (y) { this.ustC.goster(yerHucre(y).flatMap(([x, z]) => (x ? [[x, z], [-x, z]] : [[x, z]]) as Hucre[]), this.kare.t); this.bilgiGoster(y.esya.kod, y.esya.renk, this.moduller.find(m => m.esya === y.esya.id) ?? null); }
+            if (y) { this.ustC.goster(yerHucre(y).flatMap(([x, z]) => (x ? [[x, z], [-x, z]] : [[x, z]]) as Hucre[]), this.kare.t); this.bilgiGoster(y.esya.kod, y.esya.renk, this.moduller.find(m => m.esya === y.esya.id) ?? null, y.esya.sahip); }
             else { this.ustC.goster(null); if (document.elementFromPoint(this.fx, this.fy) === this.tuval) this.bilgiGizle(); }
             return;
         }
         this.ustC.goster(null);
         const h = this.hucre(), sk = sekil(t.esya.kod, t.d), en = Math.max(...sk.map(q => q[0])) + 1, boy = Math.max(...sk.map(q => q[1])) + 1, ic = !this.panelde() && Math.abs(h.x) < EN + 1.5 && Math.abs(h.z) < BOY + 1.5;
-        t.ustunde = null; t.aday = null;
+        t.ustunde = null; t.aday = null; t.besle = false;
         if (ic) {
             const u = this.altinda();
             if (u && birlesir(u.esya, t.esya)) t.ustunde = u;
+            else if (u?.esya.kod === 'kokpit' && u.esya.renk < 4) { t.ustunde = u; t.besle = true; }
             else {
                 // İmlece en yakın yer; gemiye değen ve boş olan yerler çeker
                 const ox = Math.abs(h.x) - (en - 1) / 2, oz = h.z - (boy - 1) / 2, eski = this.tur.gemi.yerler.find(q => q.esya === t.esya), dolu = new Set(this.tur.gemi.yerler.filter(q => q !== eski).flatMap(q => yerHucre(q).flatMap(([a, b]) => [anahtar(a, b), anahtar(-a, b)])));
@@ -216,7 +214,7 @@ export class Hangar {
         }
         const eski = this.tur.gemi.yerler.find(y => y.esya === t.esya), y = t.ustunde ?? t.aday;
         const ol = !!t.ustunde || (!!t.aday && sigar(this.tur.gemi, t.aday, eski));
-        this.yerC.renk(t.ustunde ? 0xffd35a : ol ? 0x5fe88c : 0xff4d5e);
+        this.yerC.renk(t.besle ? 0x5fd0ff : t.ustunde ? 0xffd35a : ol ? 0x5fe88c : 0xff4d5e);
         this.yerC.goster(y ? yerHucre(y).flatMap(([a, b]) => (a ? [[a, b], [-a, b]] : [[a, b]]) as Hucre[]) : null, this.kare.t);
         if (this.hayalet) {
             this.hayalet.g.visible = !!t.aday;
@@ -234,23 +232,18 @@ export class Hangar {
         this.el.classList.remove('tutuyor');
         this.hayalet?.sok(); this.hayalet = null; this.yerC.goster(null);
         this.el.querySelector<HTMLElement>('.surukle')!.style.opacity = '0';
-        const pota = this.el.querySelector('.pota')!.getBoundingClientRect(), potada = this.fx > pota.left && this.fx < pota.right && this.fy > pota.top && this.fy < pota.bottom && pota.height > 0;
-        if (t.ustunde) { const u = t.ustunde; koy(this.tur, t.esya, 0, 0, 0, u); this.birlesti(u.esya); }
+        if (t.besle) { const k = t.ustunde!.esya, a = besle(this.tur, t.esya); sesEk.takma(a ? 4 : 1); this.parlat(k.id, a ? 1.8 : 0.8); this.duyur(a ? 'Kokpit güçlendi' : 'Kokpit yuttu', a ? RENK[k.renk] : 0xc4ccd8); }
+        else if (t.ustunde) { const u = t.ustunde; koy(this.tur, t.esya, 0, 0, 0, u); this.birlesti(u.esya); }
         else if (t.aday && t.oynadi) {
             const s = koy(this.tur, t.esya, t.aday.x, t.aday.z, t.d);
             if (s === 'kondu') { ses.cal('parca_tak'); sesEk.takma(0); this.parlat(t.esya.id); } else ses.cal('parca_uymaz');
-        } else if (potada) { if (ambara(this.tur, t.esya) && this.potada.length < 3) { this.potada.push(t.esya); ses.cal('parca_tak'); if (this.potada.length === 3) this.potaErit(); } }
+        }
         else if (t.ambarda && birlesir(t.ambarda, t.esya)) { const h = t.ambarda; ambaraBirles(this.tur, t.esya, h); this.birlesti(h); }
         else if (this.panelde() && t.oynadi) this.ambaraAl(t.esya);
         this.yenile();
     }
     private ambaraAl(e: Esya): void { if (ambara(this.tur, e)) { ses.cal('parca_al'); this.yenile(); } }
     private birlesti(e: Esya): void { sesEk.takma(Math.min(4, e.renk + 1)); ses.cal('ganimet'); this.parlat(e.id, 1.6); this.duyur(`${tanim(e.kod).ad} güçlendi`, RENK[e.renk]); }
-    private potaErit(): void {
-        const y = donustur(this.tur, this.potada);
-        this.potada = [];
-        if (y) { sesEk.takma(3); ses.cal('ganimet'); this.duyur(`${tanim(y.kod).ad} çıktı`, RENK[y.renk]); }
-    }
     private duyur(m: string, renk: number): void { const d = document.createElement('div'); d.className = 'duyuru'; d.textContent = m; d.style.color = hex(renk); this.el.append(d); setTimeout(() => d.remove(), 1500); }
     private parlat(id: number, g = 1): void { this.parla.set(id, g); }
 

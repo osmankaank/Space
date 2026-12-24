@@ -137,7 +137,7 @@ class Oyun {
         this.kare.hava(HAVA[(t.dovus + r.zor + 1) % HAVA.length], r.tohum % 9973);
         document.body.classList.add('dovuste');
         this.dovus = new Dovus(this.kare, this.ui, this.tuval, {
-            ben: t.gemi, rakipler: [r.plan, ...(r.ekip ?? [])].map(plan => ({ plan, huy: r.huy, boya: r.dev ? BOYA.dev : undefined, kacis: r.dev || r.konuk ? 1 : 0 })), ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1,
+            ben: t.gemi, rakipler: [r.plan, ...(r.ekip ?? [])].map(plan => ({ plan, huy: r.huy, boya: r.dev ? BOYA.dev : undefined, kacis: r.dev || r.konuk ? 1 : 0, sahip: r.konuk ? r.ad : undefined })), ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1,
             otomatik: this.oto ? { beceri: 0.75, toplar: true, mesafe: 0.9, kokpit: 0.15 } : undefined, ad: r.ad, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum),
             ust: `${t.dovus}. dövüş`, ogret: t.dovus === 1,
         }, s => {

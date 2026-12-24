@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import { KODLAR, type GemiPlani } from '../../shared/arena/tanim';
 import { bagliYerler, kopanlar, modullereCevir, ozet, sigar } from '../../shared/arena/izgara';
-import { gemiOku, gemiYaz, planOku } from '../../shared/arena/paylas';
+import { adDan, gemiOku, gemiYaz, planOku } from '../../shared/arena/paylas';
 import { Pilot, HUY } from '../../shared/arena/pilot';
 import { Savas } from '../../shared/arena/savas';
 import { devUret, ekipUret, rakipUret, yeniEsya, yerUret } from '../../shared/arena/uretec';
-import { ambaraBirles, avlar, donustur, kendinDiz, koy, sonucla, turOku, yeniTur } from '../../shared/arena/tur';
+import { ambaraBirles, avlar, besle, kendinDiz, koy, sonucla, turOku, yeniTur } from '../../shared/arena/tur';
 
 const testler: Record<string, () => void> = {
     'kiriş gidince ucundaki silah sağlam kopar, kokpit tarafı kalır'() {
@@ -56,16 +56,18 @@ const testler: Record<string, () => void> = {
         const h = gemiOku(btoa(JSON.stringify([1, '<b>a</b>', [[0, 9, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [999, 0, 1, 1, 0]]])))!;
         assert.equal(h.yerler.length, 1); assert.ok(!h.ad.includes('<'));
     },
-    'birleşme ve dönüştürücü bir üst renk verir, parça sayısı korunur'() {
+    'birleşme bir üst renk verir, kokpit beslenince sağlamlaşır'() {
         const t = yeniTur('a', 1), [a, b] = [yeniEsya('lazer', 1), yeniEsya('lazer', 1)]; t.ambar = [a, b];
         assert.ok(ambaraBirles(t, a, b)); assert.equal(b.renk, 2); assert.equal(t.ambar.length, 1);
-        const u = [yeniEsya('zirh', 1), yeniEsya('kiris', 2), yeniEsya('motor', 1)]; t.ambar.push(...u);
-        assert.equal(donustur(t, u)!.renk, 2); assert.equal(t.ambar.length, 2);
+        const k = t.gemi.yerler[0].esya; t.ambar.push(...['zirh', 'motor', 'kiris'].map(q => yeniEsya(q as 'zirh')));
+        for (const e of [...t.ambar].filter(q => q !== b)) besle(t, e);
+        assert.equal(k.renk, 1); assert.equal(t.ambar.length, 1);
         assert.equal(koy(t, b, 0, 0, 0), 'sigmaz');
     },
     'tur: kazanınca ilerler, üç yenilgide biter, kayıt geri okunur'() {
         const t = yeniTur('a', 9);
-        sonucla(t, true, [{ kod: 'sacma', renk: 0 }], [], 10); assert.equal(t.dovus, 2); assert.equal(t.secim!.length, 3);
+        sonucla(t, true, [{ kod: 'sacma', renk: 0 }], [], 10); assert.equal(t.dovus, 2); assert.equal(t.secim, null, 'parça kurtaran seçim görmez');
+        sonucla(t, true, [], [], 10); assert.equal(t.secim!.length, 3); t.dovus = 2;
         assert.equal(turOku(JSON.stringify(t))!.dovus, 2); assert.equal(turOku('{'), null);
         t.secim = null; for (let i = 0; i < 3; i++) sonucla(t, false, [], [], 5);
         assert.equal(t.bitti, 'kayip');
@@ -79,6 +81,25 @@ const testler: Record<string, () => void> = {
     },
     'kendin diz gemiyi bağlı bırakır'() { const t = yeniTur('a', 3); t.ambar.push(yeniEsya('roket'), yeniEsya('cogaltici'), yeniEsya('kalkan')); kendinDiz(t); assert.equal(bagliYerler(t.gemi).size, t.gemi.yerler.length); void HUY; },
 };
+testler['kokpit patlayınca alev uca yürür; önce kesilen kurtulur, geç kalınan yanar'] = () => {
+    const kur = () => { const s = new Savas({ gemiler: [{ plan: yeniTur('a', 1).gemi, takim: 0 }, { plan: { ad: 'x', yerler: [{ esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 }, { esya: yeniEsya('uzunkiris'), x: 1, z: 0, d: 1 }, { esya: yeniEsya('roket'), x: 4, z: 0, d: 0 }, { esya: yeniEsya('delici'), x: 4, z: 1, d: 0 }] }, takim: 1, yanar: true }], tohum: 1 }); s.vur(s.gemiler[1], s.gemiler[1].kokpit, 1e6, 0, 0, 'x', 0); return s; };
+    const s = kur(); s.adim();
+    assert.ok(s.gemiler[1].sonuk && s.kazanan < 0);
+    for (let i = 0; i < 20; i++) s.adim();
+    s.vur(s.gemiler[1], s.gemiler[1].m.find(m => m.kod === 'uzunkiris' && m.yan === 1)!, 1e6, 0, 0, 'x', 0); s.adim();
+    assert.deepEqual(s.enkazlar.map(e => e.m.map(m => m.kod).sort()), [['delici', 'roket']], 'kol bütün kopar');
+    for (let i = 0; i < 400 && s.kazanan < 0; i++) s.adim();
+    assert.equal(s.kazanan, 0); assert.equal(s.ganimet(0).length, 2);
+    const g = kur(); for (let i = 0; i < 400 && g.kazanan < 0; i++) g.adim();
+    assert.equal(g.kazanan, 0); assert.equal(g.ganimet(0).length, 0);
+};
+testler['kopan kol dizilişini koruyarak takılır'] = () => {
+    const s = new Savas({ gemiler: [{ plan: yeniTur('a', 1).gemi, takim: 0 }, { plan: { ad: 'x', yerler: [{ esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 }, { esya: yeniEsya('kiris'), x: 1, z: 0, d: 1 }, { esya: yeniEsya('lazer'), x: 3, z: 0, d: 0 }, { esya: yeniEsya('cogaltici'), x: 4, z: 0, d: 0 }] }, takim: 1 }], tohum: 1 }), b = s.gemiler[0];
+    s.vur(s.gemiler[1], s.gemiler[1].m.find(m => m.kod === 'kiris' && m.yan === 1)!, 1e6, 0, 0, 'x', 0); s.adim();
+    for (let i = 0; i < 240 && s.enkazlar.length; i++) { b.x = s.enkazlar[0].x; b.z = s.enkazlar[0].z; s.adim(); }
+    assert.equal(b.m.find(m => m.kod === 'lazer' && m.gecici)!.silah!.adet, 3, 'çoğaltıcısı hâlâ bağlı');
+};
+testler['ad eki'] = () => { assert.deepEqual(['Ali', 'Osman', 'Barut', 'Gül'].map(adDan), ["Ali'den", "Osman'dan", "Barut'tan", "Gül'den"]); };
 let kaldi = 0;
 for (const [ad, f] of Object.entries(testler)) try { f(); console.log('  tamam', ad); } catch (e) { kaldi++; console.log('  KALDI', ad, '\n   ', (e as Error).message.split('\n').slice(0, 6).join('\n    ')); }
 console.log(kaldi ? `${kaldi} test kaldı` : 'hepsi geçti');

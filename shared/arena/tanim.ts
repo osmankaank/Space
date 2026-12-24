@@ -86,7 +86,7 @@ export const PARCA = {
 
     // motorlar
     motor: { ad: 'Motor', tur: 'motor', sekil: kare(1, 2), can: 55, kutle: 2, itki: 6.5, ne: 'Hızlandırır', ilk: 1, sans: 8 },
-    yanitici: { ad: 'Yan İtici', tur: 'motor', sekil: kare(1, 1), can: 40, kutle: 1, itki: 2.6, ne: 'Daha çabuk döndürür', ilk: 2, sans: 5 },
+    yanitici: { ad: 'Yan İtici', tur: 'motor', sekil: kare(1, 1), can: 40, kutle: 1, itki: 2.6, ne: 'Daha çabuk döndürür', ilk: 2, sans: 0 },
 
     // beceriler (tuşla)
     atilma: { ad: 'Atılma', tur: 'beceri', sekil: kare(1, 2), can: 55, kutle: 2, itki: 1, bekleme: 3.2, ne: 'Bir anda o yöne fırlarsın', ilk: 2, sans: 5 },
@@ -132,7 +132,7 @@ export const RENK = [0xc4ccd8, 0x5fd068, 0x4aa8ff, 0xb86bff, 0xff9a2e] as const;
 export const GUC = [1, 1.35, 1.8, 2.4, 3.2] as const;
 export const DAYANIM = [1, 1.25, 1.55, 1.95, 2.45] as const;
 
-export interface Esya { id: number; kod: ParcaKod; renk: number }
+export interface Esya { id: number; kod: ParcaKod; renk: number; /** Kimden koparıldı (gerçek oyuncu gemisi). */ sahip?: string }
 /** Izgaradaki yeri: x = 0 omurga (tek ve tam güç), x > 0 sağ yan; sol yanı kendiliğinden aynalanır. d: çeyrek dönüş. */
 export interface Yer { esya: Esya; x: number; z: number; d: 0 | 1 }
 export interface GemiPlani { ad: string; yerler: Yer[] }

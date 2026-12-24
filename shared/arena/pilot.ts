@@ -38,8 +38,8 @@ export class Pilot {
 
     karar(s: Savas, b: SGemi): Girdi {
         b.toplar = this.huy.toplar || b.dokunulmaz > 0;   // kokpiti fırlayan her pilot parça arar
-        const h = s.gemiler.filter(q => !q.olu && q.takim !== b.takim).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
-        if (!h) { this.g.ates = false; this.g.yx = this.g.yz = 0; this.g.beceri = 0; return this.g; }
+        const h = s.gemiler.filter(q => !q.olu && !q.sonuk && q.takim !== b.takim).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
+        if (!h) return this.kurtar(s, b);
         const us = this.huy.beceri;
         // Rakibi tepki süresi kadar geç görür
         this.gormek.push({ x: h.x, z: h.z, vx: h.vx, vz: h.vz });
@@ -49,6 +49,19 @@ export class Pilot {
         if ((this.kararT -= DT) <= 0) { this.kararT = 0.12; this.hareket(s, b, h, d, ux, uz); }
         this.nisan(s, b, h, o, d);
         this.beceri(s, b, h, d);
+        return this.g;
+    }
+
+    /** Yalnız yanan gemi kaldı: alev varmadan en değerli kolu kesmeye çalışır, kopanı toplar. */
+    private kurtar(s: Savas, b: SGemi): Girdi {
+        this.g.beceri = 0; this.g.ates = false; this.g.yx = this.g.yz = 0;
+        const h = s.gemiler.find(q => q.sonuk && q.takim !== b.takim);
+        if (!h) return this.g;
+        let en: Modul | null = null, ep = 0;
+        for (const m of h.m) { if (m.kul || m.can <= 0) continue; const p = kopanlar(h.m, m).flat().filter(q => !q.kul).reduce((a, q) => a + parcaDegeri(q), 0) / (m.can + 10); if (p > ep) { ep = p; en = m; } }
+        if (!en) return this.g;
+        const [x, z] = s.modulYeri(h, en);
+        this.g.ax = x; this.g.az = z; this.g.ates = Math.abs(aciFark(b.a, Math.atan2(x - b.x, z - b.z))) < 0.3;
         return this.g;
     }
 

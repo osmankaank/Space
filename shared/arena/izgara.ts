@@ -13,6 +13,8 @@ export interface SilahHesap extends SilahTanim {
     emer: number;
     /** Tetikleyicinin çalıştıracağı beceri modülleri. */
     tetik: number[];
+    /** Kirişin ucunda: açıkta durduğu için daha güçlü. */
+    ucta: boolean;
     /** Atıştan sonra kendiliğinden tekrar sayısı. */
     ikiz: number;
     destekler: ParcaKod[];
@@ -47,12 +49,18 @@ export interface Modul {
     ikizT: number;
     /** Dövüşte takıldı: bitince ambara iner. */
     gecici: boolean;
+    /** Sönmüş gemide alevin bu parçaya varacağı an; varınca `kul`. */
+    alev: number;
+    kul: boolean;
+    sahip?: string;
     /** Parçanın ilk sahibi olan takım. */
     kaynak: number;
 }
 
 /** Yana konan parça iki yana çıkar: her kopya bu payla çalışır. */
 export const YAN_GUC = 0.55, YAN_CAN = 0.62;
+/** Kiriş ucundaki silahın hasar payı. */
+export const UC_GUC = 1.35;
 
 export const anahtar = (x: number, z: number): number => (x + DIS) * (2 * DIS + 1) + (z + DIS);
 export const ANAHTAR_SAYI = (2 * DIS + 1) ** 2;
@@ -121,7 +129,7 @@ export function modulYap(id: number, e: Esya, hucre: Hucre[], yan: -1 | 0 | 1, d
     return {
         id, kod: e.kod, renk: e.renk, esya: e.id, yan, hucre, d,
         mx: hucre.reduce((a, h) => a + h[0], 0) / n * HUCRE, mz: hucre.reduce((a, h) => a + h[1], 0) / n * HUCRE,
-        can: canMax, canMax, silah: null, bekle: 0, dolum: 0, sus: 0, yanik: 0, yanikGuc: 0, vurus: 0, sicak: 0, ikizN: 0, ikizT: 0, gecici: false, kaynak: 0,
+        can: canMax, canMax, silah: null, bekle: 0, dolum: 0, sus: 0, yanik: 0, yanikGuc: 0, vurus: 0, sicak: 0, ikizN: 0, ikizT: 0, gecici: false, alev: 0, kul: false, sahip: e.sahip, kaynak: 0,
     };
 }
 
@@ -181,9 +189,12 @@ export function destekle(m: readonly Modul[]): void {
         const t = tanim(x.kod).silah;
         if (!t) continue;
         const g = GUC[x.renk] * (x.yan ? YAN_GUC : 1);
-        const s: SilahHesap = { ...t, hasar: t.hasar * g, sekme: 0, yakar: 0, dondurur: 0, iletir: 0, emer: 0, tetik: [], ikiz: 0, destekler: [] };
+        const s: SilahHesap = { ...t, hasar: t.hasar * g, sekme: 0, yakar: 0, dondurur: 0, iletir: 0, emer: 0, tetik: [], ucta: false, ikiz: 0, destekler: [] };
         const surekli = s.tip === 'isin' || s.tip === 'testere';
-        for (const k of komsular(x, h)) {
+        const kom = komsular(x, h), tas = kom.filter(k => tanim(k.kod).tur !== 'destek');
+        // Gövdeye yalnız kirişle bağlı silah açıkta durur: kolay koparılır, ama daha sert vurur
+        if (x.kod !== 'kokpit' && tas.length && tas.every(k => k.kod === 'kiris' || k.kod === 'uzunkiris')) { s.ucta = true; s.hasar *= UC_GUC; }
+        for (const k of kom) {
             const e = 0.75 + 0.25 * GUC[k.renk];   // desteğin rengi etkisini büyütür
             switch (k.kod) {
                 case 'cogaltici':
@@ -238,7 +249,7 @@ export function ozet(plan: GemiPlani): GemiOzet {
 // ---------------------------------------------------------------- kendiliğinden yerleştirme
 
 /** Parçanın plana en iyi oturduğu yer: silah öne, motor arkaya, zırh öne ve dışa, destek silaha. Rakip üreticisi ve "kendin diz" düğmesi kullanır. */
-export function enIyiYer(plan: GemiPlani, esya: Esya, rast: () => number, yanTercih = 0, degsin?: Yer): Yer | null {
+export function enIyiYer(plan: GemiPlani, esya: Esya, rast: () => number, yanTercih = 0, degsin?: Yer, ek: { yalniz?: ReadonlySet<Yer>; en?: number; boy?: number } = {}): Yer | null {
     const d = dolu(plan), t = tanim(esya.kod);
     const sahip = new Map<number, Yer>();
     for (const y of plan.yerler) for (const [x, z] of yerHucre(y)) { sahip.set(anahtar(x, z), y); sahip.set(anahtar(-x, z), y); }
@@ -251,6 +262,7 @@ export function enIyiYer(plan: GemiPlani, esya: Esya, rast: () => number, yanTer
         const kom = new Set<Yer>();
         for (const [a, b] of h) for (const [dx, dz] of YON) { const k = sahip.get(anahtar(a + dx, b + dz)); if (k) kom.add(k); }
         if (!kom.size || (degsin && !kom.has(degsin))) continue;
+        if (ek.yalniz && [...kom].some(k => !ek.yalniz!.has(k))) continue;
         const ust = Math.max(...h.map(q => q[1])), alt = Math.min(...h.map(q => q[1])), dis = Math.max(...h.map(q => Math.abs(q[0])));
         const onAcik = !h.some(([a, b]) => { for (let q = b + 1; q <= BOY; q++) if (d.has(anahtar(a, q))) return true; return false; });
         const arkaAcik = !h.some(([a, b]) => { for (let q = b - 1; q >= -BOY; q--) if (d.has(anahtar(a, q))) return true; return false; });
@@ -264,8 +276,29 @@ export function enIyiYer(plan: GemiPlani, esya: Esya, rast: () => number, yanTer
             case 'govde': p += t.can > 90 ? ust * 0.55 + (onAcik ? 1.8 : 0) : dis * 0.5 + (x ? 1.4 : -2) + (dn ? 1.5 : 0); break;
             case 'pasif': p += -Math.hypot(dis, ust) * 0.5; break;
         }
+        p += (ek.en ?? 0) * dis + (ek.boy ?? 0) * (ust + alt) / 2;
         if (degsin) p += dis * 1.1;   // kirişin ucuna, gövdenin dibine değil
         if (p > enP) { enP = p; en = y; }
+    }
+    return en;
+}
+
+/** Kopan kol dağılmadan, kendi dizilişiyle takılır: destekleri silahına bağlı kalır. Bütün sığmazsa null. */
+export function takilacakGrup(m: readonly Modul[], grup: readonly Modul[], lx: number, lz: number): [number, number] | null {
+    const h = hucreHaritasi(m), aday = new Set<number>(), g = grup.flatMap(q => q.hucre);
+    for (const x of m) if (!x.kul) for (const [a, b] of x.hucre) for (const [dx, dz] of YON) if (!h.has(anahtar(a + dx, b + dz))) aday.add(anahtar(a + dx, b + dz));
+    const gx = g.reduce((a, c) => a + c[0], 0) / g.length, gz = g.reduce((a, c) => a + c[1], 0) / g.length, bak = new Set<number>();
+    let en: [number, number] | null = null, enP = 1e9;
+    for (const k of aday) {
+        const ax = Math.floor(k / (2 * DIS + 1)) - DIS, az = (k % (2 * DIS + 1)) - DIS;
+        for (const [cx, cz] of g) {
+            const ox = ax - cx, oz = az - cz, kk = (ox + 40) * 100 + oz + 40;
+            if (bak.has(kk)) continue;
+            bak.add(kk);
+            const p = Math.hypot((gx + ox) * HUCRE - lx, (gz + oz) * HUCRE - lz) + Math.hypot(gx + ox, gz + oz) * HUCRE * 0.35;
+            if (p >= enP || g.some(([a, b]) => Math.abs(a + ox) > DIS - 1 || Math.abs(b + oz) > DIS - 1 || h.has(anahtar(a + ox, b + oz)))) continue;
+            enP = p; en = [ox, oz];
+        }
     }
     return en;
 }

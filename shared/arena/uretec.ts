@@ -36,41 +36,55 @@ const BUYUKLUK = [3, 5, 7, 9, 11, 15, 20, 27, 34, 40];
 const buyukluk = (sev: number): number => BUYUKLUK[Math.max(0, Math.min(9, sev - 1))];
 
 let no = 1;
-export const yeniEsya = (kod: ParcaKod, renk = 0): Esya => ({ id: no++, kod, renk });
+export const yeniEsya = (kod: ParcaKod, renk = 0, sahip?: string): Esya => (sahip ? { id: no++, kod, renk, sahip } : { id: no++, kod, renk });
 /** Kayıttan dönünce kimlikler çakışmasın. */
 export const kimlikIlerlet = (en: number): void => { no = Math.max(no, en + 1); };
 
-export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => number, ozel?: ParcaKod): GemiPlani {
+/** Devlerin ve sıradan gemilerin duruşu: enine, boyuna. */
+export interface Bicim { en: number; boy: number; kol: number }
+const DUZ: Bicim = { en: 0, boy: 0, kol: 0.62 };
+/** Üç ayrı dev: geniş kanatlı kale, ileri uzanan kıskaç, arkada iki kule. */
+const DEV_BICIM: Bicim[] = [{ en: 0.9, boy: -0.2, kol: 0.75 }, { en: 0.15, boy: 0.8, kol: 0.85 }, { en: 0.3, boy: -0.8, kol: 0.7 }];
+
+/**
+ * Gövde ve kollar. Kol = kiriş + ucunda silah + ona değen destekler; gövdeye yalnız kirişiyle değer.
+ * Böylece her gemide kesilecek bir boğaz görünür, geç oyunda da.
+ */
+export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => number, ozel?: ParcaKod, bicim: Bicim = DUZ): GemiPlani {
     const T = TEMA[temaAd], plan: GemiPlani = { ad: '', yerler: [{ esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 }] };
     const uygun = (l: ParcaKod[]): ParcaKod[] => { const u = l.filter(k => tanim(k).ilk <= sev + 1); return u.length ? u : l.slice(0, 1); };
     const sec = (l: ParcaKod[]): ParcaKod => l[Math.floor(r() * l.length)];
-    const koy = (kod: ParcaKod, yan = 0, deg?: Yer): Yer | null => {
-        const y = enIyiYer(plan, yeniEsya(kod, tanim(kod).tur === 'govde' ? Math.min(2, kademe(sev, r())) : kademe(sev, r())), r, yan, deg);
+    const ek = { en: bicim.en, boy: bicim.boy };
+    const koy = (kod: ParcaKod, yan = 0, deg?: Yer, yalniz?: ReadonlySet<Yer>, renk?: number): Yer | null => {
+        const y = enIyiYer(plan, yeniEsya(kod, renk ?? (tanim(kod).tur === 'govde' ? Math.min(2, kademe(sev, r())) : kademe(sev, r()))), r, yan, deg, { ...ek, yalniz });
         if (y) plan.yerler.push(y);
         return y;
     };
     let n = 0;
-    const ekle = (kod: ParcaKod, yan = 0, deg?: Yer): Yer | null => { const y = koy(kod, yan, deg); if (y) n++; return y; };
-    ekle(sec(uygun(T.silah)), 0);
-    ekle('motor', 0);
-    // Devin özel parçası gövde dolmadan, bir kirişin ucuna
-    if (ozel && tanim(ozel).tur !== 'destek') { const k = koy('uzunkiris', 1), y = k && enIyiYer(plan, yeniEsya(ozel, 2), r, 1, k); if (y) plan.yerler.push(y); }
+    const govde = (kod: ParcaKod, yan = 0): Yer | null => { const y = koy(kod, yan); if (y) n++; return y; };
+    /** Kol: başaramazsa hiçbir şey bırakmaz. */
+    const kol = (uc: ParcaKod, dolu: number): boolean => {
+        const once = plan.yerler.length, k = koy(r() < 0.4 && sev > 2 ? 'uzunkiris' : 'kiris', 1), kume = new Set<Yer>(k ? [k] : []);
+        const s = k && koy(uc, 1, k, kume, tanim(uc).ozel ? 2 : undefined);
+        if (!k || !s) { plan.yerler.length = once; return false; }
+        kume.add(s);
+        n += tanim(uc).ozel ? 0 : 2;
+        for (let i = 0; i < dolu; i++) { const d = koy(tanim(uc).silah ? sec(uygun(T.destek)) : 'zirh', 1, s, new Set([s, ...[...kume].filter(q => q !== k)])); if (d) { kume.add(d); n++; } }
+        return true;
+    };
+    if (sev === 1) { kol(sec(uygun(T.silah)), 0); govde('motor'); return plan; }
+    govde(sec(uygun(T.silah)));
+    govde('motor');
+    if (ozel && tanim(ozel).tur !== 'destek' && !kol(ozel, 1)) koy(ozel, 1, undefined, undefined, 2);
     let adim = 0;
-    while (n < parca && adim++ < 60) {
-        const q = adim % 6;
-        if (q === 1 || q === 4) {
-            // Kanat: kiriş ve ucunda silah
-            const k = ekle(r() < 0.35 && sev > 2 ? 'uzunkiris' : 'kiris', 1);
-            if (k) { const s = ekle(sec(uygun(T.silah)), 1, k); if (s && r() < 0.75) ekle(sec(uygun(T.destek)), 1, s); }
-        } else if (q === 2) { if (r() < 0.9 * T.motor) ekle(r() < 0.7 || sev < 3 ? 'motor' : 'yanitici', r() < 0.6 ? 1 : 0); }
-        else if (q === 3) { if (r() < 0.75 * T.zirh) ekle(sev >= 5 && T.zirh > 1 && r() < 0.5 ? 'agirzirh' : sev >= 5 && r() < 0.15 ? 'ayna' : 'zirh', 1); }
-        else if (q === 5) { const u = T.ek.filter(k => tanim(k).ilk <= sev + 1); if (u.length) ekle(sec(u), tanim(u[0]).tur === 'pasif' ? 1 : 0); }
-        else { ekle(sec(uygun(T.destek)), r() < 0.5 ? 1 : 0); }
+    while (n < parca && adim++ < 70) {
+        const q = r();
+        if (q < bicim.kol) { if (kol(sec(uygun(T.silah)), sev < 3 ? +(r() < 0.5) : 1 + Math.floor(r() * (sev > 6 ? 3 : 2)))) { if (r() < 0.4 * T.zirh) govde(sev >= 5 && r() < 0.4 ? 'agirzirh' : sev >= 5 && r() < 0.2 ? 'ayna' : 'zirh', 1); if (r() < 0.45 * T.motor) govde('motor', r() < 0.6 ? 1 : 0); } else govde('motor', 1); }
+        else { const u = T.ek.filter(k => tanim(k).ilk <= sev + 1); if (u.length && r() < 0.6) govde(sec(u), r() < 0.5 ? 1 : 0); else govde(r() < 0.5 * T.zirh ? 'zirh' : 'motor', 1); }
     }
     return plan;
 }
 
-/** `sev` 1..10. `zor` −1 kolay, 0 denk, 1 zor: parça sayısı ve pilotun ustalığı. */
 /** Gerçek bir oyuncunun yaptığı gemi, yapay pilotla. */
 export function konukRakip(plan: GemiPlani, sev: number, tohum: number): Rakip {
     return { ad: plan.ad, tema: 'avci', plan, huy: { beceri: Math.min(0.92, 0.2 + sev * 0.07), toplar: true, mesafe: 0.9, kokpit: 0.35 }, tohum, seviye: sev, zor: 1, konuk: true };
@@ -92,7 +106,7 @@ const DEV_AD = ['Kıyamet', 'Yutan', 'Demirbaş', 'Karabasan', 'Son Nefes', 'Kö
 export function devUret(sev: number, ozel: ParcaKod, tohum: number): Rakip {
     const r = rastgele(tohum), tema = (Object.keys(TEMA) as TemaAd[]).filter(t => TEMA[t].ilk <= sev && t !== 'acemi' && t !== 'bicici');
     const t = ozel === 'kiskac' ? 'pompaci' : tema[Math.floor(r() * tema.length)], T = TEMA[t];
-    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.76 : 0.6)), t, r, ozel);
+    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.76 : 0.6)), t, r, ozel, DEV_BICIM[Math.abs(tohum) % 3]);
     if (tanim(ozel).tur === 'destek') { const s = plan.yerler.filter(y => tanim(y.esya.kod).tur === 'silah').sort((a, b) => b.x - a.x); for (const q of s) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1, q); if (y) { plan.yerler.push(y); break; } } }
     if (!plan.yerler.some(y => y.esya.kod === ozel)) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1); if (y) plan.yerler.push(y); }
     for (let i = 0; i < sev / 4; i++) { const y = enIyiYer(plan, yeniEsya(sev > 6 ? 'agirzirh' : 'zirh', 1), r, 1); if (y) plan.yerler.push(y); }
@@ -108,14 +122,14 @@ export function ekipUret(sev: number, tohum: number): Rakip {
     const yap = (): GemiPlani => { const p = gemiUret(sev, Math.max(2, Math.round(top * (suru ? 0.17 : 0.62))), T[Math.floor(r() * T.length)], r); p.ad = ADLAR[Math.floor(r() * ADLAR.length)]; return p; };
     const plan = yap(), ekip = Array.from({ length: n - 1 }, yap);
     if (suru) plan.ad = 'Sürü';
-    return { ...a, ad: suru ? 'Sürü' : `${plan.ad} ve ${ekip[0].ad}`, plan, ekip, zor: 0, huy: { ...a.huy, beceri: a.huy.beceri * 0.85, toplar: false } };
+    return { ...a, ad: suru ? 'Sürü' : `${plan.ad} ve ${ekip[0].ad}`, plan, ekip, zor: 0, huy: { ...a.huy, beceri: a.huy.beceri * 0.85, toplar: !suru } };   // ikilide öbürü düşeni takar
 }
 
-/** Dövüş yeri: ilk iki dövüş boş, sonra kaya düzenleri. */
+/** Dövüş yeri: ilk iki dövüş boş; sonra bazen kenarlarda birkaç kaya. Ortası hep açık. */
 export function yerUret(sev: number, tohum: number): Kaya[] {
-    const r = rastgele(tohum ^ 0x5bd1), n = sev < 3 ? 0 : Math.floor(r() * 6), out: Kaya[] = [];
+    const r = rastgele(tohum ^ 0x5bd1), n = sev < 3 || r() < 0.45 ? 0 : 1 + Math.floor(r() * 4), out: Kaya[] = [];
     for (let i = 0; i < n * 8 && out.length < n; i++) {
-        const a = r() * 6.283, d = 60 + r() * 230, k = { x: Math.sin(a) * d, z: Math.cos(a) * d, r: 18 + r() * 26, tohum: Math.floor(r() * 1e6) };
+        const a = r() * 6.283, d = 170 + r() * 150, k = { x: Math.sin(a) * d, z: Math.cos(a) * d, r: 14 + r() * 18, tohum: Math.floor(r() * 1e6) };
         if (Math.abs(Math.hypot(k.x, k.z) - 190) < k.r + 50 && Math.abs(k.x) < 90) continue;   // doğuş yerleri açık kalsın
         if (out.every(o => Math.hypot(o.x - k.x, o.z - k.z) > o.r + k.r + 60)) out.push(k);
     }

@@ -100,16 +100,16 @@ export class Karsi {
         const sev = Math.min(10, 1 + this.raunt * 2), tohum = (this.tohum + this.raunt * 7919) >>> 0;
         this.oda.raunt(this.raunt);
         // Kendi planım da telden geçmiş gibi kurulur: iki tarafta birebir aynı olsun
-        this.e.dovus({ ben: planOku(JSON.parse(JSON.stringify(this.tur.gemi)))!, rakipler: [{ plan: this.rakipPlan, huy: HUY, boya: BOYA.rakip, kacis: 1 }], seviye: sev, tohum, kayalar: yerUret(sev, tohum), ust: `${this.raunt}. raunt`, ad: this.rakipAd, ag: this.oda.bag() }, s => this.rauntBitti(s));
+        this.e.dovus({ ben: planOku(JSON.parse(JSON.stringify(this.tur.gemi)))!, rakipler: [{ plan: this.rakipPlan, huy: HUY, boya: BOYA.rakip, kacis: 1, sahip: this.rakipAd }], seviye: sev, tohum, kayalar: yerUret(sev, tohum), ust: `${this.raunt}. raunt`, ad: this.rakipAd, ag: this.oda.bag() }, s => this.rauntBitti(s));
     }
     private rauntBitti(s: DovusSonuc): void {
         this.skor[s.kazandi ? 0 : 1]++;
         this.rakipPlan = null;
-        for (const g of s.ganimet) if (g.kod !== 'kokpit') this.tur.ambar.push(yeniEsya(g.kod, g.renk));
+        for (const g of s.ganimet) if (g.kod !== 'kokpit') this.tur.ambar.push(yeniEsya(g.kod, g.renk, g.sahip));
         if (Math.max(...this.skor) >= RAUNT) { this.e.son(this.skor[0] > this.skor[1], this.skor[0], this.skor[1], this.rakipAd, () => { this.yeniden[0] = true; this.oda.yolla({ t: 'yeniden' }); this.yenidenDene(); }); return; }
         const r = rastgele((this.tohum + this.raunt * 31 + this.oda.yer) >>> 0);
         this.tur.secim = oduller(Math.min(10, 2 + this.raunt * 2), r, 3, s.kazandi ? 0 : 1);
-        this.tur.secimNeden = s.kazandi ? 'zafer' : 'yenilgi';
+        this.tur.secimNeden = s.kazandi ? 'raunt' : 'yenilgi';
         this.raunt++;
         this.tur.dovus = Math.min(4, this.raunt + 1);
         this.hangarAc();

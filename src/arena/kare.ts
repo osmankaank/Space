@@ -38,6 +38,8 @@ export class Kare {
     egim = 0.56;
     don = 0;
     hiz = { x: 0, z: 0 };
+    /** Kısa yakınlaşma vuruşu, 0..1; kendiliğinden söner. */
+    vurus = 0;
     t = 0;
     boyut = { w: 1, h: 1 };
 
@@ -84,12 +86,12 @@ export class Kare {
         if (!h.gezegen) return;
         const doku = this.gezDoku.load(`/assets/gezegen/${h.gezegen}_renk.webp`);
         doku.colorSpace = THREE.SRGBColorSpace;
-        const m = new THREE.MeshStandardMaterial({ map: doku, color: 0x3a4150, roughness: 1, metalness: 0, envMapIntensity: 0.05 });   // koyu: gemiler önde okunsun
+        const m = new THREE.MeshStandardMaterial({ map: doku, color: 0x20252f, roughness: 1, metalness: 0, envMapIntensity: 0.05 });   // koyu: gemiler önde okunsun
         const kenar = new THREE.Color(h.gezRenk);
         m.onBeforeCompile = s => {
             s.uniforms.uKenar = { value: kenar };
             s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uKenar;')
-                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kn = pow(clamp(1.0 - dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);\ntotalEmissiveRadiance += uKenar * kn * 0.10;');
+                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kn = pow(clamp(1.0 - dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);\ntotalEmissiveRadiance += uKenar * kn * 0.085;');
         };
         this.gez = new THREE.Mesh(new THREE.SphereGeometry(430, 64, 40), m);
         this.gez.receiveShadow = false;
@@ -123,8 +125,9 @@ export class Kare {
         this.t += dt;
         this.netlikAyarla(dt);
         uZaman.value = this.t % 1000;
-        const s = this.sarsinti.adim(dt), k = this.uzak * 0.03, e = this.egim, c = Math.cos(this.don), q = Math.sin(this.don), yat = Math.sin(e) * this.uzak;
-        this.kamera.position.set(this.bak.x + s.x * k + yat * q, this.bak.y + Math.cos(e) * this.uzak, this.bak.z + s.z * k + yat * c);
+        const s = this.sarsinti.adim(dt), k = this.uzak * 0.03, e = this.egim, c = Math.cos(this.don), q = Math.sin(this.don), uz = this.uzak * (1 - 0.075 * this.vurus), yat = Math.sin(e) * uz;
+        this.vurus = Math.max(0, this.vurus - dt * 4.5);
+        this.kamera.position.set(this.bak.x + s.x * k + yat * q, this.bak.y + Math.cos(e) * uz, this.bak.z + s.z * k + yat * c);
         this.kamera.lookAt(this.bak.x + s.x * k, this.bak.y, this.bak.z + s.z * k);
         this.kamera.updateMatrixWorld();
         this.arka.guncelle(this.bak.x * 6, this.bak.z * 6, this.hiz.x, this.hiz.z, 0);

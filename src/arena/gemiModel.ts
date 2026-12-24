@@ -8,11 +8,11 @@ import { anahtar, komsular, type Hucre, type Modul } from '../../shared/arena/iz
 import { Orgu, birlestir, type Pismis, bilezik, boru, dik, halka, kristal, kure, kutu } from './geo';
 import { govdeDokusu } from './govdeDoku';
 
-export interface Boya { govde: number; levha: number; metal: number; koyu: number; isik: number; cam: number }
+export interface Boya { govde: number; levha: number; metal: number; koyu: number; isik: number; cam: number; /** Rakibin bütün ışıkları bu sıcak paletten: dost ile düşman bir bakışta ayrılır. */ sicak?: readonly number[] }
 export const BOYA = {
     ben: { govde: 0xd4d9e2, levha: 0x8d98aa, metal: 0x59616f, koyu: 0x262b35, isik: 0x3fd8ff, cam: 0x1b6fa8 },
-    rakip: { govde: 0x8f6a60, levha: 0xa87c6c, metal: 0x5a5458, koyu: 0x261f22, isik: 0xff4a2c, cam: 0xa82a16 },
-    dev: { govde: 0x4d4666, levha: 0x6d6290, metal: 0x4a4656, koyu: 0x14121a, isik: 0xb45cff, cam: 0x5b1fa8 },
+    rakip: { govde: 0x8f6a60, levha: 0xa87c6c, metal: 0x5a5458, koyu: 0x261f22, isik: 0xff4a2c, cam: 0xff3a1c, sicak: [0xff5a2a, 0xff8f3a, 0xffb347, 0xff3f5e, 0xff6f91, 0xf2542d] },
+    dev: { govde: 0x4d4666, levha: 0x6d6290, metal: 0x4a4656, koyu: 0x14121a, isik: 0xb45cff, cam: 0xc070ff, sicak: [0xb45cff, 0xff5cc8, 0x8a6bff, 0xff7ae0, 0xd38cff, 0xff4fa0] },
     dost: { govde: 0xc9dccf, levha: 0x7fa593, metal: 0x55665f, koyu: 0x222e2a, isik: 0x54f0b0, cam: 0x1b8f6a },
 } satisfies Record<string, Boya>;
 
@@ -135,8 +135,11 @@ export const DESTEK_RENK: Partial<Record<ParcaKod, number>> = {
     gudumleyici: 0xff6fae, atesleyici: 0xff5a1f, dondurucu: 0x7fd4ff, iletken: 0x5f8bff, emici: 0xff3f5e, tetikleyici: 0xffe94a, ikizleyici: 0xffb040,
 };
 
+export const destekRengi = (k: ParcaKod, b: Boya): number => { const r = DESTEK_RENK[k] ?? b.isik; return b.sicak ? b.sicak[(r >> 4) % b.sicak.length] : r; };
+
 /** Bir parçanın aygıtı; `cx, cz` merkezi, `en, boy` hücre sayısı. Hepsi parça merkezine göre çizilir. */
 export function aygit(o: Orgu, kod: ParcaKod, renk: number, en: number, boy: number, cx: number, cz: number, b: Boya): void {
+    const w = (c: number): number => (b.sicak ? b.sicak[(c >> 4) % b.sicak.length] : c);
     const U = UST, G = b.govde, L = b.levha, M = b.metal, K = b.koyu, I = b.isik, T = RENK[renk], W = en * HUCRE, D = boy * HUCRE;
     const e = (g: THREE.BufferGeometry, r: number, y: { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; sx?: number; sy?: number; sz?: number } = {}, i = 0) => o.ekle(g, r, { ...y, x: cx + (y.x ?? 0), y: U + (y.y ?? 0), z: cz + (y.z ?? 0) }, i);
     const c = (g: THREE.BufferGeometry, r: number, y: { x: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; sy?: number; sz?: number }, i = 0) => { e(g, r, y, i); e(g, r, { ...y, x: -y.x, ry: -(y.ry ?? 0), rz: -(y.rz ?? 0) }, i); };
@@ -144,7 +147,7 @@ export function aygit(o: Orgu, kod: ParcaKod, renk: number, en: number, boy: num
     switch (kod) {
         case 'kokpit':
             e(kure(1, 2), G, { y: -0.6, z: 0.5, sx: 4.7, sy: 4.1, sz: 10.4 });
-            e(kure(1, 2), b.cam, { y: 1.5, z: 3.0, sx: 2.7, sy: 2.7, sz: 5.2 }, 0.55);
+            e(kure(1, 2), b.cam, { y: 1.5, z: 3.0, sx: 2.7, sy: 2.7, sz: 5.2 }, b.sicak ? 2.6 : 1.1);
             e(kutu(1, 0.7, 7.5, 0.2), K, { y: 3.6, z: -3.4 });
             c(kutu(1.5, 2.2, 8.5, 0.5, 0.6), L, { x: 4.5, y: -0.6, z: -2.6 });
             c(kutu(0.5, 0.5, 5, 0.1), I, { x: 5.35, y: 0, z: -2.6 }, 3);
@@ -156,7 +159,7 @@ export function aygit(o: Orgu, kod: ParcaKod, renk: number, en: number, boy: num
             const f = (g: THREE.BufferGeometry, r: number, x: number, y: number, z: number, ry = 0, i = 0) => { const s = Math.sin(dn), k = Math.cos(dn); e(g, r, { x: x * k + z * s, y: y - 3.2, z: -x * s + z * k, ry: ry + dn }, i); };
             for (const x of [-2.7, 2.7]) { f(kutu(1.2, 1.4, l, 0.3), L, x, 0.9, 0); f(kutu(0.9, 1.0, l, 0.3), M, x, -1.6, 0); }
             for (let i = 0; i < n; i++) f(kutu(0.6, 0.6, 7, 0.15), M, 0, 0.7, -l / 2 + (i + 0.5) * (l / n), (i % 2 ? 1 : -1) * 0.92);
-            f(kutu(0.6, 0.45, l, 0.1), I, 0, -0.7, 0, 0, 1.5);
+            f(kutu(b.sicak ? 1.5 : 0.6, 0.6, l, 0.1), b.sicak ? 0xffc93a : I, 0, b.sicak ? 1.9 : -0.7, 0, 0, b.sicak ? 3.2 : 1.5);   // rakipte kesim yeri: kehribar şerit
             for (const z of [-l / 2 + 0.7, l / 2 - 0.7]) f(kutu(7.4, 3.6, 1.4, 0.4), K, 0, -0.3, z);
             break;
         }
@@ -259,7 +262,7 @@ export function aygit(o: Orgu, kod: ParcaKod, renk: number, en: number, boy: num
             break;
         case 'sok':
             e(kutu(W - 2, 2, 8, 0.8), G, { y: 0.4 });
-            for (const x of [-5, 5]) { e(dik(1.1, 0.8, 5), M, { x, y: 3 }); for (const y of [1.8, 3, 4.2]) e(halka(1.9, 0.4, 12), K, { x, y }); e(kure(1.5), 0x9fd8ff, { x, y: 6 }, 3.2); }
+            for (const x of [-5, 5]) { e(dik(1.1, 0.8, 5), M, { x, y: 3 }); for (const y of [1.8, 3, 4.2]) e(halka(1.9, 0.4, 12), K, { x, y }); e(kure(1.5), w(0x9fd8ff), { x, y: 6 }, 3.2); }
             kademe(-4.4, W - 6);
             break;
         case 'mayin':
@@ -268,12 +271,12 @@ export function aygit(o: Orgu, kod: ParcaKod, renk: number, en: number, boy: num
             kademe(-4, 4);
             break;
         case 'kalkan':
-            e(dik(9, 8, 2, 8), G, { y: 0.4 }); e(kure(6.4, 1), 0x3d9dff, { y: 0.8, sy: 0.62 }, 1.1);
+            e(dik(9, 8, 2, 8), G, { y: 0.4 }); e(kure(6.4, 1), w(0x3d9dff), { y: 0.8, sy: 0.62 }, 1.1);
             e(halka(7.2, 0.7, 8), M, { y: 1.8 }); for (let i = 0; i < 4; i++) { const a = i * 1.571; e(kutu(1.4, 3.6, 3, 0.4), L, { x: Math.sin(a) * 7.4, y: 1.8, z: Math.cos(a) * 7.4, ry: a }); }
             kademe(-9.2, 8);
             break;
         case 'onarim':
-            e(kutu(8, 2.4, 8, 0.9), G, { y: 0.5 }); e(kutu(1.7, 0.7, 5.4, 0.2), 0x58ff96, { y: 2 }, 2.4); e(kutu(5.4, 0.7, 1.7, 0.2), 0x58ff96, { y: 2 }, 2.4);
+            e(kutu(8, 2.4, 8, 0.9), G, { y: 0.5 }); e(kutu(1.7, 0.7, 5.4, 0.2), w(0x58ff96), { y: 2 }, 2.4); e(kutu(5.4, 0.7, 1.7, 0.2), w(0x58ff96), { y: 2 }, 2.4);
             kademe(-4, 4);
             break;
         case 'miknatis':
@@ -295,7 +298,7 @@ export function aygit(o: Orgu, kod: ParcaKod, renk: number, en: number, boy: num
             c(kutu(3, 3, 13, 0.7, 0.6), L, { x: 5.6, y: 3, z: 4, ry: 0.42 }); c(kutu(2.2, 2.6, 9, 0.6, 0.3), G, { x: 6.2, y: 3, z: 12.4, ry: -0.5 }); c(dik(1.7, 1.7, 3.4), K, { x: 7.8, y: 3, z: 8.6 });
             break;
         case 'yutankalkan':
-            e(dik(9.4, 8.2, 2.4, 6), G, { y: 0.4 }); e(kure(5.4, 2), 0xffb040, { y: 2.6, sy: 0.7 }, 1.7); for (const h of [1.8, 3.4, 5]) e(halka(8.2 - h, 0.45, 6), M, { y: h });
+            e(dik(9.4, 8.2, 2.4, 6), G, { y: 0.4 }); e(kure(5.4, 2), w(0xffb040), { y: 2.6, sy: 0.7 }, 1.7); for (const h of [1.8, 3.4, 5]) e(halka(8.2 - h, 0.45, 6), M, { y: h });
             for (let i = 0; i < 6; i++) { const a = i * 1.047; e(kutu(1, 1, 4, 0.3), 0xffb040, { x: Math.sin(a) * 7, y: 2, z: Math.cos(a) * 7, ry: a }, 2.2); }
             break;
         default: destekAygit(e, c, kod, b); kademe(-4.1, 4);
@@ -306,7 +309,7 @@ type Ekle = (g: THREE.BufferGeometry, r: number, y?: { x?: number; y?: number; z
 type Cift = (g: THREE.BufferGeometry, r: number, y: { x: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number }, i?: number) => void;
 /** Destek: ortak altıgen yuva, ortasında ne yaptığını gösteren biçim. */
 function destekAygit(e: Ekle, c: Cift, kod: ParcaKod, b: Boya): void {
-    const R = DESTEK_RENK[kod] ?? b.isik;
+    const R = destekRengi(kod, b);
     e(dik(4.7, 4.3, 1.8, 6), b.koyu, { y: 0.3 }); e(halka(4.2, 0.35, 6), R, { y: 1.2 }, 1.8);
     switch (kod) {
         case 'cogaltici': for (const x of [-2, 0, 2]) e(dik(0.75, 0.75, x ? 2.4 : 3.4), R, { x, y: 2.2 }, 1.8); break;
@@ -396,7 +399,7 @@ export class GemiModel {
 
     /** Destekten değdiği silaha ışıklı köprü. */
     private baglar(o: Orgu, d: Modul, h: ReadonlyMap<number, Modul>): void {
-        const renk = DESTEK_RENK[d.kod] ?? this.boya.isik, [x, z] = d.hucre[0];
+        const renk = destekRengi(d.kod, this.boya), [x, z] = d.hucre[0];
         for (const k of komsular(d, h)) {
             if (!tanim(k.kod).silah || k.kod === 'kokpit') continue;
             for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (h.get(anahtar(x + dx, z + dz)) === k) {
