@@ -71,12 +71,12 @@
 - **Maden:** kırık kaya parçasının içinden çıkan üç kısa kristal. Kaya koyu gri, kristal madenin renginde. Işığı yıldız gibi parlamayacak kadar zayıf (`isik` 0,6). En çok 900 üçgen, iki ayrı mesh: `kaya` ve `kristal`; renk yalnız `kristal`'e verilir.
 - **Boy:** Kredi 12 br, maden 20 br (bugünkü ışık 9 ve 17; gemi 72). Ağır ağır döner (0,6 rad/sn), gemiye uçarken küçülür.
 
-- [ ] **Step 1:** `tools/denetim.py` yaz: `kontrol.ts`'i bağımsız bloklarına bölüp dört parçada, istemci ve sunucu denetimi, iki tip denetimi, derleme ve `model_denetle.mjs` ile aynı anda, düşük öncelikle koşar. Projeye geçici dosya yazmaz. Biri kalırsa adını ve hatasını yazar, çıkış kodu 1. (Bugün aynı iş dağınık betiklerle 30 sn sürüyor.)
-- [ ] **Step 2:** `model_denetle.mjs`'ye `kredi` (700 üçgen, boy 12) ve `maden` (900, boy 20) satırlarını ekle. Run: `node tools/model_denetle.mjs` → Expected: `kredi: dosya yok` ile kalır.
-- [ ] **Step 3:** İki modeli pişir: `blender -b -P tools/yerdeki_pisir.py`. Denetim: sıfır uzunlukta normal 0, sınırlar içinde → geçer.
-- [ ] **Step 4:** Blender önizlemesini kullanıcıya göster (tek kare, ikisi yan yana, geminin yanında ölçekli). **Beğenilmeden Step 5'e geçilmez.**
-- [ ] **Step 5:** `YerdekiCizim`: üç `InstancedMesh` (kredi, kaya, kristal), kapasite `KREDI_KAP` (900); taşan parça çizilmez, hata vermez. `sahne.ts`'teki Kredi ve maden `zerre` çağrıları buna geçer. Parça ışıkları (`dusenler`) olduğu gibi kalır.
-- [ ] **Step 6:** Denetim; canlı bakış (30 Kredi, 7 maden türü yan yana; 60 ve 500 zoom). Commit: `feat(ganimet): Kredi ve maden fiziksel parca`
+- [x] **Step 1:** `tools/denetim.py` yaz: `kontrol.ts`'i bağımsız bloklarına bölüp dört parçada, istemci ve sunucu denetimi, iki tip denetimi, derleme ve `model_denetle.mjs` ile aynı anda, düşük öncelikle koşar. Projeye geçici dosya yazmaz. Biri kalırsa adını ve hatasını yazar, çıkış kodu 1. (Bugün aynı iş dağınık betiklerle 30 sn sürüyor.)
+- [x] **Step 2:** `model_denetle.mjs`'ye `kredi` (700 üçgen, boy 12) ve `maden` (900, boy 20) satırlarını ekle. Run: `node tools/model_denetle.mjs` → Expected: `kredi: dosya yok` ile kalır.
+- [x] **Step 3:** İki modeli pişir: `blender -b -P tools/yerdeki_pisir.py`. Denetim: sıfır uzunlukta normal 0, sınırlar içinde → geçer.
+- [x] **Step 4:** Blender önizlemesini kullanıcıya göster (tek kare, ikisi yan yana, geminin yanında ölçekli). **Beğenilmeden Step 5'e geçilmez.**
+- [x] **Step 5:** `YerdekiCizim`: üç `InstancedMesh` (kredi, kaya, kristal), kapasite `KREDI_KAP` (900); taşan parça çizilmez, hata vermez. `sahne.ts`'teki Kredi ve maden `zerre` çağrıları buna geçer. Parça ışıkları (`dusenler`) olduğu gibi kalır.
+- [x] **Step 6:** Denetim; canlı bakış (30 Kredi, 7 maden türü yan yana; 60 ve 500 zoom). Commit: `feat(ganimet): Kredi ve maden fiziksel parca`
 
 ### Task A2: Çoğaltıcının ek atışları daha zayıf vurur
 
@@ -95,7 +95,7 @@
 
 Ana hedefe giden **ilk** atış tam vurur, bütün ek atışlar %35. Yeşil'de ek atış sayısı griyle aynı olduğu için bugün üç gri birleştirmek hiçbir şey kazandırmıyor; bu yüzden yeşilin payı %50.
 
-- [ ] **Step 1: Denetimler**
+- [x] **Step 1: Denetimler**
 
 ```ts
 // aynı hedefe +2 ek roket: 1 tam + 2 × 0,35
@@ -107,19 +107,19 @@ ok(yapi('coklu', 1).silahlar[0].cokluPay === 0.5, 'yeşil Çoğaltıcı griden i
 ok(yakin(saniyelikHasar(yapi('coklu', 2)) / saniyelikHasar(yapi(null)), 1.7), 'ızgaradaki sayı da aynı hesabı yazar');
 ok(yakin(eliteDengesi(ekRoket), 0.35 / 2), 'zayıf atış denge çubuğunu da az doldurur');
 ```
-- [ ] **Step 2:** Çalıştır, kaldığını gör.
-- [ ] **Step 3:** `firlat(..., pay = 1)`: atışın hasarı `pay` ile çarpılır, `silah` alanı **olduğu gibi** kalır (denge payı `miktar / s.hasar` bundan doğru çıkar). Mayın ve Şok kayıtlarına `pay` alanı eklenir. İkiz Mızrak'ın +1 roketi de %35'tir.
-- [ ] **Step 4:** Açılışta verilen Çoğaltıcı zayıfladığı için Namtar'ın `*= 2` ve Nergal'in `bossKat = 2` değerini ölçerek düşür: aynı bot iki muhafızı bugünkü süresinin ±%10'unda yener. Bulunan değer yorumda ölçümüyle yazılır.
-- [ ] **Step 5:** Metinler: destek ipucu `Fazladan atış ekler. Ek atışlar zayıf vurur`, silah satırı `+2 roket (%35)`. TASARIM §3'e tek satır.
-- [ ] **Step 6:** Denetim; commit: `feat(savas): Cogalticinin ek atislari zayif vurur`
+- [x] **Step 2:** Çalıştır, kaldığını gör.
+- [x] **Step 3:** `firlat(..., pay = 1)`: atışın hasarı `pay` ile çarpılır, `silah` alanı **olduğu gibi** kalır (denge payı `miktar / s.hasar` bundan doğru çıkar). Mayın ve Şok kayıtlarına `pay` alanı eklenir. İkiz Mızrak'ın +1 roketi de %35'tir.
+- [x] **Step 4:** Açılışta verilen Çoğaltıcı zayıfladığı için Namtar'ın `*= 2` ve Nergal'in `bossKat = 2` değerini ölçerek düşür: aynı bot iki muhafızı bugünkü süresinin ±%10'unda yener. Bulunan değer yorumda ölçümüyle yazılır.
+- [x] **Step 5:** Metinler: destek ipucu `Fazladan atış ekler. Ek atışlar zayıf vurur`, silah satırı `+2 roket (%35)`. TASARIM §3'e tek satır.
+- [x] **Step 6:** Denetim; commit: `feat(savas): Cogalticinin ek atislari zayif vurur`
 
 ### Task A3: Bakılmayanları oyna
 
 **Files:** Modify `docs/HATALAR.md`; çıkan **A** önemli hatanın dosyaları
 
-- [ ] **Step 1:** Canlıda, ekran görüntüsüyle: Dev Kruvazör'ün yeni kavgası baştan sona · yolda pusu (tehlikeli durakta, `PUSU_SANS` testte 1) · eğitimin 5–15. adımları · Arena ve Kara Borsa ekranı · iki test pilotuyla parti, takas, düello.
-- [ ] **Step 2:** Bulunanlar `HATALAR.md`'ye önemiyle yazılır. **A** önemliler burada düzelir, her birine denetim eklenir; ötekiler ilgili bölüme bağlanır.
-- [ ] **Step 3:** Denetim; commit: `fix(tur): canli turda cikan agir hatalar`
+- [x] **Step 1:** Canlıda, ekran görüntüsüyle: Dev Kruvazör'ün yeni kavgası baştan sona · yolda pusu (tehlikeli durakta, `PUSU_SANS` testte 1) · eğitimin 5–15. adımları · Arena ve Kara Borsa ekranı · iki test pilotuyla parti, takas, düello.
+- [x] **Step 2:** Bulunanlar `HATALAR.md`'ye önemiyle yazılır. **A** önemliler burada düzelir, her birine denetim eklenir; ötekiler ilgili bölüme bağlanır.
+- [x] **Step 3:** Denetim; commit: `fix(tur): canli turda cikan agir hatalar`
 
 **Soru A:** Yerdekiler artık eşya gibi duruyor mu?
 
@@ -171,7 +171,7 @@ ok(yakin(eliteDengesi(ekRoket), 0.35 / 2), 'zayıf atış denge çubuğunu da az
 - **Başlangıç:** Lazer `(5,2,r0)`, Roket `(7,2,r1)`, Motor `(4,5)` ve `(6,5)`. Açılış şunları verir: gri Kalkan `(4,2,r1)`, yeşil Motor (birini değiştirir), yeşil Çoğaltıcı `(6,3)`; Çoğaltıcı ikisine de dokunur. Bekçi'nin Yıldırım'ı `(5,0,r1)`'e sığar.
 - **Top kuralı:** parçada tam bir silah varsa `hasar × 1,4`; iki silah varsa hiçbiri almaz. `SilahYapi.dev: boolean` istemciye büyük modeli çizdirir.
 
-- [ ] **Step 1: Denetimler**
+- [x] **Step 1: Denetimler**
 
 ```ts
 for (const g of GEMILER) ok(acikSayisi(g.id) === 20 && hepsineUlasilir(g.id), `${g.ad}: 20 açık kare, kilitlilerin hepsine ulaşılır`);
@@ -182,8 +182,8 @@ ok(bagVar(4, TOP_KARELERI, 'guclu@7,3', 'lazer@9,1'), 'çekirdekteki destek kene
 ok(hasar('lazer topta') === 390 * 1.4 && hasar('topta iki silah') === 390, 'Top yalnız tek silahı güçlendirir');
 ok(acilisDizilimiSigar(), 'başlangıç, açılış parçaları ve ilk Yıldırım aynı anda takılır');
 ```
-- [ ] **Step 2:** Kaldığını gör. **Step 3:** Uygula; `rol`, `fiyat`, `sema`, `halkaYuvasi` alanları silinir (Halka yuvası herkeste bir). `kontrol.ts`, `rehber.ts` ve `denge.mts`'teki kareler yeni yerlere taşınır; bir denetimin **anlamı** değişmez.
-- [ ] **Step 4:** Denetim; commit: `feat(gemi): bes parcali gemi ve kenetler`
+- [x] **Step 2:** Kaldığını gör. **Step 3:** Uygula; `rol`, `fiyat`, `sema`, `halkaYuvasi` alanları silinir (Halka yuvası herkeste bir). `kontrol.ts`, `rehber.ts` ve `denge.mts`'teki kareler yeni yerlere taşınır; bir denetimin **anlamı** değişmez.
+- [x] **Step 4:** Denetim; commit: `feat(gemi): bes parcali gemi ve kenetler`
 
 ### Task B2: Tecrübe ve seviye
 
@@ -200,7 +200,7 @@ ok(acilisDizilimiSigar(), 'başlangıç, açılış parçaları ve ilk Yıldır�
 
 **Kararlar:** Seviye **yalnız bir kare** verir; kapı ve gizli güç yok. 30. seviyede 29 kare açılmış olur, yani bir kare hep kapalı kalır ve hangisi olacağını pilot seçer. Kaynaklar: av (`D.*.puan`; muhafız 30; ekli lider iki katı), karşılaşma `25 + 5 × yerin seviyesi`, açılış adımı 12, sonraki hikâye adımı o anki ihtiyacın %40'ı. Yerin beklenen düşmanı `1 + (sv − 1) × 13 / 29`; ondan bir seviyeden fazla zayıf olan her seviye için %30 az verir.
 
-- [ ] **Step 1: Denetimler**
+- [x] **Step 1: Denetimler**
 
 ```ts
 ok([1, 10, 20, 29].map(ihtiyac).join() === '70,228,844,2744', 'seviye bedelleri');
@@ -211,10 +211,10 @@ ok(tasinan.tecrube < vuran.tecrube * 0.25, 'uzakta bekleyen 1. seviye arkadaş t
 ok(tavandaki.tecrube === 0 && tecrubeEkle(tavandaki, 1e6) === 0, '30. seviyede birikmez, taşmaz');
 ```
 Partide pilot payını **vurduğu düşmandan** alır (son 10 sn içinde hasar vermiş olmak yeter), herkes tam alır.
-- [ ] **Step 2:** Kaldığını gör, uygula, geçir.
-- [ ] **Step 3:** Ekran: Durum'da Kredi'nin yanında `Sv 7` ve ince dolum çizgisi. Seviye atlayınca Gemi simgesi parlar, tek satır yazar: `7. seviye. Gemide bir kare açabilirsin.`
-- [ ] **Step 4: Ölçüm.** Avlanan bot 1. seviyede dakikada 18, 5'te 35, 11'de 37 puan topluyor (ölçüldü). Kabul: 2. seviye 3–6 dk, 10. seviyeden 11'e 6–12 dk, 30. seviye toplam 10–14 saat saf av. Tutmazsa yalnız `70` ve `1.14` oynar.
-- [ ] **Step 5:** Denetim, canlı bakış, commit: `feat(seviye): her seviye bir kare`
+- [x] **Step 2:** Kaldığını gör, uygula, geçir.
+- [x] **Step 3:** Ekran: Durum'da Kredi'nin yanında `Sv 7` ve ince dolum çizgisi. Seviye atlayınca Gemi simgesi parlar, tek satır yazar: `7. seviye. Gemide bir kare açabilirsin.`
+- [x] **Step 4: Ölçüm.** Avlanan bot 1. seviyede dakikada 18, 5'te 35, 11'de 37 puan topluyor (ölçüldü). Kabul: 2. seviye 3–6 dk, 10. seviyeden 11'e 6–12 dk, 30. seviye toplam 10–14 saat saf av. Tutmazsa yalnız `70` ve `1.14` oynar.
+- [x] **Step 5:** Denetim, canlı bakış, commit: `feat(seviye): her seviye bir kare`
 
 ### Task B3: Eski kayıtlar yeni gemiye taşınır
 
@@ -232,7 +232,7 @@ Partide pilot payını **vurduğu düşmandan** alır (son 10 sn içinde hasar v
 
 Gövde Plakası ve gemi şeması oyundan kalkar. Yerlerine: ara görev ve perde ödülünde tecrübe, Kruvazör'de ve Av'da 6 maden, Laboratuvar'ın plaka satırı silinir.
 
-- [ ] **Step 1: Denetimler** (`osman.json`'un kopyasından çıkarılmış küçük örnek kayıtla)
+- [x] **Step 1: Denetimler** (`osman.json`'un kopyasından çıkarılmış küçük örnek kayıtla)
 
 ```ts
 ok(yeni.parcalar.length === eski.parcalar.filter(p => p.tur !== 'plaka').length, 'hiçbir parça kaybolmaz');
@@ -241,9 +241,9 @@ ok(yeni.kredi === eski.kredi + 3500 + 2 * 500, 'gemi ve şema bedeli geri verili
 ok(yeni.halkalar.length === eski.halkalar.length, 'ikinci Halka ambarda');
 ok(JSON.stringify(kayitDuzelt(yeni)) === JSON.stringify(yeni), 'ikinci açılış hiçbir şeyi değiştirmez');
 ```
-- [ ] **Step 2:** Uygula, geçir; `osman.json`'un **kopyasını** aç, parça, Kredi ve hikâye adımını karşılaştır.
-- [ ] **Step 3:** İlk girişte tek satır: `Gemin yeni gövdeye taşındı. Sığmayan parçalar ambarda, 14 kare açabilirsin.`
-- [ ] **Step 4:** Denetim; commit: `feat(kayit): surum 11, eski gemiler cekirdege tasinir`
+- [x] **Step 2:** Uygula, geçir; `osman.json`'un **kopyasını** aç, parça, Kredi ve hikâye adımını karşılaştır.
+- [x] **Step 3:** İlk girişte tek satır: `Gemin yeni gövdeye taşındı. Sığmayan parçalar ambarda, 14 kare açabilirsin.`
+- [x] **Step 4:** Denetim; commit: `feat(kayit): surum 11, eski gemiler cekirdege tasinir`
 
 ### Task B4: Hanedan kuralları
 
@@ -258,9 +258,9 @@ ok(JSON.stringify(kayitDuzelt(yeni)) === JSON.stringify(yeni), 'ikinci açılı�
 | Sürgün | Bedelli destekler yarı bedelle çalışır | Kararsız Güç, Aşırı İvme, Çöküş Kırığı bedeli ×0,5; hangar kareleri Dron'a +%30 | Filo Emri |
 | (yok) | Kokpit: küçük ve çevik | — | Hız Atağı |
 
-- [ ] **Step 1: Denetimler:** `3 Kalkanlık blok her birine +%16 verir` · `ayrı duran Kalkan bir şey almaz` · `aynadaki iki Hızlandırıcı 1,5 kat, tek kalan 1 kat` · `aynı destek bir silaha yine bir kez sayılır` · `Sürgün'de Kararsız Güç kalkanın %2'sini yer` · `Zemheri atılması savuşturur`.
-- [ ] **Step 2:** Uygula, geçir. **Step 3: Ölçüm** (`tools/denge.mts`): 10. seviye, aynı parça bütçesiyle üç hanedan aynı muhafızı birbirinin ±%15'i sürede yener; aldıkları hasar farkı %25'i geçmez. Geçerse sayı sütunu oynar.
-- [ ] **Step 4:** Denetim; commit: `feat(hanedan): uc hanedanin izgara kurali`
+- [x] **Step 1: Denetimler:** `3 Kalkanlık blok her birine +%16 verir` · `ayrı duran Kalkan bir şey almaz` · `aynadaki iki Hızlandırıcı 1,5 kat, tek kalan 1 kat` · `aynı destek bir silaha yine bir kez sayılır` · `Sürgün'de Kararsız Güç kalkanın %2'sini yer` · `Zemheri atılması savuşturur`.
+- [x] **Step 2:** Uygula, geçir. **Step 3: Ölçüm** (`tools/denge.mts`): 10. seviye, aynı parça bütçesiyle üç hanedan aynı muhafızı birbirinin ±%15'i sürede yener; aldıkları hasar farkı %25'i geçmez. Geçerse sayı sütunu oynar.
+- [x] **Step 4:** Denetim; commit: `feat(hanedan): uc hanedanin izgara kurali`
 
 ### Task B5: Hanedan seçimi ve Gemi penceresi
 
@@ -270,9 +270,9 @@ ok(JSON.stringify(kayitDuzelt(yeni)) === JSON.stringify(yeni), 'ikinci açılı�
 
 **Kararlar:** Otrar'a ilk yanaşınca (`isik` adımı bitince) Tersane'de üç Gövde kartı açılır: görünüşü, kural cümlesi, V, tek düğme. Sencar söyler: `Kokpitle yola çıkılmaz. Tersanede üç gövde var, birini al.` İlk seçim ve 2. perdedeki bir değişim bedava, sonrası 20.000 Kredi. Gemi penceresi beş parçayı ayrı ada olarak çizer (hanedan renginde ince kenar), kenetler ışıklı çizgidir; açılabilecek kareler yavaşça parlar, tıklayınca açılır. Kilitli parçanın üstüne gelince işi tek cümleyle yazar.
 
-- [ ] **Step 1: Denetimler:** `Otrar'a ilk yanaşmadan önce seçilemez` · `çekirdekteki parçalar yerinde kalır` · `değiştirince kanattaki parça ambara iner, kareleri puan olarak döner, seviye değişmez` · `Kredi yetmezse hiçbir şey değişmez`.
-- [ ] **Step 2:** Uygula, geçir. **Step 3:** Canlı bakış: dolu ızgarayla üç hanedan, 1280×720'de pencere taşmaz.
-- [ ] **Step 4:** Commit: `feat(hanedan): secim ekrani ve adali izgara`
+- [x] **Step 1: Denetimler:** `Otrar'a ilk yanaşmadan önce seçilemez` · `çekirdekteki parçalar yerinde kalır` · `değiştirince kanattaki parça ambara iner, kareleri puan olarak döner, seviye değişmez` · `Kredi yetmezse hiçbir şey değişmez`.
+- [x] **Step 2:** Uygula, geçir. **Step 3:** Canlı bakış: dolu ızgarayla üç hanedan, 1280×720'de pencere taşmaz.
+- [x] **Step 4:** Commit: `feat(hanedan): secim ekrani ve adali izgara`
 
 ### Task B6: Gemi modelleri (ertelendi: D bölümünün başında yapılacak)
 
@@ -293,9 +293,9 @@ ok(JSON.stringify(kayitDuzelt(yeni)) === JSON.stringify(yeni), 'ikinci açılı�
 
 **Files:** Modify `src/oyun/arayuz/rehber.ts`, `src/oyun/arayuz/aciklamaPaneli.ts`, `shared/oyun/hikaye.ts` (`oduller`), `shared/oyun/parca.ts` (`GEMI_TEMEL.can`), `docs/TASARIM.md`
 
-- [ ] **Step 1:** Ödüller: `taktik` ve `cekirdek` birer gri Zırh, `sonmus` bir gri Kalkan. Açılış bitince pilot 3. seviyededir; ilk seviye atlayışında kare açma dersi bir kez gösterilir.
-- [ ] **Step 2: Ölçüm.** Aynı bot açılış Bekçi'sini, Namtar'ı ve Nergal'i B öncesi süresinin ve aldığı hasarın ±%15'inde bitirir. Tek kol: `GEMI_TEMEL.can` (bugün 2.500).
-- [ ] **Step 3:** Yeni pilotla açılıştan 1. perdenin sonuna kadar canlı oyna, süreyi not et. TASARIM §3, §10, §13 düzeltilir. Commit: `feat(egitim): yeni gemi dersi ve denge`
+- [x] **Step 1:** Ödüller: `taktik` ve `cekirdek` birer gri Zırh, `sonmus` bir gri Kalkan. Açılış bitince pilot 3. seviyededir; ilk seviye atlayışında kare açma dersi bir kez gösterilir.
+- [x] **Step 2: Ölçüm.** Aynı bot açılış Bekçi'sini, Namtar'ı ve Nergal'i B öncesi süresinin ve aldığı hasarın ±%15'inde bitirir. Tek kol: `GEMI_TEMEL.can` (bugün 2.500).
+- [x] **Step 3:** Yeni pilotla açılıştan 1. perdenin sonuna kadar canlı oyna, süreyi not et. TASARIM §3, §10, §13 düzeltilir. Commit: `feat(egitim): yeni gemi dersi ve denge`
 
 **Soru B:** "Bu benim gemim" diyor musun?
 
