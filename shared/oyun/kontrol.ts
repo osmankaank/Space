@@ -22,7 +22,7 @@ import { acikBolge, duelloAdim, duelloKur, golgeEsitle, pvpHasari, vurabilir } f
 import { DILIM_SN, sistemDilimi, sistemSinyali } from './sinyal';
 import { bosTeklif, takasUygula, teklifGecerli, type Teklif } from './takas';
 import { KIMLIK, dusmanAcik, sistemKarsilasmalari, sistemMadeni } from './yildiz';
-import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, TURLER, kareYuvasi, parcaSekli, saniyelikHasar, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type SilahYapi, type TurId } from './parca';
+import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SILAH, SOK_OZ, TURLER, kareYuvasi, parcaSekli, saniyelikHasar, sekilBuyut, sekilGecerliMi, sekilKucult, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type DestekTur, type Nadirlik, type SilahTur, type SilahYapi, type TurId } from './parca';
 import { PARTI_BEKLE, partiBul } from './parti';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import {
@@ -3145,7 +3145,7 @@ const Z0 = 1_797_000_000;
         g.olumsuz = true; g.x = y.x + 3_000; g.z = y.z; bekle(0.1);
         const b = aktifBolge(s, p)!, w = b.dunya, kervan = b.sahne!.dekor.filter(q => q.tur === 'kervan'), boss = w.dusmanlar[0];
         ok(kervan.length === 3 && w.dusmanlar.length === 1, 'üç ölü gemi, bir Namtar, başka düşman yok');
-        ok(boss.maxCan === D.BOSS.can * 2 && boss.can === boss.maxCan, 'açılışın hediyesi ateşi ikiye katlar, Namtar da iki kat dayanır');
+        ok(boss.maxCan === D.BOSS.can * 1.5 && boss.can === boss.maxCan, 'açılışın hediyesi ateşi bir buçuk katına çıkarır, Namtar da o kadar dayanır');
         const yerel = (q: { x: number; z: number }) => `${Math.round(q.x - w.merkezX)},${Math.round(q.z - w.merkezZ)}`, ara = kervan.map(yerel).join(' ');
         for (const q of kervan) { ok(boss.uyuyor, 'Namtar üçüncü gemiye kadar uyur'); g.x = q.x + 80; g.z = q.z; bekle(0.1); ok(q.isik === 1, 'yaklaşılan geminin ışığı yanar'); }
         ok(soz.join() === 'yagma_1,yagma_2,yagma_3' && !boss.uyuyor, 'üç kayıt birer kez; üçüncüde Namtar uyanır');
@@ -3183,7 +3183,7 @@ const Z0 = 1_797_000_000;
     git(sk[2], 3.3);
     ok(sk[2].isik === 1 && w.dusmanlar.length === 1 && w.dusmanlar[0].tur === 'boss', 'üçüncü ışık yanınca Nergal gelir');
     const normal = objDusmanDogur(sistemKur({ tohum: 3, seviye: 5, tur: 'savas', bos: true }), 'boss', 0, 0, null).maxCan;
-    ok(w.dusmanlar[0].maxCan === normal * 2 && w.dusmanlar[0].can > normal * 1.5, 'Nergal de iki kat dayanır');
+    ok(w.dusmanlar[0].maxCan === normal * 1.5 && w.dusmanlar[0].can > normal * 1.2, 'Nergal de bir buçuk kat dayanır');
 
     // İlk kaçış: Topçu menzil dışından gelir ve ilk alanını hemen atar, roketle vurulmadan önce
     const wt = sistemKur({ tohum: 4, seviye: 1, tur: 'savas', bos: true }), gt = gemiEkle(wt, 'k', 'K', yapiOf(yeniKayit('K'))), st = sahneKur('acilis', wt, 0)!;
@@ -3670,6 +3670,43 @@ for (const s of [...HANLAR, ...komsular(HANLAR[0])]) {
     ok(enCokYara(g)!.join() === ',10,isi', 'kalkan dolmaya başlayınca eski kavga unutulur');
     gemiyeHasar(w, 'o', 1e7, t.id);
     ok(g.olu && enCokYara(g)![0] === 'topcu', 'ölen gemide satır durur');
+}
+
+// ---------------------------------------------------------------- Çoğaltıcı: ek atışlar zayıf vurur
+{
+    const at = (tur: SilahTur, coklu: number, dusmanlar: number, sn: number) => {
+        const w = sistemKur({ tohum: 81, seviye: 1, tur: 'savas', bos: true }), y = yapiOf(yeniKayit('C'));
+        const s: SilahYapi = { ...y.silahlar[0], ...SILAH[tur], pid: 'x', tur, coklu, cokluPay: 0.35, kritik: 0, destekler: [], gomuluTaslar: [] };
+        const g = gemiEkle(w, 'c', 'C', { ...y, silahlar: [s], cubuk: tur === 'lazer' ? ['x', null, null, null, null] : [null, 'x', null, null, null] });
+        const l = Array.from({ length: dusmanlar }, (_, i) => objDusmanDogur(w, 'avci', g.x + 150, g.z + i * 120));
+        const vurulan = new Map<number, number>(l.map(d => [d.id, 0]));
+        for (const d of l) { d.can = d.maxCan = 1e9; d.hiz = 0; }
+        kilitle(w, g, l[0].id);
+        g.olumsuz = true;
+        if (tur === 'lazer') saldir(w, g, true); else beceri(w, g, 1);
+        for (const m of w.mayinlar) { m.x = l[0].x; m.z = l[0].z; }
+        for (let t = 0; t < sn; t += 0.05) {
+            adim(w, 0.05);
+            for (const [i, d] of l.entries()) { d.x = g.x + 150; d.z = g.z + i * 120; }   // Şok iter
+            for (const o of w.olaylar) if (o[0] === 'v' && vurulan.has(o[1] as number)) vurulan.set(o[1] as number, vurulan.get(o[1] as number)! + o[2]);
+            w.olaylar.length = 0;
+            g.saldiri = false; g.cd.x = 99;   // tek atış
+        }
+        return { ana: vurulan.get(l[0].id)!, hepsi: [...vurulan.values()].reduce((a, b) => a + b, 0), denge: l[0].denge ?? 0 };
+    };
+    const kat = (a: number, b: number, k: number) => Math.abs(a / b - k) < 0.01;
+    for (const [tur, sn] of [['lazer', 1.5], ['roket', 3], ['sok', 2], ['mayin', 2]] as [SilahTur, number][])
+        ok(kat(at(tur, 2, 1, sn).ana, at(tur, 0, 1, sn).ana, 1.7), `${tur}: iki ek atış %35'er vurur (×${(at(tur, 2, 1, sn).ana / at(tur, 0, 1, sn).ana).toFixed(2)})`);
+    ok(kat(at('yildirim', 1, 2, 1).hepsi, at('yildirim', 0, 2, 1).hepsi, 1.35), 'yandaki düşmana giden şimşek zayıftır');
+    ok(kat(at('dron', 1, 1, 1.6).ana, 180 * 2.35, 1), 'iki ana dron tam, üçüncüsü %35 vurur');
+    ok(Math.abs(at('roket', 1, 1, 3).denge - 1.35 / 2) < 0.01, 'zayıf atış denge çubuğunu da az doldurur');
+
+    const kur = (tur: DestekTur | null, n: Nadirlik) => { const k = yeniKayit('C'); if (tur) yerlestir(k, { p: parcaEkle(k, tur, n).id, x: 3, y: 1, r: 0 }); return yapiOf(k); };
+    const taban = saniyelikHasar(kur(null, 0)), kati = (tur: DestekTur, n: Nadirlik) => saniyelikHasar(kur(tur, n)) / taban;
+    ok(([1.35, 1.5, 1.7, 2.05, 2.4] as const).every((k, n) => Math.abs(kati('coklu', n as Nadirlik) - k) < 0.01), 'ızgaradaki sayı aynı hesabı yazar; yeşil Çoğaltıcı griden iyidir');
+    ok(([0, 1, 2, 3, 4] as Nadirlik[]).every(n => kati('coklu', n) > kati('guclu', n) && kati('coklu', n) < kati('guclu', n) * 1.4), 'Çoğaltıcı en güçlü destek ama ezip geçmez');
+    const dy = { ...kur(null, 0) }, ds: SilahYapi = { ...dy.silahlar[0], ...SILAH.dron, tur: 'dron', coklu: 0, kritik: 0 };
+    ok(saniyelikHasar({ ...dy, silahlar: [ds] }) === 180, 'Dron: iki dron, on saniye, yirmi saniyede bir');
 }
 
 console.log(`kontrol tamam: ${sayac} denetim geçti${SURE > 1 ? ' (süre sınırları 5 kat gevşek)' : ''}`);

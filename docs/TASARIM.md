@@ -54,7 +54,8 @@ başka düşmana kendiliğinden kilitlenmez. Kendiliğinden ateşleyen silah yok
 **Kurallar**
 1. **Silah bir beceridir:** çubukta bir tuşa bağlıdır, basınca ateşler.
 2. **Destek kenarıyla dokunduğu silahı değiştirir.** Bağ gerçekten işliyorsa ortak kenarda ışık yanar.
-3. **Aynı destek bir parçaya bir kez sayılır,** en güçlüsü geçer. Sayılmayanın ışığı yanmaz.
+3. **Aynı destek bir parçaya bir kez sayılır,** en güçlüsü geçer. Sayılmayanın ışığı yanmaz. Çoğaltıcı'da ana hedefe giden ilk atış
+   tam vurur, ek atışlar %35 (yeşilde %50).
 4. **Gövde parçası sayı ekler.** Motor yoksa gemi gitmez, Kalkan yoksa kalkan sıfırdır.
 5. **Yuva:** Kalkan ve Motor kendi yuvasındaki her karede güçlenir, başka yuvada zayıflar (Karkas %20, Zemheri %30).
 6. Parça ızgaranın üstünde tutulurken bırakılırsa hasar, can, kalkan ve hızın ne kadar değişeceği yazar.

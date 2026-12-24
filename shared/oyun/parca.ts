@@ -12,6 +12,7 @@
 //
 // Her şey veri: yeni destek çoğunlukla bu dosyaya bir satırdır.
 
+import { D } from './denge';
 import { URETICILER, type UreticiId } from './uretici';
 
 export type Nadirlik = 0 | 1 | 2 | 3 | 4;
@@ -77,7 +78,7 @@ export const TURLER: Record<TurId, TurTanim> = {
     sok: { id: 'sok', ad: 'Şok Dalgası', sinif: 'silah', sekil: ARTI, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Etrafına halka, düşmanları iter. Sersemletir' },
     dron: { id: 'dron', ad: 'Dron', sinif: 'silah', sekil: O4, seviye: 4, minNadirlik: 2, agirlik: 1, aciklama: '10 sn etrafında dönen dronlar ateş eder' },
 
-    coklu: { id: 'coklu', ad: 'Çoğaltıcı', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Daha çok ışın, roket, mayın' },
+    coklu: { id: 'coklu', ad: 'Çoğaltıcı', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Fazladan atış ekler. Ek atışlar zayıf vurur' },
     zincir: { id: 'zincir', ad: 'Sektirici', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Vuruş başka düşmanlara seker' },
     patlama: { id: 'patlama', ad: 'Patlatıcı', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Vuruş patlar, çevreye hasar verir' },
     hizli: { id: 'hizli', ad: 'Hızlandırıcı', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Bekleme kısalır' },
@@ -158,6 +159,8 @@ export const GEMI_TEMEL = { can: 2500 };
 
 /** Kritik vuruş (§3): her silahın taban şansı ve çarpanı. */
 export const KRITIK_SANS = 0.05, KRITIK_CARPAN = 2;
+/** Çoğaltıcı'nın ek atışının hasar payı, desteğin rengine göre. Yeşilde ek atış sayısı griyle aynı olduğu için payı yüksektir. */
+export const COKLU_PAY: readonly number[] = [0.35, 0.5, 0.35, 0.35, 0.35];
 /** Tetikle çıkan atışın hasar oranı, renge göre (Gri %50 → Turuncu %100). */
 const TETIK_ORAN = [50, 60, 70, 85, 100];
 
@@ -588,6 +591,8 @@ export interface SilahYapi {
     /** Patlama/alan yarıçapı; 0 = yok. */
     alan: number;
     coklu: number;
+    /** Ek atışların hasar payı; ilk atış hep tam vurur. */
+    cokluPay: number;
     zincir: number;
     delici: number;
     /** 0.03 = hasarın %3'ü can. */
@@ -805,7 +810,7 @@ export function yapiHesapla(
         const s: SilahYapi = {
             pid: w.id, tur, n: renk[w.id],
             hasar: 0, sarj: t.sarj, menzil: t.menzil, alan: 0,
-            coklu: 0, zincir: 0, delici: 0, canEmici: 0, yavaslatan: 0,
+            coklu: 0, cokluPay: COKLU_PAY[0], zincir: 0, delici: 0, canEmici: 0, yavaslatan: 0,
             kritik: KRITIK_SANS, tHasar: 0, tKritik: 0, tOto: 0,
             kanliBedel: 0, isiEk: 0,
             destekler: [], gomuluTaslar: [],
@@ -816,7 +821,7 @@ export function yapiHesapla(
             if (!DESTEK[dt].etkiler(tur, patlama > 0)) continue;
             const v = deger(d);
             switch (dt) {
-                case 'coklu': s.coklu += v; break;
+                case 'coklu': s.coklu += v; s.cokluPay = COKLU_PAY[d.n]; break;
                 case 'zincir': s.zincir += v; break;
                 case 'delici': s.delici += v; break;
                 case 'guclu': guclu += v; break;
@@ -927,5 +932,7 @@ export const satisFiyati = (p: Pick<Parca, 'tur' | 'n'>) => Math.round(parcaFiya
 export const BIRLESTIRME_BEDELI: readonly number[] = [120, 350, 1000, 2600];
 
 /** Bütün takılı silahların tek hedefe saniyelik hasarı: tuşlara hazır oldukça basılırsa, kritik ortalamasıyla. */
-export const saniyelikHasar = (y: Yapi): number => y.silahlar.reduce((n, s) =>
-    n + s.hasar * (1 + s.coklu) * (1 + s.kritik * (KRITIK_CARPAN - 1)) / s.sarj, 0);
+export const saniyelikHasar = (y: Yapi): number => y.silahlar.reduce((n, s) => {
+    const atis = s.tur === 'dron' ? (2 + s.coklu * s.cokluPay) * D.DRON_SURE / D.DRON_ATES : 1 + s.coklu * s.cokluPay;
+    return n + s.hasar * atis * (1 + s.kritik * (KRITIK_CARPAN - 1)) / s.sarj;
+}, 0);

@@ -219,6 +219,8 @@ export interface DusenParca { id: number; x: number; z: number; parca: ParcaZari
 export interface Mayin {
     id: number; sahip: string; x: number; z: number;
     kurulma: number; omur: number; silah: SilahYapi; kritik: boolean;
+    /** Hasar payı: Çoğaltıcı'nın ek mayınları zayıftır. */
+    pay: number;
 }
 
 /** Boss saldırısının kırmızı alanı (§4): önce görünür, sonra vurur. */
@@ -334,7 +336,7 @@ export interface Dunya {
     ucanlar: Ucan[];
     mermiler: DusmanMermisi[];
     damarlar: Damar[];
-    soklar: { sahip: string; silah: SilahYapi; kalan: number }[];
+    soklar: { sahip: string; silah: SilahYapi; kalan: number; pay: number }[];
     istasyon: { x: number; z: number } | null;
     olaylar: Olay[];
     /** Bu tick'in kazancı — evren okuyup kalıcı kayda işler, sonra boşaltır. */
@@ -1219,18 +1221,18 @@ function plazmaKayayaVur(w: Dunya, kaya: { x: number; z: number; r: number; can:
     w.olaylar.push(['s', 'Plazma asteroiti zincirleme patladı!']);
 }
 
-function firlat(w: Dunya, g: Gemi, s: SilahYapi, d: Dusman, tur: 'lazer' | 'roket' | 'dron', ox: number, oz: number, ek = 0): void {
+function firlat(w: Dunya, g: Gemi, s: SilahYapi, d: Dusman, tur: 'lazer' | 'roket' | 'dron', ox: number, oz: number, ek = 0, pay = 1): void {
     // Kayalık biyom siperi: düz kaya ateşi keser, plazma kayası hasar alır ve patlar!
     const engel = isikKesildiMi(w.biyom, ox, oz, d.x, d.z);
     if (engel) {
-        if (engel.plazma) plazmaKayayaVur(w, engel, s.hasar, g);
+        if (engel.plazma) plazmaKayayaVur(w, engel, s.hasar * pay, g);
         return;
     }
     const hiz = tur === 'roket' ? D.ROKET_HIZI : tur === 'dron' ? D.DRON_HIZI : D.LAZER_HIZI;
     const kritik = kritikMi(w, s, g);
     w.ucanlar.push({
         kaynak: g.id, hedef: d.id, kalan: hipot(d.x - ox, d.z - oz) / hiz,
-        hasar: s.hasar * (kritik ? kritikCarpan(g) : 1), silah: s, tur, zincir: s.zincir, vurulan: [d.id], ox, oz, kritik,
+        hasar: s.hasar * pay * (kritik ? kritikCarpan(g) : 1), silah: s, tur, zincir: s.zincir, vurulan: [d.id], ox, oz, kritik,
     });
     w.olaylar.push(['a', g.id, d.id, SILAH_KODU[tur], s.n, ek]);
 }
@@ -1242,7 +1244,7 @@ function mayinBirak(w: Dunya, g: Gemi, s: SilahYapi): void {
         const m: Mayin = {
             id: w.sonrakiId++, sahip: g.id,
             x: Math.round(geri.x + Math.sin(a) * r), z: Math.round(geri.z + Math.cos(a) * r),
-            kurulma: D.MAYIN_KURULMA, omur: D.MAYIN_OMUR, silah: s, kritik: kritikMi(w, s),
+            kurulma: D.MAYIN_KURULMA, omur: D.MAYIN_OMUR, silah: s, kritik: kritikMi(w, s), pay: i ? s.cokluPay : 1,
         };
         w.mayinlar.push(m);
         w.olaylar.push(['m', m.id, m.x, m.z, g.id]);
@@ -1268,12 +1270,12 @@ function alanHasari(w: Dunya, g: Gemi | null, s: SilahYapi, x: number, z: number
 }
 
 function yildirimCak(w: Dunya, g: Gemi, s: SilahYapi, ana: Dusman): void {
-    for (const ilk of hedefler(w, g, ana, s.coklu)) {
+    for (const [i, ilk] of hedefler(w, g, ana, s.coklu).entries()) {
         if (ilk.olu) continue;
         const kritik = kritikMi(w, s);
         const noktalar = [Math.round(g.x), Math.round(g.z)];
         const vurulan = new Set<number>();
-        let simdiki: Dusman | null = ilk, hasar = s.hasar * (kritik ? KRITIK_CARPAN : 1);
+        let simdiki: Dusman | null = ilk, hasar = s.hasar * (i ? s.cokluPay : 1) * (kritik ? KRITIK_CARPAN : 1);
         for (let h = 0; simdiki && h <= 2 + s.zincir; h++) {
             vurulan.add(simdiki.id);
             noktalar.push(Math.round(simdiki.x), Math.round(simdiki.z));
@@ -1287,9 +1289,9 @@ function yildirimCak(w: Dunya, g: Gemi, s: SilahYapi, ana: Dusman): void {
     }
 }
 
-function sokPatlat(w: Dunya, g: Gemi, s: SilahYapi): void {
+function sokPatlat(w: Dunya, g: Gemi, s: SilahYapi, pay = 1): void {
     const kritik = kritikMi(w, s);
-    const vurulan = alanHasari(w, g, s, g.x, g.z, s.alan, s.hasar * (kritik ? KRITIK_CARPAN : 1), ALAN_KODU.sok, undefined, kritik);
+    const vurulan = alanHasari(w, g, s, g.x, g.z, s.alan, s.hasar * pay * (kritik ? KRITIK_CARPAN : 1), ALAN_KODU.sok, undefined, kritik);
     for (const d of vurulan) {
         if (d.olu || d.tur === 'boss' || cansiz(d)) continue;
         const dx = d.x - g.x, dz = d.z - g.z, dd = hipot(dx, dz) || 1;
@@ -1319,7 +1321,7 @@ function dronlarAtes(w: Dunya, g: Gemi, s: SilahYapi): void {
         const d = kendiHedefi(w, g, p.x, p.z, s.menzil) ?? secilen[0] ?? null;
         if (!d) break;
         secilen.push(d);
-        firlat(w, g, s, d, 'dron', p.x, p.z, i);
+        firlat(w, g, s, d, 'dron', p.x, p.z, i, i < 2 ? 1 : s.cokluPay);
     }
 }
 
@@ -1346,13 +1348,13 @@ function ates(w: Dunya, g: Gemi, s: SilahYapi, kaynak: AtisKaynagi, hedef: Dusma
             // DarkOrbit gibi hep tek hedef: Çoğaltıcı aynı hedefe ek ışın (ek güç) verir.
             const d = bul(s.menzil);
             if (!d) return false;
-            for (let i = 0; i <= s.coklu; i++) firlat(w, g, sx, d, 'lazer', g.x, g.z, i);
+            for (let i = 0; i <= s.coklu; i++) firlat(w, g, sx, d, 'lazer', g.x, g.z, i, i ? s.cokluPay : 1);
             break;
         }
         case 'roket': {
             const d = bul(s.menzil);
             if (!d) return false;
-            for (const x of hedefler(w, g, d, s.coklu)) firlat(w, g, sx, x, 'roket', g.x, g.z);
+            for (const [i, x] of hedefler(w, g, d, s.coklu).entries()) firlat(w, g, sx, x, 'roket', g.x, g.z, 0, i ? s.cokluPay : 1);
             break;
         }
         case 'yildirim': {
@@ -1370,7 +1372,7 @@ function ates(w: Dunya, g: Gemi, s: SilahYapi, kaynak: AtisKaynagi, hedef: Dusma
         case 'sok':
             if (kendi && !bul(s.alan)) return false;
             sokPatlat(w, g, sx);
-            for (let i = 1; i <= s.coklu; i++) w.soklar.push({ sahip: g.id, silah: sx, kalan: i * D.SOK_ARA });
+            for (let i = 1; i <= s.coklu; i++) w.soklar.push({ sahip: g.id, silah: sx, kalan: i * D.SOK_ARA, pay: s.cokluPay });
             break;
         case 'dron':
             if (kendi && !bul(s.menzil + 150)) return false;
@@ -1416,13 +1418,13 @@ function silahlar(w: Dunya, g: Gemi, dt: number): void {
             if (g.vDurus === 0) {
                 const dronSilah = g.yapi.silahlar.find(s => s.tur === 'dron') ?? {
                     pid: '_kd', tur: 'dron' as const, n: 0 as const, hasar: 160, sarj: 20, menzil: 360, alan: 0,
-                    coklu: 0, zincir: 0, delici: 0, canEmici: 0, yavaslatan: 0, kritik: 0.05,
+                    coklu: 0, cokluPay: 1, zincir: 0, delici: 0, canEmici: 0, yavaslatan: 0, kritik: 0.05,
                     tHasar: 0, tKritik: 0, tOto: 0, kanliBedel: 0, isiEk: 0, destekler: [],
                 };
                 for (let i = 0; i < n; i++) {
                     const p = dronKonumu(g, w.t, i, n);
                     const d = kendiHedefi(w, g, p.x, p.z, dronSilah.menzil);
-                    if (d) firlat(w, g, dronSilah, d, 'dron', p.x, p.z, i);
+                    if (d) firlat(w, g, dronSilah, d, 'dron', p.x, p.z, i, i < 2 ? 1 : dronSilah.cokluPay);
                 }
             } else if (g.vDurus === 1) {
                 // Onarım duruşu: kendi ve yakındaki dostların kalkan + canını yeniler
@@ -1549,7 +1551,7 @@ function mayinlar(w: Dunya, dt: number): void {
         m.kurulma -= dt;
         if (m.omur <= 0) { w.olaylar.push(['M', m.id]); continue; }
         if (m.kurulma <= 0 && izgara(w).enYakin(m.x, m.z, D.MAYIN_TETIK, d => bosa(w, w.gemiler[m.sahip] ?? null, d))) {
-            const hasar = m.silah.hasar * (m.kritik ? KRITIK_CARPAN : 1);
+            const hasar = m.silah.hasar * m.pay * (m.kritik ? KRITIK_CARPAN : 1);
             const sahip = w.gemiler[m.sahip] ?? null;
             alanHasari(w, sahip, m.silah, m.x, m.z, m.silah.alan, hasar, ALAN_KODU.mayin, undefined, m.kritik);
             if (m.silah.mayinCan && sahip && !sahip.olu) {
@@ -2148,7 +2150,7 @@ export function adim(w: Dunya, dt: number, hariciHareket = false): void {
         s.kalan -= dt;
         if (s.kalan > 0) { w.soklar.push(s); continue; }
         const g = w.gemiler[s.sahip];
-        if (g && !g.olu) sokPatlat(w, g, s.silah);
+        if (g && !g.olu) sokPatlat(w, g, s.silah, s.pay);
     }
 
     ucanlar(w, dt);

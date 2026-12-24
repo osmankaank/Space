@@ -87,7 +87,7 @@ export function silahOzeti(s: SilahYapi): string {
     const t = SILAH[s.tur];
     const l = [`${sayi(s.hasar)} hasar`, `her ${ondalik(s.sarj)} sn`];
     if (s.tur === 'dron') l.push(`${2 + s.coklu} dron, ${D.DRON_SURE} sn`);
-    else if (s.coklu) l.push(`+${s.coklu} ${COKLU_ADI[s.tur]}`);
+    else if (s.coklu) l.push(`+${s.coklu} ${COKLU_ADI[s.tur]} (${yuzde(s.cokluPay)})`);
     if (s.zincir) l.push(`${s.zincir} sekme`);
     if (s.alan !== t.alan) l.push(`${s.alan} br ${t.alan ? 'alan' : 'patlama'}`);
     if (s.delici) l.push(`${s.delici} düşman deler`);

@@ -105,6 +105,9 @@ function seyrekSuruYerlestir(w: Dunya, noktalar: readonly (readonly [number, num
     }
 }
 
+/** Açılışın verdiği yeşil Çoğaltıcı'ya göre: kaçan bot Namtar'ı 18-19, Nergal'i 34 sn'de yener (Çoğaltıcı zayıflamadan önce ×2 ile de böyleydi). */
+const HIKAYE_BOSS_KAT = 1.5;
+
 export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
     const s = DEKOR[ad];
     if (!s) return null;
@@ -134,9 +137,9 @@ export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
     if (ad === 'Sultanhanı/yagma') {
         const p = yer(w, yon, -1200, -120);
         const boss = Object.assign(objDusmanDogur(w, 'boss', p.x, p.z), { uyuyor: true, saldirgan: false });
-        boss.can = boss.maxCan *= 2;
+        boss.can = boss.maxCan *= HIKAYE_BOSS_KAT;
     }
-    if (ad === 'VN-83-2/kervan') w.bossKat = 2;
+    if (ad === 'VN-83-2/kervan') w.bossKat = HIKAYE_BOSS_KAT;
     return { ad, asama: 0, t: 0, dekor, soylenen: [], bekciIds };
 }
 
