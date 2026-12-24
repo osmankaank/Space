@@ -110,7 +110,7 @@ export function kristalKirildi(w: Dunya, k: Dusman, kim: string | null): void {
         for (let i = 0; i < GELEN[z] + (d.tur === 'oniks' ? 1 : 0); i++) {
             const a = w.zar() * Math.PI * 2;
             const tur: DusmanTur = i > 0 || (z < 4 && d.tur !== 'oniks') ? (z >= 3 || (z >= 2 && w.seviye >= 2) ? 'avci' : 'suru')
-                : z >= 7 ? 'elit' : d.bekci[Math.floor(w.zar() * d.bekci.length) % d.bekci.length];
+                : z >= 7 ? 'elit' : d.bekci[Math.floor(w.zar() * d.bekci.length)] ?? 'avci';
             const q = objDusmanDogur(w, tur, k.x + Math.sin(a) * GELIS_UZAK, k.z + Math.cos(a) * GELIS_UZAK, kim);
             q.inatci = false;
             if (i === 0 && (z >= 5 || d.bol === true)) liderYap(w, [q], d.bol && z === 1 ? 1 : 0);

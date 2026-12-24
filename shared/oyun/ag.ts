@@ -4,7 +4,7 @@
 
 import { biyomPaketle, type BiyomPaket } from './biyom';
 import type { Damar } from './damar';
-import { dronSayisi, gorunur, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
+import { dronSayisi, gorunur, type enCokYara, type Dunya, type Dusman, type Faz, type Olay, type YerTur } from './dunya';
 import { egitimPaketle, type EgitimPaket } from './egitim';
 import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type IstekTur, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
 import { ekMaskesi } from './ekler';
@@ -87,6 +87,8 @@ export interface Gx {
     yd: number;
     /** Handa doğuşa kalan sn; -1: ölü değil. */
     dg: number;
+    /** Ölüyken: en çok hasarı veren [tür ya da '', hasar, neden]. */
+    ol?: ReturnType<typeof enCokYara>;
     /** Şimdi ölürse ödeyeceği çekme ücreti (Kredi); başlangıçta yok. */
     bd?: number;
     /** Parti üyeleri (ben dahil, lider önce). */
@@ -114,8 +116,8 @@ export interface Gx {
 /** Çevrimiçi pilot (saniyede bir herkese): [id, ad, yer, yolda 0/1, parti id'si, haritada işaretlediği yer]. */
 export type PilotSatiri = [string, string, string, 0 | 1, number | null, (string | null)?];
 
-/** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı, 12 damar kristali, 13 ekli Gezgin, 14 ekli Avcı), x, z, yön, can, maxCan, bayrak, lider rengi?, ek maskesi?, kabuk 0-1?]. */
-export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14, number, number, number, number, number, number, (0 | 1 | 2)?, number?, number?];
+/** [id, tür (1 Elit, 2 Boss, 3 Kalkanlı, 4 Topçu, 5 Yuva, 6 Mayıncı, 7 Bağlayıcı, 8 Kadim Bekçi, 9 Kapan, 10 Taşıyıcı, 11 Yansıtıcı, 12 damar kristali, 13 ekli Gezgin, 14 ekli Avcı), x, z, yön, can, maxCan, bayrak, lider rengi?, ek maskesi?, kabuk 0-1?, denge 0-1?]. */
+export type BuyukDusman = [number, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14, number, number, number, number, number, number, (0 | 1 | 2)?, number?, number?, number?];
 
 export const BUYUK_TUR_KOD: Partial<Record<Dusman['tur'], 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12>> = {
     elit: 1, boss: 2, kalkanli: 3, topcu: 4, yuva: 5, mayinci: 6, baglayici: 7, bekci: 8,
@@ -295,7 +297,7 @@ export function sistemDurumPaketi(
             const tk = d.n && d.tur === 'suru' ? 13 : d.n && d.tur === 'avci' ? 14 : BUYUK_TUR_KOD[d.tur];
             if (d.olu || !tk || !gorunur(w, d)) continue;
             e.push([d.id, tk, Math.round(d.x), Math.round(d.z), r2(d.yon), Math.round(d.can), Math.round(d.maxCan), dusmanBayragi(d)]);
-            if (d.ek) e[e.length - 1].push(d.n ?? 0, ekMaskesi(d.ek), r2((d.kabuk ?? 0) / d.maxCan / 0.35));
+            if (d.ek || d.denge) e[e.length - 1].push(d.n ?? 0, ekMaskesi(d.ek ?? []), r2((d.kabuk ?? 0) / d.maxCan / 0.35), r2(d.denge ?? 0));
         }
     }
     const ol: Olay[] = [...su.olaylar, ...(w ? olaySuz(w.olaylar, p.id) : [])];

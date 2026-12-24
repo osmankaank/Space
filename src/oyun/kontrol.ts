@@ -22,7 +22,7 @@ import { ALAN, alanIstegi } from './alanVfx';
 import { aciklamaIcerigi, hizBariSemasiHtml } from './arayuz/aciklamaPaneli';
 import { ogrenilenOku, ogrenilenYaz, rehberHedefKareler, rehberIsikSecici, rehberSec, type RehberDurum } from './arayuz/rehber';
 import { BUYUK_TUR_KOD, type PartiSatiri } from '../../shared/oyun/ag';
-import { dusmanBasligi, yerAdi } from './adlar';
+import { dusmanBasligi, olumSatiri, yerAdi } from './adlar';
 import { ACILIR, acikMi, etiketSec, hikayeHedefCoz, yeniAcilan, type Ozellik } from './arayuz/kademe';
 import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
 import { cerceveSec, kenaraAl, zoomCerceve } from './arayuz/radar';
@@ -52,7 +52,7 @@ import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
 import { BECERI, BECERI_SIRA, Itki, KISAYOL, KlavyeSurus, tusListesi } from './kontroller';
 import { barDurumu, type BarGirdi } from './arayuz/hizBari';
-import { VARSAYILAN, escSirasi, ustSinir, yerHesapla } from './arayuz/pencere';
+import { VARSAYILAN, escSirasi, komsudanKac, ustSinir, yerHesapla } from './arayuz/pencere';
 import { Tahmin } from './tahmin';
 import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
 import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, type Niyet } from '../../shared/oyun/evren';
@@ -631,6 +631,11 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
     ok(etkilesim({ obj: [o('arena', { d: 'p', tn: 2 })] }, ben, 0, 0)!.eylemler.length === 2 && etkilesim({ obj: [o('karaborsa', { kb: [{ ad: 'X', fiyat: 9_999, alindi: false }] })] }, ben, 0, 0)!.eylemler[0].kapali, 'arena iki seçim; yetmeyen Kredi düğmeyi kapatır');
     const gx = { hd: null, yd: 0, dg: -1 } as unknown as Gx, w = { sis: 'S', f: 'savas', ft: 0 } as DurumPaketi['w'], pk = (g: object, b: object = {}) => olaySeridi({ w, gx: { ...gx, ...g }, g: [] } as unknown as DurumPaketi, { ...ben, sj: 0, ...b } as unknown as OyuncuSatiri, k => k);
     ok(pk({}) === null && pk({ hd: 'T' }, { sj: 2.5 }) === null && pk({ yd: 3 }) === null && pk({ dg: 4, bd: 30 }, { olu: 1 })!.metin.includes('30 Kredi') && pk({ dg: 4 }, { olu: 1 })!.eylem!.n.t === 'vazgec', 'olay şeridinde sıçrama barı yok, yalnız ölüm/düello/sandık/davet');
+    ok(pk({ dg: 4, ol: ['topcu', 1240, 'alan'] }, { olu: 1 })!.metin.startsWith('Topçu, 1.240 hasar, kırmızı alandan çıkmadın'), 'ölünce kimin öldürdüğü ve nedeni yazar');
+    ok(olumSatiri(['', 90, 'isi']) === 'Yıldızın ısısı, 90 hasar, gölgeye girmedin' && olumSatiri(['pilot', 500, 'ates']) === 'Başka bir pilot, 500 hasar', 'ısı ve pilot satırları');
+    const h = { x: 12, y: 500, w: 260, h: 92 }, dr = { x: 12, y: 560, w: 260, h: 148 }, gn = { x: 1048, y: 486, w: 220, h: 120 }, gr = { x: 972, y: 294, w: 296, h: 290 };
+    ok(komsudanKac(h, dr, true, 720)[1] + h.h + 8 === dr.y && komsudanKac(gn, gr, false, 900)[1] === 592, 'Hedef Durum\'un üstüne, Ganimet Görevler\'in altına itilir');
+    ok(komsudanKac(gn, gr, false, 640)[0] + gn.w + 8 === gr.x, 'altta yer yoksa Ganimet Görevler\'in soluna geçer');
     ok(gorevSatirlari({ ...yeniKayit(), hikaye: adimNo('muhur'), gorev: { fener: 1 } }, 'Sultanhanı').map(q => q.tur).join() === 'gorev,ara', 'görevler: önce hikâye, sonra ara görev');
 }
 

@@ -1,14 +1,14 @@
 // Bilgi panelinin verisi: bir sistem hakkında haritanın söylediği her şey. Saf.
 
 import type { PilotSatiri } from '../../../shared/oyun/ag';
-import { BOLGE_ADI, sistemKodu, sistemUret, uzaklik, zenginlik, type Sistem } from '../../../shared/oyun/galaksi';
+import { BOLGE_ADI, sistemKodu, sistemUret, tehlikeSeviyesi, uzaklik, zenginlik, type Sistem } from '../../../shared/oyun/galaksi';
 import { adliBossBul, sistemBossAdi } from '../../../shared/oyun/kontrat';
 import { EKLER } from '../../../shared/oyun/ekler';
 import type { MadenTur } from '../../../shared/oyun/maden';
 import { OBJ_ADI } from '../../../shared/oyun/objektif';
 import { ESSIZLER } from '../../../shared/oyun/parca';
 import { YILDIZLAR } from '../../../shared/oyun/sistem';
-import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from '../../../shared/oyun/yildiz';
+import { KIMLIK, dusmanAcik, sistemKarsilasmalari, sistemMadeni } from '../../../shared/oyun/yildiz';
 import { DUSMAN_ADI } from '../adlar';
 
 export interface PanelVerisi {
@@ -49,7 +49,7 @@ export function panelVerisi(s: Sistem, burada: Sistem | null, pilotlar: readonly
         tehlike: tehlikeNokta(s), ganimet: ganimetNokta(s), uzak: burada ? uzaklik(s, burada) : 0,
         maden: m.tur, zengin: m.zengin,
         karsilasma: sistemKarsilasmalari(s).map(t => ({ ad: OBJ_ADI[t], bitti: biten.has(`${s.kod}|${t}`) })),
-        dusman: [...new Set(['suru', ...k.dusman] as const)].map(t => DUSMAN_ADI[t]),
+        dusman: [...new Set(['suru', ...k.dusman] as const)].filter(t => dusmanAcik(t, tehlikeSeviyesi(s.tehlike))).map(t => DUSMAN_ADI[t]),
         ek: k.ek.map(e => EKLER[e].ad),
         muhafiz, essiz: (adliBossBul(muhafiz)?.essizler ?? []).map(e => ESSIZLER[e].ad),
         gezegen: g.planets.length, ay: g.moons.length, kusak: g.belts.length,

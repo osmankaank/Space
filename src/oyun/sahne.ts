@@ -321,13 +321,15 @@ export class Sahne {
                 else if (kod === ALAN_KODU.boss) ses.cal('alan_patla', yer);
                 else if (kod === ALAN_KODU.savusturma) { ses.cal('isabet_kalkan', yer, 1.3); ses.kritik(yer); }
                 else if (kod === ALAN_KODU.iptal) ses.cal('isabet_kalkan', yer);
+                else if (kod === ALAN_KODU.sersem) { ses.cal('isabet_kalkan', yer, 1.3); ses.kritik(yer); }
                 if (kod === ALAN_KODU.patlama) {
                     this.patlama.patlatici(x, z, r);
                     ses.patlama('kucuk', yer);
                 } else if (kod === ALAN_KODU.roket || kod === ALAN_KODU.mayin) {
                     this.patlama.dalga(x, z, Math.max(46, r), kod === ALAN_KODU.roket ? 0x6fe8ff : 0xffb84d);
                     ses.patlama('kucuk', yer);
-                } else if (kod === ALAN_KODU.iptal) this.patlama.dalga(x, z, r, 0x9fd8ff, 0.32, true);   // bozulan alan içine çöker
+                } else if (kod === ALAN_KODU.sersem) this.patlama.dalga(x, z, r, 0xffd26a, 0.4);
+                else if (kod === ALAN_KODU.iptal) this.patlama.dalga(x, z, r, 0x9fd8ff, 0.32, true);   // bozulan alan içine çöker
                 else if (kod === ALAN_KODU.savusturma) {
                     this.patlama.dalga(x, z, r, 0xffffff, 0.4);
                     const gm = [...this.gemiler.values()].find(c => Math.hypot(c.x - x, c.z - z) < 60);

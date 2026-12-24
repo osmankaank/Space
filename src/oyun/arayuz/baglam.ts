@@ -10,6 +10,7 @@ import { adimBul } from '../../../shared/oyun/hikaye';
 import type { Kayit } from '../../../shared/oyun/kayit';
 import { DUGUM_YAKIN } from '../../../shared/oyun/objektif';
 import { mesafeYaz } from '../../../shared/oyun/supercruise';
+import { olumSatiri } from '../adlar';
 
 export interface Eylem { ad: string; n: Niyet; kapali?: boolean; not?: string }
 export interface Etkilesim { baslik: string; durum: string; eylemler: Eylem[] }
@@ -68,7 +69,7 @@ export function olaySeridi(d: DurumPaketi, ben: OyuncuSatiri | undefined, _ad: (
     if (ben?.olu && ben.kt) return { metin: 'Arkadaşın kaldırıyor', oran: ben.kt, eylem: null };
     if (ben?.olu) {
         return {
-            metin: `Gemin düştü${gx.bd ? ` · çekme ücreti ${sayi(gx.bd)} Kredi` : ''}${gx.dg > 0 ? ` · ${Math.ceil(gx.dg)}` : ''}${gx.dg > D.DOGUS_SURESI ? ' · arkadaşın kaldırabilir' : ''}`,
+            metin: `${gx.ol ? olumSatiri(gx.ol) : 'Gemin düştü'}${gx.bd ? ` · çekme ücreti ${sayi(gx.bd)} Kredi` : ''}${gx.dg > 0 ? ` · ${Math.ceil(gx.dg)}` : ''}${gx.dg > D.DOGUS_SURESI ? ' · arkadaşın kaldırabilir' : ''}`,
             oran: null, eylem: { ad: 'Vazgeç', n: { t: 'vazgec' } },
         };
     }

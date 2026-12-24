@@ -259,7 +259,7 @@ export class Yazilar {
         }
 
         const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');
-        for (const [id, tur, , , , can, maxCan, bayrak, n = 0, maske = 0] of d.e) {
+        for (const [id, tur, , , , can, maxCan, bayrak, n = 0, maske = 0, , denge = 0] of d.e) {
             const p = sahne.konum(id, d, benId);
             if (!p) continue;
             if (tur === 12) {
@@ -271,7 +271,7 @@ export class Yazilar {
             const b = dusmanBasligi(tur, n, ekCoz(maske), d.w.ba);
             const asagi = tur === 2 ? 110 : tur === 8 ? 72 : tur === 5 ? 60 : 48;
             const lOk = id === this.liderHedef ? '<span class="lider-hedef" title="Liderin hedefi">▾ </span>' : '';
-            yerlestir(`e${id}`, tur === 2 || tur === 8 ? 'gemi-etiket dusman' : huy(bayrak), `<div${n ? ` class="n${b.renk}"` : ''}>${lOk}${b.ad}</div>${cubuk('tehlike', can / maxCan)}`, p.x, p.z, asagi);
+            yerlestir(`e${id}`, tur === 2 || tur === 8 ? 'gemi-etiket dusman' : huy(bayrak), `<div${n ? ` class="n${b.renk}"` : ''}>${lOk}${b.ad}</div>${cubuk('tehlike', can / maxCan)}${bayrak & DUSMAN_BAYRAK.sersem ? '<div class="sersem-yazi">Sersem</div>' : denge > 0 ? cubuk('denge', denge) : ''}`, p.x, p.z, asagi);
         }
 
         // Sürü etiketleri: en yakın / kilitli / hasarlı 16 birimle sınırlı (200 DOM reflow'u önlenir)

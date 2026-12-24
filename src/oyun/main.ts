@@ -695,7 +695,7 @@ class Oyun {
         }
         this.rehber.guncelle(kart, egitimde, parcaId, !!me?.olu, (d.gx.yd ?? 0) > 0);
         this.pen.gemi.rehberAyarla(egitimde && gemiAcik && kart ? rehberHedefKareler(kart.isik) : null, egitimde && gemiAcik ? parcaId : null);
-        this.aciklama.guncelle(egitimde ? aciklamaIcerigi(kod, sema()) : null, egitimde && !me?.olu && (d.gx.yd ?? 0) === 0 && !this.pen.harita.acik);
+        this.aciklama.guncelle(egitimde && !bekle ? aciklamaIcerigi(kod, sema()) : null, egitimde && !bekle && !me?.olu && (d.gx.yd ?? 0) === 0 && !this.pen.harita.acik);
         document.body.classList.toggle('acilista', egitimde);
         document.body.classList.toggle('mini-acik', this.pen.miniAcik());
 

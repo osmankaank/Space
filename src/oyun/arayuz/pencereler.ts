@@ -255,7 +255,7 @@ export class Pencereler {
             }
         };
         this.p.hedef.govde.innerHTML = `<div class="satir"><span data-ad class="soluk">Hedef yok</span><span class="ara"></span><span class="kucuk soluk" data-sayi></span></div>
-            <div class="satir">${cubuk('tehlike ince', 'hc')}</div><div class="ek-hap" data-ekler></div>`;
+            <div class="satir">${cubuk('tehlike ince', 'hc')}</div><div class="satir" data-denge title="Roket ve Şok doldurur. Dolunca düşman 2 saniye donar ve %50 fazla hasar alır.">${cubuk('denge ince', 'hd')}</div><div class="ek-hap" data-ekler></div>`;
         this.p.mini.govde.innerHTML = `<canvas width="214" height="214" style="display:block;width:214px;height:214px;cursor:crosshair"></canvas><div class="mini-alt" data-mini-alt hidden></div>`;
         const tuval = this.p.mini.govde.querySelector('canvas')!;
         tuval.addEventListener('wheel', (e) => {
@@ -641,7 +641,7 @@ export class Pencereler {
     private hedef(d: DurumPaketi, me: OyuncuSatiri | null): void {
         const g = this.p.hedef.govde;
         const id = me?.k ?? null;
-        let ad = 'Hedef yok', oran = 0, metin = '', saldirgan = false, renk = -1, ekler = '';
+        let ad = 'Hedef yok', oran = 0, metin = '', saldirgan = false, renk = -1, ekler = '', denge = 0;
         if (id !== null) {
             const e = d.e.find(x => x[0] === id);
             const s = this.b.ist.suru.get(id);
@@ -654,6 +654,7 @@ export class Pencereler {
                 }
                 oran = e[5] / e[6]; metin = `${sayi(e[5])} / ${sayi(e[6])}`;
                 saldirgan = (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) !== 0;
+                denge = e[7] & DUSMAN_BAYRAK.sersem ? 1 : e[11] ?? 0;
             } else if (s) {
                 const avci = (s.bayrak & DUSMAN_BAYRAK.avci) !== 0;
                 ad = avci ? DUSMAN_ADI.avci : DUSMAN_ADI.suru;
@@ -672,6 +673,8 @@ export class Pencereler {
         yama(g.querySelector<HTMLElement>('[data-ekler]')!, ekler);
         yaz(g.querySelector('[data-sayi]'), metin);
         doldur(g.querySelector('[data-c="hc"] > i'), oran);
+        g.querySelector<HTMLElement>('[data-denge]')!.hidden = denge <= 0;
+        doldur(g.querySelector('[data-c="hd"] > i'), denge);
     }
 
     // ---------------------------------------------------------------- Parti

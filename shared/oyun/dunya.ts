@@ -15,14 +15,14 @@ import {
 import { damarAdim, kristalKirildi, type Damar } from './damar';
 import { D, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
 import { bosa, pvpHasari, pvpTavan, vurabilir } from './duello';
-import { coskunHasar, coskunHiz, ekAdim, ekHasar, ekMermiBitti, ekOlum, ekTak, ekVurus, ekZaman, liderYap, muhafizEkleri, nadirYap, type EkId } from './ekler';
+import { coskunHasar, coskunHiz, ekAdim, ekHasar, ekMermiBitti, ekOlum, ekTak, ekVurus, dengeVur, ekZaman, liderYap, muhafizEkleri, nadirYap, type EkId } from './ekler';
 import { parcaZarla, renkZarla, type ParcaZari } from './ganimet';
 import type { HalkaTur } from './halka';
 import { ASIRI_ONIKS, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
 import { adliBossBul } from './kontrat';
 import { ESSIZLER, KRITIK_CARPAN, type SilahYapi, type TurId, type Yapi } from './parca';
 import { zarci, type StarType } from './sistem';
-import { KIMLIK } from './yildiz';
+import { KIMLIK, dusmanAcik } from './yildiz';
 
 export type Faz = 'savas' | 'boss' | 'sandik' | 'bitti' | 'istasyon';
 /** Yerin türü: açık han (istasyon, yaratık yok) ya da yaratıklı yer. */
@@ -123,6 +123,8 @@ export interface Gemi {
     /** Son vuran pilot ve bunun sayılacağı süre (sn). */
     sonVuran?: string;
     sonVuranT?: number;
+    /** Bu kavgada kimden ne kadar yedi: "tür|neden" → hasar. Kalkan dolmaya başlayınca silinir. */
+    yara?: Record<string, number>;
     /** Tıklanan yerdeki parça: gemi yanına varınca alınır. */
     topla?: number | null;
     /** Son pilot vuruşundan sonra tayfanın donduğu süre (sn): takip etmek vuruşmayı kesmez. */
@@ -188,8 +190,12 @@ export interface Dusman {
     atilma?: { alan: number; kalan: number; x2: number; z2: number };
     /** Korlu'nun yeniden yakabilmesine kalan. */
     korT?: number;
-    /** Sersemliğe kalan: kıpırdamaz, %25 fazla hasar alır. */
+    /** Sersemliğe kalan: kıpırdamaz, %50 fazla hasar alır. */
     sersem?: number;
+    /** Denge çubuğu 0-1: Roket ve Şok doldurur, dolunca sersemler. `dengeT` son ağır vuruştan bu yana (eksi: henüz dolmaz). */
+    denge?: number;
+    dengeT?: number;
+    dengeKat?: number;
     /** Önder'in coşkusuna kalan. */
     coskun?: number;
     kabuk?: number;
@@ -260,7 +266,7 @@ interface Ucan {
 /** Silah kodları ('a' olayı): istemci mermiyi buna göre çizer. */
 export const SILAH_KODU = { lazer: 0, roket: 1, dron: 2, dusman: 3, boss: 4 } as const;
 /** Alan kodları ('b' olayı). */
-export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5, sicrama: 6, iptal: 7, savusturma: 8, kristal: 9 } as const;
+export const ALAN_KODU = { patlama: 0, roket: 1, mayin: 2, sok: 3, boss: 4, enkaz: 5, sicrama: 6, iptal: 7, savusturma: 8, kristal: 9, sersem: 10 } as const;
 /** Ölüm kodları ('o' olayı). */
 export const OLUM_KODU: Record<DusmanTur | 'gemi', number> = {
     suru: 0, elit: 1, boss: 2, gemi: 3, avci: 5,
@@ -697,7 +703,9 @@ function biyomArketipiSec(w: Dunya): DusmanTur {
         gaz: ['mayinci', 'kapan', 'yuva'],
         harabe: ['kalkanli', 'yansitici', 'tasiyici', 'kapan'],
     };
-    const uzman = w.sinif ? KIMLIK[w.sinif].dusman : [], liste = [...(havuz[w.biyom.tur] ?? havuz.yok), ...uzman, ...uzman];
+    const uzman = w.sinif ? KIMLIK[w.sinif].dusman : [], acik = (l: readonly DusmanTur[]) => l.filter(t => dusmanAcik(t, w.seviye));
+    let liste = [...acik(havuz[w.biyom.tur] ?? havuz.yok), ...acik(uzman), ...acik(uzman)];
+    if (!liste.length) liste = acik(havuz.yok);
     return liste[Math.floor(w.zar() * liste.length) % liste.length];
 }
 
@@ -894,7 +902,7 @@ export function vazgec(d: Dusman): void {
 
 // ---------------------------------------------------------------- hasar
 
-function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: SilahYapi | null, kritik = false): void {
+export function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: SilahYapi | null, kritik = false): void {
     if (d.olu || miktar <= 0) return;
     if (d.gemi) {
         const h = w.gemiler[d.gemi];
@@ -934,7 +942,7 @@ function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: Si
         while (fark < -Math.PI) fark += PI2;
         if (Math.abs(fark) <= D.AYNA_ACI) {
             gercekMiktar *= 0.20;
-            gemiyeHasar(w, g.id, miktar * D.AYNA_PAY, d.id);
+            gemiyeHasar(w, g.id, miktar * D.AYNA_PAY, d.id, undefined, 'ayna');
             w.olaylar.push(['a', d.id, g.id, SILAH_KODU.dusman, 3, 0]);
         } else {
             gercekMiktar *= 1.25;
@@ -953,6 +961,7 @@ function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null, s: Si
     }
     if (d.ek || d.sersem) gercekMiktar = ekHasar(d, gercekMiktar, s);
     d.can -= gercekMiktar;
+    if (s && (s.tur === 'roket' || s.tur === 'sok') && d.can > 0 && !cansiz(d)) dengeVur(w, d, Math.min(1, miktar / s.hasar));
     w.olaylar.push(['v', d.id, Math.round(gercekMiktar), Math.round(d.x), Math.round(d.z), g?.id ?? '', kritik ? 1 : arkadan ? 2 : 0]);
     if (g) kizdir(w, d, g.id);
     if (s && s.yavaslatan > 0) {
@@ -1057,7 +1066,17 @@ function enkazAc(w: Dunya, e: Enkaz): void {
 }
 
 /** Oyuncuya hasar. `kaynak`: düşman id (-1: kırmızı alan / biyom / patlama); `pilot`: vuran başka bir pilotsa id'si. */
-export function gemiyeHasar(w: Dunya, hedef: string, miktar: number, kaynak: number, pilot?: string): void {
+/** ates: mermi · alan: kırmızı alan · ayna: Yansıtıcı'dan dönen · isi: yıldız · jet: karadelik jeti · taret · patlama: Kruvazör */
+export type YaraNeden = 'ates' | 'alan' | 'ayna' | 'isi' | 'jet' | 'taret' | 'patlama';
+/** Kavgada en çok hasarı veren: [düşman türü ya da '', hasar, neden]. */
+export function enCokYara(g: Gemi): [DusmanTur | '', number, YaraNeden] | undefined {
+    const e = Object.entries(g.yara ?? {}).sort((a, b) => b[1] - a[1])[0];
+    if (!e) return undefined;
+    const [tur, neden] = e[0].split('|');
+    return [tur as DusmanTur | '', Math.round(e[1]), neden as YaraNeden];
+}
+
+export function gemiyeHasar(w: Dunya, hedef: string, miktar: number, kaynak: number, pilot?: string, neden: YaraNeden = 'ates', kim?: DusmanTur): void {
     const g = w.gemiler[hedef];
     if (!g || g.olu || g.olumsuz || (g.rakip && pilot !== g.rakip)) return;
     if (g.vPencere > 0 && miktar > D.SAVUSTURMA_ESIK) {
@@ -1093,6 +1112,9 @@ export function gemiyeHasar(w: Dunya, hedef: string, miktar: number, kaynak: num
         }
     }
 
+    if (g.kalkanBekle <= 0 || !g.yara) g.yara = {};
+    const yk = `${pilot ? 'pilot' : kim ?? w.dusmanlar.find(d => d.id === kaynak)?.tur ?? ''}|${neden}`;
+    g.yara[yk] = (g.yara[yk] ?? 0) + kalanMiktar;
     g.kalkanBekle = D.KALKAN_BEKLEME;
     if (g.kalkan > 0) {
         const emilen = Math.min(g.kalkan, kalanMiktar * D.KALKAN_EMILIM);
@@ -1575,7 +1597,7 @@ function dusmanlar(w: Dunya, dt: number): void {
         }
         d.cd -= dt;
         if (d.yavas > 0) { d.yavas -= dt; if (d.yavas <= 0) d.yavasOran = 0; }
-        if ((d.ek || d.sersem || d.coskun) && ekZaman(w, d, dt)) continue;
+        if ((d.ek || d.sersem || d.coskun || d.dengeT !== undefined) && ekZaman(w, d, dt)) continue;
         const hiz = d.hiz * (1 - d.yavasOran) * coskunHiz(d);
         let vx = 0, vz = 0;
 
@@ -1868,7 +1890,7 @@ function alanlar(w: Dunya, dt: number): void {
         if (a.kalan > 0) { kalan.push(a); continue; }
         w.olaylar.push(['b', Math.round(a.x), Math.round(a.z), Math.round(a.sekil === 1 ? a.r2 : a.r), ALAN_KODU.boss]);
         const d = a.sahip === undefined ? undefined : w.dusmanlar.find(q => q.id === a.sahip);
-        for (const g of canliGemiler(w)) if (alanIcinde(a, g.x, g.z)) { if (d?.ek) ekVurus(d, g); gemiyeHasar(w, g.id, a.hasar, -1); }
+        for (const g of canliGemiler(w)) if (alanIcinde(a, g.x, g.z)) { if (d?.ek) ekVurus(d, g); gemiyeHasar(w, g.id, a.hasar, -1, undefined, 'alan', a.sahip === undefined ? undefined : d?.tur); }
         if (a.herkese) for (const q of w.dusmanlar) if (!cansiz(q) && alanIcinde(a, q.x, q.z)) dusmanaHasar(w, q, a.herkese, null, null);
         if (d?.ek && d.tur === 'topcu') ekMermiBitti(w, d, a);
     }
@@ -2008,7 +2030,7 @@ function biyomUygula(w: Dunya, dt: number): void {
                 dusmanaHasar(w, enDusman, taretHasar, null, null, false);
                 w.olaylar.push(['a', -100 - tr.id, enDusman.id, SILAH_KODU.dusman, 0, 0]);
             } else if (enGemi) {
-                gemiyeHasar(w, enGemi.id, taretHasar, -1);
+                gemiyeHasar(w, enGemi.id, taretHasar, -1, undefined, 'taret');
                 w.olaylar.push(['a', -100 - tr.id, enGemi.id, SILAH_KODU.dusman, 0, 0]);
             }
         }
@@ -2023,7 +2045,7 @@ function biyomUygula(w: Dunya, dt: number): void {
         for (const g of canliGemiler(w)) {
             if (golgedeMi(siperler, g.x, g.z, b.parlamaAci)) continue;
             g.isi = Math.min(100, g.isi + 26 * dt);
-            if (g.isi >= 95 && !g.olumsuz) gemiyeHasar(w, g.id, D.KORONA_ISI_HASAR * dt, -1);
+            if (g.isi >= 95 && !g.olumsuz) gemiyeHasar(w, g.id, D.KORONA_ISI_HASAR * dt, -1, undefined, 'isi');
         }
     }
 
@@ -2044,7 +2066,7 @@ function biyomUygula(w: Dunya, dt: number): void {
             if (dist > 220 && dist < w.yariCap * 0.85) {
                 if (fark < 0.08) {
                     // Çekirdek jeti: tehlikeli hasar
-                    gemiyeHasar(w, g.id, 140 * seviyeHasar(w.seviye) * dt, -1);
+                    gemiyeHasar(w, g.id, 140 * seviyeHasar(w.seviye) * dt, -1, undefined, 'jet');
                 } else if (fark < 0.24 && dist > 420 && g.superSarj === 0) {
                     // Dış jet kenarı: 2.5 sn sağ çık → Halka aşırı yüklenir (2× Hyperspace menzili!)
                     g.jetSure += dt;
@@ -2111,7 +2133,7 @@ export function adim(w: Dunya, dt: number, hariciHareket = false): void {
         if (!hariciHareket) {
             if (w.yildiz && g.z < w.merkezZ - 600) {
                 g.isi = Math.min(100, g.isi + D.KORONA_ISI_HIZ * dt);
-                if (g.isi >= 100 && !g.olumsuz) gemiyeHasar(w, g.id, D.KORONA_ISI_HASAR * dt, -1);
+                if (g.isi >= 100 && !g.olumsuz) gemiyeHasar(w, g.id, D.KORONA_ISI_HASAR * dt, -1, undefined, 'isi');
             } else if (g.isi > 0) {
                 g.isi = Math.max(0, g.isi - D.KORONA_ISI_SOGUMA * dt);
             }

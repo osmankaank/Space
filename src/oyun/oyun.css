@@ -124,6 +124,9 @@ body {
   pointer-events: auto;
   transition: opacity .15s ease, transform .15s ease, visibility 0s linear 0s;
 }
+.pencere[data-id="gemi"],
+.pencere[data-id="tuccar"],
+.pencere[data-id="ayarlar"] { background: rgba(7, 13, 26, 0.97); }   /* öbürlerinin üstüne açılır: alttaki yazı karışmasın */
 .pencere.kapali,
 .pencere.kademe,
 .pencere.bos {
@@ -220,6 +223,8 @@ body {
 .cubuk.kalkan > i { background: var(--kalkan); }
 .cubuk.tehlike > i { background: var(--tehlike); }
 .cubuk.sicrama > i { background: #8fd8ff; }
+.cubuk.denge > i { background: #ffd26a; }
+[data-denge][hidden] { display: none; }
 .cubuk.yakit > i { background: #ffb347; }
 .cubuk.ince { height: 5px; }
 .cubuk > b {
@@ -440,11 +445,13 @@ tspan.kotu { fill: var(--tehlike); }
 .hikaye-s .ikon { vertical-align: -2px; }
 .hikaye-s[data-hikaye] { cursor: pointer; }
 
-.gp-degerler { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gp-degerler { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .gp-degerler > div { padding: 6px 12px; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
 .gp-degerler span { display: block; font-size: 11px; color: var(--soluk); }
 .gp-degerler b { font-size: 19px; font-weight: 500; }
 .gp-degerler small { font-size: 11px; color: var(--soluk); font-weight: 400; }
+.gp-degerler b em { font-style: normal; font-size: 13px; margin-left: 6px; color: #7ee787; }
+.gp-degerler b em.eksi { color: #ff8f99; }
 
 /* Ambar (v6): Gemi penceresinin sağında, yana açılıp kapanan çekmece. Yüksekliği pencereyi
    büyütmez: içerik mutlak konumlu, uzun liste kaydırılır. */
@@ -648,6 +655,8 @@ tspan.kotu { fill: var(--tehlike); }
   white-space: nowrap;
 }
 .gemi-etiket .cubuk { width: 54px; height: 4px; margin: 2px auto 0; flex: none; }
+.gemi-etiket .cubuk.denge { height: 2px; margin-top: 1px; }
+.sersem-yazi { font-size: 10px; letter-spacing: 0.06em; color: #ffd26a; }
 .gemi-etiket.dusman { color: #ff8f99; }
 .gemi-etiket.pasif { color: #e8eef8; }
 .gemi-etiket.parti { color: #7ee787; }

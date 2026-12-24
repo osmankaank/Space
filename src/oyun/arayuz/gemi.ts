@@ -16,7 +16,7 @@ import type { Niyet } from '../../../shared/oyun/evren';
 import {
     BIRLESTIRME_BEDELI, ESSIZLER, GEMILER, GOVDE, KALITE_MAX, KRITIK_SANS, NADIRLIK, SILAH, TURLER, ZAR_MAX, ZAR_MIN, ZIRH_YENILEME,
     cakisanlar, destekMetni, dondur, gemiHucreleri, gemiTanim, govdeRengi, kareYuvasi, kendiYuvasi, kilitliKareler, parcaAdi, parcaSekli,
-    satisFiyati, yapiHesapla, yerlesimHucreleri, yuvaAdim,
+    saniyelikHasar, satisFiyati, yapiHesapla, yerlesimHucreleri, yuvaAdim,
     type DestekTur, type GemiTanim, type GovdeTur, type Hucre, type Parca, type SilahTur, type SilahYapi, type TurId, type Yapi, type Yerlesim, type Yuva,
 } from '../../../shared/oyun/parca';
 import { URETICILER, type UreticiId } from '../../../shared/oyun/uretici';
@@ -100,6 +100,12 @@ export function silahOzeti(s: SilahYapi): string {
     return l.join(' · ');
 }
 
+/** Izgaranın altındaki değerler; parça elde tutulurken yanlarında fark yazar. */
+const DEGERLER: readonly [string, (y: Yapi) => number, string][] = [
+    ['Hasar /sn', y => Math.round(saniyelikHasar(y)), 'Tek hedefe, bütün silahlar hazır oldukça ateşlenirse'],
+    ['Can', y => y.maxCan, 'Gövde canı'], ['Kalkan', y => y.maxKalkan, 'Kendiliğinden dolar'], ['Hız', y => y.hiz, 'Uçuş hızı'], ['Can yenileme /sn', y => y.yenileme, 'Zırhtan gelir'],
+];
+
 /** Tersane listesi: buranın üreticisi önce. */
 export const ureticiSirasi = (u: UreticiId | null): GemiTanim[] => [...GEMILER].sort((a, b) => Number(b.uretici === u) - Number(a.uretici === u) || a.id - b.id);
 /** Geminin üretici adı; üstüne gelince ızgara felsefesi. */
@@ -147,7 +153,7 @@ export function parcaKarti(p: Partial<Parca> & Pick<Parca, 'tur' | 'n'>, yapi: Y
         const ilgili = yapi.baglar.filter(([d, h]) => d === p.id || h === p.id).map(([d, h]) => (d === p.id ? h : d));
         const isimler = [...new Set(ilgili)].map(id => adlar.get(id)).filter((q): q is Parca => !!q).map(q => TURLER[q.tur].ad);
         if (isimler.length) ek += `<div class="vurgu">Bağlı: ${isimler.join(', ')}</div>`;
-        else if (t.sinif === 'destek') ek += `<div class="soluk">Işık sönük: bir silaha dokundur</div>`;
+        else if (t.sinif === 'destek') ek += `<div class="soluk">Işık sönük: bir silaha dokundur. Aynı destek bir silaha bir kez sayılır, en güçlüsü geçer</div>`;
     }
     const kalBadge = kal > 0 ? `<span class="kal-rozet">+${kal}</span>` : '';
     const ez = p.essiz ? ESSIZLER[p.essiz] : undefined;
@@ -360,6 +366,8 @@ export class GemiPenceresi {
     private ambarAyar = { acik: true, liste: false };
     private sekme: 'izgara' | 'tersane' = 'izgara';
     private yuvaDondu = false;
+    /** Farkı yazılmış yerleşim; her çizimde sıfırlanır. */
+    private sonFark = '';
     private rehberKareler: readonly Hucre[] | null = null;
     private rehberParcaId: string | null = null;
     private rehberImza = '';
@@ -670,10 +678,7 @@ export class GemiPenceresi {
                     <div class="gp-bag">${panel}</div>
                 </div>
                 <div class="gp-degerler">
-                    <div><span>Can</span><b>${sayi(yapi.maxCan)}</b></div>
-                    <div><span>Kalkan</span><b>${sayi(yapi.maxKalkan)}</b></div>
-                    <div><span>Hız</span><b>${sayi(yapi.hiz)}</b></div>
-                    <div><span>Can yenileme</span><b>+${sayi(yapi.yenileme)}<small>/sn</small></b></div>
+                    ${DEGERLER.map(([ad, oku, ipucu]) => `<div title="${ipucu}"><span>${ad}</span><b>${sayi(oku(yapi))}<em></em></b></div>`).join('')}
                 </div>
                 <div class="gp-halka-kutu">
                     <div class="gp-halka-satir">${halkaKart}</div>
@@ -698,6 +703,7 @@ export class GemiPenceresi {
             </div>`;
         });
         this.izgaraEl = this.p.govde.querySelector('.gp-izgara');
+        this.sonFark = '';
         this.ipucu(null);
         this.bagla();
         if (this.tut) {
@@ -887,6 +893,7 @@ export class GemiPenceresi {
         let a = '', u = '';
         const c = t && ben ? this.hucre(e) : null;
         const p = t && this.parca(t.pid);
+        let sonra: Yerlesim[] | null = null;
         if (t && ben && c && p) {
             const { kayit } = ben, acilan = acikKareler(kayit);
             const kare = (h: Hucre, s: string) => `<rect class="gp-o ${s}" x="${h[0] * C + 2}" y="${h[1] * C + 2}" width="${C - 4}" height="${C - 4}" rx="6"/>`;
@@ -896,6 +903,7 @@ export class GemiPenceresi {
                 const yeni = { p: p.id, ...this.capa(t, c), r: t.r };
                 const cak = cakisanlar(kayit.gemi, kayit.parcalar, kayit.izgara, yeni, acilan);
                 const s = !cak || cak.length > 1 ? 'kotu' : cak.length === 1 ? 'degis' : 'iyi';
+                if (s !== 'kotu') sonra = [...kayit.izgara.filter(z => z.p !== p.id && !cak!.includes(z.p)), yeni];
                 const { W, H } = this.boyut();
                 a = yerlesimHucreleri(p, yeni).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H).map(h => kare(h, s)).join('');
                 // Yer değiştirecek parça: ambara inecek, üstüne sarı çerçeve.
@@ -908,6 +916,21 @@ export class GemiPenceresi {
         }
         alt.innerHTML = a;
         ust.innerHTML = u;
+        this.farkYaz(sonra);
+    }
+
+    /** Parça buraya bırakılırsa değerler ne kadar değişir; `null` farkları siler. */
+    private farkYaz(izgara: Yerlesim[] | null): void {
+        if (!this.ben) return;
+        const anahtarF = izgara ? JSON.stringify(izgara[izgara.length - 1]) : '';
+        if (anahtarF === this.sonFark) return;
+        this.sonFark = anahtarF;
+        const { kayit: k, yapi } = this.ben, yeni = izgara && yapiHesapla(k.gemi, k.parcalar, izgara, acikKareler(k), k.cubuk);
+        this.p.govde.querySelectorAll<HTMLElement>('.gp-degerler em').forEach((em, i) => {
+            const f = yeni ? Math.round(DEGERLER[i][1](yeni) - DEGERLER[i][1](yapi)) : 0;
+            em.textContent = f ? `${f > 0 ? '+' : '−'}${sayi(Math.abs(f))}` : '';
+            em.className = f < 0 ? 'eksi' : '';
+        });
     }
 
     /** Sunucuya gönder, yerelde de hemen uygula (cevap gelince sunucununki geçerli). */

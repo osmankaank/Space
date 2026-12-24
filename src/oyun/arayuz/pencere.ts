@@ -15,14 +15,14 @@ const TIK = 4;
 /** Başlangıç yeri: ekran kenarına göre (px). `orta` yatayda ortalar. */
 export interface Yer { sol?: number; sag?: number; orta?: number; ust?: number; alt?: number }
 
-/** Sabit gelen pencerelerin yeri ve ölçülmüş boyu: 1280×720'de de taşmaz, çakışmaz (denetimde). */
-export const VARSAYILAN: Record<string, { yer: Yer; boy: [number, number] }> = {
+/** Sabit gelen pencerelerin yeri ve ölçülmüş boyu: 1280×720'de de taşmaz, çakışmaz (denetimde). `komsu`: o pencere uzadıkça itilir. */
+export const VARSAYILAN: Record<string, { yer: Yer; boy: [number, number]; komsu?: string }> = {
     durum: { yer: { sol: 12, alt: 12 }, boy: [260, 118] },
-    hedef: { yer: { sol: 12, alt: 142 }, boy: [260, 92] },
+    hedef: { yer: { sol: 12, alt: 142 }, boy: [260, 92], komsu: 'durum' },
     ekip: { yer: { sol: 12, ust: 8 }, boy: [262, 154] },
     mini: { yer: { sag: 12, ust: 8 }, boy: [236, 276] },
     gorev: { yer: { sag: 12, ust: 294 }, boy: [296, 180] },
-    ganimet: { yer: { sag: 12, ust: 486 }, boy: [220, 60] },
+    ganimet: { yer: { sag: 12, ust: 486 }, boy: [220, 60], komsu: 'gorev' },
     eylem: { yer: { orta: 0, alt: 12 }, boy: [430, 98] },
 };
 
@@ -35,6 +35,14 @@ export function ustSinir(x: number, w: number, rihtim: { sol: number; sag: numbe
 export function yerHesapla(y: Yer, vw: number, vh: number, w: number, h: number): [number, number] {
     const x = y.sol !== undefined ? y.sol : y.sag !== undefined ? vw - w - y.sag : Math.round((vw - w) / 2 + (y.orta ?? 0));
     return [x, y.ust !== undefined ? RIHTIM_Y + y.ust : y.alt !== undefined ? vh - h - y.alt : Math.round((vh - h) / 2)];
+}
+
+export interface Kutu { x: number; y: number; w: number; h: number }
+/** Komşusunun üstüne binen pencere: alta yaslıysa üstüne, üste yaslıysa altına kayar; altta yer yoksa soluna geçer. */
+export function komsudanKac(p: Kutu, k: Kutu, altaYasli: boolean, vh: number): [number, number] {
+    if (altaYasli) return [p.x, Math.min(p.y, k.y - p.h - 8)];
+    const y = Math.max(p.y, k.y + k.h + 8);
+    return y + p.h <= vh - 4 ? [p.x, y] : [k.x - p.w - 8, Math.min(p.y, vh - p.h - 4)];
 }
 
 /** Esc'nin kapatacağı pencere: açık, sabit olmayan, en son öne gelen. */
@@ -111,8 +119,10 @@ export class Pencere {
         new ResizeObserver(() => {
             if (!this.yerlesti || !this.acik) return;
             const x = this.x, y = this.y;
+            y_.komsuyaYasla(this);
             this.sigdir(true);
             if (x !== this.x || y !== this.y) this.ciz();
+            y_.komsulariYasla(this);
         }).observe(el);
     }
 
@@ -125,7 +135,7 @@ export class Pencere {
         this.y_.kaydet();
         this.onAc();
         // İçerik açılınca dolar ve pencere büyür: bir kare sonra ekrana sığdır.
-        requestAnimationFrame(() => { this.sigdir(true); this.ciz(); });
+        requestAnimationFrame(() => { this.sigdir(true); this.ciz(); this.y_.komsulariYasla(this); });
     }
 
     kapat(): void {
@@ -133,6 +143,7 @@ export class Pencere {
         this.acik = false;
         this.ciz();
         this.y_.kaydet();
+        this.y_.komsulariYasla(this);
     }
 
     /** Raptiye: sabitle / çöz (sabit pencereyi Esc kapatmaz). */
@@ -262,6 +273,23 @@ export class PencereYoneticisi {
         const [vw, vh] = this.alan();
         const v = VARSAYILAN[p.ayar.id], w = p.el.offsetWidth || v?.boy[0] || p.ayar.genislik || 240, h = p.el.offsetHeight || v?.boy[1] || 120;
         [p.x, p.y] = yerHesapla(v?.yer ?? p.ayar.yer, vw, vh, w, h);
+        const k = v?.komsu ? this.pencereler.get(v.komsu) : undefined;
+        if (!v || !k?.yerlesti || !k.acik || !this.izinli(k)) return;
+        [p.x, p.y] = komsudanKac({ x: p.x, y: p.y, w, h }, { x: k.x, y: k.y, w: k.el.offsetWidth, h: k.el.offsetHeight }, v.yer.alt !== undefined, vh);
+    }
+
+    /** Elle taşınmamış komşulu pencere (Hedef, Ganimet) komşusunun boyuna göre yeniden yerleşir. */
+    komsuyaYasla(p: Pencere): void {
+        if (VARSAYILAN[p.ayar.id]?.komsu && !p.tasindi) this.varsayilanYer(p);
+    }
+
+    komsulariYasla(k: Pencere): void {
+        for (const p of this.pencereler.values()) {
+            if (VARSAYILAN[p.ayar.id]?.komsu !== k.ayar.id || !p.yerlesti || p.tasindi) continue;
+            this.varsayilanYer(p);
+            p.sigdir();
+            p.ciz();
+        }
     }
 
     /** Ekran ya da ölçek değişti: elle taşınmamışlar kendi kenarına döner, hepsi ekrana sığar. */

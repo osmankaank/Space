@@ -12,7 +12,7 @@ import { DAMAR_BITTI, damarKur, damarMaskesi } from './damar';
 import { D, kalabalik, seviyeKredi } from './denge';
 import {
     ALAN_KODU, adim, beceri, bossuCagir, dunyaKaydir, ekliDogur, elitDogur, gemiOlustur, gemiOldu, gemiYapisi,
-    gemiyeHasar, git, hepsiniOldur, kilitle, objDusmanDogur, objGanimetBirak, saldir, sezenGrup,
+    enCokYara, gemiyeHasar, git, hepsiniOldur, kilitle, objDusmanDogur, objGanimetBirak, saldir, sezenGrup,
     sistemKur, suruYagdir,
     type Dunya, type Gemi, type Olay,
 } from './dunya';
@@ -52,7 +52,7 @@ import { SINYALLER, sistemDilimi, sistemSinyali, type SinyalTur } from './sinyal
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { URETICILER, tersane } from './uretici';
 import { TAKAS_KILIT, bosTeklif, takasUygula, teklifGecerli, type Takas, type TakasPaketi, type TakasYani, type Teklif } from './takas';
-import { KIMLIK, sistemKarsilasmalari, sistemMadeni } from './yildiz';
+import { KIMLIK, dusmanAcik, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { SC, sistemPoiListesi, type ScPoi } from './supercruise';
 import { UC, kuyular, ucusAdimi, ucusCarpani, varisR } from './ucus';
 
@@ -409,7 +409,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
     if (poi.tur === 'kusak' && !bos) {
         const m = sistemMadeni(su.sistem);
         const bol = su.sinyal?.tur === 'damar', zengin = bol ? Math.min(3, m.zengin + 1) as 2 | 3 : m.zengin;
-        damarKur(dunya, (su.sistem.tohum ^ karis(su.sistem.tohum, poi.kod.charCodeAt(poi.kod.length - 1), 0xda3a)) >>> 0, m.tur, zengin, KIMLIK[su.sistem.yildiz].dusman, bitenMi(e, su.sistem, `damar/${poi.kod}`)).bol = bol;
+        damarKur(dunya, (su.sistem.tohum ^ karis(su.sistem.tohum, poi.kod.charCodeAt(poi.kod.length - 1), 0xda3a)) >>> 0, m.tur, zengin, KIMLIK[su.sistem.yildiz].dusman.filter(t => dusmanAcik(t, dunya.seviye)), bitenMi(e, su.sistem, `damar/${poi.kod}`)).bol = bol;
     }
     if (poi.kod === `${su.kod}/han_av` && su.sys.hanPos) hanKiyisiDiz(dunya, su.sys.hanPos.x, su.sys.hanPos.z);
     const bak = su.sys.hanPos ?? su.sys.star.pos;
@@ -1259,7 +1259,7 @@ function kurtarmaAdimi(e: Evren, p: Pilot, dt: number): void {
     });
     p.kurtar = Math.max(0, Math.min(1, p.kurtar + (yakin ? dt : -dt / 2) / D.KURTARMA_SURE));
     if (p.kurtar >= 1) {
-        Object.assign(g, { olu: false, can: g.yapi.maxCan * D.KURTARMA_CAN, kalkan: 0, hiz: 0, hedef: null, scGaz: 0, kilit: null, saldiri: false });
+        Object.assign(g, { olu: false, can: g.yapi.maxCan * D.KURTARMA_CAN, kalkan: 0, hiz: 0, hedef: null, scGaz: 0, kilit: null, saldiri: false, yara: undefined });
         p.olum = -1;
         p.kurtar = 0;
         mesajSistem(su, `${p.ad} yeniden ayakta`);
@@ -1787,6 +1787,7 @@ export function galaksiDurumu(e: Evren, p: Pilot): Gx {
         // p.yolda > 0 iken asla 0'a yuvarlanmasın: istemci gemi doğmadan 1 tick erken çıkış yapmasın!
         yd: p.yolda > 0 ? Math.max(0.1, Math.round(p.yolda * 10) / 10) : 0,
         dg: Math.round(p.olum * 10) / 10,
+        ol: g?.olu ? enCokYara(g) : undefined,
         bd: olumBedeli(p, e.sistemler[p.oda]?.sistem ?? sistemBul(p.sistem) ?? HANLAR[0])?.kredi,
         pt: partiSatirlari(e, p),
         yk: Math.round(ho.dolu * 10) / 10,
@@ -1911,7 +1912,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     const g = su.gemiler[p.id];
                     if (!g || g.olu) continue;
                     if (Math.hypot(g.x - o.x, g.z - o.z) <= 950) {
-                        gemiyeHasar(b.dunya, g.id, Math.round(g.yapi.maxCan * 0.85), -1);
+                        gemiyeHasar(b.dunya, g.id, Math.round(g.yapi.maxCan * 0.85), -1, undefined, 'patlama');
                         mesajSistem(su, `${p.ad} Dev Kruvazör çekirdek patlamasına yakalandı!`);
                     }
                 }
@@ -2054,7 +2055,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     o.icT = 0;
                     for (let k = 0; k < 3; k++) {
                         const a = (k / 3) * Math.PI * 2 + su.zar() * 0.4;
-                        const tur = k === 0 ? 'topcu' : k === 1 ? 'mayinci' : 'avci';
+                        const tur = k === 0 ? 'topcu' : k === 1 && dusmanAcik('mayinci', b.dunya.seviye) ? 'mayinci' : 'avci';
                         objDusmanDogur(b.dunya, tur, o.x + Math.cos(a) * 540, o.z + Math.sin(a) * 540, yakinPilot.p.id);
                     }
                 }
@@ -2080,7 +2081,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                 const hedef = objDusmanDogur(b.dunya, 'elit', o.x + 140, o.z, yakinPilot.p.id);
                 hedef.maxCan *= 1.8; hedef.can = hedef.maxCan;
                 objDusmanDogur(b.dunya, 'kalkanli', o.x - 160, o.z + 120, yakinPilot.p.id);
-                objDusmanDogur(b.dunya, 'baglayici', o.x - 160, o.z - 120, yakinPilot.p.id);
+                objDusmanDogur(b.dunya, dusmanAcik('baglayici', b.dunya.seviye) ? 'baglayici' : 'avci', o.x - 160, o.z - 120, yakinPilot.p.id);
                 o.hedefDusmanId = hedef.id;
                 mesajSistem(su, `${o.ad} sinyali kilitlendi — hedef muhafızlarıyla çatışma başladı!`);
             } else if (o.durum === 'aktif' && o.hedefDusmanId !== undefined) {
@@ -2412,11 +2413,10 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                 o.havuzParca = (o.havuzParca ?? 1) + 1;
                 o.ilerleme = yeniTur / 5;
                 const adet = yeniTur + 2;
-                const havuz: ('avci' | 'kalkanli' | 'topcu' | 'mayinci' | 'baglayici' | 'elit')[] =
-                    ['avci', 'kalkanli', 'topcu', 'mayinci', 'baglayici', 'elit'];
+                const havuz = (['avci', 'kalkanli', 'topcu', 'mayinci', 'baglayici'] as const).filter(t => dusmanAcik(t, b.dunya.seviye));
                 for (let k = 0; k < adet; k++) {
                     const a = (k / adet) * Math.PI * 2;
-                    const tSec = k === 0 && yeniTur >= 3 ? 'elit' : havuz[(yeniTur + k) % (havuz.length - 1)];
+                    const tSec = k === 0 && yeniTur >= 3 ? 'elit' : havuz[(yeniTur + k) % havuz.length];
                     objDusmanDogur(b.dunya, tSec, o.x + Math.cos(a) * 380, o.z + Math.sin(a) * 380, p.id);
                 }
                 mesajSistem(su, `Halka Arenası · Tur ${yeniTur} (×${o.carpan} Ödül) başladı!`);

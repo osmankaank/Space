@@ -71,10 +71,10 @@ const TEK: Hucre[] = [[0, 0]];
 
 export const TURLER: Record<TurId, TurTanim> = {
     lazer: { id: 'lazer', ad: 'Lazer', sinif: 'silah', sekil: L4, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Seçili hedefe ışın' },
-    roket: { id: 'roket', ad: 'Roket', sinif: 'silah', sekil: I3, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Seçili hedefe roket, vurunca patlar' },
+    roket: { id: 'roket', ad: 'Roket', sinif: 'silah', sekil: I3, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Seçili hedefe roket, vurunca patlar. Sersemletir' },
     mayin: { id: 'mayin', ad: 'Mayın', sinif: 'silah', sekil: T4, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Arkana mayın bırakır' },
     yildirim: { id: 'yildirim', ad: 'Yıldırım', sinif: 'silah', sekil: S4, seviye: 2, minNadirlik: 1, agirlik: 1, aciklama: 'Hedefe şimşek, düşmandan düşmana sıçrar' },
-    sok: { id: 'sok', ad: 'Şok Dalgası', sinif: 'silah', sekil: ARTI, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Etrafına halka, düşmanları iter' },
+    sok: { id: 'sok', ad: 'Şok Dalgası', sinif: 'silah', sekil: ARTI, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Etrafına halka, düşmanları iter. Sersemletir' },
     dron: { id: 'dron', ad: 'Dron', sinif: 'silah', sekil: O4, seviye: 4, minNadirlik: 2, agirlik: 1, aciklama: '10 sn etrafında dönen dronlar ateş eder' },
 
     coklu: { id: 'coklu', ad: 'Çoğaltıcı', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Daha çok ışın, roket, mayın' },
@@ -726,12 +726,14 @@ export function yapiHesapla(
     // 1) Yükseltici
     const renk: Record<string, Nadirlik> = {};
     for (const p of takili) renk[p.id] = p.n;
-    for (const u of takili) {
-        if (u.tur !== 'yukseltici') continue;
+    // Aynı destek bir parçaya bir kez sayılır: en güçlüsü. Sayılmayanın ışığı yanmaz.
+    const sayildi = new Set<string>(), gucluOnce = (tur: DestekTur) => takili.filter(p => p.tur === tur).sort((a, b) => b.n - a.n);
+    const ilkMi = (tur: DestekTur, k: string) => !sayildi.has(`${tur}|${k}`) && !!sayildi.add(`${tur}|${k}`);
+    for (const u of gucluOnce('yukseltici')) {
         const art = destekDegeri('yukseltici', u.n);
         for (const k of komsular(u.id)) {
             const q = byId.get(k)!;
-            if (evrenselMi(q) || renk[k] >= 4) continue;
+            if (evrenselMi(q) || renk[k] >= 4 || !ilkMi('yukseltici', k)) continue;
             renk[k] = Math.min(4, renk[k] + art) as Nadirlik;
             baglar.push([u.id, k]);
         }
@@ -740,12 +742,11 @@ export function yapiHesapla(
     // 2) Ayarlayıcı
     const kalite: Record<string, number> = {};
     for (const p of takili) kalite[p.id] = (p.kalite ?? 0) / 100;   // Ocak Bile; Ayarlayıcı üstüne ekler
-    for (const p of takili) {
-        if (p.tur !== 'kalite') continue;
+    for (const p of gucluOnce('kalite')) {
         const v = destekDegeri('kalite', p.n) / 100;
         for (const k of komsular(p.id)) {
             const q = byId.get(k)!;
-            if (evrenselMi(q) || q.tur === 'kopru') continue;
+            if (evrenselMi(q) || q.tur === 'kopru' || !ilkMi('kalite', k)) continue;
             kalite[k] = (kalite[k] ?? 0) + v;
             baglar.push([p.id, k]);
         }
@@ -798,7 +799,9 @@ export function yapiHesapla(
             if (turVarMi(tt) && TURLER[tt].sinif === 'destek' && !TURLER[tt].evrensel) ds.push({ tur: tt as DestekTur, n: tasRenk, ham: tasRenk, kal: 0 });
         }
         const deger = (d: Kaynak) => destekDegeri(d.tur, d.n, d.kal);
-        const patlama = ds.filter(d => d.tur === 'patlama').reduce((n, d) => n + deger(d), 0);
+        ds.sort((a, b) => deger(b) - deger(a));
+        const tek = ds.filter((d, i) => ds.findIndex(o => o.tur === d.tur) === i);
+        const patlama = Math.max(0, ...tek.filter(d => d.tur === 'patlama').map(deger));
         const s: SilahYapi = {
             pid: w.id, tur, n: renk[w.id],
             hasar: 0, sarj: t.sarj, menzil: t.menzil, alan: 0,
@@ -808,7 +811,7 @@ export function yapiHesapla(
             destekler: [], gomuluTaslar: [],
         };
         let guclu = 0, hizli = 0, genis = 0, menzilCarpan = 1;
-        for (const d of ds) {
+        for (const d of tek) {
             const dt = d.tur;
             if (!DESTEK[dt].etkiler(tur, patlama > 0)) continue;
             const v = deger(d);
@@ -922,3 +925,7 @@ export const satisFiyati = (p: Pick<Parca, 'tur' | 'n'>) => Math.round(parcaFiya
 
 /** 3 aynı parça + bu Kredi → bir renk üstü. */
 export const BIRLESTIRME_BEDELI: readonly number[] = [120, 350, 1000, 2600];
+
+/** Bütün takılı silahların tek hedefe saniyelik hasarı: tuşlara hazır oldukça basılırsa, kritik ortalamasıyla. */
+export const saniyelikHasar = (y: Yapi): number => y.silahlar.reduce((n, s) =>
+    n + s.hasar * (1 + s.coklu) * (1 + s.kritik * (KRITIK_CARPAN - 1)) / s.sarj, 0);

@@ -1,7 +1,7 @@
 // Ekler: grubun lideri bir (mavi) ya da iki (mor) ek taşır, bölge muhafızı da yıldızının ekini. Ek, düşmanın dövüşünü
 // değiştirir: yeni bir hareket, yeni bir savunma ya da ölünce olan bir şey. dunya.ts kancaları yalnız ekli düşmanda çağırır.
 import { D } from './denge';
-import { objDusmanDogur, yakinDusmanlar, type Dunya, type Dusman, type DusmanMermisi, type DusmanTur, type Gemi } from './dunya';
+import { ALAN_KODU, objDusmanDogur, yakinDusmanlar, type Dunya, type Dusman, type DusmanMermisi, type DusmanTur, type Gemi } from './dunya';
 import type { SilahYapi } from './parca';
 import type { StarType } from './sistem';
 import { KIMLIK } from './yildiz';
@@ -89,9 +89,29 @@ const ONDER = { r: 420, hiz: 1.3, hasar: 1.25, sersem: 3 }, PATLAMA = { r: 190, 
 export const coskunHiz = (d: Dusman): number => (d.coskun ?? 0) > 0 ? ONDER.hiz : 1;
 export const coskunHasar = (d: Dusman): number => (d.coskun ?? 0) > 0 ? ONDER.hasar : 1;
 
-/** Her adımda: sersemlik, coşku, kabuk ve onarım sayaçları. true: sersem, bu adımda kıpırdamaz. */
+/** Kaç dolu Roket ya da Şok vuruşu sersemletir. Bekçi ve Bölge Muhafızı her seferinde yarı kat daha dayanıklı olur. */
+const DENGE: Partial<Record<DusmanTur, number>> = { suru: 2, avci: 2, elit: 2, bekci: 3, boss: 4 }, DENGE_SURE = 2, DENGE_ARA = 3, DENGE_BEKLE = 8, SERSEM_HASAR = 1.5;
+
+/** Ağır vuruş denge çubuğunu doldurur (`pay`: vuruşun dolu bir atışa oranı); dolunca düşman donar. */
+export function dengeVur(w: Dunya, d: Dusman, pay: number): void {
+    if ((d.sersem ?? 0) > 0 || (d.dengeT ?? 0) < 0) return;
+    d.dengeT = 0;
+    d.denge = (d.denge ?? 0) + pay / ((DENGE[d.tur] ?? 1) * (d.dengeKat ?? 1));
+    if (d.denge < 1 - 1e-6) return;
+    d.denge = 0;
+    d.sersem = DENGE_SURE;
+    d.dengeT = -DENGE_SURE - DENGE_ARA;
+    if (d.tur === 'boss' || d.tur === 'bekci') d.dengeKat = (d.dengeKat ?? 1) * 1.5;
+    w.olaylar.push(['b', Math.round(d.x), Math.round(d.z), Math.round(d.yaricap * 2.4), ALAN_KODU.sersem]);
+}
+
+/** Her adımda: sersemlik, denge, coşku, kabuk ve onarım sayaçları. true: sersem, bu adımda kıpırdamaz. */
 export function ekZaman(w: Dunya, d: Dusman, dt: number): boolean {
     if (d.coskun) d.coskun = Math.max(0, d.coskun - dt);
+    if (d.dengeT !== undefined) {
+        d.dengeT += dt;
+        if (d.dengeT > DENGE_BEKLE) d.denge = Math.max(0, (d.denge ?? 0) - 0.2 * dt);
+    }
     if (d.ek) {
         d.vurulmaT = (d.vurulmaT ?? 0) + dt;
         d.korT = Math.max(0, (d.korT ?? 0) - dt);
@@ -146,7 +166,7 @@ export function ekMermiBitti(w: Dunya, d: Dusman, m: Pick<DusmanMermisi, 'x' | '
 /** Gövdeye işleyecek hasar. */
 export function ekHasar(d: Dusman, miktar: number, s: SilahYapi | null): number {
     d.vurulmaT = 0;
-    if ((d.sersem ?? 0) > 0) miktar *= 1.25;
+    if ((d.sersem ?? 0) > 0) miktar *= SERSEM_HASAR;
     if ((d.kabuk ?? 0) <= 0) return miktar;
     d.kabuk = Math.max(0, d.kabuk! - miktar * (s && (s.tur === 'roket' || s.tur === 'sok') ? 3 : 1));
     return miktar * 0.3;

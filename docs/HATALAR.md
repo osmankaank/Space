@@ -10,14 +10,14 @@
 | 1 | A | Çöküş Yarığı | Ekranın yarısı düz kenarlı simsiyah blok, gemi görünmüyor | Kapı modelinde (`galaxygate-hades`) uzunluğu sıfır 16 yüzey normali var. NaN piksel üretiyor, ışıma onu bloklar hâlinde yayıyor. Öteki DarkOrbit modellerinde yok | düzeldi |
 | 2 | A | Dev Kruvazör | Üç kez 1'e basınca biter: jeneratörler ve çekirdek tek ateş edilmeden yok olur, iki parça, Halka ve şema verir | `objEtkilesim` jeneratörü 1.600 br uzaktan siliyor (`evren.ts`) | düzeldi |
 | 3 | A | Bütün boss'lar | Hepsi aynı dört saldırıyı aynı sırayla yapıyor | `dunya.ts` `bossSaldirisi` tek `switch` | açık, Faz 2 |
-| 4 | A | Izgara | 6 Çoğaltıcı 3.038 hasar/sn, 6 farklı destek 1.481 | Aynı destek üst üste sayılıyor (`parca.ts`) | açık |
-| 5 | B | Eğitim | Sessiz bekleme sırasında üstteki kart kapanıyor ama sağdaki panel sıradaki dersi hemen gösteriyor | `main.ts`, `aciklamaIcerigi` beklemeye bakmıyor | açık |
+| 4 | A | Izgara | 6 Çoğaltıcı 3.038 hasar/sn, 6 farklı destek 1.481 | Aynı destek üst üste sayılıyor (`parca.ts`) | düzeldi |
+| 5 | B | Eğitim | Sessiz bekleme sırasında üstteki kart kapanıyor ama sağdaki panel sıradaki dersi hemen gösteriyor | `main.ts`, `aciklamaIcerigi` beklemeye bakmıyor | düzeldi |
 | 6 | B | Eğitim, ilk adım | Aynı ders iki kutuda birden yazıyor ("Gemiyi hareket ettir" ve "Gemiyi Yönetme") | Kart ve açıklama paneli ayrı ayrı kuruluyor | açık, Faz 2 |
-| 7 | B | Hedef penceresi | Hedef seçince Durum penceresinin üstüne biniyor, can çubuğunun başlığı görünmüyor | Durum maden satırıyla uzadı, Hedef'in yeri sabit | açık |
-| 8 | B | Ganimet penceresi | Beş görev açıkken Görevler listesinin üstüne biniyor | Aynı neden | açık |
-| 9 | B | Pencereler | Üst üste gelen saydam pencerelerde alttaki yazı üsttekine karışıyor | Panel zemini yarı saydam | açık |
+| 7 | B | Hedef penceresi | Hedef seçince Durum penceresinin üstüne biniyor, can çubuğunun başlığı görünmüyor | Durum maden satırıyla uzadı, Hedef'in yeri sabit | düzeldi |
+| 8 | B | Ganimet penceresi | Beş görev açıkken Görevler listesinin üstüne biniyor | Aynı neden | düzeldi |
+| 9 | B | Pencereler | Üst üste gelen saydam pencerelerde alttaki yazı üsttekine karışıyor | Panel zemini yarı saydam | düzeldi |
 | 10 | B | Konvoy, Kruvazör | Yakındaki bölge muhafızı uyanıp karşılaşmaya karışıyor, konvoya yaklaşılamıyor | Muhafız balonu karşılaşma yerini kapsıyor | düzeldi |
-| 11 | B | Seviye 1 | Beş uzman düşman türü birden çıkıyor | `biyomArketipiSec` seviyeye bakmıyor | açık |
+| 11 | B | Seviye 1 | Beş uzman düşman türü birden çıkıyor | `biyomArketipiSec` seviyeye bakmıyor | düzeldi |
 | 12 | B | Adlar | Aynı nesne etikette "Eski Kapsül", mesajda "Kadim Kasa" | İki ayrı metin | düzeldi |
 | 13 | B | Sarı noktalar | Her parça alışında ve dokuz sistemde yanıyor | `pencereler.ts` `noktalariSenkronla` | düzeldi |
 | 14 | B | Hikâye | Yağma ve Sessiz Kervan aynı "üç ölü gemi, sonra boss" kalıbı | `sahneler.ts` | açık, Faz 2 |

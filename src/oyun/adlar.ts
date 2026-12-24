@@ -1,7 +1,7 @@
 // Düşman adları: etiketler, hedef kartı ve harita aynı tablodan okur.
 
 import { BUYUK_TUR_KOD } from '../../shared/oyun/ag';
-import type { DusmanTur } from '../../shared/oyun/dunya';
+import type { DusmanTur, YaraNeden } from '../../shared/oyun/dunya';
 import { EKLER, type EkId } from '../../shared/oyun/ekler';
 import { sistemBul, yerCoz } from '../../shared/oyun/galaksi';
 import { MADENLER, type MadenTur } from '../../shared/oyun/maden';
@@ -35,4 +35,15 @@ export function yerAdi(kod: string): string {
     const c = yerCoz(kod);
     if (!c) return s?.ad ?? kod;
     return c.yer.tur === 'han' ? c.sistem.ad : `${c.sistem.ad} · ${c.yer.ad}`;
+}
+
+const YARA: Record<YaraNeden, string> = {
+    ates: 'mermilerinden kaçmadın', alan: 'kırmızı alandan çıkmadın', ayna: 'kendi atışın geri döndü', isi: 'gölgeye girmedin',
+    jet: 'jetin içinde kaldın', taret: 'taretin menzilinde kaldın', patlama: 'patlamadan uzaklaşmadın',
+};
+/** Ölünce tek satır: en çok kimden yedin ve neden. */
+export function olumSatiri([tur, hasar, neden]: readonly [DusmanTur | '', number, YaraNeden]): string {
+    const kim = neden === 'isi' ? 'Yıldızın ısısı' : neden === 'jet' ? 'Karadelik jeti' : neden === 'taret' ? 'Taret' : neden === 'patlama' ? 'Dev Kruvazör'
+        : tur === 'pilot' ? 'Başka bir pilot' : tur ? DUSMAN_ADI[tur] : 'Kırmızı alan';
+    return `${kim}, ${hasar.toLocaleString('tr-TR')} hasar${tur === 'pilot' ? '' : `, ${YARA[neden]}`}`;
 }

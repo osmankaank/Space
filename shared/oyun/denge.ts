@@ -100,15 +100,15 @@ export const D = {
     GEZGIN: { can: 1100, hiz: 100, hasar: 60, yaricap: 18, bekleme: 1.6, menzil: 235, mesafe: 160, kredi: 2.5, puan: 1 } as DusmanDegeri,
     /** Avcı: saldırgan, seviye 2'den gruplara karışır. */
     AVCI: { can: 2000, hiz: 115, hasar: 90, yaricap: 20, bekleme: 1.4, menzil: 270, mesafe: 180, kredi: 4, puan: 2 } as DusmanDegeri,
-    ELIT: { can: 3000, hiz: 90, hasar: 180, yaricap: 42, bekleme: 1.5, menzil: 325, mesafe: 205, kredi: 15, puan: 5 } as DusmanDegeri,
-    BOSS: { can: 15000, hiz: 75, hasar: 200, yaricap: 95, bekleme: 1.6, menzil: 380, mesafe: 235, kredi: 65, puan: 0 } as DusmanDegeri,
+    ELIT: { can: 3000, hiz: 90, hasar: 200, yaricap: 42, bekleme: 1.5, menzil: 325, mesafe: 205, kredi: 15, puan: 5 } as DusmanDegeri,
+    BOSS: { can: 15000, hiz: 75, hasar: 220, yaricap: 95, bekleme: 1.6, menzil: 380, mesafe: 235, kredi: 65, puan: 0 } as DusmanDegeri,
     /** 6 yeni bölgesel arketip (Faz 3: BotW / Elden Ring düşman çeşitliliği). */
-    KALKANLI: { can: 2800, hiz: 84, hasar: 110, yaricap: 28, bekleme: 1.55, menzil: 260, mesafe: 175, kredi: 7, puan: 3 } as DusmanDegeri,
+    KALKANLI: { can: 2800, hiz: 84, hasar: 135, yaricap: 28, bekleme: 1.55, menzil: 260, mesafe: 175, kredi: 7, puan: 3 } as DusmanDegeri,
     TOPCU: { can: 1750, hiz: 74, hasar: 260, yaricap: 26, bekleme: 2.9, menzil: 520, mesafe: 440, kredi: 8, puan: 3 } as DusmanDegeri,
     YUVA: { can: 4400, hiz: 54, hasar: 75, yaricap: 38, bekleme: 2.1, menzil: 300, mesafe: 250, kredi: 14, puan: 4 } as DusmanDegeri,
     MAYINCI: { can: 1950, hiz: 122, hasar: 165, yaricap: 22, bekleme: 1.8, menzil: 260, mesafe: 190, kredi: 7, puan: 3 } as DusmanDegeri,
     BAGLAYICI: { can: 2150, hiz: 96, hasar: 85, yaricap: 24, bekleme: 1.7, menzil: 360, mesafe: 270, kredi: 8, puan: 3 } as DusmanDegeri,
-    BEKCI: { can: 7800, hiz: 72, hasar: 190, yaricap: 52, bekleme: 1.7, menzil: 350, mesafe: 220, kredi: 30, puan: 8 } as DusmanDegeri,
+    BEKCI: { can: 7800, hiz: 72, hasar: 210, yaricap: 52, bekleme: 1.7, menzil: 350, mesafe: 220, kredi: 30, puan: 8 } as DusmanDegeri,
     /** Faz E: 3 yeni derin taktik düşman. */
     KAPAN: { can: 2100, hiz: 108, hasar: 135, yaricap: 24, bekleme: 1.8, menzil: 260, mesafe: 185, kredi: 9, puan: 3 } as DusmanDegeri,
     TASIYICI: { can: 3400, hiz: 78, hasar: 0, yaricap: 32, bekleme: 9.0, menzil: 380, mesafe: 290, kredi: 11, puan: 4 } as DusmanDegeri,

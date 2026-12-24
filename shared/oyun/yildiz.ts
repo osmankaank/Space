@@ -30,6 +30,10 @@ export const KIMLIK: Record<StarType, YildizKimligi> = {
     karadelik: { maden: 'oniks', soz: 'Dönüşü olmayan yer', dusman: ['kapan', 'elit'], ek: ['onaran', 'ceken', 'catalli'], egilim: { yukseltici: 4, kalite: 4, kopru: 4 }, karsilasma: ['yarik', 'arena', 'iz_surme', 'kruvazor'] },
 };
 
+/** Uzman düşman bu seviyeden önce çıkmaz; yazmayan baştan vardır. Her perde iki yeni tür tanıtır. */
+const MERDIVEN: Partial<Record<DusmanTur, number>> = { mayinci: 3, yuva: 3, baglayici: 5, yansitici: 5, tasiyici: 8, kapan: 8 };
+export const dusmanAcik = (tur: DusmanTur, seviye: number): boolean => seviye >= (MERDIVEN[tur] ?? 1);
+
 const pay = (s: Sistem, a: number, b: number) => karis(s.tohum, a, b) / 4294967296;
 
 /** Sistemin madeni ve damar zenginliği (1-3). Yoldan uzakta zengin damar sıklaşır. */
