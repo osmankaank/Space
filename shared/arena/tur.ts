@@ -34,6 +34,8 @@ export interface Tur {
     acik: number;
     /** Zorluk katı; her sona varış bir üstünü açar. */
     kat: number;
+    /** Günün turu (YYYY-AA-GG): o gün herkes aynı avları görür. */
+    gun?: string;
 }
 
 export function baslangicGemi(ad: string): GemiPlani {
@@ -42,6 +44,9 @@ export function baslangicGemi(ad: string): GemiPlani {
 
 export const yeniTur = (ad: string, tohum: number, konuk: GemiPlani[] = [], acik = 99, kat = 0): Tur =>
     ({ v: 1, tohum, dovus: 1, can: CAN, deneme: 0, gemi: baslangicGemi(ad), ambar: [yeniEsya('kiris'), yeniEsya('zirh')], secim: null, secimNeden: null, besin: 0, koparilan: 0, galibiyet: 0, sure: 0, bitti: null, album: [], konuk, acik, kat });
+
+/** Herkese aynı avlar: tohum günden gelir, konuk gemi ve kat yoktur, bütün parçalar açıktır. */
+export const gunTuru = (ad: string, gun: string): Tur => ({ ...yeniTur(ad, Number(gun.replace(/\D/g, '')) * 31 % 1_000_000_007), gun });
 
 export const devMi = (d: number): boolean => d === 5 || d === DOVUS_SAYISI;
 

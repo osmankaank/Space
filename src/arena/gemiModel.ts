@@ -335,9 +335,9 @@ export function testereDisk(): THREE.BufferGeometry {
     const s = new THREE.Shape(), n = 18;
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, q = 6.283 / n; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 15.6, Math.sin(a) * 15.6); s.lineTo(Math.cos(a + q * 0.35) * 18.6, Math.sin(a + q * 0.35) * 18.6); s.lineTo(Math.cos(a + q * 0.55) * 14.6, Math.sin(a + q * 0.55) * 14.6); }
     s.closePath();
-    const d = new THREE.Path(); d.absarc(0, 0, 4.4, 0, 6.283, true); s.holes.push(d);
-    const o = new Orgu().ekle(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.5, bevelSegments: 1 }).rotateX(Math.PI / 2), 0xc9d0da, { y: 0.4 }).ekle(halka(15.4, 0.35, 36), 0xff7a3a, { y: 1 }, 2.2);
-    for (let i = 0; i < 6; i++) o.ekle(kutu(1.2, 0.5, 7, 0.2), 0x59616f, { x: Math.sin(i * 1.047) * 9.6, y: 0.8, z: Math.cos(i * 1.047) * 9.6, ry: i * 1.047 });
+    const d = new THREE.Path(); d.absarc(0, 0, 11.2, 0, 6.283, true);   // ortası açık halka: altındaki gemi görünür s.holes.push(d);
+    const o = new Orgu().ekle(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.5, bevelSegments: 1 }).rotateX(Math.PI / 2), 0x7d8796, { y: 0.4 }).ekle(halka(13.2, 0.42, 40), 0xff7a3a, { y: 1.1 }, 2.6).ekle(dik(3.4, 2.8, 1.6), 0x4a515d, { y: 0.6 }).ekle(halka(2.9, 0.4, 20), 0xff7a3a, { y: 1.5 }, 1.6);
+    for (let i = 0; i < 3; i++) o.ekle(kutu(1.8, 0.9, 9, 0.3), 0x4a515d, { x: Math.sin(i * 2.094) * 7.4, y: 0.5, z: Math.cos(i * 2.094) * 7.4, ry: i * 2.094 });
     return (_disk = o.bitir());
 }
 

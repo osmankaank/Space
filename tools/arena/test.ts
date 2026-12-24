@@ -5,8 +5,8 @@ import { bagliYerler, kopanlar, modullereCevir, ozet, sigar } from '../../shared
 import { adDan, gemiOku, gemiYaz, planOku } from '../../shared/arena/paylas';
 import { Pilot, HUY } from '../../shared/arena/pilot';
 import { Savas } from '../../shared/arena/savas';
-import { devUret, ekipUret, rakipUret, yeniEsya, yerUret } from '../../shared/arena/uretec';
-import { ambaraBirles, avlar, besle, kendinDiz, koy, sonucla, turOku, yeniTur } from '../../shared/arena/tur';
+import { denkSeviye, devUret, ekipUret, rakipUret, yeniEsya, yerUret } from '../../shared/arena/uretec';
+import { ambaraBirles, avlar, besle, gunTuru, kendinDiz, koy, sonucla, turOku, yeniTur } from '../../shared/arena/tur';
 
 const testler: Record<string, () => void> = {
     'kiriş gidince ucundaki silah sağlam kopar, kokpit tarafı kalır'() {
@@ -33,6 +33,14 @@ const testler: Record<string, () => void> = {
         const l = m.filter(q => q.kod === 'lazer');
         assert.equal(l.find(q => q.yan === 0)!.silah!.adet, 5, 'iki yandan iki çoğaltıcı değer');
         assert.equal(l.find(q => q.yan === 1)!.silah!.adet, 3);
+    },
+    'günün turu herkese aynı avları gösterir, başka gün başka'() {
+        const l = (ad: string, gun: string) => { const t = gunTuru(ad, gun); return [1, 2, 3, 6].map(d => avlar({ ...t, dovus: d }).map(r => gemiYaz(r.plan) + (r.yer ?? ''))).flat(); };
+        assert.deepEqual(l('Ada', '2026-12-24'), l('Poyraz', '2026-12-24'));
+        assert.notDeepEqual(l('Ada', '2026-12-24'), l('Ada', '2026-12-25'));
+    },
+    'yollanan gemiye denk seviye bulunur'() {
+        for (const s of [2, 4, 7, 10]) { const d = denkSeviye(rakipUret(s, 0, 9).plan); assert.ok(Math.abs(d - s) <= 1, `${s} -> ${d}`); }
     },
     'aynı tohum aynı dövüş'() {
         const kos = () => { const a = rakipUret(6, 0, 11), b = rakipUret(6, 0, 12), s = new Savas({ gemiler: [{ plan: a.plan, takim: 0 }, { plan: b.plan, takim: 1 }], tohum: 3, kayalar: yerUret(6, 3) }), p = [new Pilot(a.huy, 1), new Pilot(b.huy, 2)]; for (let i = 0; i < 900; i++) { s.gemiler.forEach((g, k) => { if (!g.olu) g.girdi = { ...p[k].karar(s, g) }; }); s.adim(); } return s.imza(); };

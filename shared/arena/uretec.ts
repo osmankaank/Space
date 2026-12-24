@@ -89,6 +89,8 @@ export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => nu
 export function konukRakip(plan: GemiPlani, sev: number, tohum: number): Rakip {
     return { ad: plan.ad, tema: 'avci', plan, huy: { beceri: Math.min(0.92, 0.2 + sev * 0.07), toplar: true, mesafe: 0.9, kokpit: 0.35 }, tohum, seviye: sev, zor: 1, konuk: true };
 }
+/** Bu geminin boyuna denk gelen dövüş. */
+export const denkSeviye = (plan: GemiPlani): number => { const i = BUYUKLUK.findIndex(b => b >= (plan.yerler.length - 1) * 0.9); return i < 0 ? 10 : Math.max(2, i + 1); };
 export const buyuklukFarki = (plan: GemiPlani, sev: number): number => (plan.yerler.length - 1) / buyukluk(sev);
 
 export function rakipUret(sev: number, zor: number, tohum: number, haric: TemaAd[] = [], acik = 99): Rakip {
