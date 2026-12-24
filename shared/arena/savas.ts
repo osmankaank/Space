@@ -98,7 +98,7 @@ export type Olay =
     | { t: 'bitti'; kazanan: number };
 
 /** Dövüş ilerledikçe silahlar çoğalır; parçalar da sağlamlaşır ki dövüşün boyu korunsun. İki tarafa eşit. */
-export const seviyeCan = (sev: number): number => 1 + (sev - 1) * 0.5 + (sev - 1) ** 2 * 0.03;
+export const seviyeCan = (sev: number): number => 1 + (sev - 1) * 0.62 + (sev - 1) ** 2 * 0.03;
 
 /** Özel dövüş yerleri: yüzen sahipsiz parçalar, her şeyi çeken güneş, iki tarafa da patlayan mayınlar. */
 export type YerTur = 'mezarlik' | 'gunes' | 'mayin';
@@ -132,6 +132,7 @@ export class Savas {
     readonly r: Rast;
     private no = 1;
     readonly yer: YerTur | null;
+    private canKat: number;
     private arenaR: number;
 
     constructor(k: SavasKur) {
@@ -139,6 +140,7 @@ export class Savas {
         this.kayalar = k.kayalar ?? [];
         this.arenaR = k.arenaR ?? ARENA_R;
         this.yer = k.yer ?? null;
+        this.canKat = k.gemiler[0]?.canCarpan ?? 1;
         (k.sahipsiz ?? []).forEach((e, i, l) => {
             const h = sekil(e.kod, 0), m = modulYap(5000 + i, { ...e, id: -5000 - i }, h, 0, 0, k.gemiler[0]?.canCarpan ?? 1), a = (i / l.length) * 6.283 + this.r(), d = 40 + this.r() * 70;
             m.kaynak = -1;
@@ -179,7 +181,7 @@ export class Savas {
     /** Parça eklendi ya da çıktı: harita, destek, uçuş, kalkan ve beceri kutuları yeniden. */
     private yenile(g: SGemi): void {
         g.h = hucreHaritasi(g.m);
-        destekle(g.m);
+        destekle(g.m, this.canKat);
         g.u = ucus(g.m);
         g.yaricap = g.u.yaricap;
         let kal = 0;

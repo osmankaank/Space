@@ -183,7 +183,9 @@ export function kopanlar(m: readonly Modul[], eksik?: Modul): Modul[][] {
 }
 
 /** Destekleri değdikleri silahlara işler. Parça takılıp koptukça yeniden çağrılır; bekleme süreleri korunur. */
-export function destekle(m: readonly Modul[]): void {
+/** Başka silahı kalmayan geminin kokpit topu bu kadar kat vurur; canlar seviyeyle büyüdüğü için `canKat` ile de çarpılır. */
+export const SON_TOP = 3;
+export function destekle(m: readonly Modul[], canKat = 1): void {
     const h = hucreHaritasi(m);
     for (const x of m) {
         const t = tanim(x.kod).silah;
@@ -219,6 +221,9 @@ export function destekle(m: readonly Modul[]): void {
         }
         x.silah = s;
     }
+    // İki gemi birbirini soyunca dakikalarca dolanmasın, silahsız kalan geri dönebilsin
+    const sil = m.filter(x => x.silah);
+    if (sil.length === 1 && sil[0].kod === 'kokpit') { const s = sil[0].silah!; s.hasar *= SON_TOP * canKat; s.r *= 1.6; }
 }
 
 /** Silahın kâğıt üstündeki saniyelik hasarı. */
