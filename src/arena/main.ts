@@ -262,7 +262,7 @@ class Oyun {
         if (!ac) return;
         const d = document.createElement('div');
         d.className = 'durak';
-        d.innerHTML = `<h2>${this.karsi ? 'Dövüş sürüyor' : 'Durdu'}</h2><label>Ses<input type="range" min="0" max="100" value="${Math.round(ses.ayar.ana * 100)}"></label><label class="kutucuk"><input type="checkbox" class="sars"${sarsintiAyari() > 0 ? ' checked' : ''}>Ekran sarsıntısı</label><label class="kutucuk"><input type="checkbox" class="parl"${parlamaAz() ? ' checked' : ''}>Parlamaları azalt</label><button class="ana">Devam et</button><button class="yan">Turu bırak</button>`;
+        d.innerHTML = `<h2>${this.karsi ? 'Dövüş sürüyor' : 'Durdu'}</h2><p class="tuslar"><kbd>WASD</kbd> uç <kbd>Fare</kbd> nişan <kbd>Sol tık</kbd> ateş, parçaya tıklarsan kilitlenir <kbd>Sağ tık</kbd> kilidi bırak <kbd>Shift</kbd> atılma <kbd>1</kbd>-<kbd>4</kbd> beceri</p><label>Ses<input type="range" min="0" max="100" value="${Math.round(ses.ayar.ana * 100)}"></label><label class="kutucuk"><input type="checkbox" class="sars"${sarsintiAyari() > 0 ? ' checked' : ''}>Ekran sarsıntısı</label><label class="kutucuk"><input type="checkbox" class="parl"${parlamaAz() ? ' checked' : ''}>Parlamaları azalt</label><button class="ana">Devam et</button><button class="yan">Turu bırak</button>`;
         d.querySelector<HTMLInputElement>('.sars')!.onchange = e => { const v = (e.target as HTMLInputElement).checked ? 70 : 0; sarsintiAyari(v); this.kare.sarsinti.carpan = v / 100; };
         d.querySelector<HTMLInputElement>('.parl')!.onchange = e => parlamaAzAyarla((e.target as HTMLInputElement).checked);
         d.querySelector('input')!.oninput = e => ses.ayarla({ ana: Number((e.target as HTMLInputElement).value) / 100 });

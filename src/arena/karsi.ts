@@ -86,7 +86,7 @@ export class Karsi {
             ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum), yer: r.yer, sahipsiz: r.yer === 'mezarlik' ? sahipsizler(t) : undefined, ust: `${t.dovus}. dövüş`, ad: r.ad, ag: this.oda.bag(),
         }, s => {
             sonucla(t, s.kazandi, s.ganimet, s.kalan, s.sure);
-            this.raunt++; this.rakipPlan = null;
+            this.raunt++;   // öbür taraf önde olup planını yollamış olabilir: rakipPlan silinmez, raunt numarası ayırır
             if (t.bitti) this.e.turSon(t, this.rakipAd); else this.ortakHangar();
         });
     }
@@ -106,7 +106,6 @@ export class Karsi {
     }
     private rauntBitti(s: DovusSonuc): void {
         this.skor[s.kazandi ? 0 : 1]++;
-        this.rakipPlan = null;
         for (const g of s.ganimet) if (g.kod !== 'kokpit') this.tur.ambar.push(yeniEsya(g.kod, g.renk, g.sahip));
         if (Math.max(...this.skor) >= RAUNT) { this.e.son(this.skor[0] > this.skor[1], this.skor[0], this.skor[1], this.rakipAd, () => { this.yeniden[0] = true; this.oda.yolla({ t: 'yeniden' }); this.yenidenDene(); }); return; }
         const r = rastgele((this.tohum + this.raunt * 31 + this.oda.yer) >>> 0);
