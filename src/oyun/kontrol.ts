@@ -41,6 +41,7 @@ import { titrek } from './dekorCizim';
 import { BUYUK, catlakGucu, parlama } from './dusmanCizim';
 import { anahtarYon } from './isik';
 import { VurusParlamasi } from './mermiCizim';
+import { buildGemi3D, gemiParcalari } from './gemiler3d';
 import { MODEL, modelKur, type ModelAd } from './modeller';
 import { OBJ_ADI } from '../../shared/oyun/objektif';
 import { ara, suzgecUyar, suzgeclerUyar, type HaritaBilgi } from './harita/ara';
@@ -407,6 +408,14 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     const g0 = (ofkeli: boolean, can: number) => { let en = 9, cok = 0; for (let t = 0; t < 20; t += 0.05) { const v = catlakGucu(ofkeli, can, t, 3, false); en = Math.min(en, v); cok = Math.max(cok, v); } return [en, cok]; };
     ok(g0(false, 1)[1] < g0(true, 1)[0] && g0(true, 1)[0] === g0(true, 1)[1] && g0(true, 0.1)[0] < 0.6 && g0(true, 0.1)[1] > 1, 'öfkeli parlar; canı azalan titrer, sağlam olan titremez');
     ok((Object.keys(MODEL) as ModelAd[]).length === new Set(Object.values(MODEL).map(m => m.yol)).size, 'her model ayrı dosya');
+}
+
+// ---------------------------------------------------------------- beş parçalı gemi
+{
+    ok(gemiParcalari(1, 0).join() === 'cekirdek' && gemiParcalari(4, 0).join() === 'cekirdek,govde', 'kokpit tek başına, gövde alınınca arkası gelir');
+    ok(gemiParcalari(2, 15).join() === 'cekirdek,govde,kanat_sag,kanat_sol,bicak,top' && gemiParcalari(1, 8).join() === 'cekirdek,top', 'açılmamış parça çizilmez');
+    const k = buildGemi3D(4, 'kervan', 15);
+    ok(k.soket.motor.length > 0 && k.soket.namlu.length > 0 && k.adalar === 15, 'parça dosyası gelmese de oyun sürer');
 }
 
 // ---------------------------------------------------------------- pilot seçme ekranı

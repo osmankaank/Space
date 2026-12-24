@@ -35,18 +35,31 @@ export class VurusParlamasi {
     }
 }
 
+/** Gövdedeki turuncu boya hanedanın rengine döner: doygun turuncu nokta bulunur, parlaklığı kalır. */
+const BOYA_FS = /* glsl */ `#include <map_fragment>
+{
+    vec3 c = diffuseColor.rgb;
+    float ust = max(c.r, max(c.g, c.b)), fark = ust - min(c.r, min(c.g, c.b)), ton = (c.g - c.b) / max(fark, 1e-4);
+    float turuncu = smoothstep(0.5, 0.72, fark / max(ust, 1e-4)) * step(ust, c.r + 1e-5) * (1.0 - smoothstep(0.42, 0.6, ton)) * smoothstep(0.03, 0.08, ust);
+    diffuseColor.rgb = mix(c, uBoya * ust * 1.15, turuncu);
+}`;
+
 /** Gövdeye vuruş parlaması ekler: malzemeler kopyalanır, hepsi dönen uniform'u okur. */
-export function vurusEkle(kok: THREE.Object3D): { value: number } {
+export function vurusEkle(kok: THREE.Object3D, boya?: THREE.Color): { value: number } {
     const u = { value: 0 };
     const yap = (m: THREE.Material): THREE.Material => {
         if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) return m;
         const c = m.clone();
         c.onBeforeCompile = s => {
             s.uniforms.uVurus = u;
+            if (boya) {
+                s.uniforms.uBoya = { value: boya };
+                s.fragmentShader = 'uniform vec3 uBoya;\n' + s.fragmentShader.replace('#include <map_fragment>', BOYA_FS);
+            }
             s.fragmentShader = 'uniform float uVurus;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>',
                 '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.80, 0.52) * uVurus * 1.5;');
         };
-        c.customProgramCacheKey = () => 'vurus';
+        c.customProgramCacheKey = () => (boya ? 'vurus-boya' : 'vurus');
         return c;
     };
     kok.traverse(o => {

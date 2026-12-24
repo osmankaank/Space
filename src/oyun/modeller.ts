@@ -13,6 +13,12 @@ export const MODEL = {
     demirkor: M('demirkor', 78, 25_500, 5),
     /** Ayaz: tek parça beyaz gövde, yarım halka. */
     ayaz: M('ayaz', 78, 25_500, 3),
+    /** Oyuncunun gemisi, beş parça (tools/gemi_pisir.py). Boy bütün geminindir; dosyalar aynı noktadan ölçülü, üst üste konunca gemi olur. */
+    gemi_cekirdek: M('gemi_cekirdek', 150, 8_500, 3),
+    gemi_govde: M('gemi_govde', 150, 20_500, 3),
+    gemi_kanat: M('gemi_kanat', 150, 11_500, 3),
+    gemi_bicak: M('gemi_bicak', 150, 7_500, 3),
+    gemi_top: M('gemi_top', 150, 10_500, 3),
     /** Çöküş ailesi: kırık, dikenli kabuk; mor ve zümrüt çatlak ışığı. Rol başına ayrı siluet (dusmanCizim.ts). */
     cokus: M('cokus', 122, 8_500, 5),
     gezgin: M('gezgin', 44, 1_900, 5),

@@ -276,7 +276,9 @@ ok(JSON.stringify(kayitDuzelt(yeni)) === JSON.stringify(yeni), 'ikinci açılı�
 
 ### Task B6: Gemi modelleri (ertelendi: D bölümünün başında yapılacak)
 
-> Kullanıcı 25 Aralık'ta görselleri sonraki faza bıraktı. O güne kadar gemi bugünkü modellerle çizilir: çekirdek küçük Karkas gövdesi, Zemheri `ayaz`, Karkas ve Sürgün `demirkor`. Kurallar modeli beklemez.
+> **Gemi bitti (25 Aralık).** Gemini'den istenen çıkmayınca kullanıcı Meshy'yi seçti: "soldaki gemiyi ve bu parçaları istiyorum". Beş parça onun kırmızı
+> çizgileriyle kesildi, 283 kredi harcandı. Üç hanedan aynı gemiyi kullanır; boya, alev ve ışık hanedanın renginde. Parça, ilk karesi açılınca gemide görünür.
+> Kalan: Zemheri ve Sürgün'ün kendi gövdeleri, altı silahın kareye oturan modelleri (Step 3).
 
 **Files:** Create `public/assets/model/{cekirdek,kanat,bicak,top,govde_karkas,govde_zemheri,govde_surgun}.glb`, `silah_{lazer,roket,mayin,yildirim,sok,dron}.glb`; Modify `tools/model_hazirla.py` (kenet yüzünü hizalama), `src/oyun/modeller.ts`, `src/oyun/gemiler3d.ts`, `src/oyun/sahne.ts`, `shared/oyun/ag.ts` (`OyuncuSatiri`)
 

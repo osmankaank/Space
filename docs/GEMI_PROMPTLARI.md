@@ -1,5 +1,7 @@
 # Gemi parçaları: Gemini promptları
 
+> Birinci turun beş parçası 25 Aralık'ta Meshy ile yapıldı ve oyunda. Aşağıdan yalnız ikinci tur (öbür hanedanların gövdesi) ve üçüncü tur (silahlar) geçerli.
+
 **Nasıl yapacaksın**
 1. Gemini'de yeni bir sohbet aç, [gemi-2.png](taslak/gemi-2.png) dosyasını yükle.
 2. Aşağıdaki promptu yapıştır. Her parça için **aynı sohbette** devam et ki malzeme ve renk tutsun.

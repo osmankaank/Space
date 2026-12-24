@@ -398,6 +398,8 @@ const KENET_UCU = new Map<string, string>(KENET.flatMap(([[a, b], [c, d]]) => [[
 export type Ada = 'cekirdek' | 'govde' | 'solKanat' | 'sagKanat' | 'bicak' | 'top';
 /** Karenin geminin hangi parçasında olduğu. */
 export const adaOf = (x: number, y: number): Ada => (y < 6 ? (x < 2 ? 'bicak' : x > 7 ? 'top' : 'cekirdek') : x < 2 ? 'solKanat' : x > 7 ? 'sagKanat' : 'govde');
+/** Yapi.adalar bitleri: çekirdek hep görünür, gövde hanedandan bilinir. */
+export const ADA_BIT = { solKanat: 1, sagKanat: 2, bicak: 4, top: 8 } as const;
 export const ADALAR: Record<Ada, { ad: string; is: string }> = {
     cekirdek: { ad: 'Çekirdek', is: 'Senin gemin' },
     govde: { ad: 'Gövde', is: 'Üç motorlu arka. Geminin kuralını ve V yeteneğini belirler' },
@@ -581,6 +583,8 @@ export interface SilahYapi {
 }
 
 export interface Yapi {
+    /** Açılmış karesi olan parçalar (ADA_BIT): gemide yalnız bunlar çizilir. */
+    adalar: number;
     gemiId: number;
     maxCan: number;
     maxKalkan: number;
@@ -868,8 +872,9 @@ export function yapiHesapla(
         c.push(t && (i === 0) === (t === 'lazer') ? id : null);
     }
 
+    const adalar = acilan.reduce((b, k) => b | (ADA_BIT[adaOf(...(k.split(',').map(Number) as [number, number])) as keyof typeof ADA_BIT] ?? 0), 0);
     return {
-        gemiId: gemi,
+        gemiId: gemi, adalar,
         maxCan: Math.round(can), maxKalkan: Math.round(kalkan), hiz: Math.round(hiz), yenileme: Math.round(yenileme),
         ivme: gemiTanim(gemi).ivme, donus: gemiTanim(gemi).donus,
         kaliciDron,

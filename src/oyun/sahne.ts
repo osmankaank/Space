@@ -38,7 +38,7 @@ import { Donma, parlamaAz } from '../vfx/sarsinti';
 import { ses } from './ses';
 import { DekorCizim } from './dekorCizim';
 import { ObjektifCizim } from './objektifCizim';
-import { buildGemi3D, gemi3DGuncelle, type Gemi3DKaydi } from './gemiler3d';
+import { buildGemi3D, gemi3DGuncelle, gemiYaricap, type Gemi3DKaydi } from './gemiler3d';
 import type { HalkaTur } from '../../shared/oyun/halka';
 import type { Istemci, SuruG } from './istemci';
 import type { TahminDurum } from './tahmin';
@@ -98,8 +98,8 @@ function doKlon(yol: string, boy: number): THREE.Group {
     return g;
 }
 
-function gemiKur(gemiId = 1, halkaTur: HalkaTur = 'kervan'): GemiCizim {
-    const rec = buildGemi3D(gemiId, halkaTur);
+function gemiKur(gemiId = 1, halkaTur: HalkaTur = 'kervan', adalar = 0): GemiCizim {
+    const rec = buildGemi3D(gemiId, halkaTur, adalar);
     return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, tepme: 0, rec, kal: 0, canOran: 0, yon: 0, gorselYon: 0, x: 0, z: 0 };
 }
 
@@ -508,14 +508,14 @@ export class Sahne {
             gorulen.add(s.id);
             const benim = s.id === benId;
             let c = this.gemiler.get(s.id);
-            if (c && (c.rec.gemiId !== s.gid || c.rec.halkaTur !== s.ht)) {
+            if (c && (c.rec.gemiId !== s.gid || c.rec.adalar !== (s.ada ?? 0) || c.rec.halkaTur !== s.ht)) {
                 this.sahne.remove(c.g);
                 for (const m of c.dronlar) this.sahne.remove(m);
                 c = undefined;
             }
             let yeniKuruldu = false;
             if (!c) {
-                c = gemiKur(s.gid ?? 1, s.ht ?? 'kervan');
+                c = gemiKur(s.gid ?? 1, s.ht ?? 'kervan', s.ada ?? 0);
                 c.x = s.x; c.z = s.z; c.yon = c.gorselYon = s.yon;
                 c.g.rotation.y = s.yon;
                 this.sahne.add(c.g);
@@ -562,7 +562,7 @@ export class Sahne {
             c.rec.alev.guncelle(dt, t, sonuk ? 0 : Math.min(1, hiz / Math.max(60, s.hz)) + (benim && ben ? ben.gaz : s.gaz) * 0.2);   // Shift alevi az uzatır: 0,6 ince uzun bir iz çiziyordu
             if (ftlO < 0.02 && !sonuk) this.egzoz(c, dt, Math.min(1, hiz / Math.max(60, s.hz)));   // itkide hız normalin katı: iz uzayıp dağılmasın
             if (s.gid === 4) this.kalkan.kubbe(c.g, 220, s.va === 1);
-            if (c.kal > 0 && s.kal <= 0) { this.kalkan.kirilma(c.g, 44); ses.cal('kalkan_kir', c); }
+            if (c.kal > 0 && s.kal <= 0) { this.kalkan.kirilma(c.g, gemiYaricap(c.rec.gemiId, c.rec.adalar) * 0.9); ses.cal('kalkan_kir', c); }
             c.kal = s.kal;
             const oran = s.can / Math.max(1, s.mc);
             if (benim && oran < 0.25 && c.canOran >= 0.25) ses.cal('can_kritik');

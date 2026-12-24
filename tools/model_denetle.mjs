@@ -8,8 +8,11 @@ import { fileURLToPath } from 'node:url';
 const KOK = fileURLToPath(new URL('../public/assets/model/', import.meta.url));
 const AYAZ_KOK = join(KOK, 'ayaz');
 
+/** Oyuncu gemisinin beş parçası (gemi_pisir.py): [üçgen, doku, MB]. Bütün gemiden ölçülür, tek başına ortalı ve boy 1 değildir. */
+const GEMI_PARCA = { gemi_cekirdek: [8_500, 1024, 1.6], gemi_govde: [20_500, 2048, 4], gemi_kanat: [11_500, 1024, 1.8], gemi_bicak: [7_500, 1024, 1.6], gemi_top: [10_500, 1024, 1.8] };
+
 /** Üçgen, doku kenarı, dosya (MB). Oyuncu gemileri ve boss ayrıntılı, düşman hafif, sürü en hafif. */
-const SINIR = (ad) => (/_uzak$|^gezgin$/.test(ad) ? [1_900, 512, 0.6] : /^(demirkor|ayaz)/.test(ad) ? [25_500, 2048, 3] : ad === 'kristal' ? [4_000, 1024, 1.3] : ad === 'kredi' ? [700, 256, 0.2] : ad === 'maden' ? [900, 256, 0.2] : ad === 'dev' ? [14_500, 2048, 3] : [8_500, 1024, 1.6]);
+const SINIR = (ad) => GEMI_PARCA[ad] ?? (/_uzak$|^gezgin$/.test(ad) ? [1_900, 512, 0.6] : /^(demirkor|ayaz)/.test(ad) ? [25_500, 2048, 3] : ad === 'kristal' ? [4_000, 1024, 1.3] : ad === 'kredi' ? [700, 256, 0.2] : ad === 'maden' ? [900, 256, 0.2] : ad === 'dev' ? [14_500, 2048, 3] : [8_500, 1024, 1.6]);
 
 /** Ayaz modüler parça sözleşmesi: [üçgen sınırı, zorunlu düğüm adları]. */
 const MODUL_SOZLESME = {
@@ -78,10 +81,13 @@ function denetleTek(yol, moduler) {
         }
     } else {
         const [ucgenS, dokuS, mbS] = SINIR(ad);
-        if (!['kristal', 'kredi', 'maden'].includes(ad)) for (const d of ['motor', 'namlu']) kotu(!dugum(new RegExp(`^${d}_`)).length, `${d}_* düğümü yok`);
-        kotu(Math.abs(mx[2] - mn[2] - 1) > 0.02, `boy ${(mx[2] - mn[2]).toFixed(3)}, 1 olmalı (burun +Z)`);
-        kotu([0, 1, 2].some(i => Math.abs(mx[i] + mn[i]) > 0.03), `merkez ortada değil: ${mn.map(v => v.toFixed(2))} / ${mx.map(v => v.toFixed(2))}`);
-        kotu(dugum(/^motor_/).some(q => (q.translation?.[2] ?? 0) > -0.2), 'motor önde: burun ters');
+        const gemi = ad in GEMI_PARCA;
+        if (gemi) kotu(!dugum(/^namlu_/).length || (/cekirdek|govde/.test(ad) && !dugum(/^motor_/).length), 'namlu_* ya da motor_* yok');
+        else if (!['kristal', 'kredi', 'maden'].includes(ad)) for (const d of ['motor', 'namlu']) kotu(!dugum(new RegExp(`^${d}_`)).length, `${d}_* düğümü yok`);
+        if (gemi) kotu(mx[2] > 0.56 || mn[2] < -0.5 || Math.max(-mn[0], mx[0]) > 0.4, `yeri tutmuyor: ${mn.map(v => v.toFixed(2))} / ${mx.map(v => v.toFixed(2))}`);
+        kotu(!gemi && Math.abs(mx[2] - mn[2] - 1) > 0.02, `boy ${(mx[2] - mn[2]).toFixed(3)}, 1 olmalı (burun +Z)`);
+        kotu(!gemi && [0, 1, 2].some(i => Math.abs(mx[i] + mn[i]) > 0.03), `merkez ortada değil: ${mn.map(v => v.toFixed(2))} / ${mx.map(v => v.toFixed(2))}`);
+        kotu(dugum(/^motor_/).some(q => (q.translation?.[2] ?? 0) > (gemi ? -0.1 : -0.2)), 'motor önde: burun ters');
         kotu(ucgen > ucgenS, `${ucgen} üçgen, sınır ${ucgenS}`);
         for (const im of j.images ?? []) {
             const v = j.bufferViews[im.bufferView], en = webpEn(b.subarray(veri + (v.byteOffset ?? 0)));

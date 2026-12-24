@@ -67,6 +67,8 @@ export interface OyuncuSatiri {
     isi: number;
     /** Faz 3: gemi id (1..5), takılı 1. ve 2. Halka türü, Öz oranı (0..1), V yetenek bekleme/aktif/duruş, montaj kilidi. */
     gid: number;
+    /** Gemide görünen parçalar (parca.ts ADA_BIT). */
+    ada?: number;
     ht: HalkaTur;
     oz: number;
     vc: number;
@@ -270,7 +272,7 @@ export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
             gh: x.rakip || x.acik ? aktifBolge(su, k)?.dunya.dusmanlar.find(q => q.gemi === x.id && !q.olu)?.id : undefined,
             ac: k.acikUcus ? 1 : undefined,
             gm: x.olumsuz ? 1 : 0, sj: r1(x.sarj), isi: Math.round(x.isi),
-            gid: x.gemiId, ht: x.halkaTur,
+            gid: x.gemiId, ada: x.yapi.adalar || undefined, ht: x.halkaTur,
             oz: r2(x.ozOran), vc: r1(x.vCd), va: x.vAktif ? 1 : 0, vd: x.vDurus,
             hm: x.halkaMontajT > 0 ? r1(x.halkaMontajT) : undefined,
         });

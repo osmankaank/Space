@@ -18,6 +18,7 @@ import { GEZEGEN_BUYUTME } from './gezegenCizim';
 import type { Istemci, SuruG, YerdeParca } from './istemci';
 import type { Sahne } from './sahne';
 import { ses } from './ses';
+import { gemiYaricap } from './gemiler3d';
 
 const SAYI_HAVUZ = 48;
 const SAYI_OMUR = 0.9;
@@ -214,7 +215,7 @@ export class Yazilar {
             const ftlTag = g.v > SC.FTL_ESIK && g.id !== benId ? ' · FTL' : '';
             const partiMi = g.id !== benId && this.parti.has(g.id);
             const html = `<div>${esc(g.ad)}${g.ac ? ' <span style="color:#ff5a5a" title="Açık uçuyor">◇</span>' : ''}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
-            yerlestir(`g${g.id}`, partiMi ? 'gemi-etiket parti' : 'gemi-etiket', html, p.x, p.z, 26);
+            yerlestir(`g${g.id}`, partiMi ? 'gemi-etiket parti' : 'gemi-etiket', html, p.x, p.z + gemiYaricap(g.gid, g.ada ?? 0), 8);   // ekranın aşağısı +z
         }
 
         // Arkadaşların dikkat işaretleri

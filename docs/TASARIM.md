@@ -283,6 +283,7 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
   halka sersemleyen düşman. Kalkan yalnız vurulunca görünür.
 - **Çöküş Yarığı** kendi gölgelendiricisidir; hazır model değildir.
 - **Kim kimdir:** hanedan gemileri düz yüzeyli ve simetrik; Çöküş yaratıkları kırık kabuk, mor çatlak, zümrüt çekirdek. Rol siluetten okunur.
+- **Oyuncu gemisi:** onaylı çizimin (`docs/taslak/gemi-2.png`) beş parçası, `tools/gemi_pisir.py` yerine oturtur. Açılmamış parça çizilmez; bütün gemi 150 br.
 - **Modeller:** `public/assets/model/`, `tools/model_hazirla.py` hazırlar, `tools/model_denetle.mjs` denetler. DarkOrbit varlıkları yalnız
   yerelde durur, git'e girmez. **Karar:** hepsi kalkacak (D bölümü); beş modeli kullanıcı bulur, gerisini Blender ve kod yapar.
 - **Ses** (`src/ses/`): yankı yok, her şey kokpitin içinden duyulur. Yeni ses `tools/ses_hazirla.py` ile girer.

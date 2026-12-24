@@ -22,7 +22,7 @@ import { acikBolge, duelloAdim, duelloKur, golgeEsitle, pvpHasari, vurabilir } f
 import { DILIM_SN, sistemDilimi, sistemSinyali } from './sinyal';
 import { bosTeklif, takasUygula, teklifGecerli, type Teklif } from './takas';
 import { KIMLIK, dusmanAcik, sistemKarsilasmalari, sistemMadeni } from './yildiz';
-import { BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SILAH, SOK_OZ, TURLER, acilabilirKareler, adaOf, kareYuvasi, kilitliKareler, parcaSekli, saniyelikHasar, sekilBuyut, sekilGecerliMi, sekilKucult, sigarMi, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type DestekTur, type Nadirlik, type SilahTur, type SilahYapi, type TurId, type Yerlesim } from './parca';
+import { ADA_BIT, BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SILAH, SOK_OZ, TURLER, acilabilirKareler, adaOf, kareYuvasi, kilitliKareler, parcaSekli, saniyelikHasar, sekilBuyut, sekilGecerliMi, sekilKucult, sigarMi, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type DestekTur, type Nadirlik, type SilahTur, type SilahYapi, type TurId, type Yerlesim } from './parca';
 import { PARTI_BEKLE, partiBul } from './parti';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import {
@@ -201,6 +201,10 @@ const dt = 1 / D.TICK_HZ;
     ok(hasar(kur(4, [['lazer', 8, 1, 0]])) === '546' && yapiOf(kur(4, [['lazer', 8, 1, 0]])).silahlar[0].dev === true, 'Top\'taki tek silah %40 sert vurur ve büyük çizilir');
     ok(hasar(kur(4, [['roket', 8, 1, 1], ['roket', 9, 1, 1]])) === '1500,1500', 'Top\'ta iki silah varsa hiçbiri güçlenmez');
     ok(['lazer', 'roket', 'mayin', 'yildirim', 'dron'].every(t => { const k = kur(4, []); const p = parcaEkle(k, t as TurId, 2); for (let r = 0; r < 4; r++) for (let y = 1; y < 4; y++) for (let x = 8; x < 10; x++) if (sigarMi(4, k.parcalar, [], { p: p.id, x, y, r }, k.acilan)) return true; return false; }), 'Şok dışındaki beş silah Top\'a sığar');
+
+    // Gemide görünen parça: o adada açılmış en az bir kare varsa
+    const ada = (acilan: string[]) => yapiHesapla(4, [], [], acilan).adalar;
+    ok(ada([]) === 0 && ada(['8,3']) === ADA_BIT.top && ada(['1,3', '4,7']) === ADA_BIT.bicak && ada(['4,7', '3,7', '1,7']) === ADA_BIT.solKanat && ada(kilitliKareler(4)) === 15, 'kare açılınca parça gemide görünür');
 
     // Açılışın bütün parçaları ve ilk Yıldırım, rehberin gösterdiği yerlere aynı anda sığar
     const a = yeniKayit(), ek = (t: TurId, n: Nadirlik) => parcaEkle(a, t, n).id;
