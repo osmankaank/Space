@@ -6,7 +6,7 @@ import { adDan, gemiOku, gemiYaz, planOku } from '../../shared/arena/paylas';
 import { Pilot, HUY } from '../../shared/arena/pilot';
 import { Savas } from '../../shared/arena/savas';
 import { denkSeviye, devUret, ekipUret, rakipUret, yeniEsya, yerUret } from '../../shared/arena/uretec';
-import { ambaraBirles, avlar, besle, gunTuru, kendinDiz, koy, sonucla, bagsizlar, tasima, tasinir, turOku, ustaDiz, yeniTur } from '../../shared/arena/tur';
+import { ambaraBirles, avlar, besle, gunTuru, hasimYap, kendinDiz, koy, sonucla, bagsizlar, tasima, tasinir, turOku, ustaDiz, yeniTur } from '../../shared/arena/tur';
 
 const testler: Record<string, () => void> = {
     'kiriş gidince ucundaki silah sağlam kopar, kokpit tarafı kalır'() {
@@ -56,6 +56,18 @@ const testler: Record<string, () => void> = {
     },
     'usta dizen gemi hep bağlı ve sınırın içinde'() {
         for (let i = 0; i < 25; i++) { const t = yeniTur('a', i); for (let k = 0; k < 6; k++) { t.ambar.push(...rakipUret(2 + k, 0, i * 9 + k).plan.yerler.filter(y => y.esya.kod !== 'kokpit').map(y => yeniEsya(y.esya.kod, y.esya.renk))); ustaDiz(t); assert.equal(bagsizlar(t).length, 0, `tohum ${i}`); const q = tasima(t); assert.ok(q.var_ <= q.en); } }
+    },
+    'yenen gemi parçalarını takıp üçüncü seçenek olarak geri gelir'() {
+        for (let i = 0; i < 12; i++) {
+            const t = yeniTur('Ada', i * 5 + 2); t.dovus = 3 + (i % 7); t.ambar.push(yeniEsya('roket', 1), yeniEsya('kalkan'), yeniEsya('motor')); ustaDiz(t);
+            const r = avlar(t)[i % 3]; sonucla(t, false, [], [], 10); t.hasim = hasimYap(t, r); t.secim = null;
+            const u = turOku(JSON.stringify(t))!, h = avlar(u)[2];
+            assert.equal(h.ad, r.ad); assert.ok(h.hasim! >= 1); assert.equal(h.plan.yerler.filter(y => y.esya.sahip === 'Ada').length, h.hasim); assert.equal(bagliYerler(h.plan).size, h.plan.yerler.length);
+            assert.equal(avlar({ ...yeniTur('Ada', 1), dovus: u.dovus, eskiHasim: { dovus: u.dovus, rakip: h } })[2].ad, r.ad);
+        }
+    },
+    'üç avın adı birbirinden farklı'() {
+        for (let i = 0; i < 300; i++) { const l = avlar({ ...yeniTur('Ada', i), dovus: 1 + (i % 10) }).map(r => r.ad); assert.equal(new Set(l).size, 3, `tohum ${i}: ${l}`); }
     },
     'aynı tohum aynı dövüş'() {
         const kos = () => { const a = rakipUret(6, 0, 11), b = rakipUret(6, 0, 12), s = new Savas({ gemiler: [{ plan: a.plan, takim: 0 }, { plan: b.plan, takim: 1 }], tohum: 3, kayalar: yerUret(6, 3) }), p = [new Pilot(a.huy, 1), new Pilot(b.huy, 2)]; for (let i = 0; i < 900; i++) { s.gemiler.forEach((g, k) => { if (!g.olu) g.girdi = { ...p[k].karar(s, g) }; }); s.adim(); } return s.imza(); };

@@ -2,7 +2,7 @@
 
 import { GUC, OZEL, PARCA, acikMi, tanim, type Esya, type GemiPlani, type ParcaKod, type Yer } from './tanim';
 import { bagliYerler, enIyiYer, sigar } from './izgara';
-import { buyuklukFarki, devUret, ekipUret, kimlikIlerlet, konukRakip, oduller, rakipUret, yeniEsya, type Rakip } from './uretec';
+import { ADLAR, buyuklukFarki, devUret, ekipUret, kimlikIlerlet, konukRakip, oduller, rakipUret, yeniEsya, type Rakip } from './uretec';
 import { rastgele } from './savas';
 import { parcaDegeri } from './pilot';
 
@@ -37,6 +37,10 @@ export interface Tur {
     kat: number;
     /** Günün turu (YYYY-AA-GG): o gün herkes aynı avları görür. */
     gun?: string;
+    /** Bu dövüşte seni yenen gemi, parçaların üstünde: yeniden denerken üçüncü seçenek odur. */
+    hasim?: Rakip;
+    /** Geçen turu bitiren gemi: aynı dövüşte yine karşına çıkar. */
+    eskiHasim?: { dovus: number; rakip: Rakip };
 }
 
 export function baslangicGemi(ad: string): GemiPlani {
@@ -57,11 +61,14 @@ export const turTohum = (t: Tur, ek = 0): number => (t.tohum * 7919 + t.dovus * 
 /** Kat arttıkça rakibin canı ve ustalığı. */
 export const katCan = (kat: number): number => 1 + kat * 0.14;
 export function avlar(t: Tur): Rakip[] {
-    const l = avSec(t);
+    const l = avSec(t), h = t.dovus === 1 ? undefined : t.deneme ? t.hasim : t.eskiHasim?.dovus === t.dovus ? t.eskiHasim.rakip : undefined;
     for (const r of l) r.huy = { ...r.huy, beceri: Math.min(0.97, r.huy.beceri + t.kat * 0.05) };
     // Üçüncü dövüşten sonra avlardan biri çoğu zaman özel bir yerdedir
     const r = rastgele(turTohum(t, 8));
     if (t.dovus >= 3 && !devMi(t.dovus) && r() < 0.75) l[Math.floor(r() * l.length)].yer = (['mezarlik', 'gunes', 'mayin'] as const)[Math.floor(r() * 3)];
+    const gor = new Set<string>(h ? [h.ad] : []);
+    for (const q of h ? l.slice(0, 2) : l) { while (gor.has(q.ad) && !q.konuk) q.ad = q.plan.ad = ADLAR[(ADLAR.indexOf(q.ad) + 7) % ADLAR.length]; gor.add(q.ad); }
+    if (h) l[2] = { ...h, huy: { ...h.huy, beceri: Math.min(0.97, h.huy.beceri + t.kat * 0.05) } };
     return l;
 }
 /** Mezarlıkta yüzen parçalar: kim önce kaparsa. */
@@ -106,7 +113,7 @@ export function sonucla(t: Tur, kazandi: boolean, ganimet: { kod: ParcaKod; renk
     if (kazandi) {
         t.galibiyet++;
         t.koparilan += ganimet.length;
-        for (const g of ganimet) if (g.kod !== 'kokpit') t.ambar.push(yeniEsya(g.kod, g.renk, g.sahip));
+        for (const g of ganimet) if (g.kod !== 'kokpit') t.ambar.push(yeniEsya(g.kod, g.renk, g.sahip === t.gemi.ad ? undefined : g.sahip));
         // Üstünde kalan yanmıştır. Hiçbir şey kurtaramayan küllerden birini seçer
         const k = kalan.filter(q => q.kod !== 'kokpit' && q.kod !== 'kiris');
         const sec: Esya[] = [];
@@ -121,6 +128,19 @@ export function sonucla(t: Tur, kazandi: boolean, ganimet: { kod: ParcaKod; renk
         // Yenilen güçlenir: üç parçadan biri, bir üst renkte
         t.secim = oduller(Math.min(10, t.dovus + 1), r, 3, 1, t.acik); t.secimNeden = 'yenilgi';
     }
+}
+
+/** Yenen gemi en iyi üç parçanın birer eşini, bir üst renkte, üstüne takar. */
+export function hasimYap(t: Tur, r: Rakip): Rakip {
+    if (r.hasim) return { ...r, tohum: turTohum(t, 92) };   // yeniden yenince üst üste yığmaz
+    const plan = JSON.parse(JSON.stringify(r.plan)) as GemiPlani, rast = rastgele(turTohum(t, 91));
+    let n = 0;
+    for (const { esya: e } of t.gemi.yerler.filter(y => sayilir(y.esya.kod)).sort((a, b) => parcaDegeri({ ...b.esya, yan: 0 }) - parcaDegeri({ ...a.esya, yan: 0 }))) {
+        if (n >= 3) break;
+        const y = enIyiYer(plan, yeniEsya(e.kod, Math.min(4, e.renk + 1), t.gemi.ad), rast, 1);
+        if (y) { plan.yerler.push(y); n++; }
+    }
+    return { ...r, plan, ekip: undefined, konuk: undefined, yer: undefined, zor: 1, hasim: n, tohum: turTohum(t, 92), huy: { ...r.huy, toplar: true } };
 }
 
 export function secimAl(t: Tur, i: number): void {
@@ -228,7 +248,7 @@ export function turOku(ham: string | null): Tur | null {
     try {
         const t = JSON.parse(ham ?? 'null') as Tur | null;
         if (!t || t.v !== 1 || t.bitti || !t.gemi?.yerler?.length) return null;
-        const hep = [...t.gemi.yerler.map(y => y.esya), ...t.ambar, ...(t.secim ?? [])];
+        const hep = [...t.gemi.yerler.map(y => y.esya), ...t.ambar, ...(t.secim ?? []), ...(t.hasim?.plan.yerler ?? []).map(y => y.esya)];
         if (hep.some(e => !(e.kod in PARCA))) return null;
         t.konuk ??= []; t.album ??= []; t.besin ??= 0; t.acik ??= 99; t.kat ??= 0;
         kimlikIlerlet(Math.max(...hep.map(e => e.id)));

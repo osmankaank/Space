@@ -1,7 +1,7 @@
 // KOPUŞ: menü → hangar (gemi + av) → dövüş → hangar … on av, üç can. Tur tarayıcının içinde koşar, sunucu gerekmez.
 
 import { denkSeviye, konukRakip, rakipUret, yerUret, type Rakip } from '../../shared/arena/uretec';
-import { DOVUS_SAYISI, avlar, katCan, sahipsizler, sonucla, turOku, turTohum, yeniTur, gunTuru, type Tur } from '../../shared/arena/tur';
+import { DOVUS_SAYISI, avlar, katCan, sahipsizler, sonucla, turOku, turTohum, yeniTur, gunTuru, hasimYap, type Tur } from '../../shared/arena/tur';
 import { modullereCevir } from '../../shared/arena/izgara';
 import type { YerTur } from '../../shared/arena/savas';
 import type { Huy } from '../../shared/arena/pilot';
@@ -13,7 +13,7 @@ import { Hangar } from './hangar';
 import { HAVA, Kare, Y } from './kare';
 import { gemiResmi, parcaResmi } from './resim';
 import { Karsi } from './karsi';
-import { adDan, gemiOku, gemiYaz } from '../../shared/arena/paylas';
+import { adDan, gemiOku, gemiYaz, planOku } from '../../shared/arena/paylas';
 import { ACILIS, tanim, type GemiPlani, type ParcaKod } from '../../shared/arena/tanim';
 
 const KAYIT = 'kopus.tur', REKOR = 'kopus.rekor', AD = 'kopus.ad', KONUK = 'kopus.konuk';
@@ -21,11 +21,14 @@ interface Rekor { tur: number; sampiyon: number; enUzak: number; koparilan: numb
 
 const BOS_REKOR: Rekor = { tur: 0, sampiyon: 0, enUzak: 0, koparilan: 0, kat: 0 };
 
+const HASIM = 'kopus.hasim';
 const GUN = 'kopus.gun', GUN_SONUC = 'kopus.gunSonuc';
 const bugun = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const oku = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const yaz = (k: string, v: string | null): void => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* özel pencere: yalnız bu oturum */ } };
 
+/** Geçen turu bitiren gemi; parçaları hâlâ geçerliyse. */
+const hasimOku = (): Tur['eskiHasim'] => { try { const h = JSON.parse(oku(HASIM) ?? 'null') as Tur['eskiHasim'] | null, p = h && planOku(h.rakip.plan); return p ? { ...h!, rakip: { ...h!.rakip, plan: p } } : undefined; } catch { return undefined; } };
 const gunSonuc = (): { gun: string; dovus: number; koparilan: number; son: boolean } | null => { try { return JSON.parse(oku(GUN_SONUC) ?? 'null'); } catch { return null; } };
 
 /** Yollanan ve eski gemiler, en yenisi önde. */
@@ -113,7 +116,7 @@ class Oyun {
         ad.value = oku(AD) ?? 'Anka';
         const adAl = () => { const a = ad.value.trim() || 'Anka'; yaz(AD, a); return a; };
         m.querySelector<HTMLElement>('.yeni')!.onclick = () => {
-            this.tur = yeniTur(adAl(), Date.now() % 1_000_000_007, konuklar(), r.tur, kat);
+            this.tur = { ...yeniTur(adAl(), Date.now() % 1_000_000_007, konuklar(), r.tur, kat), eskiHasim: hasimOku() };
             // Hiç oynamamış biri menüden doğrudan dövüşe girer; hangarı ilk parçasıyla görür
             if (r.tur === 0 && !t) this.dovuseGir(avlar(this.tur)[1]); else this.hangarAc();
         };
@@ -179,6 +182,7 @@ class Oyun {
             ust: `${t.dovus}. dövüş`, ogret: t.dovus === 1,
         }, s => {
             sonucla(t, s.kazandi, s.ganimet, s.kalan, s.sure);
+            if (!s.kazandi && t.dovus > 1) t.hasim = hasimYap(t, r);
             if (t.bitti) this.turBitti(); else { yaz(t.gun ? GUN : KAYIT, JSON.stringify(t)); this.hangarAc(); }
         });
     }
@@ -188,6 +192,8 @@ class Oyun {
         yaz(t.gun ? GUN : KAYIT, null);
         if (t.gun) yaz(GUN_SONUC, JSON.stringify({ gun: t.gun, dovus: t.dovus, koparilan: t.koparilan, son }));
         yaz(REKOR, JSON.stringify({ tur: r.tur + 1, sampiyon: r.sampiyon + +son, enUzak: Math.max(r.enUzak, Math.min(DOVUS_SAYISI, t.dovus)), koparilan: r.koparilan + t.koparilan, kat: son ? Math.max(r.kat, t.kat + 1) : r.kat }));
+        const hs = son || !t.hasim ? null : t.hasim;
+        yaz(HASIM, hs && JSON.stringify({ dovus: t.dovus, rakip: hs }));
         const yeni = ACILIS[r.tur + 1] ?? [];
         const kod = gemiYaz(t.gemi);
         if (t.dovus >= 4) konukEkle(kod);   // eski gemin bir gün karşına çıkar
@@ -197,13 +203,13 @@ class Oyun {
         m.className = 'menu son';
         m.innerHTML = `<h1 class="${son ? 'zafer' : ''}">${son ? 'Hepsini parçaladın' : `${t.dovus}. dövüşte düştün`}</h1><p>${t.koparilan} parça kopardın, ${t.galibiyet} gemi indirdin. ${Math.floor(t.sure / 60)} dakika ${Math.round(t.sure % 60)} saniye savaştın.</p>
             <div class="album">${t.album.filter(Boolean).map((u, i) => `<figure><img src="${u}" alt=""><figcaption>${i + 1}</figcaption></figure>`).join('')}</div>
-            ${yeni.length ? `<div class="acilan"><small>Sıradaki turda bu parçalar da gemilerde görülecek</small>${yeni.map(k => `<span><img src="${parcaResmi(k as ParcaKod, 0, BOYA.rakip)}" alt=""><b>${tanim(k as ParcaKod).ad}</b></span>`).join('')}</div>` : ''}${son ? `<p class="haber">${t.kat + 1}. kat açıldı: rakipler daha dayanıklı ve daha usta.</p>` : ''}
+            ${hs ? `<div class="hasimlik"><img src="${gemiResmi(hs.plan, hs.dev ? BOYA.dev : BOYA.rakip, 200)}" alt=""><p><b>${hs.ad}</b> ${hs.hasim} parçanı taktı.<br>Sonraki turda, ${t.dovus}. dövüşte karşında.</p></div>` : ''}${yeni.length ? `<div class="acilan"><small>Sıradaki turda bu parçalar da gemilerde görülecek</small>${yeni.map(k => `<span><img src="${parcaResmi(k as ParcaKod, 0, BOYA.rakip)}" alt=""><b>${tanim(k as ParcaKod).ad}</b></span>`).join('')}</div>` : ''}${son ? `<p class="haber">${t.kat + 1}. kat açıldı: rakipler daha dayanıklı ve daha usta.</p>` : ''}
             <div class="sec"><button class="ana yeni">Bir tur daha</button>${t.gun ? '<button class="yan sonuc">Günün sonucunu kopyala</button>' : ''}<button class="yan kart2">Resmini kaydet</button><button class="yan yolla">Gemini arkadaşına yolla</button><button class="yan don">Menü</button></div>`;
         const sn = m.querySelector<HTMLElement>('.sonuc');
         if (sn) sn.onclick = () => void this.kopyala(`KOPUŞ, günün turu ${t.gun!.split('-').reverse().join('.')}: ${son ? 'sonuna vardım' : `${t.dovus}. dövüşte düştüm`}, ${t.koparilan} parça kopardım. ${location.origin}${location.pathname}`, sn, 'Kopyalandı');
         m.querySelector<HTMLElement>('.kart2')!.onclick = e => void this.avKarti(t, son, e.currentTarget as HTMLElement);
         m.querySelector<HTMLElement>('.yolla')!.onclick = e => void this.kopyala(`${location.origin}${location.pathname}#gemi=${kod}`, e.currentTarget as HTMLElement, 'Bağlantı kopyalandı');
-        m.querySelector<HTMLElement>('.yeni')!.onclick = () => { this.tur = yeniTur(t.gemi.ad, Date.now() % 1_000_000_007, konuklar(), r.tur + 1, son ? t.kat + 1 : t.kat); this.hangarAc(); };
+        m.querySelector<HTMLElement>('.yeni')!.onclick = () => { this.tur = { ...yeniTur(t.gemi.ad, Date.now() % 1_000_000_007, konuklar(), r.tur + 1, son ? t.kat + 1 : t.kat), eskiHasim: hasimOku() }; this.hangarAc(); };
         m.querySelector<HTMLElement>('.don')!.onclick = () => this.menuAc();
         this.ui.append(m);
         this.menu = m;

@@ -2,7 +2,7 @@
 import { Savas, seviyeCan } from '../../shared/arena/savas';
 import { Pilot, parcaDegeri } from '../../shared/arena/pilot';
 import { yerUret } from '../../shared/arena/uretec';
-import { avlar, ustaDiz, sahipsizler, secimAl, sonucla, yeniTur } from '../../shared/arena/tur';
+import { avlar, hasimYap, ustaDiz, sahipsizler, secimAl, sonucla, yeniTur } from '../../shared/arena/tur';
 import { ozet } from '../../shared/arena/izgara';
 const N = Number(process.argv[2] ?? 20), us = Number(process.argv[3] ?? 0.6), ILK = Number(process.argv[4] ?? 0), bas = Date.now();
 const S = Array.from({ length: 11 }, () => ({ n: 0, k: 0, t: 0, g: 0, p: 0, can: 0, guc: 0, rp: 0, rguc: 0 })); let samp = 0, topT = 0; const son: number[] = [];
@@ -17,6 +17,7 @@ for (let i = ILK; i < ILK + N && Date.now() - bas < 55000; i++) {
         const g = s.ganimet(0), o = ozet(t.gemi), ro = ozet(av.plan), r = S[d];
         r.n++; r.k += +(s.kazanan === 0); r.t += s.t; r.g += s.kazanan === 0 ? g.length : 0; r.p += t.gemi.yerler.length; r.can += o.can; r.guc += o.guc; r.rp += av.plan.yerler.length; r.rguc += ro.guc; topT += s.t;
         sonucla(t, s.kazanan === 0, g, [av.plan, ...(av.ekip ?? [])].flatMap(p => p.yerler.map(y => y.esya)), s.t);
+        if (s.kazanan !== 0 && !t.bitti && d > 1) t.hasim = hasimYap(t, av);
     }
     samp += +(t.bitti === 'sampiyon'); son.push(t.dovus);
 }
