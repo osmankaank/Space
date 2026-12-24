@@ -22,7 +22,7 @@
 | 13 | B | Sarı noktalar | Her parça alışında ve dokuz sistemde yanıyor | `pencereler.ts` `noktalariSenkronla` | düzeldi |
 | 14 | B | Hikâye | Yağma ve Sessiz Kervan aynı "üç ölü gemi, sonra boss" kalıbı | `sahneler.ts` | açık, Faz 2 |
 | 15 | C | Mesajlar | "KRUVAZÖR ÇEKİRDEĞİ KIRILDI! 20 sn içinde 950 br dışına kaç" gibi büyük harfli, birimli metinler | — | açık, Faz 2 |
-| 16 | C | Tasarım belgesi | Düşme oranları koddakinden dört kat yüksek yazıyor | Belge eskidi | açık |
+| 16 | C | Tasarım belgesi | Düşme oranları koddakinden dört kat yüksek yazıyor | Belge eskidi | düzeldi |
 
 ## Bakılan yerler
 
