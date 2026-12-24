@@ -5,14 +5,14 @@
 import * as THREE from 'three';
 import { DIS, HUCRE, RENK, tanim, type ParcaKod } from '../../shared/arena/tanim';
 import { anahtar, komsular, type Hucre, type Modul } from '../../shared/arena/izgara';
-import { Orgu, bilezik, boru, dik, halka, kristal, kure, kutu } from './geo';
+import { Orgu, birlestir, type Pismis, bilezik, boru, dik, halka, kristal, kure, kutu } from './geo';
 import { govdeDokusu } from './govdeDoku';
 
 export interface Boya { govde: number; levha: number; metal: number; koyu: number; isik: number; cam: number }
 export const BOYA = {
     ben: { govde: 0xd4d9e2, levha: 0x8d98aa, metal: 0x59616f, koyu: 0x262b35, isik: 0x3fd8ff, cam: 0x1b6fa8 },
-    rakip: { govde: 0x5a4a4c, levha: 0x7c5f58, metal: 0x4b4a50, koyu: 0x1d1b20, isik: 0xff4a2c, cam: 0xa82a16 },
-    dev: { govde: 0x2b2836, levha: 0x4b4460, metal: 0x4a4656, koyu: 0x14121a, isik: 0xb45cff, cam: 0x5b1fa8 },
+    rakip: { govde: 0x8f6a60, levha: 0xa87c6c, metal: 0x5a5458, koyu: 0x261f22, isik: 0xff4a2c, cam: 0xa82a16 },
+    dev: { govde: 0x4d4666, levha: 0x6d6290, metal: 0x4a4656, koyu: 0x14121a, isik: 0xb45cff, cam: 0x5b1fa8 },
 } satisfies Record<string, Boya>;
 
 const N = 2 * DIS + 1;
@@ -131,7 +131,7 @@ function icinde(p: THREE.Vector2, q: THREE.Vector2[]): boolean {
 /** Desteklerin kendi rengi: hangi destek hangi silaha bağlı, ışığından okunur. */
 export const DESTEK_RENK: Partial<Record<ParcaKod, number>> = {
     cogaltici: 0xffd166, hizlandirici: 0x7dff8a, agirlastirici: 0xff7a45, delici: 0xffffff, genisletici: 0x9f8bff, sektirici: 0x5af0d0,
-    gudumleyici: 0xff6fae, atesleyici: 0xff5a1f, dondurucu: 0x7fd4ff, iletken: 0x5f8bff, emici: 0xff3f5e, tetikleyici: 0xffe94a,
+    gudumleyici: 0xff6fae, atesleyici: 0xff5a1f, dondurucu: 0x7fd4ff, iletken: 0x5f8bff, emici: 0xff3f5e, tetikleyici: 0xffe94a, ikizleyici: 0xffb040,
 };
 
 /** Bir parçanın aygıtı; `cx, cz` merkezi, `en, boy` hücre sayısı. Hepsi parça merkezine göre çizilir. */
@@ -280,6 +280,23 @@ export function aygit(o: Orgu, kod: ParcaKod, renk: number, en: number, boy: num
             c(kutu(2.05, 2.45, 1.4, 0.3), 0xffffff, { x: 2.4, y: 1.9, z: 3.9 }, 1.6);
             kademe(-4.2, 4);
             break;
+        case 'kasirga':
+            e(kutu(W - 2, 5, 14, 1.2, 0.86), G, { y: 1.8, z: -6.4 }); e(kutu(W - 8, 1.6, 9, 0.5), K, { y: 4.8, z: -6.4 });
+            e(boru(5.2, 5.2, 3, 12), L, { y: 2.4, z: 2 }); for (let i = 0; i < 6; i++) { const a = i * 1.047; e(boru(1.15, 1.05, 16), M, { x: Math.sin(a) * 3.3, y: 2.4 + Math.cos(a) * 3.3, z: 8 }); e(boru(0.7, 0.7, 0.5), 0xffb040, { x: Math.sin(a) * 3.3, y: 2.4 + Math.cos(a) * 3.3, z: 16.1 }, 3); }
+            e(bilezik(4.6, 0.7, 18), K, { y: 2.4, z: 11 }); c(kutu(1, 1, 11, 0.3), 0xffb040, { x: 8.6, y: 2, z: -6.4 }, 2.4);
+            break;
+        case 'karadelik':
+            e(dik(9.2, 8.4, 2, 12), K, { y: 0.4 }); e(kure(4.6, 2), 0x000000, { y: 5 }); e(halka(6.4, 0.5, 40), 0xc07bff, { y: 5, rx: 0.35 }, 4); e(halka(7.8, 0.25, 40), 0x7f5bff, { y: 5, rx: -0.2, rz: 0.3 }, 3);
+            for (let i = 0; i < 3; i++) { const a = i * 2.094; e(kutu(1.6, 6, 2.6, 0.5), G, { x: Math.sin(a) * 7.6, y: 2.8, z: Math.cos(a) * 7.6, ry: a, rx: 0 }); }
+            break;
+        case 'kiskac':
+            e(kutu(12, 4, 9, 1.1), G, { y: 1.4, z: -5 }); e(dik(3.6, 3.2, 3), M, { y: 4, z: -4 }); e(dik(1.5, 1.5, 0.5), 0xffb040, { y: 5.7, z: -4 }, 3);
+            c(kutu(3, 3, 13, 0.7, 0.6), L, { x: 5.6, y: 3, z: 4, ry: 0.42 }); c(kutu(2.2, 2.6, 9, 0.6, 0.3), G, { x: 6.2, y: 3, z: 12.4, ry: -0.5 }); c(dik(1.7, 1.7, 3.4), K, { x: 7.8, y: 3, z: 8.6 });
+            break;
+        case 'yutankalkan':
+            e(dik(9.4, 8.2, 2.4, 6), G, { y: 0.4 }); e(kure(5.4, 2), 0xffb040, { y: 2.6, sy: 0.7 }, 1.7); for (const h of [1.8, 3.4, 5]) e(halka(8.2 - h, 0.45, 6), M, { y: h });
+            for (let i = 0; i < 6; i++) { const a = i * 1.047; e(kutu(1, 1, 4, 0.3), 0xffb040, { x: Math.sin(a) * 7, y: 2, z: Math.cos(a) * 7, ry: a }, 2.2); }
+            break;
         default: destekAygit(e, c, kod, b); kademe(-4.1, 4);
     }
 }
@@ -302,6 +319,7 @@ function destekAygit(e: Ekle, c: Cift, kod: ParcaKod, b: Boya): void {
         case 'dondurucu': for (let i = 0; i < 5; i++) { const a = i * 1.257; e(kristal(0.9, i % 2 ? 2.6 : 3.8), R, { x: Math.sin(a) * 1.6, y: 2.4, z: Math.cos(a) * 1.6, rx: Math.cos(a) * 0.35, rz: -Math.sin(a) * 0.35 }, 1.5); } break;
         case 'iletken': c(dik(0.6, 0.4, 3.6), b.levha, { x: 1.7, y: 2.6 }); c(kure(1), R, { x: 1.7, y: 4.5 }, 3); break;
         case 'emici': e(dik(0.4, 2.7, 2.6, 8), R, { y: 2.4 }, 1.3); break;
+        case 'ikizleyici': for (const x of [-1.5, 1.5]) { e(kristal(1.5, 5), R, { x, y: 3.4 }, 2.4); e(kristal(1.5, 2.4), R, { x, y: 0.9, rx: Math.PI }, 2.4); } break;
         case 'tetikleyici': e(dik(2.4, 2.4, 1.2, 12), b.metal, { y: 1.7 }); e(dik(1.6, 1.4, 1.1, 12), R, { y: 2.6 }, 2.4); break;
     }
 }
@@ -322,6 +340,8 @@ export function testereDisk(): THREE.BufferGeometry {
 // ---------------------------------------------------------------- gemi
 
 export interface Durum { parla: number; yara: number; yangin: number; sus: boolean }
+
+const pismis = new Map<string, Pismis>();
 
 export class GemiModel {
     readonly g = new THREE.Group();
@@ -351,21 +371,26 @@ export class GemiModel {
         this.ormGovde.geometry.dispose();
         this.ormGovde.visible = !!go;
         if (go) this.ormGovde.geometry = go;
-        const o = new Orgu();
+        const o = new Orgu(), liste: { g: Pismis; x: number; z: number; hx: number; hz: number }[] = [];
         this.motorlar = [];
         for (const d of this.diskler) this.g.remove(d.mesh);
         this.diskler.length = 0;
         for (const x of m) {
             const xs = x.hucre.map(c => c[0]), zs = x.hucre.map(c => c[1]), en = Math.max(...xs) - Math.min(...xs) + 1, boy = Math.max(...zs) - Math.min(...zs) + 1;
+            const k = `${x.kod}${x.renk},${en},${boy},${this.boya.isik}`;
+            let g = pismis.get(k);
+            if (!g) { const q = new Orgu(); aygit(q, x.kod, x.renk, en, boy, 0, 0, this.boya); pismis.set(k, g = q.pisir()); }
+            liste.push({ g, x: x.mx, z: x.mz, hx: x.hucre[0][0], hz: x.hucre[0][1] });
             o.hx = x.hucre[0][0]; o.hz = x.hucre[0][1];
-            aygit(o, x.kod, x.renk, en, boy, x.mx, x.mz, this.boya);
             if (x.kod === 'motor') this.motorlar.push({ x: x.mx, z: x.mz - 9.6, r: 3, modul: x });
             if (x.kod === 'kokpit') this.motorlar.push({ x: x.mx, z: x.mz - 9.6, r: 1.6, modul: x });
             if (x.kod === 'testere') { const d = new THREE.Mesh(testereDisk(), this.aygitM); d.position.set(x.mx, UST + 3.4, x.mz); d.castShadow = true; this.g.add(d); this.diskler.push({ mesh: d, modul: x }); }
             if (tanim(x.kod).tur === 'destek') this.baglar(o, x, h);
         }
+        const kopru = o.pisir();
+        if (kopru.i.length) liste.push({ g: kopru, x: 0, z: 0, hx: 0, hz: 0 });
         this.ormAygit.geometry.dispose();
-        this.ormAygit.geometry = o.bitir();
+        this.ormAygit.geometry = birlestir(liste);
     }
 
     /** Destekten değdiği silaha ışıklı köprü. */

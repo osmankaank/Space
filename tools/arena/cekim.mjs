@@ -1,5 +1,6 @@
 // Görünmez Chrome'da sayfayı açar, adımları çalıştırır, görüntü alır.
 // node tools/arena/cekim.mjs <url> <cikti-klasoru> <adimlar.json | '[...]'>
+// {dongu: n, dek: 'bitince true', adim: [...]} | {jsfare: '[x,y]'} | {solBas: '[x,y]'} | {solBirak: 1} | {jsSurukle: '[x1,y1,x2,y2]'} | {tusBas: 'KeyD'} | {tusBirak: 'KeyD'}
 // Adım: {bekle: ms} | {js: 'ifade'} | {cek: 'ad'} | {tus: 'KeyW', sure: ms} | {fare: [x, y]} | {bas: [x, y]} | {surukle: [x1,y1,x2,y2]}
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
@@ -36,7 +37,15 @@ try {
     const fare = (type, x, y, ek = {}) => cagir('Input.dispatchMouseEvent', { type, x, y, ...ek });
     const sol = { button: 'left', clickCount: 1 };
     const tus = (type, code) => { const key = { Space: ' ', ShiftLeft: 'Shift', Escape: 'Escape', Enter: 'Enter' }[code] ?? code.replace(/^(Key|Digit)/, '').toLowerCase(); return cagir('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: code.startsWith('Key') ? code.charCodeAt(3) : code.startsWith('Digit') ? code.charCodeAt(5) : code === 'Space' ? 32 : 0 }); };
-    for (const a of adimlar) {
+    const basili = new Set();
+    const yurut = async liste => { for (const a of liste) {
+        if (a.dongu) { for (let i = 0; i < a.dongu; i++) { if (a.dek && await js(a.dek)) break; await yurut(a.adim); } continue; }
+        if (a.jsfare) { const q = await js(a.jsfare); if (q) await fare('mouseMoved', q[0], q[1], basili.has('sol') ? { button: 'left', buttons: 1 } : {}); }
+        if (a.solBas) { basili.add('sol'); await fare('mousePressed', ...(await js(a.solBas)), sol); }
+        if (a.solBirak) { basili.delete('sol'); await fare('mouseReleased', 0, 0, sol); }
+        if (a.jsSurukle) { const q = await js(a.jsSurukle); if (q) await yurut([{ surukle: q }]); }
+        if (a.tusBas && !basili.has(a.tusBas)) { basili.add(a.tusBas); await tus('keyDown', a.tusBas); }
+        if (a.tusBirak) { basili.delete(a.tusBirak); await tus('keyUp', a.tusBirak); }
         if (a.bekle) await bekle(a.bekle);
         if (a.js) { const v = await js(a.js); if (v !== undefined && v !== null) console.log(typeof v === 'string' ? v : JSON.stringify(v)); }
         if (a.fare) await fare('mouseMoved', ...a.fare);
@@ -44,7 +53,8 @@ try {
         if (a.surukle) { const [x1, y1, x2, y2] = a.surukle; await fare('mouseMoved', x1, y1); await fare('mousePressed', x1, y1, sol); for (let i = 1; i <= 8; i++) { await fare('mouseMoved', x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8, { button: 'left', buttons: 1 }); await bekle(25); } await fare('mouseReleased', x2, y2, sol); }
         if (a.tus) { await tus('keyDown', a.tus); await bekle(a.sure ?? 60); await tus('keyUp', a.tus); }
         if (a.cek) { const r = await cagir('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); writeFileSync(join(cikti, `${a.cek}.jpg`), Buffer.from(r.data, 'base64')); }
-    }
+    } };
+    await yurut(adimlar);
     ws.close();
 } catch (e) { console.log('ARAÇ HATASI', e.message); kod = 1; }
 p.kill();

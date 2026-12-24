@@ -47,6 +47,8 @@ export interface ParcaTanim {
     ilk: number;
     /** Rakipte görülme ağırlığı. */
     sans: number;
+    /** Yalnız dev avlarda bulunur. */
+    ozel?: boolean;
 }
 
 const kare = (en: number, boy: number): [number, number][] => Array.from({ length: en * boy }, (_, i) => [i % en, Math.floor(i / en)]);
@@ -74,13 +76,13 @@ export const PARCA = {
     roket: { ad: 'Roketatar', tur: 'silah', sekil: kare(2, 1), can: 70, kutle: 3, ne: 'Kendi izler, yandan vurur', ilk: 2, sans: 6,
         silah: S({ tip: 'roket', hasar: 17, ara: 1.9, hiz: 250, menzil: 560, adet: 2, sacilma: 1.5, r: 3, alan: 15, gudum: 2.5, tepme: 8 }) },
     ray: { ad: 'Ray Topu', tur: 'silah', sekil: kare(1, 4), can: 85, kutle: 5, ne: 'Dolar, sonra gemiyi baştan sona deler', ilk: 4, sans: 4,
-        silah: S({ tip: 'ray', hasar: 62, ara: 2.1, hiz: 1500, menzil: 620, r: 2.4, delme: 5, dolum: 0.55, tepme: 70 }) },
+        silah: S({ tip: 'ray', hasar: 50, ara: 2.2, hiz: 1500, menzil: 560, r: 2.4, delme: 4, dolum: 0.55, tepme: 70 }) },
     isin: { ad: 'Işın', tur: 'silah', sekil: kare(1, 3), can: 75, kutle: 3.4, ne: 'Kesintisiz yakar. Kısa menzilli', ilk: 3, sans: 5,
         silah: S({ tip: 'isin', hasar: 34, menzil: 215, r: 1.5 }) },
-    testere: { ad: 'Testere', tur: 'silah', sekil: kare(2, 2), can: 210, kutle: 5, ne: 'Değdiğini biçer', ilk: 3, sans: 4,
-        silah: S({ tip: 'testere', hasar: 135, menzil: 17 }) },
+    testere: { ad: 'Testere', tur: 'silah', sekil: kare(2, 2), can: 270, kutle: 4.4, ne: 'Değdiğini biçer', ilk: 3, sans: 4,
+        silah: S({ tip: 'testere', hasar: 175, menzil: 19 }) },
     dron: { ad: 'Dron Yuvası', tur: 'silah', sekil: kare(2, 1), can: 70, kutle: 2.6, ne: 'Kendi uçan iki dron. Vurulunca yenisi çıkar', ilk: 5, sans: 4,
-        silah: S({ tip: 'dron', hasar: 3.6, ara: 0.5, hiz: 520, menzil: 210, adet: 2, r: 1.5 }) },
+        silah: S({ tip: 'dron', hasar: 5.4, ara: 0.46, hiz: 560, menzil: 220, adet: 2, r: 1.5 }) },
 
     // motorlar
     motor: { ad: 'Motor', tur: 'motor', sekil: kare(1, 2), can: 55, kutle: 2, itki: 6.5, ne: 'Hızlandırır', ilk: 1, sans: 8 },
@@ -110,10 +112,19 @@ export const PARCA = {
     iletken: { ad: 'İletken', tur: 'destek', sekil: kare(1, 1), can: 40, kutle: 1, ne: 'Vuruş iki komşu parçaya elektrik atlatır', ilk: 5, sans: 4 },
     emici: { ad: 'Emici', tur: 'destek', sekil: kare(1, 1), can: 40, kutle: 1, ne: 'Verdiğin hasarın bir kısmı gemini onarır', ilk: 5, sans: 3 },
     tetikleyici: { ad: 'Tetikleyici', tur: 'destek', sekil: kare(1, 1), can: 40, kutle: 1, ne: 'Değdiği silah on kez vurunca, değdiği beceri bedava çalışır', ilk: 6, sans: 3 },
+
+    // özel parçalar: yalnız dev avların üstünde
+    kasirga: { ad: 'Kasırga', tur: 'silah', sekil: kare(2, 3), can: 190, kutle: 7, ne: 'Basılı tuttukça hızlanır, sonunda mermi yağdırır', ilk: 99, sans: 0, ozel: true,
+        silah: S({ tip: 'mermi', hasar: 5.4, ara: 0.062, hiz: 720, menzil: 360, r: 3, sacilma: 0 }) },
+    karadelik: { ad: 'Kara Delik', tur: 'beceri', sekil: kare(2, 2), can: 150, kutle: 5, bekleme: 13, ne: 'Fırlattığın delik çevresindeki her şeyi içine çeker ve ezer', ilk: 99, sans: 0, ozel: true },
+    kiskac: { ad: 'Kıskaç', tur: 'pasif', sekil: kare(2, 2), can: 210, kutle: 5, ne: 'Yakındaki yaralı parçaları kendiliğinden koparır', ilk: 99, sans: 0, ozel: true },
+    yutankalkan: { ad: 'Yutan Kalkan', tur: 'beceri', sekil: kare(2, 2), can: 140, kutle: 5, bekleme: 8, ne: 'Kalkan yuttuğu hasarı biriktirir, bastığında hepsini geri püskürtür', ilk: 99, sans: 0, ozel: true },
+    ikizleyici: { ad: 'İkizleyici', tur: 'destek', sekil: kare(1, 1), can: 70, kutle: 1.5, ne: 'Değdiği silah her atışını iki kez yapar', ilk: 99, sans: 0, ozel: true },
 } as const satisfies Record<string, ParcaTanim>;
 
 export type ParcaKod = keyof typeof PARCA;
 export const KODLAR = Object.keys(PARCA) as ParcaKod[];
+export const OZEL = KODLAR.filter(k => (PARCA[k] as ParcaTanim).ozel);
 export const tanim = (k: ParcaKod): ParcaTanim => PARCA[k];
 
 /** Renk kademesi: gri, yeşil, mavi, mor, turuncu. İki aynı parça üst üste konunca bir kademe atlar. */

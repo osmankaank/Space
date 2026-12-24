@@ -162,7 +162,7 @@ export class SinirCiz {
             transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
             vertexShader: 'varying vec2 vU; varying vec2 vD; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vD = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
             fragmentShader: `uniform float uT, uGuc, uR; uniform vec3 uRenk; uniform vec2 uBen; varying vec2 vU, vD;
-              void main() { float yak = smoothstep(190.0, 20.0, distance(vD, uBen)), s = vU.x * uR * 0.34, alt = smoothstep(0.10, 0.0, vU.y), cub = smoothstep(0.42, 0.5, abs(fract(s * 0.5 - uT * 0.25) - 0.5)) * smoothstep(1.0, 0.1, vU.y);
+              void main() { float yak = smoothstep(190.0, 20.0, distance(vD, uBen)), s = vU.x * uR * 0.34, alt = smoothstep(0.10, 0.0, vU.y), cub = smoothstep(0.30, 0.5, abs(fract(s * 0.25 - uT * 0.2) - 0.5)) * smoothstep(0.5, 0.0, vU.y) * 0.5;
                 float duvar = pow(clamp(1.0 - vU.y, 0.0, 1.0), 2.5) * (0.10 + 0.9 * yak); gl_FragColor = vec4(uRenk * (alt * 1.5 + duvar * 0.5 + cub * (0.25 + 1.4 * yak)) * uGuc, 1.0); }`,
         }));
         this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.position.y = 14;

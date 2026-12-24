@@ -1,8 +1,8 @@
 // Bir turun durumu: on av, üç can, gemi ve ambar. Saf veri + saf geçişler; kayıt düz JSON'dur.
 
-import { PARCA, tanim, type Esya, type GemiPlani, type ParcaKod, type Yer } from './tanim';
+import { OZEL, PARCA, tanim, type Esya, type GemiPlani, type ParcaKod, type Yer } from './tanim';
 import { bagliYerler, enIyiYer, sigar } from './izgara';
-import { kimlikIlerlet, oduller, rakipUret, yeniEsya, type Rakip } from './uretec';
+import { devUret, ekipUret, kimlikIlerlet, oduller, rakipUret, yeniEsya, type Rakip } from './uretec';
 import { rastgele } from './savas';
 
 export const DOVUS_SAYISI = 10, CAN = 3, AMBAR = 18;
@@ -35,13 +35,22 @@ export function baslangicGemi(ad: string): GemiPlani {
 export const yeniTur = (ad: string, tohum: number): Tur =>
     ({ v: 1, tohum, dovus: 1, can: CAN, deneme: 0, gemi: baslangicGemi(ad), ambar: [yeniEsya('kiris'), yeniEsya('zirh')], secim: null, secimNeden: null, koparilan: 0, galibiyet: 0, sure: 0, bitti: null, album: [] });
 
+export const devMi = (d: number): boolean => d === 5 || d === DOVUS_SAYISI;
+
 export const turTohum = (t: Tur, ek = 0): number => (t.tohum * 7919 + t.dovus * 104729 + t.deneme * 1299709 + ek * 15485863) >>> 0;
 
 /** Bu dövüşün üç avı: kolay, denk, zor. Zor olanın parçaları daha iyi. */
 export function avlar(t: Tur): Rakip[] {
     if (t.dovus === 1) return ilkAvlar(t);
     const out: Rakip[] = [];
+    if (devMi(t.dovus)) {
+        // Üç dev, üçünde de başka özel parça: hangisini istiyorsan onu avla
+        const r = rastgele(turTohum(t, 3)), var_ = new Set([...t.gemi.yerler.map(y => y.esya.kod), ...t.ambar.map(e => e.kod)]), oz = [...OZEL].sort(() => r() - 0.5).sort((a, b) => +var_.has(a) - +var_.has(b));
+        return oz.slice(0, 3).map((k, i) => devUret(Math.min(10, t.dovus), k, turTohum(t, i + 1)));
+    }
+    const ek = t.dovus >= 4 ? Math.floor(rastgele(turTohum(t, 5))() * 4) : -1;   // dörtte üç: seçeneklerden biri ekip
     for (let i = 0; i < 3; i++) {
+        if (i === ek) { out.push(ekipUret(Math.min(10, t.dovus), turTohum(t, i + 1))); continue; }
         const z = i - 1, r = rakipUret(Math.min(10, t.dovus), z, turTohum(t, i + 1), out.map(o => o.tema));
         out.push(r);
     }
@@ -144,7 +153,7 @@ export function kendinDiz(t: Tur, enCok = 99): number {
     const r = rastgele(turTohum(t, 40)), sira = ['govde', 'silah', 'motor', 'pasif', 'beceri', 'destek', 'cekirdek'];
     let n = 0;
     for (const e of [...t.ambar].sort((a, b) => sira.indexOf(tanim(a.kod).tur) - sira.indexOf(tanim(b.kod).tur) || b.renk - a.renk)) {
-        if (n >= enCok) break;
+        if (n >= enCok || (e.kod === 'kiris' && t.gemi.yerler.length > 14)) continue;
         const y = enIyiYer(t.gemi, e, r, tanim(e.kod).tur === 'motor' ? 0 : 1) ?? enIyiYer(t.gemi, e, r, 0);
         if (!y) continue;
         t.ambar = t.ambar.filter(q => q !== e); t.gemi.yerler.push(y); n++;

@@ -33,6 +33,7 @@ export const sesEk = {
     testere(): void { gurultu(3800, 2600, 6, 0.09, 0.4); ton('sawtooth', 310, 240, 0.08, 0.12); },
     kanca(): void { gurultu(3000, 900, 4, 0.12, 0.6); ton('triangle', 300, 520, 0.1, 0.3); },
     atilma(): void { gurultu(500, 2400, 0.9, 0.3, 0.8); ton('sine', 80, 40, 0.3, 0.6); },
+    delik(): void { ton('sine', 110, 26, 2.2, 0.9); gurultu(1600, 60, 1.1, 2.1, 0.5, 0, 'lowpass'); },
     zafer(): void { [392, 494, 587, 784].forEach((f, i) => { ton('triangle', f, f, 0.5, 0.2, i * 0.09, 'arayuz'); ton('sine', f / 2, f / 2, 0.6, 0.16, i * 0.09, 'arayuz'); }); },
     yenilgi(): void { [330, 277, 220, 165].forEach((f, i) => ton('triangle', f, f * 0.98, 0.6, 0.2, i * 0.16, 'arayuz')); },
 };

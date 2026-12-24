@@ -13,6 +13,8 @@ export interface SilahHesap extends SilahTanim {
     emer: number;
     /** Tetikleyicinin çalıştıracağı beceri modülleri. */
     tetik: number[];
+    /** Atıştan sonra kendiliğinden tekrar sayısı. */
+    ikiz: number;
     destekler: ParcaKod[];
 }
 
@@ -38,6 +40,11 @@ export interface Modul {
     yanik: number;
     yanikGuc: number;
     vurus: number;
+    /** Namlu ısısı, 0..1 (Kasırga) ya da biriken hasar (Yutan Kalkan). */
+    sicak: number;
+    /** Sıradaki ikiz atışlar: kaç tane, ne zaman. */
+    ikizN: number;
+    ikizT: number;
     /** Dövüşte takıldı: bitince ambara iner. */
     gecici: boolean;
     /** Parçanın ilk sahibi olan takım. */
@@ -114,7 +121,7 @@ export function modulYap(id: number, e: Esya, hucre: Hucre[], yan: -1 | 0 | 1, d
     return {
         id, kod: e.kod, renk: e.renk, esya: e.id, yan, hucre, d,
         mx: hucre.reduce((a, h) => a + h[0], 0) / n * HUCRE, mz: hucre.reduce((a, h) => a + h[1], 0) / n * HUCRE,
-        can: canMax, canMax, silah: null, bekle: 0, dolum: 0, sus: 0, yanik: 0, yanikGuc: 0, vurus: 0, gecici: false, kaynak: 0,
+        can: canMax, canMax, silah: null, bekle: 0, dolum: 0, sus: 0, yanik: 0, yanikGuc: 0, vurus: 0, sicak: 0, ikizN: 0, ikizT: 0, gecici: false, kaynak: 0,
     };
 }
 
@@ -174,7 +181,7 @@ export function destekle(m: readonly Modul[]): void {
         const t = tanim(x.kod).silah;
         if (!t) continue;
         const g = GUC[x.renk] * (x.yan ? YAN_GUC : 1);
-        const s: SilahHesap = { ...t, hasar: t.hasar * g, sekme: 0, yakar: 0, dondurur: 0, iletir: 0, emer: 0, tetik: [], destekler: [] };
+        const s: SilahHesap = { ...t, hasar: t.hasar * g, sekme: 0, yakar: 0, dondurur: 0, iletir: 0, emer: 0, tetik: [], ikiz: 0, destekler: [] };
         const surekli = s.tip === 'isin' || s.tip === 'testere';
         for (const k of komsular(x, h)) {
             const e = 0.75 + 0.25 * GUC[k.renk];   // desteğin rengi etkisini büyütür
@@ -193,6 +200,7 @@ export function destekle(m: readonly Modul[]): void {
                 case 'dondurucu': s.dondurur += 0.32 * e; break;
                 case 'iletken': s.iletir += 0.42 * e; break;
                 case 'emici': s.emer += 0.16 * e; break;
+                case 'ikizleyici': if (surekli) s.hasar *= 1.85; else s.ikiz++; break;
                 case 'tetikleyici': for (const b of komsular(k, h)) if (tanim(b.kod).tur === 'beceri') s.tetik.push(b.id); break;
                 default: continue;
             }
@@ -204,7 +212,7 @@ export function destekle(m: readonly Modul[]): void {
 
 /** Silahın kâğıt üstündeki saniyelik hasarı. */
 export const saniyelik = (s: SilahHesap): number =>
-    (s.tip === 'isin' || s.tip === 'testere' ? s.hasar : (s.hasar * s.adet) / (s.ara + s.dolum)) * (1 + Math.min(1.2, s.delme * 0.16) + s.sekme * 0.3 + s.iletir + s.yakar * 0.5);
+    (s.tip === 'isin' || s.tip === 'testere' ? s.hasar : (s.hasar * s.adet * (1 + s.ikiz)) / (s.ara + s.dolum)) * (1 + Math.min(1.2, s.delme * 0.16) + s.sekme * 0.3 + s.iletir + s.yakar * 0.5);
 
 export interface UcusHesap { hiz: number; donus: number; kutle: number; itki: number; yaricap: number }
 
@@ -247,16 +255,16 @@ export function enIyiYer(plan: GemiPlani, esya: Esya, rast: () => number, yanTer
         const onAcik = !h.some(([a, b]) => { for (let q = b + 1; q <= BOY; q++) if (d.has(anahtar(a, q))) return true; return false; });
         const arkaAcik = !h.some(([a, b]) => { for (let q = b - 1; q >= -BOY; q--) if (d.has(anahtar(a, q))) return true; return false; });
         const silahK = [...kom].filter(k => tanim(k.esya.kod).tur === 'silah').length;
-        let p = rast() * 2.2 - Math.hypot(dis, (ust + alt) / 2) * 0.35 + kom.size * 0.3 - Math.abs((x ? 1 : 0) - yanTercih) * 1.6;
+        let p = rast() * 2 - Math.hypot(dis * 0.8, (ust + alt) / 2) * 0.5 - Math.max(0, Math.abs((ust + alt) / 2) - 3) * 0.7 + kom.size * 0.45 - Math.abs((x ? 1 : 0) - yanTercih) * 2.2;
         switch (t.tur) {
-            case 'silah': p += ust * 0.75 + (onAcik ? 2.4 : -1.5) + (esya.kod === 'testere' ? ust * 0.8 + 2 : 0); break;
-            case 'motor': p += -alt * 0.9 + (arkaAcik ? 2.5 : -3); break;
+            case 'silah': p += ust * 0.45 + (onAcik ? 2.6 : -2) + (esya.kod === 'testere' ? ust * 0.7 + 2 : 0); break;
+            case 'motor': p += -alt * 0.45 + (arkaAcik ? 2.8 : -3.5); break;
             case 'beceri': p += esya.kod === 'kanca' ? ust * 0.7 + (onAcik ? 2 : -2) : -alt * 0.4 + (esya.kod === 'atilma' && arkaAcik ? 2 : 0); break;
             case 'destek': p += silahK * 5 + (silahK ? 0 : -4) - ust * 0.2; break;
-            case 'govde': p += t.can > 90 ? ust * 0.9 + (onAcik ? 1.8 : 0) : dis * 0.7 + (x ? 1.2 : 0); break;
+            case 'govde': p += t.can > 90 ? ust * 0.55 + (onAcik ? 1.8 : 0) : dis * 0.5 + (x ? 1.4 : -2) + (dn ? 1.5 : 0); break;
             case 'pasif': p += -Math.hypot(dis, ust) * 0.5; break;
         }
-        if (degsin) p += dis * 1.3;   // kirişin ucuna, gövdenin dibine değil
+        if (degsin) p += dis * 1.1;   // kirişin ucuna, gövdenin dibine değil
         if (p > enP) { enP = p; en = y; }
     }
     return en;

@@ -33,6 +33,9 @@ export class Orgu {
         return this.ekle(g, renk, { ...y, x: -(y.x ?? 0), ry: -(y.ry ?? 0), rz: -(y.rz ?? 0), sx: -(y.sx ?? 1) }, isi);
     }
 
+    /** Pişmiş hâli: aynı parça her yere kaydırılarak kopyalanır. */
+    pisir(): Pismis { return { p: new Float32Array(this.p), n: new Float32Array(this.n), c: new Float32Array(this.c), i: new Float32Array(this.i) }; }
+
     bitir(): THREE.BufferGeometry {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
@@ -42,6 +45,22 @@ export class Orgu {
         g.setAttribute('aHucre', new THREE.Float32BufferAttribute(this.h, 2));
         return g;
     }
+}
+
+export interface Pismis { p: Float32Array; n: Float32Array; c: Float32Array; i: Float32Array }
+/** Pişmiş parçaları yerlerine kaydırıp tek geometri yapar. */
+export function birlestir(l: { g: Pismis; x: number; z: number; hx: number; hz: number }[]): THREE.BufferGeometry {
+    const top = l.reduce((a, q) => a + q.g.i.length, 0), p = new Float32Array(top * 3), n = new Float32Array(top * 3), c = new Float32Array(top * 3), i = new Float32Array(top), h = new Float32Array(top * 2);
+    let o = 0;
+    for (const { g, x, z, hx, hz } of l) {
+        const s = g.i.length;
+        n.set(g.n, o * 3); c.set(g.c, o * 3); i.set(g.i, o);
+        for (let k = 0; k < s; k++) { const a = (o + k) * 3, b = k * 3; p[a] = g.p[b] + x; p[a + 1] = g.p[b + 1]; p[a + 2] = g.p[b + 2] + z; h[(o + k) * 2] = hx; h[(o + k) * 2 + 1] = hz; }
+        o += s;
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [ad, d, b] of [['position', p, 3], ['normal', n, 3], ['color', c, 3], ['aIsi', i, 1], ['aHucre', h, 2]] as const) g.setAttribute(ad, new THREE.BufferAttribute(d, b));
+    return g;
 }
 
 const bellek = new Map<string, THREE.BufferGeometry>();

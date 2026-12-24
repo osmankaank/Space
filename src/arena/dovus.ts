@@ -22,8 +22,12 @@ import { parcaResmi } from './resim';
 export interface DovusKur {
     ben: GemiPlani;
     rakipler: { plan: GemiPlani; huy: Huy; boya?: Boya }[];
+    /** Ekipteki her geminin can payı. */
+    ekipCan?: number;
     seviye: number; tohum: number; kayalar: Kaya[];
     ust: string;
+    /** Rakibin ekranda yazan adı. */
+    ad?: string;
     /** Kendi yerime yapay pilot (deneme ve tanıtım). */
     otomatik?: Huy;
     /** Menünün arkası: yazı ve ses yok. */
@@ -36,7 +40,7 @@ export interface DovusSonuc { kazandi: boolean; ganimet: { kod: ParcaKod; renk: 
 const BEN_RENK = 0x4fd2ff, RAKIP_RENK = 0xff5a34, ALTIN = 0xffd35a;
 const rast = (a: number, b: number) => a + Math.random() * (b - a);
 
-interface GCiz { m: GemiModel; kabuk: KabukCiz; parla: Map<number, number>; itki: number; olT: number }
+interface GCiz { m: GemiModel; kabuk: KabukCiz; parla: Map<number, number>; itki: number; olT: number; yat: number }
 interface ECiz { g: THREE.Group; m: GemiModel; c: Cerceve; et: HTMLElement | null; benim: boolean }
 
 export class Dovus {
@@ -66,13 +70,15 @@ export class Dovus {
     private kamHedef = new THREE.Vector3(); private kamUzak = 460;
     private girisT = 0;
     private elektrik: { x1: number; z1: number; x2: number; z2: number; t: number }[] = [];
+    private namlular: { x: number; z: number; a: number; t: number; r: number; renk: number }[] = [];
+    private savrulan: { g: THREE.Group; m: GemiModel; vx: number; vy: number; vz: number; w: THREE.Vector3; t: number; omur: number; mo: Modul[] }[] = [];
     private cizgiler: { x1: number; z1: number; x2: number; z2: number; t: number; renk: number }[] = [];
     private yok: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
     durak = false;
 
     constructor(private kare: Kare, ui: HTMLElement, tuval: HTMLElement, private kur: DovusKur, private bitince: (s: DovusSonuc) => void) {
         const can = seviyeCan(kur.seviye);
-        this.s = new Savas({ gemiler: [{ plan: kur.ben, takim: 0, canCarpan: can }, ...kur.rakipler.map(r => ({ plan: r.plan, takim: 1, canCarpan: can * (kur.rakipler.length > 1 ? 0.6 : 1) }))], tohum: kur.tohum, kayalar: kur.kayalar });
+        this.s = new Savas({ gemiler: [{ plan: kur.ben, takim: 0, canCarpan: can }, ...kur.rakipler.map(r => ({ plan: r.plan, takim: 1, canCarpan: can * (kur.ekipCan ?? 1) }))], tohum: kur.tohum, kayalar: kur.kayalar });
         this.pilot = [kur.otomatik ? new Pilot(kur.otomatik, kur.tohum + 5) : null, ...kur.rakipler.map((r, i) => new Pilot(r.huy, kur.tohum + 11 + i))];
         kare.sahne.add(this.kok);
         const sah = this.kok as unknown as THREE.Scene;
@@ -86,7 +92,7 @@ export class Dovus {
             const m = new GemiModel(g.takim === 0 ? BOYA.ben : kur.rakipler[i - 1].boya ?? BOYA.rakip);
             m.kur(g.m);
             this.kok.add(m.g);
-            this.gem.set(g.id, { m, kabuk: new KabukCiz(m.g, g.takim === 0 ? 0x5fb8ff : 0xff7a5a), parla: new Map(), itki: 0, olT: 0 });
+            this.gem.set(g.id, { m, kabuk: new KabukCiz(m.g, g.takim === 0 ? 0x5fb8ff : 0xff7a5a), parla: new Map(), itki: 0, olT: 0, yat: 0 });
         });
         const org = (o: Orgu, n: number): THREE.InstancedMesh => { const mt = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.45 }); mt.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aIsi; varying float vIsi;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIsi = aIsi;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIsi;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vIsi;'); }; const im = new THREE.InstancedMesh(o.bitir(), mt, n); im.count = 0; im.frustumCulled = false; this.kok.add(im); this.yok.push(im); return im; };
         this.dronOrg = org(new Orgu().ekle(kutu(3.4, 1.8, 6, 0.6, 0.5), 0xaab2c0).cift(kutu(3, 0.6, 2.6, 0.2), 0x59616f, { x: 2.8, z: -0.6, ry: 0.3 }).ekle(boru(0.9, 0.9, 0.5), 0xffffff, { z: -3 }, 3), 32);
@@ -212,6 +218,7 @@ export class Dovus {
                 else if (o.tip === 'ray') { sesEk.ray(); this.kare.sarsinti.ekle(b ? 0.3 : 0.12); this.patlama.dalga(o.x, o.z, 26, b ? BEN_RENK : RAKIP_RENK, 0.2); }
                 else if (o.tip === 'dron') ses.cal('dusman_ates', y, 0.25, 1.4);
                 const r = b ? 0x9fe8ff : 0xffb090;
+                if (this.namlular.length < 60) this.namlular.push({ x: o.x, z: o.z, a: o.a, t: 0.07, r: (o.tip === 'ray' ? 20 : o.tip === 'plazma' ? 13 : 8) * Math.min(1.4, 0.7 + o.guc * 0.25), renk: b ? BEN_RENK : RAKIP_RENK });
                 this.havuz.sac(o.tip === 'ray' ? 16 : 3, () => { const a = o.a + rast(-0.3, 0.3), v = rast(60, 190); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.06, 0.16), rast(0.5, 1), r, 1.8); });
                 break;
             }
@@ -241,7 +248,7 @@ export class Dovus {
                 this.modelYenile(o.g);
                 const deg = s.enkazlar.find(e => e.id === o.enkaz)?.m.reduce((a, m) => a + parcaDegeri(m), 0) ?? 1, guc = Math.min(1, 0.4 + deg / 14), ad = this.enIyi(o.kodlar);
                 sesEk.kopma(guc);
-                this.patlama.dalga(o.x, o.z, 44 + deg * 4, o.g === 0 ? 0xff4d5e : ALTIN, 0.4);
+                this.patlama.dalga(o.x, o.z, Math.min(70, 34 + deg * 2), o.g === 0 ? 0xff4d5e : ALTIN, 0.4);
                 this.kare.sarsinti.ekle(0.25 + guc * 0.3);
                 this.havuz.sac(26, () => { const a = rast(0, 6.28), v = rast(40, 260); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.25, 0.8), rast(0.6, 1.4), Math.random() < 0.5 ? 0xffd890 : 0xff8a40, 2.2, Math.random() < 0.3 ? 2 : 0); });
                 if (o.g !== 0) { if (deg > 2.2) { this.yavas.push({ t: 0.16 + guc * 0.16, k: 0.16 }); this.kare.sok(o.x, o.z, 0.25 * guc); } this.yazi(o.x, o.z, o.kodlar.length > 1 ? `${ad} +${o.kodlar.length - 1} koptu` : `${ad} koptu`, 'altin'); }
@@ -266,6 +273,11 @@ export class Dovus {
                 else if (o.kod === 'mayin') ses.cal('parca_tak', undefined, 0.6, 0.7);
                 break;
             case 'kanca': { const g = s.gemiler[o.g]; this.cizgiler.push({ x1: g.x, z1: g.z, x2: o.x, z2: o.z, t: 0.35, renk: ALTIN }); if (!o.kopardi) { ses.cal('isabet_govde', yer(o.x, o.z)); this.yazi(o.x, o.z, 'tuttu', 'sonuk'); } this.kare.sarsinti.ekle(0.2); break; }
+            case 'delik':
+                if (o.ne === 'acildi') { this.patlama.dalga(o.x, o.z, 210, 0xa070ff, 0.7, true); ses.cal('alan_uyari', yer(o.x, o.z)); sesEk.delik(); this.kare.sok(o.x, o.z, 0.7); }
+                else { this.patlama.olum(o.x, o.z, 'agir', 90); this.patlama.dalga(o.x, o.z, 160, 0xc49bff, 0.5); ses.cal('patlama_elit', yer(o.x, o.z)); this.kare.sok(o.x, o.z, 1); this.kare.sarsinti.ekle(0.6); }
+                break;
+            case 'geri': this.patlama.dalga(o.x, o.z, 170, 0xffb040, 0.45); ses.cal('sok', yer(o.x, o.z), 1, 0.8); this.kare.sok(o.x, o.z, Math.min(1, o.guc / 200)); this.kare.sarsinti.ekle(Math.min(0.7, o.guc / 260)); break;
             case 'atladi': this.elektrik.push({ ...o, t: 0.12 }); ses.cal('yildirim', yer(o.x1, o.z1), 0.35, 1.3); break;
             case 'yansidi': ses.cal('isabet_kalkan', yer(o.x, o.z), 0.8, 1.5); this.patlama.dalga(o.x, o.z, 18, 0xffffff, 0.2); break;
             case 'carpma': ses.cal('patlama_kucuk', yer(o.x, o.z), Math.min(1, o.guc), 0.7); this.kare.sarsinti.ekle(Math.min(0.5, o.guc * 0.5)); this.havuz.sac(18, () => { const a = rast(0, 6.28), v = rast(40, 220); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.2, 0.5), 0.9, 0xffc27a, 2); }); break;
@@ -277,13 +289,14 @@ export class Dovus {
                 this.patlama.olum(o.x, o.z, 'boss', Math.min(120, g.yaricap * 1.5));
                 ses.cal('patlama_boss', yer(o.x, o.z));
                 this.yavas.push({ t: 1.15, k: 0.13 });
+                this.savur(g);
                 break;
             }
             case 'bitti':
                 this.bitT = o.kazanan === 0 ? 3.4 : 2.6;
                 if (!this.kur.sessiz) setTimeout(() => (o.kazanan === 0 ? sesEk.zafer() : sesEk.yenilgi()), 800);
                 this.hud.classList.add('bitti');
-                this.el.buyuk.textContent = o.kazanan === 0 ? 'SENİN' : 'KAYBETTİN';
+                this.el.buyuk.textContent = o.kazanan === 0 ? 'PARÇALADIN' : 'PARÇALANDIN';
                 this.el.buyuk.className = `buyuk acik ${o.kazanan === 0 ? 'zafer' : 'yenilgi'}`;
                 break;
         }
@@ -307,7 +320,11 @@ export class Dovus {
         for (const g of s.gemiler) {
             const c = this.gem.get(g.id)!, x = g.x + g.vx * on, z = g.z + g.vz * on, a = g.a + g.va * on;
             if (g.olu) { if (c.olT > 0) { c.olT += sdt; c.m.g.visible = c.olT < 0.34; c.m.durumYaz(g.m, () => ({ parla: Math.min(1, c.olT * 4), yara: 0.8, yangin: 1, sus: false })); } continue; }
-            c.m.g.position.set(x, Y, z); c.m.g.rotation.y = a;
+            c.m.g.position.set(x, Y, z);
+            // Dönüşe ve yana kaymaya yatar
+            const yan = (g.vx * Math.cos(a) - g.vz * Math.sin(a)) / 170, yatH = Math.max(-0.42, Math.min(0.42, -g.va * 0.07 - yan * 0.2));
+            c.yat += (yatH - c.yat) * Math.min(1, dt * 7);
+            c.m.g.rotation.set(0, a, c.yat);
             c.m.dondur(sdt);
             for (const [i, v] of c.parla) { const y = v - dt * 7; if (y <= 0) c.parla.delete(i); else c.parla.set(i, y); }
             c.m.durumYaz(g.m, m => ({ parla: Math.max(0, c.parla.get(m.id) ?? 0) + (m.dolum > 0 && m.silah ? (1 - m.dolum / m.silah.dolum) * 0.35 : 0), yara: 1 - m.can / m.canMax, yangin: m.yanik > 0 ? 1 : 0, sus: s.t < m.sus }));
@@ -328,8 +345,12 @@ export class Dovus {
         }
         isinSesi.ver(this.kur.sessiz ? 0 : isinG); testereSesi.ver(this.kur.sessiz ? 0 : tesG);
         this.mermileriCiz(on, sdt);
+        this.delikCiz(on, sdt, t);
         this.enkazCiz(on, dt, t);
         this.hedefCiz(t);
+        for (const q of this.namlular) { const k = q.t / 0.07; this.isik.ekle(ISIK.top, q.x + Math.sin(q.a) * 3, Y + 6, q.z + Math.cos(q.a) * 3, q.a, q.r * (1.2 - 0.5 * k), q.r * (1.5 - 0.4 * k), q.renk, 2.6 * k, q.x % 5); }
+        this.namlular = this.namlular.filter(q => (q.t -= sdt) > 0);
+        this.savrulanCiz(sdt);
         for (const e of this.elektrik) this.simsek(e.x1, e.z1, e.x2, e.z2, e.t / 0.12);
         this.elektrik = this.elektrik.filter(e => (e.t -= sdt) > 0);
         for (const e of this.cizgiler) this.isik.arasi(ISIK.ip, e.x1, e.z1, e.x2, e.z2, Y + 5, 2, e.renk, 1.4 * Math.min(1, e.t * 6));
@@ -365,6 +386,54 @@ export class Dovus {
         n = 0;
         for (const d of s.mayinlar) { if (n >= 24) break; m4.compose(p.set(d.x, Y + 2, d.z), q.setFromEuler(e.set(d.t, d.t * 0.7, 0)), o); this.mayinOrg.setMatrixAt(n++, m4); this.isik.ekle(ISIK.halka, d.x, Y, d.z, 0, 34, 34, d.takim === 0 ? BEN_RENK : 0xff3020, 0.1 + 0.18 * Math.max(0, Math.sin(d.t * 9))); }
         this.mayinOrg.count = n; this.mayinOrg.instanceMatrix.needsUpdate = true;
+    }
+
+    /** Kokpiti patlayan gemi parçalarına ayrılıp savrulur (yalnız görüntü; hepsi yanmıştır). */
+    private savur(g: SGemi): void {
+        const l = [...g.m].filter(m => m !== g.kokpit).sort(() => Math.random() - 0.5).slice(0, 16);
+        for (const m of l) {
+            const [x, z] = this.s.modulYeri(g, m), dx = x - g.x, dz = z - g.z, u = Math.hypot(dx, dz) || 1, v = rast(60, 190), gr = new THREE.Group(), md = new GemiModel(g.takim === 0 ? BOYA.ben : this.kur.rakipler[g.id - 1]?.boya ?? BOYA.rakip);
+            md.kur([m]); md.g.position.set(-m.mx, 0, -m.mz); gr.add(md.g); gr.position.set(x, Y, z); gr.rotation.y = g.a; gr.visible = false;
+            this.kok.add(gr);
+            this.savrulan.push({ g: gr, m: md, vx: (dx / u) * v + g.vx, vy: rast(-20, 50), vz: (dz / u) * v + g.vz, w: new THREE.Vector3(rast(-4, 4), rast(-4, 4), rast(-4, 4)), t: -0.33, omur: rast(1.6, 3), mo: [m] });
+        }
+    }
+    private savrulanCiz(sdt: number): void {
+        this.savrulan = this.savrulan.filter(q => {
+            q.t += sdt;
+            if (q.t < 0) return true;
+            if (q.t > q.omur) { q.m.sok(); this.kok.remove(q.g); return false; }
+            q.g.visible = true;
+            const s = Math.exp(-0.6 * sdt);
+            q.vx *= s; q.vz *= s;
+            q.g.position.x += q.vx * sdt; q.g.position.y += q.vy * sdt; q.g.position.z += q.vz * sdt;
+            q.g.rotation.x += q.w.x * sdt; q.g.rotation.y += q.w.y * sdt; q.g.rotation.z += q.w.z * sdt;
+            q.g.scale.setScalar(Math.min(1, (q.omur - q.t) * 3));
+            q.m.durumYaz(q.mo, () => ({ parla: Math.max(0, 0.6 - q.t * 2), yara: 0.75, yangin: Math.max(0, 1 - q.t * 0.7), sus: false }));
+            if (sdt > 0 && Math.random() < 0.35) this.havuz.sac(1, () => ({ x: q.g.position.x, y: q.g.position.y, z: q.g.position.z, vx: rast(-8, 8), vy: rast(0, 12), vz: rast(-8, 8), omur: rast(0.5, 1), boy: rast(3, 6), uzama: 0, surtunme: 1, renk: 0x3a2620, guc: 0.5, tur: 1 }));
+            return true;
+        });
+    }
+
+    private delikM: THREE.Mesh[] = [];
+    private delikCiz(on: number, sdt: number, t: number): void {
+        this.s.delikler.forEach((d, i) => {
+            let m = this.delikM[i];
+            if (!m) {
+                m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uT: { value: 0 }, uK: { value: 0 } },
+                    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+                    fragmentShader: `uniform float uT, uK; varying vec2 vP; float h(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+                      void main() { float d = length(vP), a = atan(vP.y, vP.x); if (d > 1.0) discard; float sp = a * 0.9549 + 5.0 / (d + 0.18) - uT * 3.2; float g = n(vec2(sp * 1.6, d * 9.0 - uT)) * 0.6 + n(vec2(sp * 4.0, d * 22.0)) * 0.4;
+                        float disk = smoothstep(1.0, 0.25, d) * smoothstep(0.15, 0.24, d), cek = smoothstep(0.17, 0.15, d), hl = smoothstep(0.03, 0.0, abs(d - 0.19)); vec3 c = mix(vec3(0.28, 0.12, 0.95), vec3(1.0, 0.72, 0.45), smoothstep(0.55, 0.18, d)) * pow(g, 2.0) * disk * 3.2 + vec3(1.0, 0.85, 0.7) * hl * 3.0;
+                        gl_FragColor = vec4(c * uK, max(cek, disk * 0.55) * uK); }` }));
+                m.renderOrder = 8; this.delikM[i] = m; this.kok.add(m);
+            }
+            const ac = Math.min(1, Math.max(0.12, (d.t - 0.55) * 4)) * Math.min(1, (2.95 - d.t) * 6), R = 34 + 176 * ac, u = (m.material as THREE.ShaderMaterial).uniforms;
+            m.visible = true; m.position.set(d.x + (d.t < 0.6 ? d.vx * on : 0), Y + 1, d.z + (d.t < 0.6 ? d.vz * on : 0)); m.scale.set(R, 1, R);
+            u.uT.value = t; u.uK.value = Math.max(0.6, ac);
+            if (d.t > 0.6 && sdt > 0) this.havuz.sac(3, () => { const a = rast(0, 6.28), r = rast(90, 200); return kiv(d.x + Math.sin(a) * r, d.z + Math.cos(a) * r, -Math.sin(a + 0.7) * r * 2, -Math.cos(a + 0.7) * r * 2, rast(0.3, 0.5), 1, 0xb090ff, 1.6); });
+        });
+        for (let i = this.s.delikler.length; i < this.delikM.length; i++) this.delikM[i].visible = false;
     }
 
     private enkazCiz(on: number, dt: number, t: number): void {
@@ -416,6 +485,7 @@ export class Dovus {
         let hx = b.x, hz = b.z, ay = 120, r = b.yaricap;
         if (h.length) { const cx = h.reduce((a, g) => a + g.x, 0) / h.length, cz = h.reduce((a, g) => a + g.z, 0) / h.length; hx = b.x + (cx - b.x) * 0.44; hz = b.z + (cz - b.z) * 0.44; for (const g of h) { ay = Math.max(ay, Math.hypot(g.x - b.x, (g.z - b.z) * 1.5)); r = Math.max(r, g.yaricap); } }
         else if (s.kazanan === 0) { ay = 60; }
+        if (!this.pilot[0] && s.kazanan < 0) { hx += Math.max(-90, Math.min(90, this.nisan.x - b.x)) * 0.12; hz += Math.max(-90, Math.min(90, this.nisan.z - b.z)) * 0.12; }
         const uz = Math.min(640, Math.max(300, 175 + ay * 0.86 + r * 1.5));
         const e = 1 - Math.exp(-dt * (s.kazanan >= 0 ? 1.4 : 4.2));
         this.kamHedef.x += (hx - this.kamHedef.x) * e; this.kamHedef.z += (hz - this.kamHedef.z) * e;
@@ -427,15 +497,15 @@ export class Dovus {
 
     // ---------------------------------------------------------------- yazılar
 
+    private get ad(): string { return this.kur.ad ?? this.kur.rakipler.map(q => q.plan.ad).join(' ve '); }
     private hudKur(): void {
-        const r = this.kur.rakipler;
-        this.hud.innerHTML = `<div class="ust"><span class="ust-sol">${this.kur.ust}</span><div class="rakip"><b>${r.map(q => q.plan.ad).join(' ve ')}</b><div class="cubuk kirmizi"><i></i></div></div></div>
+        this.hud.innerHTML = `<div class="ust"><span class="ust-sol">${this.kur.ust}</span><div class="rakip"><b>${this.ad}</b><div class="cubuk kirmizi"><i></i></div></div></div>
             <div class="buyuk"></div><div class="ipucu"></div><div class="yazilar"></div>
             <div class="alt"><div class="can"><div class="cubuk mavi"><i></i></div><div class="cubuk yesil"><i></i></div><small>Kokpit</small></div><div class="kutular"></div></div><div class="kizar"></div><div class="ogret"></div><div class="nisan"></div>`;
         const q = (s: string) => this.hud.querySelector<HTMLElement>(s)!;
         this.el = { rakip: q('.kirmizi i'), can: q('.yesil i'), kalkan: q('.mavi'), kalkanI: q('.mavi i'), kutular: q('.kutular'), ipucu: q('.ipucu'), yazilar: q('.yazilar'), buyuk: q('.buyuk'), kizar: q('.kizar'), nisan: q('.nisan'), ogret: q('.ogret') };
         if (this.kur.sessiz) this.hud.style.display = 'none';
-        this.el.buyuk.textContent = r.map(x => x.plan.ad).join(' ve '); this.el.buyuk.className = 'buyuk acik giris';
+        this.el.buyuk.textContent = this.ad; this.el.buyuk.className = 'buyuk acik giris';
         setTimeout(() => { if (this.s.kazanan < 0) this.el.buyuk.className = 'buyuk'; }, 1250);
     }
     private kutuAnahtar = '';
@@ -449,12 +519,12 @@ export class Dovus {
         this.el.kizar.style.opacity = String(b.olu ? 0 : Math.max(0, 0.42 - o) * 1.9);
         const n = this.el.nisan, px = this.girdi;
         n.style.transform = `translate(${px.fx}px, ${px.fy}px)`; n.classList.toggle('ates', this.girdi.ates); n.classList.toggle('kilit', !!this.kilit);
-        const k = b.beceri.map(q => q.kod + q.modul[0].renk + q.esya).join();
+        const k = b.beceri.map(q => `${q.kod}${q.renk}x${q.birim.length}`).join();
         if (k !== this.kutuAnahtar) {
             this.kutuAnahtar = k;
-            this.el.kutular.innerHTML = b.beceri.map((q, i) => `<div class="kutu" style="--r:#${RENK[q.modul[0].renk].toString(16)}"><img src="${parcaResmi(q.kod, q.modul[0].renk)}" alt=""><u></u><b>${q.kod === 'atilma' ? 'Shift' : i + 1}</b><small>${tanim(q.kod).ad}</small></div>`).join('');
+            this.el.kutular.innerHTML = b.beceri.map((q, i) => `<div class="kutu" style="--r:#${RENK[q.modul[0].renk].toString(16)}"><img src="${parcaResmi(q.kod, q.modul[0].renk)}" alt=""><u></u><b>${q.kod === 'atilma' ? 'Shift' : i + 1}</b><small>${tanim(q.kod).ad}</small>${q.birim.length > 1 ? '<s></s>' : ''}</div>`).join('');
         }
-        b.beceri.forEach((q, i) => { const e = this.el.kutular.children[i] as HTMLElement | undefined; if (e) { const d = q.bekle / q.sure; e.style.setProperty('--d', String(d)); e.classList.toggle('hazir', d <= 0); } });
+        b.beceri.forEach((q, i) => { const e = this.el.kutular.children[i] as HTMLElement | undefined; if (e) { const d = q.bekle / q.sure, n = e.querySelector('s'); if (n) n.textContent = String(q.hazir); e.style.setProperty('--d', String(d)); e.classList.toggle('hazir', d <= 0); } });
         // Yüzen yazılar
         const p = { x: 0, y: 0 };
         this.yaz = this.yaz.filter(w => { w.t += dt; const g = w.t / w.s; if (g >= 1) { w.e.remove(); return false; } this.kare.ekran(w.x, Y + 14, w.z, p); w.e.style.transform = `translate(${p.x}px, ${p.y - 26 - w.t * 26}px) translateX(-50%) scale(${1 + Math.max(0, 0.16 - w.t) * 3})`; w.e.style.opacity = String(Math.min(1, (1 - g) * 3)); return true; });
@@ -480,6 +550,7 @@ export class Dovus {
         this.girdi.sok();
         for (const c of this.gem.values()) c.m.sok();
         for (const c of this.enk.values()) c.m.sok();
+        for (const q of this.savrulan) q.m.sok();
         for (const y of this.yok) { y.geometry.dispose(); y.material.dispose(); }
         this.kare.sahne.remove(this.kok);
         this.kok.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.material && !Array.isArray(m.material)) { m.geometry.dispose(); m.material.dispose(); } });

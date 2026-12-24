@@ -81,9 +81,10 @@ export class Hangar {
         this.av.forEach((r, i) => {
             const b = document.createElement('button');
             b.className = `kart z${r.zor + 1}`;
-            const p = [...r.plan.yerler].filter(y => !['kokpit', 'kiris', 'uzunkiris'].includes(y.esya.kod)).sort((a, c) => parcaDegeri({ ...c.esya, yan: 0 }) - parcaDegeri({ ...a.esya, yan: 0 })), gor = new Map<ParcaKod, Esya>();
+            if (r.dev) b.classList.add('dev');
+            const p = [r.plan, ...(r.ekip ?? [])].flatMap(q => q.yerler).filter(y => !['kokpit', 'kiris', 'uzunkiris'].includes(y.esya.kod)).sort((a, c) => parcaDegeri({ ...c.esya, yan: 0 }) - parcaDegeri({ ...a.esya, yan: 0 })), gor = new Map<ParcaKod, Esya>();
             for (const y of p) if (!gor.has(y.esya.kod)) gor.set(y.esya.kod, y.esya);
-            b.innerHTML = `<img class="gemi" src="${gemiResmi(r.plan, r.seviye >= 10 || r.zor > 1 ? BOYA.dev : BOYA.rakip, 300)}" alt=""><div><b>${r.ad}</b><small>${t.dovus === 1 ? 'Acemi' : `${ZOR_AD[r.zor + 1] ?? 'Dev'} · ${TEMA[r.tema].ad}`}</small><div class="esyalar">${[...gor.values()].slice(0, 5).map(e => `<span data-kod="${e.kod}" data-renk="${e.renk}" style="--r:${hex(RENK[e.renk])}"><img src="${parcaResmi(e.kod, e.renk, BOYA.rakip)}" alt=""></span>`).join('')}</div></div>`;
+            b.innerHTML = `<img class="gemi" src="${gemiResmi(r.plan, r.dev ? BOYA.dev : BOYA.rakip, 300)}" alt=""><div><b>${r.ad}</b><small>${r.dev ? `Dev · ${tanim(r.dev).ad} taşıyor` : r.ekip ? `${r.ekip.length + 1} gemi birden` : t.dovus === 1 ? 'Acemi' : `${ZOR_AD[r.zor + 1]} · ${TEMA[r.tema].ad}`}</small><div class="esyalar">${[...gor.values()].slice(0, 5).map(e => `<span data-kod="${e.kod}" data-renk="${e.renk}" style="--r:${hex(RENK[e.renk])}"><img src="${parcaResmi(e.kod, e.renk, BOYA.rakip)}" alt=""></span>`).join('')}</div></div>`;
             b.onclick = () => { if (this.kapali || this.tur.secim) return; this.kapali = true; ses.cal('kilit'); this.avla(r); };
             b.onpointerenter = () => ses.cal('tik');
             k.append(b);
@@ -112,6 +113,7 @@ export class Hangar {
             d.onpointerleave = () => { if (this.tut?.ambarda === e) this.tut.ambarda = null; };
             raf.append(d);
         }
+        if (raf.children.length && t.dovus <= 2 && !t.secim) raf.insertAdjacentHTML('beforeend', '<p class="bos">Parçayı tutup geminin üstüne sürükle. Yana koyduğun iki yana da çıkar.</p>');
         if (!raf.children.length) raf.innerHTML = '<p class="bos">Ambar boş.<br>Rakipten kopardıkların buraya iner.</p>';
         this.el.querySelectorAll<HTMLElement>('.yuvalar i').forEach((y, i) => { const e = this.potada[i]; y.innerHTML = e ? `<img src="${parcaResmi(e.kod, e.renk)}" alt="">` : ''; y.style.setProperty('--r', e ? hex(RENK[e.renk]) : '#4a5a70'); y.onclick = () => { if (e) { this.potada.splice(i, 1); this.yenile(); } }; });
         this.el.querySelector<HTMLElement>('.pota')!.style.display = t.dovus >= 3 ? '' : 'none';
@@ -194,8 +196,16 @@ export class Hangar {
             const u = this.altinda();
             if (u && birlesir(u.esya, t.esya)) t.ustunde = u;
             else {
-                const x = en % 2 === 1 && Math.abs(h.x) < 0.6 ? 0 : Math.max(1, Math.round(Math.abs(h.x) - (en - 1) / 2));
-                t.aday = { esya: t.esya, x, z: Math.round(h.z - (boy - 1) / 2), d: t.d };
+                // İmlece en yakın yer; gemiye değen ve boş olan yerler çeker
+                const ox = Math.abs(h.x) - (en - 1) / 2, oz = h.z - (boy - 1) / 2, eski = this.tur.gemi.yerler.find(q => q.esya === t.esya), dolu = new Set(this.tur.gemi.yerler.filter(q => q !== eski).flatMap(q => yerHucre(q).flatMap(([a, b]) => [anahtar(a, b), anahtar(-a, b)])));
+                let enP = 1e9;
+                for (let x = 0; x <= EN; x++) for (let z = Math.round(oz) - 2; z <= Math.round(oz) + 2; z++) {
+                    const uz = Math.hypot(x === 0 ? Math.abs(h.x) : x - ox, z - oz);
+                    if (uz > 2.1 || (x === 0 && en % 2 === 0)) continue;
+                    const y: Yer = { esya: t.esya, x, z, d: t.d }, si = sigar(this.tur.gemi, y, eski), de = si && yerHucre(y).some(([a, b]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => dolu.has(anahtar(a + p, b + q))));
+                    const p = uz + (si ? 0 : 3) + (de ? 0 : 1.1);
+                    if (p < enP) { enP = p; t.aday = y; }
+                }
             }
         }
         const eski = this.tur.gemi.yerler.find(y => y.esya === t.esya), y = t.ustunde ?? t.aday;
@@ -259,6 +269,16 @@ export class Hangar {
         this.kare.bak.x += (-or * br - this.kare.bak.x) * Math.min(1, dt * 6); this.kare.bak.z += (4 - this.kare.bak.z) * Math.min(1, dt * 6);
         this.kare.egim += (0.13 - this.kare.egim) * Math.min(1, dt * 5);
         this.kare.hiz.x = 0; this.kare.hiz.z = -30;
+    }
+
+    /** Deneme: seç, birleştir, diz, ava çık. */
+    kendinOyna(): void {
+        const t = this.tur;
+        if (t.secim) { secimAl(t, 0); this.el.querySelector('.secim')?.remove(); }
+        for (let q = 0; q < 6; q++) for (const a of [...t.ambar]) { if (!t.ambar.includes(a)) continue; const y = t.gemi.yerler.find(z => birlesir(z.esya, a)); if (y) { koy(t, a, 0, 0, 0, y); continue; } const b = t.ambar.find(z => birlesir(z, a)); if (b) ambaraBirles(t, a, b); }
+        kendinDiz(t);
+        this.yenile();
+        setTimeout(() => { if (!this.kapali) this.el.querySelectorAll<HTMLElement>('.kart')[t.dovus % 3].click(); }, 900);
     }
 
     sok(): void { for (const f of this.don) f(); this.gemi.sok(); this.hayalet?.sok(); this.izgara.geometry.dispose(); this.kare.sahne.remove(this.kok); this.el.remove(); void this.ui; void AMBAR; }

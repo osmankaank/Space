@@ -27,7 +27,10 @@ class Oyun {
     private menu: HTMLElement | null = null;
     private durak: HTMLElement | null = null;
     private vitrin = false;
+    /** Deneme: turu yapay pilot oynar, hangarı kendi dizer. */
+    private oto = new URLSearchParams(location.search).has('oto');
     private son = 0;
+    hizli = 1;
 
     rekor(): Rekor { try { return { tur: 0, sampiyon: 0, enUzak: 0, koparilan: 0, ...JSON.parse(oku(REKOR) ?? '{}') }; } catch { return { tur: 0, sampiyon: 0, enUzak: 0, koparilan: 0 }; } }
 
@@ -40,6 +43,7 @@ class Oyun {
         const q = new URLSearchParams(location.search);
         if (q.has('dovus')) this.denemeDovus(Number(q.get('dovus') || 3), Number(q.get('t') ?? 1), q.has('bot'));
         else if (q.has('vitrin')) this.vitrinKur(Number(q.get('vitrin') || 5), Number(q.get('t') ?? 1), q);
+        else if (this.oto) { this.tur = yeniTur('Anka', Number(q.get('oto') || 1)); this.hangarAc(); }
         else this.menuAc();
         document.getElementById('boot')!.classList.add('gizli');
         requestAnimationFrame(this.dongu);
@@ -48,7 +52,7 @@ class Oyun {
     private dongu = (s: number): void => {
         const dt = Math.min(0.1, Math.max(0, (s - this.son) / 1000));
         this.son = s;
-        this.dovus?.adim(dt);
+        for (let i = 0; i < (this.oto ? this.hizli : 1); i++) this.dovus?.adim(i ? 1 / 60 : dt);
         this.hangar?.adim(dt);
         this.kare.ciz(dt);
         requestAnimationFrame(this.dongu);
@@ -100,7 +104,8 @@ class Oyun {
         this.temizle();
         const t = this.tur!;
         this.kare.hava(HAVA[t.dovus % HAVA.length], turTohum(t) % 9973);
-        this.hangar = new Hangar(this.kare, this.ui, this.tuval, t, r => this.dovuseGir(r), () => yaz(KAYIT, JSON.stringify(t)));
+        this.hangar = new Hangar(this.kare, this.ui, this.tuval, t, r => this.dovuseGir(r), () => { if (!this.oto) yaz(KAYIT, JSON.stringify(t)); });
+        if (this.oto) setTimeout(() => this.hangar?.kendinOyna(), 500);
     }
 
     dovuseGir(r: Rakip): void {
@@ -110,7 +115,8 @@ class Oyun {
         this.kare.hava(HAVA[(t.dovus + r.zor + 1) % HAVA.length], r.tohum % 9973);
         document.body.classList.add('dovuste');
         this.dovus = new Dovus(this.kare, this.ui, this.tuval, {
-            ben: t.gemi, rakipler: [{ plan: r.plan, huy: r.huy, boya: r.seviye >= DOVUS_SAYISI ? BOYA.dev : undefined }], seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum),
+            ben: t.gemi, rakipler: [r.plan, ...(r.ekip ?? [])].map(plan => ({ plan, huy: r.huy, boya: r.dev ? BOYA.dev : undefined })), ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1,
+            otomatik: this.oto ? { beceri: 0.75, toplar: true, mesafe: 0.9, kokpit: 0.15 } : undefined, ad: r.ad, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum),
             ust: `${t.dovus}. dövüş`, ogret: t.dovus === 1,
         }, s => {
             sonucla(t, s.kazandi, s.ganimet, s.kalan, s.sure);

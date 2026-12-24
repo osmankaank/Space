@@ -17,7 +17,7 @@ export interface Huy {
 export const HUY: Huy = { beceri: 0.5, toplar: true, mesafe: 1, kokpit: 0.4 };
 
 const DEGER: Record<string, number> = { silah: 5, beceri: 3.5, pasif: 3.5, destek: 2.5, motor: 2.5, govde: 0.8, cekirdek: 0 };
-export const parcaDegeri = (m: Pick<Modul, 'kod' | 'renk' | 'yan'>): number => (DEGER[tanim(m.kod).tur] ?? 1) * (1 + m.renk * 0.6) * (m.yan ? 0.6 : 1);
+export const parcaDegeri = (m: Pick<Modul, 'kod' | 'renk' | 'yan'>): number => (DEGER[tanim(m.kod).tur] ?? 1) * (tanim(m.kod).ozel ? 3 : 1) * (1 + m.renk * 0.6) * (m.yan ? 0.6 : 1);
 
 export class Pilot {
     private r: () => number;
@@ -125,6 +125,8 @@ export class Pilot {
             } else if (q.kod === 'kanca') bas = d < 270 && !!this.hedefModul && (this.hedefModul.can / this.hedefModul.canMax < 0.55 || b.m.some(m => m.kod === 'testere' || m.kod === 'sacma'));
             else if (q.kod === 'sok') bas = d < 110 + h.yaricap;
             else if (q.kod === 'mayin') bas = d < 210;
+            else if (q.kod === 'karadelik') bas = d < 300;
+            else if (q.kod === 'yutankalkan') bas = q.modul[0].sicak > 90 && d < 240;
             if (bas) this.g.beceri |= 1 << i;
         });
     }

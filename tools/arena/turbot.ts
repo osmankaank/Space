@@ -12,12 +12,12 @@ for (let i = 0; i < N && Date.now() - bas < 55000; i++) {
         if (t.secim) secimAl(t, t.secim.map((e, j) => [parcaDegeri({ ...e, yan: 0 }), j]).sort((a, b) => b[0] - a[0])[0][1]);
         for (let q = 0; q < 6; q++) for (const a of [...t.ambar]) { if (!t.ambar.includes(a)) continue; const y = t.gemi.yerler.find(z => birlesir(z.esya, a)); if (y) { koy(t, a, 0, 0, 0, y); continue; } const b = t.ambar.find(z => birlesir(z, a)); if (b) ambaraBirles(t, a, b); }
         kendinDiz(t);
-        const d = t.dovus, av = avlar(t)[Math.min(2, i % 3)], s = new Savas({ gemiler: [{ plan: t.gemi, takim: 0, canCarpan: seviyeCan(d) }, { plan: av.plan, takim: 1, canCarpan: seviyeCan(d) }], tohum: av.tohum, kayalar: yerUret(d, av.tohum) });
-        const p = [new Pilot({ beceri: us, toplar: true, mesafe: 0.9, kokpit: 0.15 }, i), new Pilot(av.huy, i + 7)];
+        const d = t.dovus, av = avlar(t)[Math.min(2, i % 3)], s = new Savas({ gemiler: [{ plan: t.gemi, takim: 0, canCarpan: seviyeCan(d) }, ...[av.plan, ...(av.ekip ?? [])].map(plan => ({ plan, takim: 1, canCarpan: seviyeCan(d) * (av.ekip ? (av.ekip.length > 2 ? 0.45 : 0.62) : 1) }))], tohum: av.tohum, kayalar: yerUret(d, av.tohum) });
+        const p = [new Pilot({ beceri: us, toplar: true, mesafe: 0.9, kokpit: 0.15 }, i), ...[av.plan, ...(av.ekip ?? [])].map((_, q) => new Pilot(av.huy, i + 7 + q))];
         while (s.kazanan < 0) { s.gemiler.forEach((g, k) => { if (!g.olu) g.girdi = { ...p[k].karar(s, g) }; }); s.adim(); }
         const g = s.ganimet(0), o = ozet(t.gemi), ro = ozet(av.plan), r = S[d];
         r.n++; r.k += +(s.kazanan === 0); r.t += s.t; r.g += s.kazanan === 0 ? g.length : 0; r.p += t.gemi.yerler.length; r.can += o.can; r.guc += o.guc; r.rp += av.plan.yerler.length; r.rguc += ro.guc; topT += s.t;
-        sonucla(t, s.kazanan === 0, g, av.plan.yerler.map(y => y.esya), s.t);
+        sonucla(t, s.kazanan === 0, g, [av.plan, ...(av.ekip ?? [])].flatMap(p => p.yerler.map(y => y.esya)), s.t);
     }
     samp += +(t.bitti === 'sampiyon'); son.push(t.dovus);
 }

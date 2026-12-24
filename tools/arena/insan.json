@@ -1,0 +1,110 @@
+[
+ {
+  "bekle": 2200
+ },
+ {
+  "js": "document.querySelector('.yeni').click()"
+ },
+ {
+  "bekle": 1300
+ },
+ {
+  "js": "[...document.querySelectorAll('.kart')].find(k=>k.querySelector('[data-kod=roket]')).click()"
+ },
+ {
+  "bekle": 1700
+ },
+ {
+  "solBas": "(()=>{const d=oyun.dovus,s=d.s,h=s.gemiler[1];if(!h||h.olu)return null;const m=h.m.find(q=>q.kod==='kiris')||h.kokpit;const [x,z]=s.modulYeri(h,m);const p={x:0,y:0};const t=Math.hypot(x-s.gemiler[0].x,z-s.gemiler[0].z)/660;oyun.kare.ekran(x+h.vx*t,16,z+h.vz*t,p);return [p.x,p.y]})()"
+ },
+ {
+  "tusBas": "KeyD"
+ },
+ {
+  "dongu": 26,
+  "dek": "oyun.dovus.s.enkazlar.length>0",
+  "adim": [
+   {
+    "jsfare": "(()=>{const d=oyun.dovus,s=d.s,h=s.gemiler[1];if(!h||h.olu)return null;const m=h.m.find(q=>q.kod==='kiris')||h.kokpit;const [x,z]=s.modulYeri(h,m);const p={x:0,y:0};const t=Math.hypot(x-s.gemiler[0].x,z-s.gemiler[0].z)/660;oyun.kare.ekran(x+h.vx*t,16,z+h.vz*t,p);return [p.x,p.y]})()"
+   },
+   {
+    "bekle": 110
+   }
+  ]
+ },
+ {
+  "cek": "p1"
+ },
+ {
+  "js": "'ogretim: '+document.querySelector('.ogret').textContent+' | t='+oyun.dovus.s.t.toFixed(1)"
+ },
+ {
+  "tusBirak": "KeyD"
+ },
+ {
+  "tusBas": "KeyW"
+ },
+ {
+  "dongu": 40,
+  "dek": "oyun.dovus.s.gemiler[0].m.length>3",
+  "adim": [
+   {
+    "jsfare": "(()=>{const d=oyun.dovus,s=d.s,h=s.gemiler[1];if(!h||h.olu)return null;const m=h.m.find(q=>q.kod==='kiris')||h.kokpit;const [x,z]=s.modulYeri(h,m);const p={x:0,y:0};const t=Math.hypot(x-s.gemiler[0].x,z-s.gemiler[0].z)/660;oyun.kare.ekran(x+h.vx*t,16,z+h.vz*t,p);return [p.x,p.y]})()"
+   },
+   {
+    "bekle": 80
+   },
+   {
+    "js": "(()=>{const s=oyun.dovus.s,b=s.gemiler[0],e=s.enkazlar[0],g=oyun.dovus.girdi.tus;if(!e)return;g.clear();if(e.z<b.z-6)g.add('KeyW');if(e.z>b.z+6)g.add('KeyS');if(e.x>b.x+6)g.add('KeyD');if(e.x<b.x-6)g.add('KeyA')})()"
+   }
+  ]
+ },
+ {
+  "cek": "p2"
+ },
+ {
+  "js": "'parca '+oyun.dovus.s.gemiler[0].m.map(m=>m.kod)+' | '+document.querySelector('.ogret').textContent"
+ },
+ {
+  "dongu": 160,
+  "dek": "!oyun.dovus",
+  "adim": [
+   {
+    "jsfare": "(()=>{const d=oyun.dovus,s=d.s,h=s.gemiler[1];if(!h||h.olu)return null;const m=h.m.find(q=>q.kod==='kiris')||h.kokpit;const [x,z]=s.modulYeri(h,m);const p={x:0,y:0};const t=Math.hypot(x-s.gemiler[0].x,z-s.gemiler[0].z)/660;oyun.kare.ekran(x+h.vx*t,16,z+h.vz*t,p);return [p.x,p.y]})()"
+   },
+   {
+    "bekle": 110
+   }
+  ]
+ },
+ {
+  "solBirak": 1
+ },
+ {
+  "bekle": 900
+ },
+ {
+  "cek": "p3"
+ },
+ {
+  "js": "document.querySelector('.secim button').click()"
+ },
+ {
+  "bekle": 500
+ },
+ {
+  "js": "'ambar: '+oyun.tur.ambar.map(e=>e.kod)"
+ },
+ {
+  "jsSurukle": "(()=>{const r=[...document.querySelectorAll('.raf .esya')].find(e=>e.dataset.kod==='kiris').getBoundingClientRect(),p={x:0,y:0};oyun.kare.ekran(-15,16,0,p);return [r.x+30,r.y+30,p.x,p.y]})()"
+ },
+ {
+  "bekle": 300
+ },
+ {
+  "cek": "p4"
+ },
+ {
+  "js": "'gemi: '+oyun.tur.gemi.yerler.map(y=>y.esya.kod+'@'+y.x+','+y.z+'d'+y.d)"
+ }
+]

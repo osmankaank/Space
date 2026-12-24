@@ -20,7 +20,8 @@ export interface Girdi {
 }
 export const BOS_GIRDI: Girdi = { yx: 0, yz: 0, ax: 0, az: 0, ates: false, beceri: 0 };
 
-export interface Beceri { kod: ParcaKod; esya: number; modul: Modul[]; bekle: number; sure: number }
+/** Aynı beceriden kaç tane varsa tek tuşta toplanır; her basış hazır olan birini kullanır. */
+export interface Beceri { kod: ParcaKod; renk: number; modul: Modul[]; birim: { esya: number; modul: Modul[]; bekle: number }[]; bekle: number; hazir: number; sure: number }
 
 export interface SGemi {
     id: number; takim: number; ad: string;
@@ -60,6 +61,7 @@ export interface Mermi {
 export interface Dron { id: number; takim: number; sahip: number; modul: number; x: number; z: number; vx: number; vz: number; can: number; bekle: number; faz: number }
 export interface Mayin { id: number; takim: number; sahip: number; x: number; z: number; vx: number; vz: number; t: number; hasar: number }
 export interface Enkaz { id: number; x: number; z: number; vx: number; vz: number; a: number; va: number; m: Modul[]; ox: number; oz: number; t: number; cek: number; yaricap: number }
+export interface Delik { id: number; takim: number; sahip: number; x: number; z: number; vx: number; vz: number; t: number; guc: number }
 export interface Kaya { x: number; z: number; r: number; tohum: number }
 
 export type Olay =
@@ -79,11 +81,13 @@ export type Olay =
     | { t: 'carpma'; x: number; z: number; guc: number }
     | { t: 'testere'; x: number; z: number; a: number }
     | { t: 'mayin'; x: number; z: number }
+    | { t: 'delik'; x: number; z: number; ne: 'acildi' | 'kapandi' }
+    | { t: 'geri'; g: number; x: number; z: number; guc: number }
     | { t: 'oldu'; g: number; x: number; z: number; vuran: number }
     | { t: 'bitti'; kazanan: number };
 
 /** Dövüş ilerledikçe silahlar çoğalır; parçalar da sağlamlaşır ki dövüşün boyu korunsun. İki tarafa eşit. */
-export const seviyeCan = (sev: number): number => 1 + (sev - 1) * 0.34 + (sev - 1) ** 2 * 0.012;
+export const seviyeCan = (sev: number): number => 1 + (sev - 1) * 0.5 + (sev - 1) ** 2 * 0.03;
 
 export interface SavasKur { gemiler: { plan: GemiPlani; takim: number; kokpitCan?: number; canCarpan?: number }[]; tohum: number; kayalar?: Kaya[]; arenaR?: number }
 
@@ -98,6 +102,7 @@ export class Savas {
     dronlar: Dron[] = [];
     mayinlar: Mayin[] = [];
     enkazlar: Enkaz[] = [];
+    delikler: Delik[] = [];
     kayalar: Kaya[];
     olay: Olay[] = [];
     kazanan = -1;
@@ -147,18 +152,20 @@ export class Savas {
         g.u = ucus(g.m);
         g.yaricap = g.u.yaricap;
         let kal = 0;
-        for (const m of g.m) if (m.kod === 'kalkan') kal += 115 * DAYANIM[m.renk] * (m.yan ? YAN_GUC : 1);
+        for (const m of g.m) if (m.kod === 'kalkan' || m.kod === 'yutankalkan') kal += (m.kod === 'kalkan' ? 115 : 150) * DAYANIM[m.renk] * (m.yan ? YAN_GUC : 1);
         g.kalkan.max = kal;
         g.kalkan.can = Math.min(g.kalkan.can, kal);
-        const eski = g.beceri, grup = new Map<number, Modul[]>();
-        for (const m of g.m) if (tanim(m.kod).tur === 'beceri') grup.set(m.esya, [...(grup.get(m.esya) ?? []), m]);
-        g.beceri = [...grup].map(([esya, modul]) => {
-            const e = eski.find(b => b.esya === esya), sure = tanim(modul[0].kod).bekleme! / (0.8 + 0.2 * GUC[modul[0].renk]);
-            return { kod: modul[0].kod, esya, modul, sure, bekle: e?.bekle ?? 0.6 };
+        const eski = g.beceri, eb = new Map(eski.flatMap(b => b.birim.map(q => [q.esya, q.bekle] as const))), grup = new Map<ParcaKod, Map<number, Modul[]>>();
+        for (const m of g.m) if (tanim(m.kod).tur === 'beceri') { const k = grup.get(m.kod) ?? new Map<number, Modul[]>(); k.set(m.esya, [...(k.get(m.esya) ?? []), m]); grup.set(m.kod, k); }
+        g.beceri = [...grup].map(([kod, e]) => {
+            const birim = [...e].map(([esya, modul]) => ({ esya, modul, bekle: eb.get(esya) ?? 0.6 })).sort((p, q) => q.modul[0].renk - p.modul[0].renk), renk = birim[0].modul[0].renk;
+            return { kod, renk, modul: birim[0].modul, birim, bekle: 0, hazir: 0, sure: tanim(kod).bekleme! / (0.8 + 0.2 * GUC[renk]) };
         });
         // Kutuların sırası dövüş boyunca yerinde kalsın: eskiler önce
-        g.beceri.sort((a, b) => { const i = eski.findIndex(x => x.esya === a.esya), j = eski.findIndex(x => x.esya === b.esya); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+        g.beceri.sort((p, q) => { const i = eski.findIndex(x => x.kod === p.kod), j = eski.findIndex(x => x.kod === q.kod); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+        this.beceriSay(g);
     }
+    private beceriSay(g: SGemi): void { for (const b of g.beceri) { b.hazir = b.birim.filter(q => q.bekle <= 0).length; b.bekle = b.hazir ? 0 : Math.min(...b.birim.map(q => q.bekle)); } }
 
     // ---------------------------------------------------------------- adım
 
@@ -172,6 +179,7 @@ export class Savas {
         this.mermiAdim();
         this.dronAdim();
         this.mayinAdim();
+        this.delikAdim();
         for (const g of this.gemiler) if (!g.olu) this.durumlar(g);
         this.enkazAdim();
         for (const g of this.gemiler) if (g.kirli && !g.olu) { g.kirli = false; this.ayikla(g, g.sonVuran ?? -1); }
@@ -199,7 +207,8 @@ export class Savas {
             for (const m of g.m) { const [x, z] = this.modulYeri(g, m), q = Math.hypot(x, z); if (q > ud) { ud = q; uz = m; } }
             if (uz) this.vur(g, uz, (14 + 26 * kis((this.t - DARALMA.bas) / 40, 0, 2)) * DT, uz.mx, uz.mz, 'sinir', -1, true);
         }
-        for (const b of g.beceri) b.bekle = Math.max(0, b.bekle - DT);
+        for (const b of g.beceri) for (const q of b.birim) q.bekle = Math.max(0, q.bekle - DT);
+        this.beceriSay(g);
     }
 
     // ---------------------------------------------------------------- silahlar
@@ -221,6 +230,8 @@ export class Savas {
             if (s.tip === 'testere') { this.testere(g, m, s); continue; }
             if (s.tip === 'dron') { this.dronYuva(g, m, s); continue; }
             if (s.tip === 'isin') { if (g.girdi.ates) this.isinAt(g, m, s); continue; }
+            if (m.ikizN > 0 && (m.ikizT -= DT) <= 0) { m.ikizN--; m.ikizT = 0.11; const b = m.bekle; this.atesle(g, m, s, true); m.bekle = b; }
+            if (m.kod === 'kasirga') m.sicak = Math.max(0, Math.min(1, m.sicak + (g.girdi.ates ? DT / 1.7 : -DT / 0.9)));
             if (m.dolum > 0) {
                 m.dolum -= DT;
                 if (m.dolum <= 0) this.atesle(g, m, s);
@@ -231,11 +242,12 @@ export class Savas {
         }
     }
 
-    private atesle(g: SGemi, m: Modul, s: SilahHesap): void {
-        if (!s.dolum) m.bekle = s.ara * (0.96 + this.r() * 0.08);
+    private atesle(g: SGemi, m: Modul, s: SilahHesap, ikiz = false): void {
+        if (!ikiz) { m.ikizN = s.ikiz; m.ikizT = Math.min(0.12, s.ara * 0.5); }
+        if (!s.dolum) m.bekle = s.ara * (0.96 + this.r() * 0.08) * (m.kod === 'kasirga' ? 1 + (1 - m.sicak) ** 2 * 5 : 1);
         const [x, z, a] = this.namlu(g, m);
         for (let i = 0; i < s.adet; i++) {
-            const pay = s.adet > 1 ? i / (s.adet - 1) - 0.5 : 0, a2 = a + pay * s.sacilma + (s.adet > 4 ? (this.r() - 0.5) * 0.09 : (this.r() - 0.5) * 0.012);
+            const pay = s.adet > 1 ? i / (s.adet - 1) - 0.5 : 0, a2 = a + pay * s.sacilma + (s.adet > 4 ? (this.r() - 0.5) * 0.09 : (this.r() - 0.5) * (m.kod === 'kasirga' ? 0.07 : 0.012));
             const hiz = s.hiz * (s.adet > 4 ? 0.88 + this.r() * 0.24 : 1);
             this.mermiler.push({
                 id: this.no++, tip: s.tip as MermiTip, takim: g.takim, sahip: g.id, modul: m.id, x, z,
@@ -291,9 +303,9 @@ export class Savas {
     private dronYuva(g: SGemi, m: Modul, s: SilahHesap): void {
         const var_ = this.dronlar.filter(d => d.sahip === g.id && d.modul === m.id).length;
         if (var_ < s.adet && m.bekle <= 0) {
-            m.bekle = 2.6;
+            m.bekle = 1.9;
             const [x, z] = this.modulYeri(g, m);
-            this.dronlar.push({ id: this.no++, takim: g.takim, sahip: g.id, modul: m.id, x, z, vx: g.vx, vz: g.vz, can: 16 * DAYANIM[m.renk], bekle: this.r() * 0.5, faz: this.r() * 6.283 });
+            this.dronlar.push({ id: this.no++, takim: g.takim, sahip: g.id, modul: m.id, x, z, vx: g.vx, vz: g.vz, can: 26 * DAYANIM[m.renk], bekle: this.r() * 0.5, faz: this.r() * 6.283 });
         }
     }
 
@@ -315,7 +327,7 @@ export class Savas {
         if (s.emer && g && !g.olu) this.onar(g, hasar * s.emer);
         if (g && m?.silah?.tetik.length) {
             m.vurus += sayac;
-            if (m.vurus >= 10) { m.vurus = 0; for (const id of m.silah.tetik) { const b = g.beceri.find(q => q.modul.some(w => w.id === id)); if (b) this.beceriYap(g, b); } }
+            if (m.vurus >= 10) { m.vurus = 0; for (const id of m.silah.tetik) { for (const q of g.beceri) for (const w of q.birim) if (w.modul.some(y => y.id === id)) this.beceriYap(g, { kod: q.kod, modul: w.modul }); } }
         }
     }
 
@@ -350,6 +362,7 @@ export class Savas {
 
     private kalkanVur(g: SGemi, hasar: number, x: number, z: number): void {
         g.kalkan.can -= hasar;
+        for (const m of g.m) if (m.kod === 'yutankalkan') m.sicak = Math.min(320, m.sicak + hasar);
         g.kalkan.son = this.t;
         this.olay.push({ t: 'kalkan', g: g.id, x, z, hasar });
         if (g.kalkan.can <= 0) { g.kalkan.can = 0; this.olay.push({ t: 'kalkanKir', g: g.id, x: g.x, z: g.z }); }
@@ -487,12 +500,13 @@ export class Savas {
 
     private beceriler(g: SGemi): void {
         g.beceri.forEach((b, i) => {
-            const bas = (g.girdi.beceri >> i) & 1;
-            if (bas && b.bekle <= 0 && b.modul.some(m => this.t >= m.sus)) { b.bekle = b.sure; this.beceriYap(g, b); }
+            const bas = (g.girdi.beceri >> i) & 1 && !((g.oncekiBeceri >> i) & 1), q = bas ? b.birim.find(w => w.bekle <= 0 && w.modul.some(m => this.t >= m.sus)) : null;
+            if (q) { q.bekle = b.sure; this.beceriYap(g, { kod: b.kod, modul: q.modul }); }
         });
+        g.oncekiBeceri = g.girdi.beceri;
     }
 
-    private beceriYap(g: SGemi, b: Beceri): void {
+    private beceriYap(g: SGemi, b: Pick<Beceri, 'kod' | 'modul'>): void {
         const guc = GUC[b.modul[0].renk], ileri = Math.atan2(g.girdi.ax - g.x, g.girdi.az - g.z);
         this.olay.push({ t: 'beceri', g: g.id, kod: b.kod, x: g.x, z: g.z, a: ileri });
         if (b.kod === 'atilma') {
@@ -514,11 +528,21 @@ export class Savas {
             }
             for (const d of this.dronlar) if (d.takim !== g.takim && Math.hypot(d.x - g.x, d.z - g.z) < R) d.can = 0;
             this.dronlar = this.dronlar.filter(d => d.can > 0);
+        } else if (b.kod === 'karadelik') {
+            const [x, z] = this.modulYeri(g, b.modul[0]), l = Math.min(300, Math.hypot(g.girdi.ax - x, g.girdi.az - z));
+            this.delikler.push({ id: this.no++, takim: g.takim, sahip: g.id, x, z, vx: Math.sin(ileri) * l * 1.6, vz: Math.cos(ileri) * l * 1.6, t: 0, guc });
+        } else if (b.kod === 'yutankalkan') {
+            const top = 30 * guc + b.modul.reduce((a, m) => a + m.sicak, 0), R = 130;
+            for (const m of b.modul) m.sicak = 0;
+            this.olay.push({ t: 'geri', g: g.id, x: g.x, z: g.z, guc: top });
+            for (const m of this.mermiler) if (m.takim !== g.takim && Math.hypot(m.x - g.x, m.z - g.z) < R) { m.takim = g.takim; m.sahip = g.id; m.vx *= -1; m.vz *= -1; m.yol = 360; m.vurulan = []; }
+            const n = 14 + Math.min(26, Math.floor(top / 9));
+            for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, q = g.yaricap * 0.8; this.mermiler.push({ id: this.no++, tip: 'mermi', takim: g.takim, sahip: g.id, modul: -1, x: g.x + Math.sin(a) * q, z: g.z + Math.cos(a) * q, vx: Math.sin(a) * 420, vz: Math.cos(a) * 420, r: 4, hasar: (top / n) * 3.2, yol: 300, delme: 1, alan: 0, gudum: 3.2, sekme: 0, yakar: 0, dondurur: 0, iletir: 0, emer: 0, renk: b.modul[0].renk, vurulan: [], t: 0 }); }
         } else if (b.kod === 'mayin') {
             const [x, z] = this.modulYeri(g, b.modul[0]);
             for (let i = -1; i <= 1; i++) {
                 const a = g.a + Math.PI + i * 0.7;
-                this.mayinlar.push({ id: this.no++, takim: g.takim, sahip: g.id, x, z, vx: Math.sin(a) * 90 + g.vx * 0.3, vz: Math.cos(a) * 90 + g.vz * 0.3, t: 0, hasar: 34 * guc });
+                this.mayinlar.push({ id: this.no++, takim: g.takim, sahip: g.id, x, z, vx: Math.sin(a) * 90 + g.vx * 0.3, vz: Math.cos(a) * 90 + g.vz * 0.3, t: 0, hasar: 44 * guc });
             }
         }
     }
@@ -538,6 +562,22 @@ export class Savas {
             h.vx += (dx / l) * 520 * (1 - o); h.vz += (dz / l) * 520 * (1 - o);
             g.vx -= (dx / l) * 420 * o; g.vz -= (dz / l) * 420 * o;
             this.vur(h, v, m.hasar, m.x, m.z, 'kanca', g.id);
+        }
+    }
+
+    private kiskacTut(g: SGemi, m: Modul): void {
+        const [x, z] = this.modulYeri(g, m), R = 74 + 8 * m.renk;
+        m.bekle = 0.15;
+        for (const h of this.gemiler) {
+            if (h.olu || h.takim === g.takim || h.kalkan.can > 0 || Math.hypot(h.x - x, h.z - z) > h.yaricap + R) continue;
+            const v = h.m.find(q => { if (q === h.kokpit || q.can / q.canMax > 0.5) return false; const [a, b] = this.modulYeri(h, q); return Math.hypot(a - x, b - z) < R; });
+            if (!v) continue;
+            const [a, b] = this.modulYeri(h, v);
+            m.bekle = 1.5 / (0.8 + 0.2 * GUC[m.renk]);
+            this.olay.push({ t: 'kanca', g: g.id, hedef: h.id, x: a, z: b, kopardi: true });
+            this.kopar(h, [v, ...kopanlar(h.m, v).flat()], g.id, g);
+            this.yenile(h);
+            return;
         }
     }
 
@@ -580,6 +620,27 @@ export class Savas {
         this.mayinlar = kal;
     }
 
+    /** Kara delik: yarım saniye uçar, açılır, iki saniye çeker; içindeki bütün parçaları ezer. */
+    private delikAdim(): void {
+        const kal: Delik[] = [];
+        for (const d of this.delikler) {
+            const once = d.t;
+            d.t += DT;
+            if (d.t < 0.6) { d.x += d.vx * DT; d.z += d.vz * DT; kal.push(d); continue; }
+            if (once < 0.6) this.olay.push({ t: 'delik', x: d.x, z: d.z, ne: 'acildi' });
+            if (d.t > 2.9) { this.olay.push({ t: 'delik', x: d.x, z: d.z, ne: 'kapandi' }); this.alanVur(d.x, d.z, 62, 46 * d.guc, d.takim, d.sahip, null); continue; }
+            const R = 210, cek = (o: { x: number; z: number; vx: number; vz: number }, k: number) => { const dx = d.x - o.x, dz = d.z - o.z, l = Math.hypot(dx, dz) || 1; if (l > R) return; const f = k * (1 - l / R) * DT; o.vx += (dx / l) * f; o.vz += (dz / l) * f; };
+            for (const g of this.gemiler) if (!g.olu && g.takim !== d.takim) {
+                cek(g, 1500);
+                for (const m of [...g.m]) { const [x, z] = this.modulYeri(g, m), l = Math.hypot(x - d.x, z - d.z); if (l < 52) { this.vur(g, m, 26 * d.guc * (1 - l / 60) * DT, x, z, 'delik', d.sahip, true); if (g.olu) break; } }
+            }
+            for (const m of this.mermiler) if (m.takim !== d.takim) cek(m, 2600);
+            for (const e of this.enkazlar) cek(e, 500);
+            kal.push(d);
+        }
+        this.delikler = kal;
+    }
+
     // ---------------------------------------------------------------- süren durumlar
 
     private durumlar(g: SGemi): void {
@@ -591,6 +652,7 @@ export class Savas {
                 if (this.r() < 0.35 * DT) for (const k of komsular(m, g.h)) if (k.yanik <= 0) { k.yanik = 2; k.yanikGuc = m.yanikGuc * 0.7; break; }
                 if (m.yanik <= 0) m.yanikGuc = 0;
             }
+            if (m.kod === 'kiskac' && this.t >= m.sus && (m.bekle -= DT) <= 0) this.kiskacTut(g, m);
             if (m.kod === 'onarim' && this.t >= m.sus) this.onar(g, 6 * GUC[m.renk] * (m.yan ? YAN_GUC : 1) * DT);
         }
         const k = g.kalkan;

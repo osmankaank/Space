@@ -24,12 +24,16 @@ export type TemaAd = keyof typeof TEMA;
 
 const ADLAR = ['Poyraz', 'Karga', 'Kuzgun', 'Çakal', 'Barut', 'Bozkurt', 'Yılan', 'Kıvılcım', 'Fırtına', 'Gölge', 'Taş', 'Atmaca', 'Doru', 'Demir', 'Kül', 'Sis', 'Akrep', 'Tilki', 'Şahin', 'Buz', 'Diken', 'Kara', 'Rüzgâr', 'Kor', 'Yaban', 'Şimşek', 'Kaya', 'Ayaz', 'Deli', 'Toz'];
 
-export interface Rakip { ad: string; tema: TemaAd; plan: GemiPlani; huy: Huy; tohum: number; seviye: number; zor: number; gemi?: 'oyuncu' }
+export interface Rakip { ad: string; tema: TemaAd; plan: GemiPlani; huy: Huy; tohum: number; seviye: number; zor: number; /** Yanındaki gemiler. */ ekip?: GemiPlani[]; /** Dev av: taşıdığı özel parça. */ dev?: ParcaKod }
 
 const kademe = (sev: number, r: number): number => {
-    const o = (sev - 1) * 0.36 + r * 1.25 - 0.55;   // 1. dövüş hep gri, 10.'da mavi-mor
+    const o = (sev - 1) * 0.38 + r * 1.3 - 0.6;   // 1. dövüş hep gri, 10.'da mavi-mor
     return Math.max(0, Math.min(4, Math.floor(o)));
 };
+
+/** Dövüş başına denk rakibin parça sayısı (kokpit hariç): oyuncunun ulaştığı büyüklüğe göre ölçüldü (tools/arena/turbot.ts). */
+const BUYUKLUK = [3, 5, 7, 9, 11, 15, 20, 27, 34, 40];
+const buyukluk = (sev: number): number => BUYUKLUK[Math.max(0, Math.min(9, sev - 1))];
 
 let no = 1;
 export const yeniEsya = (kod: ParcaKod, renk = 0): Esya => ({ id: no++, kod, renk });
@@ -68,11 +72,36 @@ export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => nu
 export function rakipUret(sev: number, zor: number, tohum: number, haric: TemaAd[] = []): Rakip {
     const r = rastgele(tohum), aday = Object.keys(TEMA).filter(t => TEMA[t].ilk <= sev && !haric.includes(t) && (sev === 1 || t !== 'acemi'));
     const tema = aday[Math.floor(r() * aday.length)] ?? 'avci', T = TEMA[tema];
-    const parca = Math.max(2, Math.round(2.2 + (sev - 1) * 2.5 + zor * (0.8 + sev * 0.28)));
+    const parca = Math.max(2, Math.round(buyukluk(sev) * (1 + zor * 0.17)));
     const plan = gemiUret(sev, parca, tema, r), ad = ADLAR[Math.floor(r() * ADLAR.length)];
     plan.ad = ad;
-    const huy: Huy = { beceri: Math.min(0.95, 0.1 + sev * 0.062 + zor * 0.09), toplar: sev >= 3, mesafe: 1, kokpit: 0.3 + r() * 0.3, ...T.huy };
+    const huy: Huy = { beceri: Math.min(0.95, 0.12 + sev * 0.058 + zor * 0.08), toplar: sev >= 3, mesafe: 1, kokpit: 0.3 + r() * 0.3, ...T.huy };
     return { ad, tema, plan, huy, tohum, seviye: sev, zor };
+}
+
+const DEV_AD = ['Kıyamet', 'Yutan', 'Demirbaş', 'Karabasan', 'Son Nefes', 'Kördüğüm', 'Taşkın', 'Zelzele'];
+/** Dev av: büyük, ağır zırhlı; özel parçası bir kirişin ucunda durur, koparılsın diye. */
+export function devUret(sev: number, ozel: ParcaKod, tohum: number): Rakip {
+    const r = rastgele(tohum), tema = (Object.keys(TEMA) as TemaAd[]).filter(t => TEMA[t].ilk <= sev && t !== 'acemi' && t !== 'bicici');
+    const t = ozel === 'kiskac' ? 'pompaci' : tema[Math.floor(r() * tema.length)], T = TEMA[t];
+    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.92 : 0.6)), t, r);
+    if (tanim(ozel).tur === 'destek') { const s = plan.yerler.filter(y => tanim(y.esya.kod).tur === 'silah').sort((a, b) => b.x - a.x); for (const q of s) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1, q); if (y) { plan.yerler.push(y); break; } } }
+    else { const k = enIyiYer(plan, yeniEsya('uzunkiris', 1), r, 1); if (k) { plan.yerler.push(k); const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1, k); if (y) plan.yerler.push(y); } }
+    if (!plan.yerler.some(y => y.esya.kod === ozel)) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1); if (y) plan.yerler.push(y); }
+    for (let i = 0; i < sev / 4; i++) { const y = enIyiYer(plan, yeniEsya(sev > 6 ? 'agirzirh' : 'zirh', 1), r, 1); if (y) plan.yerler.push(y); }
+    const ad = DEV_AD[Math.floor(r() * DEV_AD.length)];
+    plan.ad = ad;
+    return { ad, tema: t, plan, huy: { beceri: Math.min(0.9, sev * 0.08), toplar: true, mesafe: 0.9, kokpit: 0.35, ...T.huy }, tohum, seviye: sev, zor: 1, dev: ozel };
+}
+
+/** İkili ya da sürü: gemiler küçük ama çok; koparılacak şey de çok. */
+export function ekipUret(sev: number, tohum: number): Rakip {
+    const r = rastgele(tohum ^ 0x77), suru = sev >= 6 && r() < 0.5, n = suru ? 5 + Math.floor(sev / 3) : 2, a = rakipUret(sev, 0, tohum), top = buyukluk(sev);
+    const T = Object.keys(TEMA).filter(t => TEMA[t].ilk <= sev && t !== 'acemi');
+    const yap = (): GemiPlani => { const p = gemiUret(sev, Math.max(2, Math.round(top * (suru ? 0.17 : 0.62))), T[Math.floor(r() * T.length)], r); p.ad = ADLAR[Math.floor(r() * ADLAR.length)]; return p; };
+    const plan = yap(), ekip = Array.from({ length: n - 1 }, yap);
+    if (suru) plan.ad = 'Sürü';
+    return { ...a, ad: suru ? 'Sürü' : `${plan.ad} ve ${ekip[0].ad}`, plan, ekip, zor: 0, huy: { ...a.huy, beceri: a.huy.beceri * 0.85, toplar: false } };
 }
 
 /** Dövüş yeri: ilk iki dövüş boş, sonra kaya düzenleri. */
