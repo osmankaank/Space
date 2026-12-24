@@ -71,6 +71,7 @@ export class Baglanti {
     onBag: () => void = () => {};
 
     private ozetGeldi: (p: (PilotOzeti | null)[]) => void = () => {};
+    private silGeldi: (r: { ad: string; ok: boolean; neden?: string }) => void = () => {};
     private ws: WebSocket | null = null;
     private bayt = 0;
     private olcum = performance.now();
@@ -113,6 +114,13 @@ export class Baglanti {
 
     pilotSor(adlar: string[]): Promise<(PilotOzeti | null)[]> {
         return new Promise(r => { this.ozetGeldi = r; this.gonder({ t: 'pilotlar', adlar }); });
+    }
+
+    pilotSil(ad: string): Promise<{ ok: boolean; neden?: string }> {
+        return new Promise(r => {
+            this.silGeldi = ({ ok, neden }) => r({ ok, neden });
+            this.gonder({ t: 'pilotSil', ad, a: anahtarOku(localStorage, ad) });
+        });
     }
 
     niyet(n: Niyet): void {
@@ -162,6 +170,7 @@ export class Baglanti {
             case 'incele': this.onIncele(m); break;
             case 'takas': this.onTakas(m); break;
             case 'pilotlar': this.ozetGeldi(m.p); break;
+            case 'pilotSilindi': this.silGeldi(m); break;
             case 'pl': this.pilotlar = m.p; this.biten = new Set(m.b); this.saatFarki = m.z - performance.now() / 1000; break;
             case 'kesif': for (const [k, l] of m.k) this.kesif.set(k, [...new Set([...(this.kesif.get(k) ?? []), ...l])]); break;
             case 'pong': this.ping = Math.round(performance.now() - m.c); break;

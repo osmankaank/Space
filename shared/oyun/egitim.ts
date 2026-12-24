@@ -18,10 +18,9 @@ export const EG_BAYRAK = {
     ftlGecti: 1 << 7,     // Step 7: Shift ile 1c hızı geçildi
     tabAc: 1 << 8,        // Step 8: Tab sistem haritası açıldı
     tabZoom: 1 << 9,      // Step 8: Tab haritasında tekerle yakınlaşıldı
-    silahTakti: 1 << 10,  // Step 11: 2. silah ızgaraya takıldı
-    morGrup: 1 << 11,     // Step 10: Mavi (1 ek) bitti, Mor (2 ek) grup sahnede
-    bekciGanimet: 1 << 12, // Step 13: Bekçi yenildi, yerdeki ganimet bekleniyor
-    dalga2: 1 << 13,      // Step 6: Dalga 2 (Kalkanlı + 2 Gezgin) sahnede
+    silahTakti: 1 << 10,  // 2. silah (Yıldırım) ızgaraya takıldı
+    bekciGanimet: 1 << 12, // Sistem Bekçisi yenildi, yerdeki Yıldırım toplanmayı bekliyor
+    dalga2: 1 << 13,      // Bölge 2: Dalga 2 (Kalkanlı + 2 Gezgin) sahnede
 } as const;
 
 /** Adım tamamlanınca başlayan zorunlu sessiz süreler (sn). */
@@ -34,11 +33,10 @@ export const EGITIM_BEKLE: Readonly<Record<string, number>> = {
     taktik: 12,        // Taktik savaş bitince 12 sn sessiz nefes alma
     hiz_bari: 8,       // 1c geçip yavaşlayınca 8 sn sessiz
     harita: 10,        // Kızıl Asteroit Kuşağı'na varınca 10 sn sessiz
-    damar: 12,         // 3'lü kristal zinciri bitince 12 sn sessiz (serbest madencilik)
-    ekli: 2,           // Mor liderin 2. silahı toplanınca kısa nefes
-    ikinci_silah: 10,  // 2. silah takılıp ateşlenince 10 sn sessiz
-    cekirdek: 8,       // Kırık Çekirdek'e varınca 8 sn sessiz yaklaşım
-    bekci: 10,         // Ganimet toplandıktan sonra 10 sn sessiz, sonra Pervin ulaşır
+    damar: 10,         // 3'lü kristal zinciri bitince 10 sn sessiz (serbest madencilik)
+    cekirdek: 6,       // Kırık Çekirdek'e varınca 6 sn sessiz yaklaşım
+    bekci: 2,          // Sektirici'li Yıldırım toplanınca kısa nefes, sonra takma adımı
+    ikinci_silah: 6,   // Yıldırım denenince 6 sn sessiz, sonra Pervin ulaşır
     sicrama: 0,
 };
 

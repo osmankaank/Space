@@ -833,6 +833,14 @@ export class Sahne {
         this.isaretler.kilit(id, h.x - this.ox, buyuk ? Y : Y_SURU, h.z - this.oz, r, !!ben!.s, dt, t);
     }
 
+    /** Bağımsız vitrin kipinde (sunucu yokken) ÇÖKÜŞ tek-yıldız ışığını ve PMREM uzay yansımasını kurar. */
+    vitrinIsikKur(): void {
+        this.sahne.background = new THREE.Color(0x04070d);
+        const star = generateSystem(1).star;
+        this.isik.sistem(star, uzayPaleti(star.kind, 'yol'));
+        this.isik.guncelle(560, 420, null);
+    }
+
     /** Üç geçiş: arka plan + 1:1 gök (floating origin), derinlik temizlenir, oyun düzlemi. */
     ciz(r: THREE.WebGLRenderer, kamera: THREE.PerspectiveCamera): void {
         r.autoClear = false;

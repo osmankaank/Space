@@ -209,6 +209,7 @@ export type SunucuMesaji =
     | { t: 'pong'; c: number }
     /** Sorulan adların kayıtları, aynı sırayla; kaydı olmayan null. */
     | { t: 'pilotlar'; p: (PilotOzeti | null)[] }
+    | { t: 'pilotSilindi'; ad: string; ok: boolean; neden?: string }
     /** `kod` 'anahtar': pilot başka bir tarayıcının. */
     | { t: 'red'; neden: string; kod?: 'anahtar' };
 
@@ -219,6 +220,7 @@ export type IstemciMesaji =
     /** `a`: tarayıcının gizli pilot anahtarı (32 hex). */
     | { t: 'ad'; ad: string; a?: string }
     | { t: 'pilotlar'; adlar: string[] }
+    | { t: 'pilotSil'; ad: string; a?: string }
     | { t: 'n'; n: Niyet }
     | { t: 'ping'; c: number };
 

@@ -857,7 +857,7 @@ function parcaBirak(
         const a = (i++ / 4) * PI2 + w.zar();
         const parca: ParcaZari = ez
             ? { tur: ez.tur, n: 4, essiz: ez.id }
-            : tur ? { tur, n: tur === 'plaka' ? 0 : renkZarla(w.zar, sv, kayma) }
+            : tur ? { tur, n: tur === 'plaka' ? 2 : renkZarla(w.zar, sv, kayma) }
                 : parcaZarla(w.zar, sv, kayma, evrensel, w.sinif ? KIMLIK[w.sinif].egilim : undefined);
         const p: DusenParca = {
             id: w.sonrakiId++, x: Math.round(x + Math.sin(a) * 40), z: Math.round(z + Math.cos(a) * 40), parca, sahip: g.id, bayrak,
@@ -1006,31 +1006,28 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
         const s = DEGER[d.tur];
         barEkle(w, s.puan);
         krediBirak(w, d.x, d.z, s.kredi * sk, 3);
-        if (sans(w, 0.02)) parcaBirak(w, d.x, d.z, 0);
+        if (sans(w, 0.01)) parcaBirak(w, d.x, d.z, 0);
     } else if (d.tur === 'elit' || d.tur === 'bekci') {
         const s = DEGER[d.tur];
         barEkle(w, s.puan);
         krediBirak(w, d.x, d.z, s.kredi * sk, d.tur === 'bekci' ? 10 : 6);
-        if (sans(w, d.tur === 'bekci' ? 0.08 : D.ELIT_PARCA)) parcaBirak(w, d.x, d.z, 0, w.seviye >= 3 && w.zar() < 0.10);
-        if (w.zar() < (d.tur === 'bekci' ? 0.015 : D.PLAKA_ELIT)) parcaBirak(w, d.x, d.z, 0, false, 'plaka');
-        if (w.seviye >= 4 && w.zar() < D.OTO_ELIT) parcaBirak(w, d.x, d.z, 0, false, 'otomatik');
+        if (sans(w, d.tur === 'bekci' ? 0.04 : D.ELIT_PARCA)) parcaBirak(w, d.x, d.z, 0);
     } else {
         krediBirak(w, d.x, d.z, D.BOSS.kredi * sk, 24);
         w.kazanc.bossYenildi = w.bossAd ?? 'Bölge Muhafızı';
-        // Ne düşerse o (v6: kart seçimi yok); adlı bosslar %18 imza Eşsiz ve %30 Oniks düşürür!
+        // Ne düşerse o (v6: kart seçimi yok); adlı bosslar %9 imza Eşsiz, hikâye boss'u garantili, bölge muhafızı BOSS_PARCA!
         const adli = adliBossBul(w.bossAd);
-        if (adli && w.zar() < 0.18) {
+        const hikayeBoss = !!w.bossAd && !adli;
+        if (adli && w.zar() < 0.09) {
             const ez = adli.essizler[w.zar() < 0.5 ? 0 : 1];
             parcaBirak(w, d.x, d.z, 1, false, null, ez);
             w.olaylar.push(['s', `✦ ${adli.ad} Eşsiz parça düşürdü: ${ESSIZLER[ez].ad}!`]);
-        } else if (sans(w, w.bossAd ? 1 : D.BOSS_PARCA)) {
-            parcaBirak(w, d.x, d.z, 1, w.seviye >= 3);
+        } else if (sans(w, hikayeBoss ? 1 : D.BOSS_PARCA)) {
+            parcaBirak(w, d.x, d.z, 1);
         }
         if (w.zar() < (adli ? 0.30 : 0.15)) {
             madenBirak(w, d.x, d.z, 'oniks', ASIRI_ONIKS);
         }
-        if (w.zar() < D.PLAKA_BOSS) parcaBirak(w, d.x, d.z, 0, false, 'plaka');
-        if (w.seviye >= 4 && w.zar() < D.OTO_BOSS) parcaBirak(w, d.x, d.z, 1, false, 'otomatik');
         // Boss öldü: kırmızı alanlar söner; hikâye boss'uysa alan temizlenir, Landmark Boss'sa bölgesel ekoloji sürer.
         w.alanlar.length = 0;
         if (w.bossAd) {
@@ -1057,8 +1054,7 @@ function enkazAc(w: Dunya, e: Enkaz): void {
     e.durum = 2;
     w.olaylar.push(['b', e.x, e.z, 260, ALAN_KODU.enkaz]);
     krediBirak(w, e.x, e.z, D.ENKAZ_KREDI * seviyeKredi(w.seviye), 10);
-    if (sans(w, D.ENKAZ_PARCA)) parcaBirak(w, e.x, e.z, 0, w.seviye >= 3 && w.zar() < 0.12);
-    if (w.zar() < D.PLAKA_ENKAZ) parcaBirak(w, e.x, e.z, 0, false, 'plaka');
+    if (sans(w, D.ENKAZ_PARCA)) parcaBirak(w, e.x, e.z, 0);
     // Her yaratık istasyonu çubuğun eşit payı: 3 istasyon → %33'er.
     barEkle(w, w.gereken / Math.max(1, w.enkazlar.length));
     w.olaylar.push(['s', `Yaratık istasyonu temizlendi! Boss çubuğu +%${Math.round(100 / Math.max(1, w.enkazlar.length))}`]);
@@ -2083,11 +2079,10 @@ export function objDusmanDogur(w: Dunya, tur: DusmanTur, x: number, z: number, o
 /** Objektif ödülü bırak (Kredi + Parça + Öz). */
 export function objGanimetBirak(
     w: Dunya, x: number, z: number, kredi: number, parcaAdet: number,
-    evrensel = false, plaka = false, oz = 0,
+    _evrensel = false, _plaka = false, oz = 0,
 ): void {
     if (kredi > 0) krediBirak(w, x, z, kredi, Math.min(16, Math.max(3, Math.round(kredi / 120))));
-    for (let i = 0; i < parcaAdet; i++) parcaBirak(w, x, z, 1, evrensel && i === 0);
-    if (plaka) parcaBirak(w, x, z, 0, false, 'plaka');
+    for (let i = 0; i < parcaAdet; i++) parcaBirak(w, x, z, 1);
     if (oz > 0) {
         for (const g of canliGemiler(w)) w.kazanc.oz[g.id] = (w.kazanc.oz[g.id] ?? 0) + oz;
     }

@@ -50,6 +50,10 @@ export interface HaritaBag {
     uc(kod: string): void;
     /** Galaksi düzeyi açılışta kapalıdır. */
     galaksiVar(): boolean;
+    /** Galaksi Haritası yeni açıldı ve henüz görülmedi mi (sarı işaret). */
+    galaksiYeni?: () => boolean;
+    /** Oyuncu Galaksi görünümüne geçtiğinde çağrılır. */
+    galaksiGoruldu?: () => void;
     olcek(): number;
 }
 
@@ -65,6 +69,7 @@ export class Harita {
     private secili: Sistem | null = null;
     private sonOdak: Sistem | null = null;
     private suzler: Suzgec[] = [];
+    private suzEslesen = 0;
     private tehlike = false;
     private aramaSec = 0;
     private sonuclar: { s: Sistem; uzak: number }[] = [];
@@ -82,7 +87,7 @@ export class Harita {
     private r: THREE.WebGLRenderer | null = null;
     private galaksi!: GalaksiGorunum;
     private sistem!: SistemGorunum;
-    private el!: Record<'kok' | 'tuval' | 'katman' | 'panel' | 'ray' | 'rota' | 'ara' | 'sonuc' | 'durum' | 'sekme' | 'perde' | 'darbe' | 'sol' | 'sag', HTMLElement>;
+    private el!: Record<'kok' | 'tuval' | 'katman' | 'panel' | 'ray' | 'suz' | 'rota' | 'ara' | 'sonuc' | 'durum' | 'sekme' | 'perde' | 'darbe' | 'sol' | 'sag', HTMLElement>;
     private girdi!: HTMLInputElement;
     private basilan: { x: number; y: number } | null = null;
     private bilgi!: HaritaBilgi;
@@ -214,6 +219,7 @@ export class Harita {
         this.el.kok.dataset.duzey = this.duzey;
         this.galaksi.etkin(!sis);
         this.sistem.etkin(sis);
+        if (!sis && this.bag.galaksiVar()) this.bag.galaksiGoruldu?.();
         if (sis && s) { this.sistem.kur(s); this.sistem.guncelle(this.canli()); } else this.sistem.sok();
         this.arayuz();
     }
@@ -236,10 +242,10 @@ export class Harita {
             <div class="hr-sol"><b>HARİTA</b><span class="hr-sekme"><button data-duzey="galaksi">Galaksi <kbd>H</kbd></button><button data-duzey="sistem">Sistem <kbd>M</kbd></button></span></div>
             <div class="hr-ara"><input placeholder="Sistem, istasyon, maden ya da arkadaş ara" aria-label="Haritada ara" autocomplete="off" spellcheck="false"><kbd>/</kbd><div class="hr-sonuc" hidden></div></div>
             <div class="hr-sag"><div class="hr-durum"></div><button class="dugme ikincil" data-is="kapat">Kapat <kbd>Esc</kbd></button></div>
-            <div class="hr-ray"></div><aside class="hr-panel"></aside><div class="hr-rota"></div>`;
+            <div class="hr-ray"></div><div class="hr-suz" hidden></div><aside class="hr-panel"></aside><div class="hr-rota"></div>`;
         const q = (ad: string) => k.querySelector<HTMLElement>(`.hr-${ad}`)!;
         this.el = {
-            kok: k, tuval: k.querySelector('canvas')!, katman: q('katman'), panel: q('panel'), ray: q('ray'), rota: q('rota'), ara: q('ara'), sonuc: q('sonuc'),
+            kok: k, tuval: k.querySelector('canvas')!, katman: q('katman'), panel: q('panel'), ray: q('ray'), suz: q('suz'), rota: q('rota'), ara: q('ara'), sonuc: q('sonuc'),
             durum: q('durum'), sekme: q('sekme'), perde: q('perde'), darbe: q('darbe'), sol: q('sol'), sag: q('sag'),
         };
         this.girdi = k.querySelector('input')!;
@@ -257,10 +263,10 @@ export class Harita {
         const b = this.burada();
         if (b) { this.sonOdak = b; this.galaksi.odakla(b, 3, true); }
         this.galaksi.rotaCiz();
-        this.yaz(this.el.ray, RAY.map((x, i) => `<button data-ray="${i}" style="--c:${x.renk}" title="${x.ad}" aria-label="${x.ad}">${x.ic}</button>`).join(''));
+        this.yaz(this.el.ray, RAY.map((x, i) => `<button data-ray="${i}" style="--c:${x.renk}" title="${x.ad}${x.f === 'tehlike' ? '' : ' · Shift+Tık: çoklu'}" aria-label="${x.ad}">${x.ic}</button>`).join(''));
         this.fareBagla();
         this.aramaBagla();
-        k.addEventListener('click', e => this.tikla(e.target as HTMLElement, (e as MouseEvent).shiftKey));
+        k.addEventListener('click', e => this.tikla(e.target as HTMLElement, (e as MouseEvent).shiftKey || inputManager.isKeyDown('shift')));
     }
 
     private fareBagla(): void {
@@ -325,6 +331,7 @@ export class Harita {
         if (kod) { this.bul(sistemBul(kod)); return; }
         switch (is) {
             case 'kapat': this.kapat(); break;
+            case 'suz-temizle': this.suzgecKur([]); break;
             case 'imi': if (this.secili) { yerImiDegistir(localStorage, this.bag.ad(), this.secili.kod); this.arayuz(); this.galaksi.kirle(); } break;
             case 'rota': this.hedefSec(this.secili); break;
             case 'isaretle': if (this.secili) this.bag.isaretle(this.bag.isaretim() === this.secili.kod ? null : this.secili.kod); break;
@@ -385,8 +392,9 @@ export class Harita {
     }
 
     private suzgecKur(l: Suzgec[]): void {
+        this.bilgiTazele();
         this.suzler = l;
-        this.galaksi.suzgec(suzgeclerUyar(l, this.bilgi));
+        this.suzEslesen = this.galaksi.suzgec(suzgeclerUyar(l, this.bilgi));
         this.arayuz();
     }
 
@@ -419,14 +427,20 @@ export class Harita {
             const h = x as HTMLElement;
             h.hidden = h.dataset.duzey === 'galaksi' && !galVar;
             h.classList.toggle('a', h.dataset.duzey === this.duzey);
+            h.classList.toggle('yeni-sari', h.dataset.duzey === 'galaksi' && galVar && this.duzey !== 'galaksi' && !!this.bag.galaksiYeni?.());
         }
         const kesifSuz = this.suzler.find((q): q is { tur: 'kesif'; kim: 'ben' | 'arkadas' | 'yeni' } => q.tur === 'kesif');
         [...this.el.ray.children].forEach((x, i) => {
             const f = RAY[i].f;
             x.classList.toggle('a', f === 'tehlike' ? this.tehlike : f.tur === 'kesif' ? !!kesifSuz : this.suzler.some(q => ayni(f, q)));
             if (f !== 'tehlike' && f.tur === 'maden') x.classList.toggle('yeni', !this.bag.atlas().some(y => KIMLIK[y].maden === f.maden));
-            if (f !== 'tehlike' && f.tur === 'kesif') (x as HTMLElement).title = KESIF_ADI[kesifSuz ? kesifSuz.kim : 'ben'];
+            if (f !== 'tehlike' && f.tur === 'kesif') (x as HTMLElement).title = `${KESIF_ADI[kesifSuz ? kesifSuz.kim : 'ben']} · Shift+Tık: çoklu`;
         });
+        const suzAcik = this.duzey === 'galaksi' && this.suzler.length > 0;
+        this.el.suz.hidden = !suzAcik;
+        if (suzAcik) {
+            this.yaz(this.el.suz, `<span><b>${this.suzler.length}</b> süzgeç · ${this.suzEslesen.toLocaleString('tr-TR')} sistem</span><button data-is="suz-temizle" title="Süzgeçleri temizle">×</button>`);
+        }
         if (s) this.yaz(this.el.panel, panelHtml(s, panelVerisi(s, b, bilgi.pilotlar, this.bag.biten()), {
             buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, sinyal: this.bag.sinyal(s), gorev: this.bag.gorev(s.kod), atlas: this.bag.atlas().includes(s.yildiz), isaretli: this.bag.isaretim() === s.kod, duzey: this.duzey, galaksiVar: galVar,
             rotaYazi: hedef?.kod === s.kod && r ? `Rota çizili · ${r.length - 1} sıçrama` : 'Rota çiz',
@@ -447,7 +461,7 @@ export class Harita {
     }
 
     /** Panellerin kapladığı yerler: yazılar altlarına girmesin. */
-    private kutular = (): [number, number, number, number][] => [this.el.panel, this.el.ray, this.el.rota, this.el.ara, this.el.sol, this.el.sag]
+    private kutular = (): [number, number, number, number][] => [this.el.panel, this.el.ray, this.el.suz, this.el.rota, this.el.ara, this.el.sol, this.el.sag]
         .filter(e => e.offsetParent).map(e => [e.offsetLeft - 6, e.offsetTop - 6, e.offsetWidth + 12, e.offsetHeight + 12]);
 
     private kare = (): void => {

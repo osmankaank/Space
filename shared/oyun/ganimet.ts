@@ -1,4 +1,6 @@
 // Ganimet zarları: hangi parça, hangi renk.
+// Birleşik havuz: Yeşil üstündeki her nadirlik (Mavi, Mor, Turuncu) ayrı ayrı %50 daha nadirdir;
+// hiçbir ekipmanın ayrı düşme ihtimali yoktur, hepsi kendi nadirlik kademesinde eşit seçilir.
 
 import { DESTEK, TURLER, ZAR_MAX, ZAR_MIN, type DestekTur, type Nadirlik, type SilahTur, type Sinif, type TurId } from './parca';
 
@@ -21,8 +23,8 @@ export function gomuluTasZarla(zar: () => number, tur: SilahTur, n: Nadirlik): D
     return out;
 }
 
-/** Seviye 1-5 için renk ağırlıkları (Gri, Yeşil, Mavi, Mor, Turuncu). */
-const AGIRLIK: number[][] = [
+/** Seviye 1-5 için taban renk ağırlıkları (Gri, Yeşil, Mavi, Mor, Turuncu). */
+const AGIRLIK: readonly (readonly number[])[] = [
     [78, 19, 3, 0, 0],
     [68, 25, 6, 1, 0],
     [58, 29, 10, 2.5, 0.5],
@@ -31,42 +33,67 @@ const AGIRLIK: number[][] = [
 ];
 
 /**
- * Renk zarı. `kayma`: boss ganimeti gibi yerlerde dağılım bu kadar renk
- * yukarı kayar. Her 5 seviyede bir (seviye 6, 11, 16, 21: tehlike 2-5)
- * kendiliğinden bir renk kayar.
+ * Kaydırılmış ve Yeşil üstü (n >= 2) her kademesi ayrı ayrı %50 düşürülmüş 5 kademeli ağırlık dağılımı.
+ * Azalan pay Gri/Yeşil (n <= 1) kademelerine orantılı geri eklenir.
  */
-export function renkZarla(zar: () => number, seviye: number, kayma = 0): Nadirlik {
+export function renkDagilimi(seviye: number, kayma = 0): [number, number, number, number, number] {
     const L = Math.max(1, seviye);
     const satir = AGIRLIK[(L - 1) % 5];
     const kay = Math.floor((L - 1) / 5) + kayma;
-    const toplam = satir.reduce((a, b) => a + b, 0);
-    let x = zar() * toplam;
-    let i = 0;
-    for (; i < satir.length; i++) { x -= satir[i]; if (x <= 0) break; }
-    return Math.min(4, i + kay) as Nadirlik;
+    const d: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+    for (let i = 0; i < satir.length; i++) d[Math.min(4, Math.max(0, i + kay))] += satir[i];
+    let dusen = 0;
+    for (let n = 2; n <= 4; n++) {
+        const yari = d[n] * 0.5;
+        d[n] -= yari;
+        dusen += yari;
+    }
+    if (dusen > 0) {
+        const alt = d[0] + d[1];
+        if (alt > 0) {
+            d[0] += dusen * (d[0] / alt);
+            d[1] += dusen * (d[1] / alt);
+        } else {
+            d[1] += dusen;
+        }
+    }
+    return d;
 }
 
-// Silahlar seyrek düşer (oyuncu kararı; eskiden 28/46/26). Plaka ayrı zarla düşer.
-const SINIF_AGIRLIK: Record<Sinif, number> = { silah: 10, destek: 55, govde: 35, plaka: 0 };
+/**
+ * Renk zarı. `kayma`: boss ganimeti gibi yerlerde dağılım yukarı kayar;
+ * ardından Yeşil üzerindeki her kademe (Mavi, Mor, Turuncu) ayrı ayrı %50 azaltılır.
+ */
+export function renkZarla(zar: () => number, seviye: number, kayma = 0): Nadirlik {
+    const d = renkDagilimi(seviye, kayma);
+    const toplam = d[0] + d[1] + d[2] + d[3] + d[4];
+    let x = zar() * toplam;
+    for (let i = 0; i < 5; i++) { x -= d[i]; if (x <= 0) return i as Nadirlik; }
+    return 4;
+}
 
 /** Yıldızın ganimet eğilimi: tür ya da sınıf başına çarpan; tür sınıftan önce gelir. Ne düştüğünü kaydırır, ne sıklıkla düştüğünü değil. */
 export type Egilim = Partial<Record<TurId | Sinif, number>>;
 
-/** Tür zarı: seviyesi gelmemiş türler düşmez; ağırlığı 0 olanlar (Otomatik Ateşleyici, Gövde Plakası) ayrı zarla düşer. Evrensel destekler yalnızca `evrensel` izinliyse. */
-export function turZarla(zar: () => number, seviye: number, evrensel = false, egilim: Egilim = {}): TurId {
-    const adaylar = (Object.values(TURLER))
-        .filter(t => t.agirlik > 0 && t.seviye <= seviye && (evrensel || !t.evrensel));
-    const sinifToplam = new Map<Sinif, number>();
-    for (const t of adaylar) sinifToplam.set(t.sinif, (sinifToplam.get(t.sinif) ?? 0) + t.agirlik);
-    // Her sınıf kendi payını alır, sınıf içinde türün ağırlığına göre.
-    const agirlik = (t: typeof adaylar[number]) => SINIF_AGIRLIK[t.sinif] * t.agirlik / (sinifToplam.get(t.sinif) || 1) * (egilim[t.id] ?? egilim[t.sinif] ?? 1);
-    const toplam = adaylar.reduce((n, t) => n + agirlik(t), 0);
+/**
+ * Tür zarı: bu seviye ve nadirlik kademesinde düşebilen bütün parçalar eşit ağırlıkla seçilir.
+ * Hiçbir ekipmanın ayrı düşme ihtimali yoktur (yalnız yıldız sınıfı eğilimi varsa çarpan uygular).
+ */
+export function turZarla(zar: () => number, seviye: number, nadirlik: Nadirlik = 0, egilim: Egilim = {}): TurId {
+    const adaylar = Object.values(TURLER)
+        .filter(t => t.agirlik > 0 && t.seviye <= seviye && (t.minNadirlik ?? 0) <= nadirlik);
+    const havuz = adaylar.length ? adaylar : Object.values(TURLER).filter(t => t.agirlik > 0 && t.seviye <= seviye);
+    const agirlik = (t: typeof havuz[number]) => egilim[t.id] ?? egilim[t.sinif] ?? 1;
+    const toplam = havuz.reduce((n, t) => n + agirlik(t), 0);
     let x = zar() * toplam;
-    for (const t of adaylar) { x -= agirlik(t); if (x <= 0) return t.id; }
-    return adaylar[adaylar.length - 1].id;
+    for (const t of havuz) { x -= agirlik(t); if (x <= 0) return t.id; }
+    return havuz[havuz.length - 1].id;
 }
 
-export interface ParcaZari { tur: TurId; n: Nadirlik; essiz?: string }
+export interface ParcaZari { tur: TurId; n: Nadirlik; essiz?: string; taslar?: DestekTur[] }
 
-export const parcaZarla = (zar: () => number, seviye: number, kayma = 0, evrensel = false, egilim: Egilim = {}): ParcaZari =>
-    ({ tur: turZarla(zar, seviye, evrensel, egilim), n: renkZarla(zar, seviye, kayma) });
+/** Önce nadirlik zarı, sonra o renkteki eşit havuzdan tür zarı. */
+export function parcaZarla(zar: () => number, seviye: number, kayma = 0, _evrensel = false, egilim: Egilim = {}): ParcaZari {
+    const n = renkZarla(zar, seviye, kayma);
+    return { tur: turZarla(zar, seviye, n, egilim), n };
+}

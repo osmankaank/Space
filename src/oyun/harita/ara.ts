@@ -32,13 +32,21 @@ export function suzgecUyar(f: Suzgec, b: HaritaBilgi): (s: Sistem) => boolean {
     }
 }
 
-/** Çoklu süzgeç (Shift): birden fazla maden kendi içinde VEYA, ayrı kategoriler VE ile birleşir. */
+/**
+ * Çoklu süzgeç (Shift):
+ * - Madenler kendi içinde VEYA (ör. Yakut + Elmas)
+ * - İşaretler (sinyal, görev, arkadaş, yer imi) kendi içinde VEYA (ör. Sinyaller + Görev)
+ * - Keşif ayrı kategori; aktif gruplar birbirleriyle VE ile birleşir.
+ */
 export function suzgeclerUyar(l: readonly Suzgec[], b: HaritaBilgi): ((s: Sistem) => boolean) | null {
     if (!l.length) return null;
     if (l.length === 1) return suzgecUyar(l[0], b);
     const madenler = l.filter((f): f is { tur: 'maden'; maden: MadenTur } => f.tur === 'maden').map(f => f.maden);
-    const diger = l.filter(f => f.tur !== 'maden').map(f => suzgecUyar(f, b));
-    return s => (!madenler.length || madenler.includes(KIMLIK[s.yildiz].maden)) && diger.every(fn => fn(s));
+    const isaretler = l.filter(f => f.tur !== 'maden' && f.tur !== 'kesif').map(f => suzgecUyar(f, b));
+    const kesifler = l.filter(f => f.tur === 'kesif').map(f => suzgecUyar(f, b));
+    return s => (!madenler.length || madenler.includes(KIMLIK[s.yildiz].maden))
+        && (!isaretler.length || isaretler.some(fn => fn(s)))
+        && (!kesifler.length || kesifler.every(fn => fn(s)));
 }
 
 /** Yakın olan önce; zengin damar, ◆ başına bir buçuk sıçrama daha yakın sayılır. */

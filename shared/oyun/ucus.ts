@@ -227,9 +227,12 @@ export function ucusCarpani(k: Pick<Kayit, 'halkalar' | 'takiliHalkalar' | 'gemi
     return { scHiz: h.scHiz, direnc: Math.min(0.65, h.cekimDirenc + (k.gemi === 2 ? 0.35 : 0)) };
 }
 
-/** `alt` hızında 0, en yüksek hızda 1, arası logaritmik: kamera, ses ve hilal bununla açılır. */
+/** `alt` hızında 0, en yüksek hızda 1, arası logaritmik: ses ve hilal bununla açılır. */
 export const hizliOran = (v: number, alt: number = SC.FTL_ESIK): number =>
     Math.max(0, Math.min(1, Math.log(Math.max(v, alt) / alt) / Math.log(UC.V_MAX / alt)));
+
+/** Kamera uzaklaşma oranı (0..1): 1c çizgisinin hemen öncesine (0,92c = 1.840 br/sn) kadar 0 kalır, çizgiyi geçerken açılır. */
+export const kameraZoomOrani = (v: number): number => hizliOran(v, UC.ISIK * 0.92);
 
 /** Hız barındaki yer (0..1): normal uçuş ~0,23, 1c ~0,59. */
 export const hizOrani = (v: number): number => Math.max(0, Math.min(1, Math.log(1 + v / 60) / Math.log(1 + UC.V_MAX / 60)));

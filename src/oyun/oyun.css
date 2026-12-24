@@ -109,17 +109,24 @@ body {
   height: 2px;
   background: var(--vurgu);
 }
+.r-simge.nokta {
+  color: #ffe27a;
+  opacity: 1;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(255, 216, 77, 0.72), 0 0 10px rgba(255, 216, 77, 0.35);
+  background: rgba(255, 216, 77, 0.10);
+}
 .r-simge.nokta::before {
   content: '';
   position: absolute;
-  top: 3px; right: 5px;
-  width: 7px; height: 7px;
+  top: 2px; right: 3px;
+  width: 8px; height: 8px;
   border-radius: 50%;
-  background: var(--n4);
-  box-shadow: 0 0 6px var(--n4);
-  animation: nokta-nabiz 1.4s ease-in-out infinite;
+  background: #ffd84d;
+  box-shadow: 0 0 8px #ffd84d, 0 0 2px #fff;
+  animation: nokta-nabiz 1.25s ease-in-out infinite;
 }
-@keyframes nokta-nabiz { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.55; } }
+@keyframes nokta-nabiz { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.32); opacity: 0.65; } }
 
 /* ---------------------------------------------------------------- pencere */
 
@@ -1032,12 +1039,29 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .pilot-liste {
   display: grid;
   gap: 8px;
-  width: min(460px, 92vw);
+  width: min(490px, 92vw);
   max-height: 46vh;
   padding: 3px;
   overflow-y: auto;
 }
+.pilot-satir {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.pilot-satir.onayda {
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 92, 108, 0.55);
+  border-radius: var(--kose);
+  background: rgba(34, 10, 16, 0.88);
+  font: 13px var(--yazi-tipi);
+  letter-spacing: 0.02em;
+}
+.pilot-sil-metin { flex: 1; color: #ffd4d9; text-align: left; }
 .pilot-kart {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 4px 16px;
@@ -1055,6 +1079,33 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .pilot-kart > :nth-child(even) { text-align: right; }
 .pilot-kart em { font-style: normal; }
 .pilot-kart:hover, .pilot-kart:focus-visible { border-color: var(--vurgu); background: rgba(79, 214, 255, 0.12); outline: none; }
+.pilot-sil {
+  flex: none;
+  width: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 110, 125, 0.25);
+  border-radius: var(--kose);
+  background: rgba(14, 18, 28, 0.78);
+  color: var(--soluk);
+  cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.pilot-sil:hover, .pilot-sil:focus-visible {
+  border-color: rgba(255, 90, 105, 0.8);
+  background: rgba(255, 65, 85, 0.18);
+  color: #ff8e9b;
+  outline: none;
+}
+.dugme.tehlike-btn {
+  border-color: rgba(255, 92, 108, 0.8);
+  background: rgba(220, 48, 68, 0.35);
+  color: #ffe3e6;
+}
+.dugme.tehlike-btn:hover:not(:disabled) {
+  background: rgba(235, 56, 76, 0.55);
+  border-color: #ff7a88;
+}
 
 
 /* ---------------------------------------------------------------- etkileşim çubuğu, olay şeridi, Görevler */
@@ -1124,6 +1175,36 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .hb-cizgi { position: absolute; top: -2px; height: 9px; width: 1.5px; background: rgba(255, 226, 150, 0.8); }
 .hizbar.isik .hb-hiz { color: #ffe296; }
 .hizbar.isik .hb-dolgu { background: linear-gradient(90deg, #2f9ee0, #7fe0ff 62%, #fff2c0); box-shadow: 0 0 14px rgba(255, 226, 150, 0.6); }
+.hizbar.sicrama .hb-hiz { color: #ffe27a; text-shadow: 0 0 10px rgba(255, 214, 96, 0.65); }
+.hizbar.sicrama .hb-sag { color: #9ceeff; font-weight: 600; }
+.hizbar.sicrama .hb-ray {
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 216, 110, 0.14);
+  box-shadow: 0 0 12px rgba(255, 210, 100, 0.25), inset 0 0 6px rgba(79, 214, 255, 0.25);
+}
+.hizbar.sicrama .hb-dolgu {
+  border-radius: 4px;
+  background: linear-gradient(90deg, #3fd0ff 0%, #ffe066 48%, #fff7d6 85%, #ffffff 100%);
+  background-size: 200% 100%;
+  box-shadow: 0 0 18px rgba(255, 216, 102, 0.85), 0 0 8px rgba(79, 214, 255, 0.65);
+  animation: hb-sicrama-akis 0.75s linear infinite;
+}
+.hizbar.sicrama .hb-dolgu::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 11px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #ffe588 45%, transparent 75%);
+  box-shadow: 0 0 14px #ffe588;
+}
+@keyframes hb-sicrama-akis {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
 
 /* Lanetli destek & biyom/objektif rozetleri (Faz 2-3) */
 .kart.lanetli {
@@ -1426,3 +1507,138 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .birlestir-sahne.birlesiyor .bir-hat.aktif { stroke: #ffd86b; stroke-width: 3; }
 .birlestir-sahne.birlesiyor .birlestir-cikti { box-shadow: 0 0 26px rgba(255, 216, 107, 0.85); border-color: #fff2b2; }
 .birlestir-liste { max-height: 155px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+
+/* Sağ tarafta sabit, sakin Açıklama Paneli (PoE 2 eğitim paneli) */
+.aciklama-paneli {
+  position: fixed;
+  right: 14px;
+  top: 56px;
+  width: 272px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  z-index: 9005;
+  border-radius: 11px;
+  background: rgba(6, 11, 22, 0.90);
+  border: 1px solid rgba(255, 216, 77, 0.36);
+  border-left: 3px solid #ffd84d;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
+  color: var(--yazi);
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+}
+body.mini-acik .aciklama-paneli {
+  top: 334px;
+  max-height: calc(100vh - 386px);
+}
+.aciklama-paneli[hidden] { display: none; }
+.aciklama-paneli.dar .ap-govde { display: none; }
+.ap-bas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 7px;
+  border-bottom: 1px solid rgba(255, 216, 77, 0.16);
+  background: linear-gradient(90deg, rgba(255, 216, 77, 0.12), transparent 78%);
+}
+.ap-bas-yazi { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ap-ust { font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; color: #ffd86b; text-transform: uppercase; }
+.ap-ad { font-size: 13.5px; font-weight: 700; color: #f2f7ff; line-height: 1.25; }
+.ap-gizle {
+  width: 22px; height: 22px; flex: none;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 216, 77, 0.35);
+  background: rgba(255, 216, 77, 0.08);
+  color: #ffd86b;
+  font: inherit; font-size: 14px; font-weight: 700; line-height: 1;
+  cursor: pointer;
+}
+.ap-gizle:hover { background: rgba(255, 216, 77, 0.22); }
+.ap-govde { padding: 9px 11px 10px; font-size: 12px; line-height: 1.45; color: #cfe0f5; }
+.ap-ozet { margin: 0 0 7px; color: #eef5ff; font-size: 12.2px; }
+.ap-maddeler { margin: 0; padding-left: 15px; display: flex; flex-direction: column; gap: 5px; }
+.ap-maddeler li::marker { color: #ffd86b; }
+.ap-maddeler b { color: #ffe699; font-weight: 600; }
+
+/* Hız Barı görsel şeması (gökcismi solda kapalı vs sağda açık) */
+.ap-sema { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.ap-sema-satir {
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: rgba(12, 19, 34, 0.78);
+  border: 1px solid rgba(150, 180, 220, 0.16);
+}
+.ap-sema-satir.kapali { border-color: rgba(255, 130, 88, 0.36); }
+.ap-sema-satir.acik { border-color: rgba(95, 220, 140, 0.36); }
+.ap-sema-satir svg { display: block; width: 100%; height: auto; margin: 4px 0 3px; }
+.ap-sema-etiket { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #e2eeff; }
+.ap-rozet {
+  padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+}
+.ap-rozet.kirmizi { background: rgba(255, 110, 80, 0.2); border: 1px solid rgba(255, 130, 96, 0.55); color: #ffb59e; }
+.ap-rozet.yesil { background: rgba(79, 220, 122, 0.18); border: 1px solid rgba(95, 220, 140, 0.55); color: #9cf2b6; }
+.ap-sema-not { font-size: 11px; color: #b8cae0; line-height: 1.35; }
+.ap-sema-not b { color: #ffe28a; }
+.ap-sema-anahtar {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  font-size: 10.5px; color: var(--soluk); padding-top: 2px;
+}
+.ap-sema-anahtar span { display: inline-flex; align-items: center; gap: 4px; }
+.ap-sema-anahtar .sw { display: inline-block; width: 9px; height: 5px; border-radius: 2px; }
+.ap-sema-anahtar .sw.mavi { background: #64d2ff; }
+.ap-sema-anahtar .sw.sari { background: #ffd86b; width: 3px; height: 10px; }
+.ap-sema-anahtar .sw.top { width: 8px; height: 8px; border-radius: 50%; background: #c97942; border: 1px solid #ffb87a; }
+
+/* Gemi ızgarasında eğitim tam-şekil sarı vurgusu ve ambar hedef parçası */
+.gp-rehber-sekil { pointer-events: none; }
+.gp-rh-dolgu {
+  fill: rgba(255, 216, 77, 0.22);
+  animation: rh-dolgu-nabiz 1.25s ease-in-out infinite;
+}
+.gp-rh-hat {
+  fill: none;
+  stroke: #ffd84d;
+  stroke-width: 3.2;
+  stroke-linecap: square;
+  filter: drop-shadow(0 0 6px rgba(255, 216, 77, 0.95));
+  animation: rh-hat-nabiz 1.25s ease-in-out infinite;
+}
+.gp-rh-daire {
+  fill: rgba(255, 216, 77, 0.16);
+  stroke: #ffe885;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+@keyframes rh-dolgu-nabiz { 0%, 100% { fill-opacity: 0.72; } 50% { fill-opacity: 1; } }
+@keyframes rh-hat-nabiz { 0%, 100% { stroke: #ffd84d; } 50% { stroke: #fff2a6; } }
+.gp-tas.rehber-parca {
+  border-color: #ffd84d !important;
+  box-shadow: 0 0 0 2px rgba(255, 216, 77, 0.85), 0 0 16px rgba(255, 216, 77, 0.72);
+  animation: rehber-nabiz 1.25s ease-in-out infinite;
+}
+
+/* Eğitim dışında yeni açılan sistem ve sekmeler için kalıcı sarı işaret (T12-T13) */
+.yeni-sari, .hr-sekme button.yeni-sari {
+  position: relative;
+  border-color: rgba(255, 216, 77, 0.92) !important;
+  color: #ffe891 !important;
+  box-shadow: 0 0 12px rgba(255, 216, 77, 0.42), inset 0 0 8px rgba(255, 216, 77, 0.14);
+  animation: yeni-sari-nabiz 1.4s ease-in-out infinite;
+}
+.yeni-sari::after, .hr-sekme button.yeni-sari::after {
+  content: '';
+  position: absolute;
+  top: -3px; right: -3px;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #ffd84d;
+  box-shadow: 0 0 8px #ffd84d, 0 0 2px #fff;
+}
+@keyframes yeni-sari-nabiz {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 216, 77, 0.36), inset 0 0 6px rgba(255, 216, 77, 0.12); }
+  50% { box-shadow: 0 0 18px rgba(255, 216, 77, 0.7), inset 0 0 12px rgba(255, 216, 77, 0.24); }
+}
+.pencere.yeni-sari-pen {
+  border-color: rgba(255, 216, 77, 0.78);
+  box-shadow: 0 0 16px rgba(255, 216, 77, 0.28), 0 6px 18px rgba(0, 0, 0, 0.35);
+}

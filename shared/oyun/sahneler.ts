@@ -1,11 +1,10 @@
-// Oynanan hikâye sahneleri: dekor gemileri, 5 bölgeli PoE 2 açılış karşılaşmaları ve telsiz.
+// Oynanan hikâye sahneleri: dekor gemileri, PoE 2 tarzı açılış karşılaşmaları ve telsiz.
 // Yerler balonun merkezine ve yönüne göre sabittir. Açılışta tüm adımlar `EgitimDurum` beklemesi
 // (`durum === 'bekle'`) bitmeden yeni düşman doğurmaz ve sıradaki adımı tetiklemez.
 
 import { D } from './denge';
 import { ALAN_KODU, SILAH_KODU, bossuCagir, objDusmanDogur, objGanimetBirak, type Dunya } from './dunya';
 import { EG_BAYRAK, bolge1Noktasi, cekirdekNoktasi, kusakNoktasi, type EgitimDurum } from './egitim';
-import { nadirYap } from './ekler';
 import { TELSIZ, type Tetik } from './hikaye';
 import { SC } from './supercruise';
 
@@ -31,17 +30,18 @@ export interface SahneDurum {
     soylenen: string[];
     /** Bölge içi tek seferlik doğuş ve ganimet izleri. */
     ilkDogdu?: boolean;
+    ilkIds?: number[];
     taktikDogdu?: boolean;
-    maviDogdu?: boolean;
-    morDogdu?: boolean;
-    silahDustu?: boolean;
+    taktikIds?: number[];
     hedefDogdu?: boolean;
+    hedefIds?: number[];
     faz2?: boolean;
+    bekciIds?: number[];
     ganimetDustu?: boolean;
     ganimetT?: number;
     sonBossX?: number;
     sonBossZ?: number;
-    /** Kritik arkadan vuruş kontrolü için önceki tick'teki ağır düşman yönleri. */
+    /** Arkadan vuruş izi (isteğe bağlı bayrak; ilerlemeyi kilitlemez). */
     sonYon?: Record<number, { x: number; z: number; yon: number; tur: string }>;
 }
 
@@ -94,15 +94,42 @@ const yer = (w: Dunya, yon: number, ileri: number, yan = 0) => ({
     z: Math.round(w.merkezZ + Math.cos(yon) * ileri - Math.sin(yon) * yan),
 });
 
+/** Başlangıç sisteminin dış çeperine birkaç seyrek, pasif basit düşman bırakır (eğitim adımlarını kilitlemez). */
+function seyrekSuruYerlestir(w: Dunya, noktalar: readonly (readonly [number, number])[]): void {
+    for (const [x, z] of noktalar) {
+        const d = objDusmanDogur(w, 'suru', Math.round(x), Math.round(z));
+        d.saldirgan = false;
+        d.ofke = null;
+        d.inatci = false;
+        d.can = d.maxCan = D.GEZGIN.can;
+    }
+}
+
 export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
     const s = DEKOR[ad];
     if (!s) return null;
     const dekor: Dekor[] = [...s.gemiler, ...s.cevre].map(([tur, ileri, yan, don], i) => ({
         id: i + 1, tur, ...yer(w, yon, ileri, yan), yon: yon + don, isik: (ad === 'acilis' || ad === 'cekirdek') && !i ? 1 : 0,
     }));
+    if (ad === 'acilis') {
+        const n1 = yer(w, yon, 550, 1_550);
+        const n2 = yer(w, yon, 1_150, -1_600);
+        const n3 = yer(w, yon, -1_250, 1_100);
+        const n4 = yer(w, yon, 2_750, 1_450);
+        seyrekSuruYerlestir(w, [[n1.x, n1.z], [n2.x, n2.z], [n3.x, n3.z], [n4.x, n4.z]]);
+    }
+    if (ad === 'kusak') {
+        seyrekSuruYerlestir(w, [
+            [w.merkezX + 1_650, w.merkezZ + 1_250],
+            [w.merkezX - 1_750, w.merkezZ + 1_100],
+            [w.merkezX + 1_400, w.merkezZ - 1_550],
+        ]);
+    }
+    let bekciIds: number[] | undefined;
     if (ad === 'cekirdek') {
         const b = Object.assign(objDusmanDogur(w, 'bekci', w.merkezX + 200, w.merkezZ), { uyuyor: true, saldirgan: false });
         b.can = b.maxCan = D.BEKCI.can * 6;
+        bekciIds = [b.id];
     }
     if (ad === 'Sultanhanı/yagma') {
         const p = yer(w, yon, -1200, -120);
@@ -110,8 +137,11 @@ export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
         boss.can = boss.maxCan *= 2;
     }
     if (ad === 'VN-83-2/kervan') w.bossKat = 2;
-    return { ad, asama: 0, t: 0, dekor, soylenen: [] };
+    return { ad, asama: 0, t: 0, dekor, soylenen: [], bekciIds };
 }
+
+const grubuCanliMi = (w: Dunya, ids: readonly number[] | undefined): boolean =>
+    !!ids && ids.length > 0 && w.dusmanlar.some(d => !d.olu && !d.gemi && ids.includes(d.id));
 
 /** Sahneyi ilerletir; açılışta bekleme sürerken yeni adım/düşman açılmaz. */
 export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, eg?: EgitimDurum): Tetik | null {
@@ -132,62 +162,66 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, 
             const kirildi = dm.kristal.length - kalan;
             return dm.zincir >= 3 || dm.sayilan >= 3 || kirildi >= 5 || kalan === 0 ? 'ders' : null;
         }
-        if (adimKod === 'ekli') {
-            const ucX = w.merkezX + 2_500, ucZ = w.merkezZ;
-            const canli = w.dusmanlar.filter(d => !d.olu && !d.gemi && d.tur !== 'kristal');
-            if (!s.maviDogdu) {
-                if (hipot(g.x - ucX, g.z - ucZ) > 1_400) return null;
-                const mavi = objDusmanDogur(w, 'avci', ucX + 180, ucZ, g.id);
-                nadirYap(mavi, 1, ['kabuklu']);
-                mavi.saldirgan = true; mavi.inatci = true;
-                Object.assign(objDusmanDogur(w, 'suru', ucX + 140, ucZ - 140, g.id), { inatci: true });
-                Object.assign(objDusmanDogur(w, 'suru', ucX + 140, ucZ + 140, g.id), { inatci: true });
-                s.maviDogdu = true; s.t = 0;
+        return null;
+    }
+
+    // --- Bölge 5 · Kırık Çekirdek & Sistem Bekçisi & Yeni Silah (Sektirici'li Yıldırım) ---
+    if (s.ad === 'cekirdek') {
+        if (adimKod === 'cekirdek') {
+            return hipot(g.x - w.merkezX, g.z - w.merkezZ) <= 1_600 && g.hiz <= SC.FTL_ESIK ? 'yaklas' : null;
+        }
+        if (!aktif) return null;
+        if (adimKod === 'bekci') {
+            const bekci = w.dusmanlar.find(d => !d.olu && d.tur === 'bekci');
+            if (bekci) {
+                s.sonBossX = bekci.x; s.sonBossZ = bekci.z;
+                if (bekci.uyuyor && (hipot(g.x - bekci.x, g.z - bekci.z) <= 850 || bekci.can < bekci.maxCan)) {
+                    Object.assign(bekci, { uyuyor: false, saldirgan: true, ofke: g.id, inatci: true });
+                }
+                if (!bekci.uyuyor && !s.faz2 && bekci.can <= bekci.maxCan * 0.5) {
+                    s.faz2 = true;
+                    const e1 = Object.assign(objDusmanDogur(w, 'suru', bekci.x + 220, bekci.z + 180, g.id), { inatci: true });
+                    const e2 = Object.assign(objDusmanDogur(w, 'suru', bekci.x - 220, bekci.z - 180, g.id), { inatci: true });
+                    const e3 = Object.assign(objDusmanDogur(w, 'avci', bekci.x, bekci.z - 260, g.id), { inatci: true });
+                    s.bekciIds = [...(s.bekciIds ?? [bekci.id]), e1.id, e2.id, e3.id];
+                }
                 return null;
             }
-            if (!s.morDogdu) {
-                if (canli.length > 0) { s.t = 0; return null; }
-                s.t += dt;
-                if (s.t < 1.2) return null;
-                const mor = objDusmanDogur(w, 'avci', ucX + 220, ucZ, g.id);
-                nadirYap(mor, 2, ['donduran', 'kabuklu']);
-                mor.saldirgan = true; mor.inatci = true;
-                Object.assign(objDusmanDogur(w, 'suru', ucX + 160, ucZ - 160, g.id), { inatci: true });
-                Object.assign(objDusmanDogur(w, 'suru', ucX + 160, ucZ + 160, g.id), { inatci: true });
-                s.morDogdu = true;
-                if (eg) eg.bayrak |= EG_BAYRAK.morGrup;
-                return null;
-            }
-            // Mor lider ölünce garantili Yeşil Yıldırım yere düşer; toplanmadan geçmez
-            const morCanli = w.dusmanlar.find(d => !d.olu && d.n === 2);
-            if (morCanli) { s.sonBossX = morCanli.x; s.sonBossZ = morCanli.z; }
-            if (canli.length > 0) return null;
-            if (!s.silahDustu) {
-                const dx = Math.round(s.sonBossX ?? g.x + 120), dz = Math.round(s.sonBossZ ?? g.z);
+            if (grubuCanliMi(w, s.bekciIds)) return null;
+            if (!s.ganimetDustu) {
+                const bx = s.sonBossX ?? w.merkezX, bz = s.sonBossZ ?? w.merkezZ;
+                objGanimetBirak(w, bx, bz, 900, 1, false, false, 0);
+                // Garantili ödül (T11): Sektirici gömülü Yeşil Yıldırım silahı
                 const pid = w.sonrakiId++;
-                w.dusenler.push({ id: pid, x: dx, z: dz, parca: { tur: 'yildirim', n: 1 }, sahip: g.id, bayrak: 0 });
-                w.olaylar.push(['p', pid, dx, dz, 'yildirim', 1, g.id, 0]);
-                s.silahDustu = true;
+                const yx = Math.round(bx + 70), yz = Math.round(bz - 50);
+                w.dusenler.push({ id: pid, x: yx, z: yz, parca: { tur: 'yildirim', n: 1, taslar: ['zincir'] }, sahip: g.id, bayrak: 0 });
+                w.olaylar.push(['p', pid, yx, yz, 'yildirim', 1, g.id, 0]);
+                s.ganimetDustu = true;
+                s.ganimetT = 45;
+                if (eg) eg.bayrak |= EG_BAYRAK.bekciGanimet;
                 return null;
             }
-            const yerde = w.dusenler.some(q => q.sahip === g.id && q.parca.tur === 'yildirim');
-            return !yerde ? 'temizle' : null;
+            s.ganimetT = Math.max(0, (s.ganimetT ?? 0) - dt);
+            const yerde = w.dusenler.some(q => q.sahip === g.id);
+            return !yerde || s.ganimetT <= 0 ? 'temizle' : null;
         }
         if (adimKod === 'ikinci_silah') {
             if (w.olaylar.some(o => o[0] === 'y')) return 'ders';
-            const hedefler = w.dusmanlar.filter(d => !d.olu && !d.gemi && d.tur !== 'kristal');
             const dogur = () => {
+                const yeni: number[] = [];
                 for (const [dx, dz] of [[240, -110], [260, 0], [240, 110]] as const) {
                     const d = objDusmanDogur(w, 'suru', g.x + dx, g.z + dz);
                     d.saldirgan = false; d.ofke = null;
                     d.can = d.maxCan = 280;
+                    yeni.push(d.id);
                 }
+                s.hedefIds = yeni;
                 s.hedefDogdu = true;
                 s.t = 0;
             };
             if (eg && (eg.bayrak & EG_BAYRAK.silahTakti)) {
                 if (!s.hedefDogdu) dogur();
-                else if (hedefler.length === 0) {
+                else if (!grubuCanliMi(w, s.hedefIds)) {
                     s.t += dt;
                     if (s.t >= 1.2) dogur();
                 } else {
@@ -197,39 +231,6 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, 
             return null;
         }
         return null;
-    }
-
-    // --- Bölge 5 · Kırık Çekirdek & Sistem Bekçisi ---
-    if (s.ad === 'cekirdek') {
-        if (adimKod === 'cekirdek') {
-            return hipot(g.x - w.merkezX, g.z - w.merkezZ) <= 1_600 && g.hiz <= SC.FTL_ESIK ? 'yaklas' : null;
-        }
-        if (adimKod !== 'bekci' || !aktif) return null;
-        const bekci = w.dusmanlar.find(d => !d.olu && d.tur === 'bekci');
-        if (bekci) {
-            s.sonBossX = bekci.x; s.sonBossZ = bekci.z;
-            if (bekci.uyuyor && (hipot(g.x - bekci.x, g.z - bekci.z) <= 850 || bekci.can < bekci.maxCan)) {
-                Object.assign(bekci, { uyuyor: false, saldirgan: true, ofke: g.id, inatci: true });
-            }
-            if (!bekci.uyuyor && !s.faz2 && bekci.can <= bekci.maxCan * 0.5) {
-                s.faz2 = true;
-                Object.assign(objDusmanDogur(w, 'suru', bekci.x + 220, bekci.z + 180, g.id), { inatci: true });
-                Object.assign(objDusmanDogur(w, 'suru', bekci.x - 220, bekci.z - 180, g.id), { inatci: true });
-                Object.assign(objDusmanDogur(w, 'avci', bekci.x, bekci.z - 260, g.id), { inatci: true });
-            }
-            return null;
-        }
-        if (!w.dusmanlar.every(d => d.olu || d.gemi)) return null;
-        if (!s.ganimetDustu) {
-            objGanimetBirak(w, s.sonBossX ?? w.merkezX, s.sonBossZ ?? w.merkezZ, 900, 2, true, false, 0);
-            s.ganimetDustu = true;
-            s.ganimetT = 45;
-            if (eg) eg.bayrak |= EG_BAYRAK.bekciGanimet;
-            return null;
-        }
-        s.ganimetT = Math.max(0, (s.ganimetT ?? 0) - dt);
-        const yerde = w.dusenler.some(q => q.sahip === g.id);
-        return !yerde || s.ganimetT <= 0 ? 'temizle' : null;
     }
 
     if (s.ad !== 'acilis') { kervanOku(s, w); return null; }
@@ -246,19 +247,21 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, 
         if (!s.ilkDogdu) {
             const p1 = { x: Math.round(g.x + Math.sin(yon) * 700 + Math.cos(yon) * 85), z: Math.round(g.z + Math.cos(yon) * 700 - Math.sin(yon) * 85) };
             const p2 = { x: Math.round(g.x + Math.sin(yon) * 700 - Math.cos(yon) * 85), z: Math.round(g.z + Math.cos(yon) * 700 + Math.sin(yon) * 85) };
+            s.ilkIds = [];
             for (const q of [p1, p2]) {
                 const d = objDusmanDogur(w, 'suru', q.x, q.z);
                 d.saldirgan = false; d.ofke = null;
+                s.ilkIds.push(d.id);
             }
             s.ilkDogdu = true;
             return null;
         }
-        return w.dusmanlar.every(d => d.olu || d.gemi) ? 'temizle' : null;
+        return !grubuCanliMi(w, s.ilkIds) ? 'temizle' : null;
     }
     if (adimKod === 'enkaz') return hipot(g.x - enkaz.x, g.z - enkaz.z) < 280 ? 'yaklas' : null;
     if (adimKod !== 'taktik') return null;
 
-    // Bölge 2 · Taktik Savaş (Dalga 1: 2 Avcı + Topçu [alan + Q] → Dalga 2: Kalkanlı + 2 Gezgin [V + arkadan ×1.35])
+    // Bölge 2 · Çatışma (Dalga 1: 2 Avcı + Topçu → Dalga 2: Kalkanlı + 2 Gezgin; V/arkadan/roket zorunlu değil!)
     const pusu = (tur: 'suru' | 'avci' | 'topcu' | 'elit', yan: number, uzak = PUSU_UZAK) => {
         const p = yer(w, yon, KERVAN_UZAK + uzak, yan);
         return Object.assign(objDusmanDogur(w, tur, p.x, p.z, g.id), { inatci: true });
@@ -293,28 +296,23 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, 
     }
 
     s.t += dt;
-    const temiz = w.dusmanlar.every(d => d.olu || d.gemi);
+    const temiz = !grubuCanliMi(w, s.taktikIds);
     if (!s.taktikDogdu) {
         enkaz.isik = 0;
-        pusu('avci', -130); pusu('avci', 130);
-        pusu('topcu', 0, TOPCU_UZAK).cd = 0;
+        const a1 = pusu('avci', -130), a2 = pusu('avci', 130), tp = pusu('topcu', 0, TOPCU_UZAK);
+        tp.cd = 0;
+        s.taktikIds = [a1.id, a2.id, tp.id];
         s.taktikDogdu = true; s.asama = 0; s.t = 0;
     } else if (!temiz) {
         s.t = 0;
     } else if (s.t > 1.2) {
         if (s.asama === 0) {
-            const d1Tamam = !eg || ((eg.bayrak & EG_BAYRAK.roket) !== 0 && (eg.bayrak & EG_BAYRAK.kacti) !== 0);
-            if (!d1Tamam) { pusu('avci', -120); pusu('topcu', 120, TOPCU_UZAK).cd = 0; s.t = 0; }
-            else {
-                pusu('elit', 0, PUSU_UZAK + 40);
-                pusu('suru', -140); pusu('suru', 140);
-                s.asama = 1; s.t = 0;
-                if (eg) eg.bayrak |= EG_BAYRAK.dalga2;
-            }
+            const el = pusu('elit', 0, PUSU_UZAK + 40), u1 = pusu('suru', -140), u2 = pusu('suru', 140);
+            s.taktikIds = [el.id, u1.id, u2.id];
+            s.asama = 1; s.t = 0;
+            if (eg) eg.bayrak |= EG_BAYRAK.dalga2;
         } else {
-            const d2Tamam = !eg || ((eg.bayrak & EG_BAYRAK.vKullan) !== 0 && (eg.bayrak & EG_BAYRAK.arkadan) !== 0);
-            if (!d2Tamam) { pusu('elit', 0, PUSU_UZAK + 40); s.t = 0; }
-            else return 'temizle';
+            return 'temizle';
         }
     }
     return null;

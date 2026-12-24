@@ -3,11 +3,10 @@
 import * as THREE from 'three';
 import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
-import { EG_BAYRAK } from '../../shared/oyun/egitim';
 import { acilista, adimBul } from '../../shared/oyun/hikaye';
 import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
 import { SC } from '../../shared/oyun/supercruise';
-import { UC, hizliOran, ucusCarpani } from '../../shared/oyun/ucus';
+import { UC, hizliOran, kameraZoomOrani, ucusCarpani } from '../../shared/oyun/ucus';
 import { eventBus, GameEvents } from '../core/EventBus';
 import { inputManager } from '../core/InputManager';
 import { modelLibrary } from '../rendering/ModelLibrary';
@@ -17,7 +16,8 @@ import { KareOlcer, tuvalOzeti, type ParlaklikOzeti } from '../vfx/kareOlcer';
 import { createVfxTextureAtlas, type VfxTextureAtlas } from '../vfx/ProceduralVfxTextures';
 import { parlamaAz, sarsintiPayi } from '../vfx/sarsinti';
 import { VfxPipeline } from '../vfx/VfxPipeline';
-import { Rehber, rehberSec } from './arayuz/rehber';
+import { AciklamaPaneli, aciklamaIcerigi } from './arayuz/aciklamaPaneli';
+import { Rehber, ogrenilenOku, ogrenilenYaz, rehberHedefKareler, rehberSec } from './arayuz/rehber';
 import { AcilisSinema } from './acilisSinema';
 import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
@@ -78,10 +78,14 @@ class Oyun {
     private sonBeceri = [0, 0, 0, 0, 0];
     private secimTiki = false;
     private rehber!: Rehber;
+    private aciklama!: AciklamaPaneli;
+    private ogrenilen = new Set<string>();
+    private ogrenilenPilot = '';
     private sinema = new AcilisSinema();
     private kameraYon = 0;
     private wasGemiAcik = false;
     private vitrin: ((t: number) => void) | null = null;
+    private bagimsizVitrin = false;
     private fps = 60;
     /** L: yörünge çizgileri hep açık. */
     private yorungeler = false;
@@ -95,8 +99,10 @@ class Oyun {
 
     async init(): Promise<void> {
         this.boot = document.getElementById('boot')!;
+        const vt = new URLSearchParams(location.search).get('vitrin');
+        this.bagimsizVitrin = !!vt && vt.split(',').includes('ayaz_moduler');
         this.bag.onBag = () => this.bootCiz();
-        if (!this.pilot) this.bag.baglan();   // modeller yüklenirken pilot seçilebilsin
+        if (!this.pilot && !this.bagimsizVitrin) this.bag.baglan();   // modeller yüklenirken pilot seçilebilsin
 
         const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
         sceneManager.setPixelRatioCap(1.25);
@@ -128,8 +134,18 @@ class Oyun {
         const uret = () => { if (!galaksiIlerlet(4)) (window.requestIdleCallback ?? setTimeout)(uret); };
         uret();
         this.sahne.init(this.atlas);
-        const vt = new URLSearchParams(location.search).get('vitrin');
-        if (vt) this.vitrin = (await import('./vitrin')).vitrinKur(sceneManager.scene, vt.split(','), Y);
+        if (vt) {
+            const adlar = vt.split(',');
+            if (this.bagimsizVitrin) {
+                this.sahne.vitrinIsikKur();
+                sceneManager.setZoomLimits(60, 450, 215);
+                this.boot.classList.add('hidden');
+            }
+            this.vitrin = (await import('./vitrin')).vitrinKur(sceneManager.scene, adlar, Y, {
+                renderer: sceneManager.renderer,
+                bagimsiz: this.bagimsizVitrin,
+            });
+        }
 
         this.pen = new Pencereler({
             bag: this.bag, ist: this.ist, yon,
@@ -166,18 +182,28 @@ class Oyun {
             this.sahne.olaylar(d, this.bag.id);
             this.ist.durum(d);
             this.yazilar.olaylar(d, this.bag.id);
-            for (const o of d.ol) if (o[0] === 't' && (!o[2] || o[2] === this.bag.id)) this.pen.telsiz.soyle(o[1]);
+            for (const o of d.ol) if (o[0] === 't' && !this.sinema.suruyor && (!o[2] || o[2] === this.bag.id)) this.pen.telsiz.soyle(o[1]);
             this.tahmin.duzelt(d, d.g.find(x => x.id === this.bag.id));
             this.tSunucu = Math.abs(this.tSunucu - d.w.t) > 0.5 ? d.w.t : this.tSunucu + (d.w.t - this.tSunucu) * 0.1;
             if (!this.boot.classList.contains('hidden') && this.bag.durum === 'acik') this.bootCiz();
         };
         this.bag.onSuru = (k) => this.ist.suruKaresi(k);
-        this.bag.onBen = (b) => { this.tahmin.halka(ucusCarpani(b.kayit)); this.yazilar.gorevYeri = adimBul(b.kayit.hikaye).yer || null; this.sinema.adim(adimBul(b.kayit.hikaye).kod); this.pen.benDegisti(b); };
+        this.bag.onBen = (b) => {
+            if (b.kayit.ad !== this.ogrenilenPilot) {
+                this.ogrenilenPilot = b.kayit.ad;
+                this.ogrenilen = ogrenilenOku(localStorage, b.kayit.ad);
+            }
+            this.tahmin.halka(ucusCarpani(b.kayit));
+            this.yazilar.gorevYeri = adimBul(b.kayit.hikaye).yer || null;
+            this.sinema.adim(adimBul(b.kayit.hikaye).kod);
+            this.pen.benDegisti(b);
+        };
         this.bag.onIncele = (p) => this.pen.inceleGoster(p);
         this.bag.onTakas = (p) => this.pen.takas.paket(p);
 
         inputManager.init(canvas, sceneManager.camera, Y);
         this.rehber = new Rehber(() => this.niyet({ t: 'ders', ne: 'atla' }));
+        this.aciklama = new AciklamaPaneli();
         window.addEventListener('wheel', (e) => {
             if (this.pen.katmanZoomDegis(e.target, e.deltaY)) {
                 if (this.bag.ben && adimBul(this.bag.ben.kayit.hikaye).kod === 'harita' && this.bag.d?.eg?.[0] === 'aktif') {
@@ -190,7 +216,7 @@ class Oyun {
         canvas.addEventListener('wheel', (e) => {
             if (!this.bag.ben || adimBul(this.bag.ben.kayit.hikaye).kod !== 'kamera' || this.bag.d?.eg?.[0] !== 'aktif') return;
             this.kameraYon |= e.deltaY < 0 ? 1 : e.deltaY > 0 ? 2 : 0;
-            if (this.kameraYon === 3) { this.kameraYon = 0; this.niyet({ t: 'ders', ne: 'kamera' }); }
+            if (this.kameraYon === 3) { this.kameraYon = 0; this.ogrendiIsaretle('kamera'); this.niyet({ t: 'ders', ne: 'kamera' }); }
         }, { passive: true });
         const sesAc = () => ses.ac();
         window.addEventListener('pointerdown', sesAc, { passive: true });
@@ -205,7 +231,7 @@ class Oyun {
 
         this.hazir = true;
         (window as unknown as { __THREE_GAME_DIAGNOSTICS__: Oyun['diag'] }).__THREE_GAME_DIAGNOSTICS__ = this.diag;
-        if (this.pilot) void this.gir(this.pilot);
+        if (this.pilot && !this.bagimsizVitrin) void this.gir(this.pilot);
         this.bootCiz();
         this.son = performance.now();
         requestAnimationFrame(this.dongu);
@@ -234,6 +260,7 @@ class Oyun {
     }
 
     private bootCiz(): void {
+        if (this.bagimsizVitrin) { this.boot.classList.add('hidden'); return; }
         if (this.kontrolSoruluyor) return;
         const b = this.bag;
         if (!this.pilot && b.durum === 'acik') {
@@ -274,6 +301,12 @@ class Oyun {
     }
 
     // ---------------------------------------------------------------- girdi
+
+    private ogrendiIsaretle(anahtar: string): void {
+        if (!this.ogrenilenPilot || this.ogrenilen.has(anahtar)) return;
+        this.ogrenilen.add(anahtar);
+        ogrenilenYaz(localStorage, this.ogrenilenPilot, this.ogrenilen);
+    }
 
     private niyet(n: Niyet): void {
         this.bag.niyet(n);
@@ -338,6 +371,7 @@ class Oyun {
                 const dusman = this.sahne.dusmanBul(wx, wz, SECIM);
                 if (dusman !== null) {
                     this.secimTiki = true;
+                    this.ogrendiIsaretle('hedef_sec');
                     this.niyet({ t: 'kilit', id: dusman });
                     ses.cal('kilit');
                     if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
@@ -380,6 +414,7 @@ class Oyun {
             if (k === 'tab') {
                 if (this.pen.acik('katman')) {
                     this.pen.katmanDegistir();
+                    this.ogrendiIsaretle('harita');
                     if (this.bag.ben && adimBul(this.bag.ben.kayit.hikaye).kod === 'harita' && this.bag.d?.eg?.[0] === 'aktif') {
                         this.niyet({ t: 'ders', ne: 'tabAc' });
                     }
@@ -400,6 +435,7 @@ class Oyun {
         if (!me || me.olu) return;
         if (me.v > SC.FTL_ESIK || me.gaz > 0) { this.yazilar.mesaj('Hızlanırken ateş edilmez'); return; }
         if (me.k === null) { this.yazilar.mesaj('Önce bir düşman seç: üstüne tıkla'); return; }
+        if (!me.s) this.ogrendiIsaretle('ates');
         this.niyet({ t: 'saldir', ac: !me.s });
     }
 
@@ -427,6 +463,11 @@ class Oyun {
         this.niyet({ t: 'beceri', i });
         const pid = this.bag.ben?.yapi.cubuk[i];
         const me = this.bag.d?.g.find(x => x.id === this.bag.id);
+        if (pid && me && !me.olu && (me.cd[pid] ?? 0) <= 0) {
+            const tur = this.bag.ben?.kayit.parcalar.find(p => p.id === pid)?.tur;
+            if (tur === 'roket' || i === 1) this.ogrendiIsaretle('roket');
+            if (tur === 'yildirim') this.ogrendiIsaretle('silah2');
+        }
         if (tekrar || !pid || !me || me.olu || (me.cd[pid] ?? 0) > 0) return;
         setTimeout(() => {
             const d = this.bag.d, son = d?.g.find(x => x.id === this.bag.id);
@@ -469,14 +510,16 @@ class Oyun {
             const bak = me && me.s && me.k !== null ? this.sahne.konum(me.k, d, benId) : null;
             this.tahmin.ilerlet(dt, this.tSunucu, bak);
             const ben = this.tahmin.durum();
+            if (!this.sinema.suruyor && (ben?.hiz ?? 0) > 25) this.ogrendiIsaretle('hareket');
             if (this.sinema.atesle((ben?.hiz ?? 0) > 12)) { ses.cal('ftl_giris', undefined, 0.6); sceneManager.sarsinti.ekle(0.25); }
             this.sahne.motorSonuk = this.sinema.sonuk;
             this.vitrin?.(simdi / 1000);
             this.sahne.guncelle(d, benId, ben, dt, this.tSunucu);
 
-            // Hıza göre kesintisiz kamera yakınlaştırması & Supercruise kenar ışıması
+            // Hıza göre kesintisiz kamera yakınlaştırması: yalnız 1c çizgisine gelince/geçince uzaklaşır
             const ftlOran = hizliOran(this.tahmin.hiz);
-            const scKameraOlcek = 1.0 + Math.pow(ftlOran, 0.75) * 2.1;
+            const zoomOran = kameraZoomOrani(this.tahmin.hiz);
+            const scKameraOlcek = 1.0 + Math.pow(zoomOran, 0.78) * 2.1;
             sceneManager.setSupercruiseScale(scKameraOlcek);
 
             const gx = d.gx;
@@ -491,7 +534,8 @@ class Oyun {
             sceneManager.camera.layers[this.yorungeler || ftlOran > 0 || me?.hp ? 'enable' : 'disable'](CIZGI);
             this.sahne.gokKameraHazirla(sceneManager.camera);
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
-            this.pen.telsiz.guncelle(dt);
+            this.pen.sinemaSuruyor = this.sinema.suruyor;
+            if (!this.sinema.suruyor) this.pen.telsiz.guncelle(dt);
             this.ipucuGuncelle(d, me);
             const pt = d.gx.pt;
             this.yazilar.parti = pt ? new Set(pt.map(q => q[0])) : new Set();
@@ -542,6 +586,27 @@ class Oyun {
                 this.olcer.bitir();
                 if (this.ornekIste) { this.ornekIste(tuvalOzeti(r.domElement)); this.ornekIste = null; }
             }
+        } else if (this.vitrin && this.bagimsizVitrin) {
+            this.vitrin(simdi / 1000);
+            sceneManager.followTarget(SIFIR, dt);
+            sceneManager.camera.updateMatrixWorld();
+            r.info.reset();
+            this.olcer.basla();
+            this.vfx.render(rend => {
+                rend.autoClear = true;
+                rend.render(sceneManager.scene, sceneManager.camera);
+            }, dt);
+            this.olcer.bitir();
+            if (simdi - this.sonArayuz > 120) {
+                this.sonArayuz = simdi;
+                const ri = r.info.render, mi = r.info.memory;
+                this.diag.fps = Math.round(this.fps);
+                this.diag.gpuMs = Math.round(this.olcer.gpuMs * 100) / 100;
+                this.diag.drawCalls = ri.calls;
+                this.diag.triangles = ri.triangles;
+                this.diag.geometries = mi.geometries;
+                this.diag.textures = mi.textures;
+            }
         } else {
             r.autoClear = true;
             sceneManager.render();
@@ -553,9 +618,20 @@ class Oyun {
     private ipucuGuncelle(d: DurumPaketi, me: OyuncuSatiri | undefined): void {
         const ben = this.bag.ben, kod = ben ? adimBul(ben.kayit.hikaye).kod : '';
         const egitimde = !!ben && acilista(ben.kayit.hikaye);
+        if (this.sinema.suruyor) {
+            this.rehber.guncelle(null, false);
+            this.aciklama.guncelle(null, false);
+            this.pen.gemi.rehberAyarla(null, null);
+            this.yazilar.isaret = null;
+            this.yazilar.ipucu = null;
+            this.yazilar.benEtiketi = false;
+            document.body.classList.toggle('acilista', egitimde);
+            return;
+        }
         const bekle = d.eg?.[0] === 'bekle';
         const bayrak = d.eg?.[1] ?? 0;
         const gemiAcik = this.pen.gemiAcik();
+        if (gemiAcik) this.ogrendiIsaretle('gemi');
         if (this.wasGemiAcik && !gemiAcik && kod === 'izgara' && !bekle) this.niyet({ t: 'ders', ne: 'gemiKapat' });
         this.wasGemiAcik = gemiAcik;
 
@@ -577,15 +653,8 @@ class Oyun {
         const kristaller = d.e.filter(e => e[1] === 12);
         const parlakKristal = kristaller.filter(e => (e[7] & 16) !== 0).sort((a, b) => uzak({ x: a[2], z: a[3] }) - uzak({ x: b[2], z: b[3] }))[0];
         const ilkKristal = parlakKristal ?? kristaller.sort((a, b) => uzak({ x: a[2], z: a[3] }) - uzak({ x: b[2], z: b[3] }))[0];
-        const ekliDusman = d.e.find(e => (e[8] ?? 0) > 0 && e[1] !== 12);
-        const ekliGrup = kod === 'ekli' && kusakPoi
-            ? d.e.find(e => e[1] !== 12 && Math.hypot(e[2] - (kusakPoi.x + 2_500), e[3] - kusakPoi.z) < 1_800)
-            : undefined;
         const canliDusman = [...this.ist.suru.values(), ...d.e.filter(e => e[1] !== 12).map(e => ({ x: e[2], z: e[3] }))].sort((a, b) => uzak(a) - uzak(b))[0] ?? null;
-        const ekliUc = kod === 'ekli' && !ekliDusman && !ekliGrup && kusakPoi ? { x: kusakPoi.x + 2_500, z: kusakPoi.z } : null;
-        const dusman = kod === 'damar' ? (ilkKristal ? { x: ilkKristal[2], z: ilkKristal[3] } : null)
-            : kod === 'ekli' ? (ekliDusman ? { x: ekliDusman[2], z: ekliDusman[3] } : ekliGrup ? { x: ekliGrup[2], z: ekliGrup[3] } : ekliUc)
-            : canliDusman;
+        const dusman = kod === 'damar' ? (ilkKristal ? { x: ilkKristal[2], z: ilkKristal[3] } : null) : canliDusman;
 
         const yilId = ben?.kayit.parcalar.find(p => p.tur === 'yildirim')?.id;
         const yilSlot = yilId && ben ? ben.yapi.cubuk.indexOf(yilId) : -1;
@@ -598,6 +667,7 @@ class Oyun {
             alanda, gemiAcik, dondurdu: this.pen.gemi.yuvaDonduMu(),
             tutuyor: this.pen.gemi.tutuyor(), hedefSecili, ikinciTus,
             uzak: yerHedef ? uzak(yerHedef) : 0,
+            ogrenilen: this.ogrenilen,
         }) : null;
 
         const takili = new Set(ben?.kayit.izgara.map(z => z.p) ?? []);
@@ -609,18 +679,22 @@ class Oyun {
             else if (kart.isik === 'silahParca') parcaId = ben.kayit.parcalar.find(p => p.tur === 'yildirim' && !takili.has(p.id))?.id ?? null;
         }
         this.rehber.guncelle(kart, egitimde, parcaId, !!me?.olu, (d.gx.yd ?? 0) > 0);
+        this.pen.gemi.rehberAyarla(egitimde && gemiAcik && kart ? rehberHedefKareler(kart.isik) : null, egitimde && gemiAcik ? parcaId : null);
+        this.aciklama.guncelle(egitimde ? aciklamaIcerigi(kod, sema()) : null, egitimde && !me?.olu && (d.gx.yd ?? 0) === 0 && !this.pen.harita.acik);
         document.body.classList.toggle('acilista', egitimde);
+        document.body.classList.toggle('mini-acik', this.pen.miniAcik());
 
-        const isaretYer = !bekle && kart ? (kart.isaret === 'yer' ? yerHedef : kart.isaret === 'dusman' ? dusman : null) : null;
-        if (isaretYer && kart) {
+        const isaretYer = !bekle && kart
+            ? (kart.isaret === 'yer' ? yerHedef : kart.isaret === 'dusman' ? dusman : null)
+            : (!bekle && kod === 'bekci' ? canliDusman : null);
+        if (isaretYer) {
             const etiket = kod === 'enkaz' ? 'Sessiz Kervan'
                 : kod === 'harita' ? 'Kızıl Asteroit Kuşağı'
                 : kod === 'damar' ? 'Yakut Kristali'
-                : kod === 'ekli' ? (ekliUc ? 'Ekli Muhafızlar' : (bayrak & EG_BAYRAK.morGrup ? 'Mor Lider' : 'Mavi Lider'))
                 : kod === 'cekirdek' ? 'Kırık Çekirdek'
                 : kod === 'bekci' ? 'Sistem Bekçisi'
                 : kod === 'isik' ? 'Sultanhanı'
-                : kart.isaret === 'dusman' ? 'Düşman' : kart.is;
+                : kart?.isaret === 'dusman' ? 'Düşman' : (kart?.is ?? '');
             this.yazilar.isaret = { ad: etiket, x: isaretYer.x, z: isaretYer.z };
         } else {
             // Okunmamış en yakın ölü gemi (açılış sonrası hikâye adımlarında)

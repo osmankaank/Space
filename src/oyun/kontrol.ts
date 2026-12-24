@@ -19,15 +19,16 @@ import { SesSinir, ayarOku, kaydirici, konumKazanci, konumPan } from '../ses/mot
 import { SESLER, motorSesi, type SesTanim } from '../ses/tablo';
 import { GemiTepki, soketBul } from './gemiTepki';
 import { ALAN, alanIstegi } from './alanVfx';
-import { rehberIsikSecici, rehberSec, type RehberDurum } from './arayuz/rehber';
+import { aciklamaIcerigi, hizBariSemasiHtml } from './arayuz/aciklamaPaneli';
+import { ogrenilenOku, ogrenilenYaz, rehberHedefKareler, rehberIsikSecici, rehberSec, type RehberDurum } from './arayuz/rehber';
 import { BUYUK_TUR_KOD, type PartiSatiri } from '../../shared/oyun/ag';
 import { dusmanBasligi, yerAdi } from './adlar';
-import { ACILIR, acikMi, etiketSec, hikayeHedefCoz, yeniAcilan, type Ozellik } from './arayuz/kademe';
+import { ACILIR, acikMi, etiketSec, hikayeHedefCoz, ozellikGorulmemisEkle, yeniAcilan, yeniOzellikOku, yeniOzellikYaz, type Ozellik } from './arayuz/kademe';
 import { ikonSvg, poiIkonu, type YerIkon } from './arayuz/yerIkon';
 import { cerceveSec, kenaraAl, zoomCerceve } from './arayuz/radar';
 import { uyeSatirlari } from './arayuz/partiPen';
 import { eksikMadenler, labSatirlari } from './arayuz/laboratuvar';
-import { adEkle, adOku } from './arayuz/pilotSec';
+import { adCikar, adEkle, adOku } from './arayuz/pilotSec';
 import { anahtarOku, anahtarYaz, wsAdresi } from './baglanti';
 import { TelsizKuyruk, satirSuresi } from './arayuz/telsiz';
 import { varisSatirlari } from './arayuz/varis';
@@ -223,13 +224,13 @@ function ok(kosul: unknown, mesaj: string): void {
 {
     ok(satirSuresi('Kısa.') === 3.2 && Math.abs(satirSuresi('x'.repeat(60)) - 4.7) < 1e-9, 'satır okunacak kadar durur');
     const tk = new TelsizKuyruk();
-    ok(tk.ekle('uyanis') && !tk.ekle('uyanis') && !tk.ekle('yok'), 'aynı kayıt iki kez çalmaz, bilinmeyen kod yok sayılır');
-    ok(tk.adim(0)?.soz === TELSIZ.uyanis[0].soz && !tk.ekle('uyanis') && tk.adim(60)?.soz === TELSIZ.uyanis[1].soz, 'gizli sekmeden dönüşte satır atlanmaz');
+    ok(tk.ekle('izgara') && !tk.ekle('izgara') && !tk.ekle('yok'), 'aynı kayıt iki kez çalmaz, bilinmeyen kod yok sayılır');
+    ok(tk.adim(0)?.soz === TELSIZ.izgara[0].soz && !tk.ekle('izgara') && tk.adim(60)?.soz === TELSIZ.izgara[1].soz, 'gizli sekmeden dönüşte satır atlanmaz');
     ok(tk.dolu && tk.adim(60) === null && !tk.dolu, 'kuyruk biter');
-    ok(tk.ekle('uyanis') && tk.adim(0)?.soz === TELSIZ.uyanis[0].soz, 'bitmiş kayıt yeniden dinlenebilir');
+    ok(tk.ekle('izgara') && tk.adim(0)?.soz === TELSIZ.izgara[0].soz, 'bitmiş kayıt yeniden dinlenebilir');
     tk.kirp();
     tk.ekle('enkaz');
-    ok(tk.adim(0)?.soz === TELSIZ.uyanis[0].soz && tk.adim(60)?.soz === TELSIZ.enkaz[0].soz, 'yeni adım gelince söylenen satır biter, söylenmemiş eski satır atlanır');
+    ok(tk.adim(0)?.soz === TELSIZ.izgara[0].soz && tk.adim(60)?.soz === TELSIZ.enkaz[0].soz, 'yeni adım gelince söylenen satır biter, söylenmemiş eski satır atlanır');
 
     const rd: RehberDurum = {
         adim: 'uyanis', bekle: false, bayrak: 0, sema: 'wasd', kilit: false, menzilde: false,
@@ -237,34 +238,56 @@ function ok(kosul: unknown, mesaj: string): void {
         ikinciTus: 'E', uzak: 900,
     };
     const rk = (o: Partial<RehberDurum>) => rehberSec({ ...rd, ...o });
-    const ADIM15 = ['uyanis', 'kamera', 'ilk_temas', 'enkaz', 'izgara', 'taktik', 'hiz_bari', 'harita', 'damar', 'ekli', 'ikinci_silah', 'cekirdek', 'bekci', 'sicrama', 'isik'];
-    ok(ADIM15.every((adim, i) => (['wasd', 'fare'] as const).every(sema => { const k = rk({ adim, sema }); return k && k.sira === i && k.tuslar.length && k.is.length > 0; })), '15 adımın iki şemada kartı var');
-    ok(ADIM15.every(adim => rk({ adim, bekle: true }) === null), 'zorunlu sessiz beklemede (bekle=true) hiçbir adımda kart görünmez');
+    const ADIM14 = ['uyanis', 'kamera', 'ilk_temas', 'enkaz', 'izgara', 'taktik', 'hiz_bari', 'harita', 'damar', 'cekirdek', 'bekci', 'ikinci_silah', 'sicrama', 'isik'];
+    ok(ADIM14.every(adim => (['wasd', 'fare'] as const).every(sema => {
+        const ac = aciklamaIcerigi(adim, sema);
+        return !!ac && ac.baslik.length > 0 && ac.ozet.length > 0;
+    })), '14 eğitim adımının tamamı için sağ açıklama paneli içeriği var (ekli kaldırıldı)');
+    ok(aciklamaIcerigi('ekli', 'wasd') === null && rk({ adim: 'ekli' }) === null, 'kaldırılan ekli (Mavi/Mor) adımı için rehber ve açıklama yok');
+    ok(ADIM14.every(adim => rk({ adim, bekle: true }) === null), 'zorunlu sessiz beklemede (bekle=true) hiçbir adımda kart görünmez');
     ok(rk({})!.tuslar.join('') === 'WASD' && rk({ sema: 'fare' })!.tuslar[0] === 'Sol tık', 'kart seçili şemayı söyler');
-    // Bölge 2 Izgara alt adımları: G aç → Kalkan R+K → Motor M → Çoğaltıcı → G kapat
+
+    // T1: Öğrenilen kontroller bir daha tekrar gösterilmez (Sol Tık ↔ Boşluk titremesi yok)
+    ok(rk({ adim: 'uyanis', ogrenilen: new Set(['hareket']) }) === null, 'hareket öğrenilince WASD kartı tekrar çıkmaz');
+    ok(rk({ adim: 'ilk_temas' })!.tuslar[0] === 'Sol Tık'
+        && rk({ adim: 'ilk_temas', ogrenilen: new Set(['hedef_sec']) })!.tuslar[0] === 'Boşluk'
+        && rk({ adim: 'ilk_temas', ogrenilen: new Set(['hedef_sec', 'ates']) }) === null,
+        'Sol Tık ve Boşluk birer kez öğretilir, bir daha tekrarlanmaz');
+    const ogrMap = new Map<string, string>();
+    const ogrDepo = { getItem: (k: string) => ogrMap.get(k) ?? null, setItem: (k: string, v: string) => { ogrMap.set(k, v); } };
+    ogrenilenYaz(ogrDepo, 'Ali', new Set(['hareket', 'ates']));
+    ok(ogrenilenOku(ogrDepo, 'ALİ').has('ates') && !ogrenilenOku(ogrDepo, 'Veli').has('ates'), 'öğrenilen kontroller pilota özel kalıcı saklanır');
+
+    // T5: Bölge 2 Izgara alt adımları ve tam şekil sarı ızgara hücreleri
     ok(rk({ adim: 'izgara' })!.isik === 'gemiSimge'
         && rk({ adim: 'izgara', gemiAcik: true })!.isik === 'kalkanParca'
-        && rk({ adim: 'izgara', gemiAcik: true, tutuyor: true })!.tuslar[0] === 'R'
         && rk({ adim: 'izgara', gemiAcik: true, bayrak: EG_BAYRAK.kalkan })!.isik === 'motorParca'
         && rk({ adim: 'izgara', gemiAcik: true, bayrak: EG_BAYRAK.kalkan | EG_BAYRAK.motor })!.isik === 'cokluParca'
         && rk({ adim: 'izgara', gemiAcik: true, bayrak: EG_BAYRAK.kalkan | EG_BAYRAK.motor | EG_BAYRAK.bagla })!.tuslar[0] === 'G',
-        'ızgara dersi sırayla: G aç → Kalkan R+K → Motor M → Çoğaltıcı → G kapat');
-    // Bölge 2 Taktik savaş: Dalga 1 (Q + alan) → Dalga 2 (V + arkadan)
-    const tk2 = (o: Partial<RehberDurum>) => rk({ adim: 'taktik', ...o })!;
-    ok(tk2({ alanda: true }).tuslar[0] === 'V'
-        && tk2({ kilit: true, menzilde: true }).tuslar[0] === 'Q'
-        && tk2({ bayrak: EG_BAYRAK.dalga2, kilit: true, menzilde: true }).tuslar[0] === 'V'
-        && tk2({ bayrak: EG_BAYRAK.dalga2 | EG_BAYRAK.vKullan, kilit: true, menzilde: true }).is.toLowerCase().includes('arka'),
-        'taktik savaş dersi Q, alan kaçışı, V ve arkadan vuruşu sırayla öğretir');
-    // Bölge 3 Hız barı: 3 kısa madde + ince çerçeve (karartma yok)
-    const hb = rk({ adim: 'hiz_bari' })!;
-    ok(hb.isik === 'hizBari' && (hb.maddeler?.length ?? 0) === 3 && hb.maddeler!.some(m => m.includes('km/sn')) && hb.maddeler!.some(m => m.includes('1c')), 'hız barı 3 kısa madde gösterir');
-    // Bölge 4-5: Harita Tab/otopilot, Damar, Ekli (Mavi/Mor), 2. silah, Bekçi ganimet
+        'ızgara dersi sırayla: G aç → Kalkan → Motor → Çoğaltıcı → G kapat');
+    const kareStr = (ks: ReturnType<typeof rehberHedefKareler>) => ks?.map(h => h.join(',')).join(';') ?? '';
+    ok(kareStr(rehberHedefKareler('kalkanParca')) === '1,4;2,4'
+        && kareStr(rehberHedefKareler('motorParca')) === '4,5;5,5'
+        && kareStr(rehberHedefKareler('cokluParca')) === '3,1'
+        && kareStr(rehberHedefKareler('silahParca')) === '5,1;6,1;4,2;5,2',
+        'ekipman ve yeni skill hedefleri tam şekil hücreleriyle parlar');
+
+    // T6: Taktik adımında V/arkadan zorunlu değil, yalnız Roket Q bir kez gösterilir
+    ok(rk({ adim: 'taktik' })!.tuslar[0] === 'Q' && rk({ adim: 'taktik', ogrenilen: new Set(['roket']) }) === null, 'taktik adımında zorunlu V/arkadan kartı yok; Q bir kez gösterilir');
+
+    // T8: Hız barı açıklaması görsel şemalı (gökcismi solda kapalı / sağda açık)
+    const hbAc = aciklamaIcerigi('hiz_bari', 'wasd')!;
+    const hbSema = hizBariSemasiHtml();
+    ok(rk({ adim: 'hiz_bari' })!.isik === 'hizBari' && hbAc.hizSemasi === true
+        && hbSema.includes('SOLDA') && hbSema.includes('SAĞDA') && hbSema.includes('IŞIK HIZI') && hbSema.includes('Gökcismi')
+        && (hbSema.match(/<svg/g)?.length ?? 0) === 2,
+        'hız barı sağ panelde 2 durumlu görsel şemayla (solda kapalı / sağda açık) açıklanır');
+
+    // Bölge 4-5: Harita Tab/otopilot, Bekçi ganimet (Yıldırım) ve 2. silah S-şekli
     ok(rk({ adim: 'harita' })!.tuslar[0] === 'Tab' && rk({ adim: 'harita', hedefSecili: true })!.tuslar[0] === 'Shift', 'harita: önce Tab/hedef seç, sonra Shift otopilot');
-    ok(rk({ adim: 'bekci', bayrak: EG_BAYRAK.bekciGanimet })!.is.toLowerCase().includes('ganimet'), 'Bekçi ölünce ganimeti topla kartı gelir');
-    ok(rk({ adim: 'yagma' }) === null, 'açılıştan sonra kart yok');
-    // I1, I4, I3: .hizbar seçicisi, S4 tutma karesi (5,1) ve çıplak hikâye POI çözümü
-    ok(rehberIsikSecici('hizBari') === '.hizbar' && rehberIsikSecici('silahKare') === '[data-kare="5,1"]', 'hız barı .hizbar ve Yıldırım karesi (5,1) hedeflenir');
+    ok(rk({ adim: 'bekci', bayrak: EG_BAYRAK.bekciGanimet })!.is.includes('Yıldırım'), 'Bekçi ölünce Yıldırım silahını topla kartı gelir');
+    ok(rk({ adim: 'ikinci_silah', gemiAcik: true })!.isik === 'silahParca' && rk({ adim: 'yagma' }) === null, 'ikinci silahta Yıldırım şekli parlar, açılıştan sonra kart yok');
+    ok(rehberIsikSecici('hizBari') === '.hizbar' && rehberIsikSecici('gemiSimge') === '.r-simge[data-id="gemi"]', 'hız barı ve gemi simgesi seçicileri doğru');
     const ylPoi = [{ kod: 'YL-28-6/kusak' }, { kod: 'YL-28-6/cekirdek' }];
     ok(hikayeHedefCoz('kusak', 'YL-28-6', ylPoi) === 'YL-28-6/kusak'
         && hikayeHedefCoz('cekirdek', 'YL-28-6', ylPoi) === 'YL-28-6/cekirdek'
@@ -280,6 +303,16 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(ak('galaksi', 'yagma', 'VM-91-4'), 'partiyle Sultanhanı\'ndan çıkmış yeni pilot haritasız kalmaz');
     ok((Object.keys(ACILIR) as Ozellik[]).every(o => ak(o, 'yagma', 'Sultanhanı', 1)), 'eski pilotta her şey açık');
     ok(yeniAcilan(adimNo('yagma'), adimNo('sonmus')).sort().join() === 'damar,lab,takas' && yeniAcilan(5, 5).length === 0, 'yeni açılan bir kez duyurulur');
+    // T12: Eğitim gezegeninde değilsek yeni açılan sistemler sarı işaretlenir
+    const egSari = ozellikGorulmemisEkle(new Set(), ['lab', 'galaksi', 'birlestir'], 'YL-28-6');
+    const disSari = ozellikGorulmemisEkle(new Set(), ['gorev', 'parti', 'ikmal', 'sistem', 'lab', 'galaksi', 'birlestir', 'sinyal', 'tersane', 'damar'], 'Sultanhanı');
+    ok(egSari.size === 0 && disSari.size === 9 && disSari.has('galaksi') && disSari.has('lab') && !disSari.has('damar'),
+        'T12: eğitim sisteminde sarı işaret eklenmez, dışarıda açılan tüm sistemler eklenir');
+    const ym = new Map<string, string>();
+    const yDepo = { getItem: (k: string) => ym.get(k) ?? null, setItem: (k: string, v: string) => { ym.set(k, v); } };
+    yeniOzellikYaz(yDepo, 'Pilot1', new Set(['galaksi', 'lab']));
+    ok(yeniOzellikOku(yDepo, 'pilot1').has('galaksi') && yeniOzellikOku(yDepo, 'pilot1').has('lab') && yeniOzellikOku(yDepo, 'Pilot2').size === 0,
+        'görülmemiş sarı özellikler pilota özel saklanır');
     const yer = (kod: string, x: number, tur: ScPoi['tur'] = 'gezegen'): ScPoi => ({ kod, ad: kod, tur, x, z: 0, localR: 0, exR: 0, kutleR: 0, r: 1 });
     const yerler = [yer('kusak', 500, 'kusak'), yer('a', 1_000), yer('b', 2_000), yer('c', 3_000), yer('uzak', 90_000), yer('d', 14_000)];
     const sec = (o: object) => etiketSec(yerler, { x: 0, z: 0, hedef: 'uzak', gorevYeri: null, savasta: false, damar: new Set<string>(), ...o }).join();
@@ -386,6 +419,7 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
 {
     ok(adEkle(['a', 'b'], 'c').join() === 'c,a,b' && adEkle(['a', 'b'], 'b').join() === 'b,a', 'son oynanan pilot başa gelir');
     ok(adEkle(['IŞIK', 'b'], 'ışık').join() === 'ışık,b', 'aynı kayda giden ad iki kez yazılmaz');
+    ok(adCikar(['Ali', 'IŞIK', 'Veli'], 'ışık').join() === 'Ali,Veli' && adCikar(['Ali'], 'ali').length === 0, 'silinen pilot listeden çıkar');
     ok(adOku('["a","b"]', null).join() === 'a,b' && adOku(null, 'osman').join() === 'osman' && adOku('["a"]', 'osman').join() === 'osman,a' && adOku('["osman"]', 'osman').join() === 'osman', 'eski tek ad listeye girer');
     ok(adOku('bozuk', null).length === 0 && adOku('{"a":1}', null).length === 0 && adOku('["a",3,null]', null).join() === 'a', 'bozuk liste ekranı düşürmez');
 }
@@ -512,6 +546,8 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     ok(b2.tavan === null && b2.hiz === '7,2c' && b2.sag.endsWith(' · 4 sn'), 'açık uzayda top yok; 1c üstünde varış süresi var');
     ok(barDurumu({ ...bg, hedef: null, sicrama: { ad: 'Ağzıkara Han', kalan: 6 } }).sag === 'J Ağzıkara Han · 6 sıçrama', 'rota barda');
     ok(barDurumu({ ...bg, hedef: null }).sag === '', 'hedef yoksa sağ boş');
+    const b3 = barDurumu({ ...bg, sicramaSarj: { oran: 0.5, kalan: 2.4, hedefAd: 'Sultanhanı' } });
+    ok(b3.sicrama && b3.tavan === null && b3.dolgu > 0.5 && b3.hiz.includes('3 sn') && b3.sag === '→ Sultanhanı', 'yıldız sıçraması şarjı hız barında görünür');
 }
 
 // ---------------------------------------------------------------- klavyeyle uçuş
@@ -586,10 +622,14 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     }
     const rk = { sol: 480, sag: 800, alt: 36 };
     ok(ustSinir(12, 260, rk) === 4 && ustSinir(820, 260, rk) === 4 && ustSinir(400, 260, rk) === 40, 'pencereler üst rıhtımın sağına/soluna 4 px kadar taşınır, üstüne binmez');
-    const mb = { pilotlar: [], gorev: new Set(['Sultanhanı']), sinyal: () => false, kesif: () => [], yerImi: new Set<string>(), ben: 'A' };
+    const mb = { pilotlar: [], gorev: new Set(['Sultanhanı']), sinyal: (s: Sistem) => s.kod === 'Alay Han', kesif: (k: string) => (k === 'Sultanhanı' ? ['A'] : []), yerImi: new Set<string>(['Ağzıkara Han']), ben: 'A' };
     const mf = suzgeclerUyar([{ tur: 'maden', maden: 'yakut' }, { tur: 'maden', maden: 'elmas' }, { tur: 'gorev' }], mb)!;
-    const sh = sistemBul('Sultanhanı')!;
+    const sh = sistemBul('Sultanhanı')!, ah = sistemBul('Alay Han')!, az = sistemBul('Ağzıkara Han')!;
     ok(mf(sh) === (['yakut', 'elmas'].includes(KIMLIK[sh.yildiz].maden)), 'Shift çoklu filtre: madenler VEYA, kategoriler VE ile birleşir');
+    const isf = suzgeclerUyar([{ tur: 'sinyal' }, { tur: 'gorev' }], mb)!;
+    ok(isf(sh) && isf(ah) && !isf(az), 'Shift çoklu filtre: birden fazla işaret (Sinyal + Görev) VEYA ile birleşir');
+    const kf = suzgeclerUyar([{ tur: 'sinyal' }, { tur: 'gorev' }, { tur: 'kesif', kim: 'ben' }], mb)!;
+    ok(kf(sh) && !kf(ah), 'Shift çoklu filtre: işaretler + keşif gruplar arası VE ile birleşir');
 }
 
 // ---------------------------------------------------------------- Navigasyon dağılır: etkileşim, olay şeridi, görevler
@@ -600,7 +640,7 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
     ok(etkilesim({ obj: [o('kervan')] }, ben, -1_200, 0) === null, 'uzaktayken çubuk yok');
     ok(etkilesim({ obj: [o('arena', { d: 'p', tn: 2 })] }, ben, 0, 0)!.eylemler.length === 2 && etkilesim({ obj: [o('karaborsa', { kb: [{ ad: 'X', fiyat: 9_999, alindi: false }] })] }, ben, 0, 0)!.eylemler[0].kapali, 'arena iki seçim; yetmeyen Kredi düğmeyi kapatır');
     const gx = { hd: null, yd: 0, dg: -1 } as unknown as Gx, w = { sis: 'S', f: 'savas', ft: 0 } as DurumPaketi['w'], pk = (g: object, b: object = {}) => olaySeridi({ w, gx: { ...gx, ...g }, g: [] } as unknown as DurumPaketi, { ...ben, sj: 0, ...b } as unknown as OyuncuSatiri, k => k);
-    ok(pk({}) === null && pk({ hd: 'T' }, { sj: 2.5 })!.oran === 0.5 && pk({ dg: 4, bd: 30 }, { olu: 1 })!.metin.includes('30 Kredi') && pk({ dg: 4 }, { olu: 1 })!.eylem!.n.t === 'vazgec', 'olay şeridi yalnız olay varken');
+    ok(pk({}) === null && pk({ hd: 'T' }, { sj: 2.5 }) === null && pk({ yd: 3 }) === null && pk({ dg: 4, bd: 30 }, { olu: 1 })!.metin.includes('30 Kredi') && pk({ dg: 4 }, { olu: 1 })!.eylem!.n.t === 'vazgec', 'olay şeridinde sıçrama barı yok, yalnız ölüm/düello/sandık/davet');
     ok(gorevSatirlari({ ...yeniKayit(), hikaye: adimNo('muhur'), gorev: { fener: 1 } }, 'Sultanhanı').map(q => q.tur).join() === 'gorev,ara', 'görevler: önce hikâye, sonra ara görev');
 }
 

@@ -71,30 +71,31 @@ export const ESKI_ADIMLAR: readonly string[] = ['uyanis', 'enkaz', 'bagla', 'tem
 export const ESKI_ADIMLAR_7: readonly string[] = ['uyanis', 'kamera', 'enkaz', 'bagla', 'temas', 'hizli', 'bekci', 'sicrama', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
 /** surum 8 adım sırası. */
 export const ESKI_ADIMLAR_8: readonly string[] = ['uyanis', 'kamera', 'enkaz', 'yuva', 'bagla', 'temas', 'hizbari', 'damar_uc', 'damar', 'ekli', 'hizli', 'bekci', 'sicrama', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
+/** surum 9 adım sırası (ekli adımı kaldırılmadan önce). */
+export const ESKI_ADIMLAR_9: readonly string[] = ['uyanis', 'kamera', 'ilk_temas', 'enkaz', 'izgara', 'taktik', 'hiz_bari', 'harita', 'damar', 'ekli', 'ikinci_silah', 'cekirdek', 'bekci', 'sicrama', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
 /** Açılışın son adımı: Sultanhanı'na yanaşınca biter. */
 export const ACILIS_SON = 'isik';
 
 export const ADIMLAR: Adim[] = [
     // --- Bölge 1 · Dış Enkaz (YL-28-6) ---
     { kod: 'uyanis', perde: 1, baslik: 'Uyanış', hedef: 'Gemiyi hareket ettir', t: 'uzaklas', yer: '', telsiz: 'uyanis' },
-    { kod: 'kamera', perde: 1, baslik: 'Görüş', hedef: 'Yakınlaş ve uzaklaş', t: 'ders', yer: 'kamera' },
-    { kod: 'ilk_temas', perde: 1, baslik: 'İlk Temas', hedef: 'İki pasif Gezgin\'i temizle', t: 'temizle', yer: '', telsiz: 'ilk_temas' },
+    { kod: 'kamera', perde: 1, baslik: 'Görüş', hedef: 'Kamerayı yakınlaştır ve uzaklaştır', t: 'ders', yer: 'kamera' },
+    { kod: 'ilk_temas', perde: 1, baslik: 'İlk Temas', hedef: 'Öndeki iki düşmanı yen', t: 'temizle', yer: '', telsiz: 'ilk_temas' },
     // --- Bölge 2 · Sessiz Kervan (~1.800 br) ---
-    { kod: 'enkaz', perde: 1, baslik: 'Sessiz Kervan', hedef: 'Kervan enkazına yaklaş', t: 'yaklas', yer: 'kervan', telsiz: 'enkaz', oduller: [['kalkan', 0], ['motor', 1], ['coklu', 1]] },
-    { kod: 'izgara', perde: 1, baslik: 'Gemi ve Yuvalar', hedef: 'Kalkan (R), Motor ve Çoğaltıcı\'yı tak · Gemi (G)', t: 'ders', yer: 'izgara', telsiz: 'izgara' },
-    { kod: 'taktik', perde: 1, baslik: 'Taktik Savaş', hedef: 'İki dalgayı temizle (Q, V, arkadan vuruş)', t: 'temizle', yer: 'kervan', telsiz: 'taktik' },
+    { kod: 'enkaz', perde: 1, baslik: 'Sessiz Kervan', hedef: 'İlerideki gemi enkazına yaklaş', t: 'yaklas', yer: 'kervan', telsiz: 'enkaz', oduller: [['kalkan', 0], ['motor', 1], ['coklu', 1]] },
+    { kod: 'izgara', perde: 1, baslik: 'Gemi ve Parçalar', hedef: 'Yeni parçaları gemi ızgarasına yerleştir', t: 'ders', yer: 'izgara', telsiz: 'izgara' },
+    { kod: 'taktik', perde: 1, baslik: 'Çatışma', hedef: 'Gelen iki düşman dalgasını yen', t: 'temizle', yer: 'kervan', telsiz: 'taktik' },
     // --- Bölge 3 · Gezegen Yörüngesi (~32.000 br) ---
-    { kod: 'hiz_bari', perde: 1, baslik: 'Hız ve 1c', hedef: 'Shift ile 1c\'yi geç, bırakıp yavaşla', t: 'ders', yer: 'hiz_bari', telsiz: 'hiz_bari' },
-    { kod: 'harita', perde: 1, baslik: 'Rota ve Otopilot', hedef: 'Tab haritasından Kızıl Kuşak\'ı seç, Shift\'le uç', t: 'yaklas', yer: 'kusak', telsiz: 'harita' },
+    { kod: 'hiz_bari', perde: 1, baslik: 'Hız ve Işık Hızı', hedef: 'Shift ile ışık hızı çizgisini geç ve yavaşla', t: 'ders', yer: 'hiz_bari', telsiz: 'hiz_bari' },
+    { kod: 'harita', perde: 1, baslik: 'Harita ve Otomatik Uçuş', hedef: 'Haritadan Kızıl Kuşak\'ı seç ve Shift ile uç', t: 'yaklas', yer: 'kusak', telsiz: 'harita' },
     // --- Bölge 4 · Kızıl Asteroit Kuşağı (~55.000 br) ---
-    { kod: 'damar', perde: 1, baslik: 'Maden Damarı', hedef: 'Parlayan kristallerle 3\'lü zincir kur', t: 'ders', yer: 'damar', telsiz: 'damar' },
-    { kod: 'ekli', perde: 1, baslik: 'Ekli Muhafızlar', hedef: 'Mavi ve Mor ekli grupları yen', t: 'temizle', yer: 'kusak', telsiz: 'ekli' },
-    { kod: 'ikinci_silah', perde: 1, baslik: 'İkinci Silah', hedef: 'Yıldırım\'ı tak ve yeni tuşuyla ateş et', t: 'ders', yer: 'ikinci_silah', telsiz: 'ikinci_silah' },
+    { kod: 'damar', perde: 1, baslik: 'Maden Damarı', hedef: 'Parlayan yakut kristallerini kır', t: 'ders', yer: 'damar', telsiz: 'damar' },
     // --- Bölge 5 · Kırık Çekirdek (~60.000 br) ---
-    { kod: 'cekirdek', perde: 1, baslik: 'Kırık Çekirdek', hedef: 'Haritadan Kırık Çekirdek\'i seç, Shift\'le uç', t: 'yaklas', yer: 'cekirdek', telsiz: 'cekirdek' },
-    { kod: 'bekci', perde: 1, baslik: 'Sistem Bekçisi', hedef: 'Kadim Bekçi\'yi yen ve ganimeti topla', t: 'temizle', yer: 'cekirdek', telsiz: 'bekci' },
-    { kod: 'sicrama', perde: 1, baslik: 'İlk Sıçrama', hedef: 'Sultanhanı\'na sıçra · Sıçra (J)', t: 'varis', yer: 'Sultanhanı', telsiz: 'sicrama' },
-    { kod: 'isik', perde: 1, baslik: 'Sultanhanı', hedef: 'İstasyona uç ve yanaş · Shift', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
+    { kod: 'cekirdek', perde: 1, baslik: 'Kırık Çekirdek', hedef: 'Haritadan Kırık Çekirdek\'i seç ve uç', t: 'yaklas', yer: 'cekirdek', telsiz: 'cekirdek' },
+    { kod: 'bekci', perde: 1, baslik: 'Sistem Bekçisi', hedef: 'Sistem Bekçisi\'ni yen ve Yıldırım silahını topla', t: 'temizle', yer: 'cekirdek', telsiz: 'bekci' },
+    { kod: 'ikinci_silah', perde: 1, baslik: 'Yeni Silah', hedef: 'Yıldırım silahını gemiye tak ve dene', t: 'ders', yer: 'ikinci_silah', telsiz: 'ikinci_silah' },
+    { kod: 'sicrama', perde: 1, baslik: 'İlk Sıçrama', hedef: 'Sultanhanı sistemine sıçra · J', t: 'varis', yer: 'Sultanhanı', telsiz: 'sicrama' },
+    { kod: 'isik', perde: 1, baslik: 'Sultanhanı', hedef: 'İstasyona uç ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
     // --- Ortak dünya: 1. Perde "Son Kervan" ---
     {
         kod: 'yagma', perde: 1, baslik: 'Yolun Dış Ucu',
@@ -124,25 +125,24 @@ export const ADIMLAR: Adim[] = [
 
 /** Telsiz metinleri, tek yerde. "Saka" geminin kendi sesidir. */
 export const TELSIZ: Record<string, Satir[]> = {
-    uyanis: [{ kim: 'Saka', soz: 'Ana güç yok. Halka soğuk.' }, { kim: 'Saka', soz: 'Yedek devre tuttu. Motor senin.' }],
-    ilk_temas: [{ kim: 'Saka', soz: 'Önde iki sürüklenen gölge. Henüz seni görmediler.' }],
-    enkaz: [{ kim: 'Saka', soz: 'İleride bir kervan enkazı. Kayıt hâlâ atıyor.' }],
+    uyanis: [{ kim: 'Saka', soz: 'Ana güç kapalı. Yedek motorlar devrede — gemi senin.' }],
+    ilk_temas: [{ kim: 'Saka', soz: 'Önde iki başıboş gemi var. Henüz seni fark etmediler.' }],
+    enkaz: [{ kim: 'Saka', soz: 'İleride bir kervan enkazı sinyali var.' }],
     izgara: [
         { kim: 'Kayıt 114', soz: 'Işıkları kapatın. Işığa geliyorlar. Hepsini kap—', yuz: 'yagma' },
-        { kim: 'Saka', soz: 'Üç parça kurtarıldı: Kalkan, yeşil Motor ve Çoğaltıcı. Gemi penceresinde yerlerine tak.' },
+        { kim: 'Saka', soz: 'Enkazdan üç parça kurtarıldı: Kalkan, yeşil Motor ve Çoğaltıcı.' },
     ],
-    taktik: [{ kim: 'Saka', soz: 'Enkaz yankısı onları çekti. Roket, savuşturma ve arkadan vuruş zamanı.' }],
-    temas_vuruldu: [{ kim: 'Saka', soz: 'Kızıl ışık toplanınca altından çık ya da V ile savuştur.' }],
-    hiz_bari: [{ kim: 'Saka', soz: 'Hız barı açık. Gezegen çekiminden çıkıp 1c\'yi aş.' }],
-    harita: [{ kim: 'Saka', soz: 'Kızıl Asteroit Kuşağı haritada. Seç ve Shift\'le bırak gemi götürsün.' }],
-    damar: [{ kim: 'Saka', soz: 'Yedi kristallik yakut damarı. Parlayan komşuyu kırdıkça zincir katlanır.' }],
-    ekli: [{ kim: 'Saka', soz: 'Kuşağın öbür ucunda ekli muhafızlar uyandı. Hedef kartından özelliklerini oku.' }],
-    ikinci_silah: [{ kim: 'Saka', soz: 'Yıldırım ambarında. Izgaraya tak ve yeni tuşuyla dene.' }],
-    cekirdek: [{ kim: 'Saka', soz: 'Karanlıkta Kırık Çekirdek atıyor. Halkayı o yakacak.' }],
-    bekci: [{ kim: 'Saka', soz: 'Sistem Bekçisi uyandı. Yarı canda destek çağırır.' }],
+    taktik: [{ kim: 'Saka', soz: 'Sinyal yankısı düşmanları çekti. Savunmaya geç.' }],
+    temas_vuruldu: [{ kim: 'Saka', soz: 'Yerdeki kırmızı daire patlamadan dışına çık.' }],
+    hiz_bari: [{ kim: 'Saka', soz: 'Hız göstergesi açıldı. Gezegenden uzaklaşıp ışık hızına çıkabilirsin.' }],
+    harita: [{ kim: 'Saka', soz: 'Kızıl Asteroit Kuşağı haritada işaretli.' }],
+    damar: [{ kim: 'Saka', soz: 'Yakut kristalleri önünde. Parlayan komşuyu kırdıkça daha fazla maden çıkar.' }],
+    cekirdek: [{ kim: 'Saka', soz: 'İleride Kırık Çekirdek sinyali atıyor. Sıçrama halkasını o dolduracak.' }],
+    bekci: [{ kim: 'Saka', soz: 'Sistem Bekçisi uyandı. Yarı canda destek gemileri çağırır.' }],
+    ikinci_silah: [{ kim: 'Saka', soz: 'Bekçiden Sektirici\'li Yıldırım silahı düştü. Gemiye tak ve dene.' }],
     sicrama: [
         { kim: 'Pervin', soz: 'Sultanhanı bandı. Dışarıda tek bir ışık görüyorum.', yuz: 'pervin' },
-        { kim: 'Pervin', soz: 'Sensen Halkayı yak, gel.', yuz: 'pervin' },
+        { kim: 'Pervin', soz: 'Sensen J tuşuyla sıçramayı başlat, gel.', yuz: 'pervin' },
     ],
     isik: [{ kim: 'Pervin', soz: 'Gördüm seni. İstasyon içeride, yanaş.', yuz: 'pervin' }],
     yagma_1: [{ kim: 'Saka', soz: 'İlk gemi sustu. Gövdesi sağlam, devreleri ölü.' }],

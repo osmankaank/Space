@@ -9,7 +9,7 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { D } from '../../shared/oyun/denge.js';
@@ -166,6 +166,7 @@ export class OyunServer {
         else if (m.t === 'pilotlar' && Array.isArray(m.adlar) && !b.id) {
             this.gonder(b, { t: 'pilotlar', p: m.adlar.slice(0, 50).map(a => typeof a === 'string' ? this.ozet(a) : null) });
         }
+        else if (m.t === 'pilotSil' && typeof m.ad === 'string' && !b.id) this.pilotSil(b, m.ad, m.a);
         else if (m.t === 'n' && b.id) evrenNiyet(this.evren, b.id, m.n);
         else if (m.t === 'ping' && typeof m.c === 'number') this.gonder(b, { t: 'pong', c: m.c });
     }
@@ -196,6 +197,32 @@ export class OyunServer {
         this.gonder(b, { t: 'kesif', k: [...this.evren.kesif] });
         console.log(`[Oyun]   ${ad}: ${p.yer}`);
         console.log(`[Oyun] + ${ad} (${this.aktif.size} çevrimiçi)`);
+    }
+
+    private pilotSil(b: Baglanti, hamAd: string, a: unknown): void {
+        const ad = adTemizle(hamAd);
+        if (!ad) { this.gonder(b, { t: 'pilotSilindi', ad: hamAd, ok: false, neden: 'Geçersiz ad.' }); return; }
+        const id = kimlik(ad);
+        if (this.aktif.has(id)) {
+            this.gonder(b, { t: 'pilotSilindi', ad, ok: false, neden: 'Bu pilot şu an oyunda.' });
+            return;
+        }
+        const ozet = anahtarOzeti(a);
+        const var_ = this.evren.pilotlar[id]?.kayit ?? (this.yazilan.has(id) || existsSync(this.dosya(id)) ? this.kayitOku(id, ad) : null);
+        if (var_ && !girisIzni(var_, ozet, b.yerel)) {
+            this.gonder(b, { t: 'pilotSilindi', ad, ok: false, neden: 'Bu pilot başka bir tarayıcının.' });
+            return;
+        }
+        this.yazilan.delete(id);
+        delete this.evren.pilotlar[id];
+        const yol = this.dosya(id);
+        try { if (existsSync(yol)) unlinkSync(yol); } catch (e) {
+            console.error(`[Oyun] sil (${id}):`, e);
+            this.gonder(b, { t: 'pilotSilindi', ad, ok: false, neden: 'Kayıt dosyası silinemedi.' });
+            return;
+        }
+        console.log(`[Oyun] × ${ad} silindi`);
+        this.gonder(b, { t: 'pilotSilindi', ad, ok: true });
     }
 
     private gonder(b: Baglanti, m: SunucuMesaji | string | Uint8Array): void {

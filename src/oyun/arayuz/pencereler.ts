@@ -42,7 +42,7 @@ import { HikayeAni } from './hikayeAni';
 import { HizBari } from './hizBari';
 import { EtkilesimCubugu, OlaySeridi, etkilesim, gorevSatirlari, olaySeridi } from './baglam';
 import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
-import { OZELLIK_ADI, acikMi, hikayeHedefCoz, pencereIzinleri, yeniAcilan, type Ozellik } from './kademe';
+import { OZELLIK_ADI, SARI_OZELLIKLER, acikMi, hikayeHedefCoz, ozellikGorulmemisEkle, pencereIzinleri, yeniAcilan, yeniOzellikOku, yeniOzellikYaz, type Ozellik } from './kademe';
 import { pilotDegistir } from './pilotSec';
 import { Telsiz } from './telsiz';
 import { ikon } from './ikonlar';
@@ -152,6 +152,12 @@ export class Pencereler {
     private birlestirAnim = false;
     private inceleEl: HTMLElement | null = null;
     private sonHikaye: number | null = null;
+    /** Açılış sineması sürerken telsiz/hikâye akışı bekler. */
+    sinemaSuruyor = false;
+    private gorulmemis = new Set<Ozellik>();
+    private gorulmemisPilot = '';
+    private oncekiAcik: Set<Ozellik> | null = null;
+    private yeniParcaNokta = false;
 
     constructor(private b: Baglam) {
         const y = b.yon;
@@ -189,7 +195,10 @@ export class Pencereler {
             ucusHedefi: kod => this.ucusHedefi(kod),
             uc: kod => { this.ucusHedefi(kod); b.seyir(true); },
             galaksiVar: () => this.acik('galaksi'),
+            galaksiYeni: () => this.gorulmemis.has('galaksi'),
+            galaksiGoruldu: () => this.ozellikGoruldu('galaksi'),
         });
+        b.yon.onAcildi = (id) => this.pencereAcildi(id);
         b.yon.kok.appendChild(this.varis.el);
         this.takas = new TakasPenceresi({ kok: () => b.yon.kok, kayit: () => b.bag.ben?.kayit ?? null, niyet: n => b.niyet(n), katman: k => b.yon.katman(k) });
         this.lab = new Laboratuvar({
@@ -217,6 +226,7 @@ export class Pencereler {
 
     gemiAcik(): boolean { return this.p.gemi.acik; }
     istasyonAcik(): boolean { return this.p.tuccar.acik; }
+    miniAcik(): boolean { return this.p.mini.acik && this.acik('mini'); }
     acik(o: Ozellik): boolean {
         const ben = this.b.bag.ben;
         if (!ben) return false;
@@ -285,6 +295,7 @@ export class Pencereler {
         this.katmanEl.hidden = true;
         this.b.yon.kok.appendChild(this.katmanEl);
         this.p.ganimet.govde.innerHTML = `<div class="ganimet-liste"></div>`;
+        this.p.gorev.el.addEventListener('pointerdown', () => this.ozellikGoruldu('gorev'));
         this.p.gorev.govde.addEventListener('click', (e) => {
             const el = e.target as HTMLElement;
             const goster = el.closest<HTMLElement>('[data-goster]');
@@ -316,8 +327,11 @@ export class Pencereler {
         const gaz = loc?.gaz ?? me?.gaz ?? 0;
         const ftl = hiz > SC.FTL_ESIK || gaz > 0.05;
 
-        if (ben) this.b.yon.kisitla(pencereIzinleri(ben.kayit, d.w.sis));
-        this.hizBari.el.hidden = !this.acik('hiz');
+        if (ben) {
+            this.b.yon.kisitla(pencereIzinleri(ben.kayit, d.w.sis));
+            this.yeniAcilanlariKontrolEt(ben, d.w.sis);
+        }
+        this.hizBari.el.hidden = !this.acik('hiz') && !d.gx.hd;
         this.p.hedef.el.classList.toggle('bos', (me?.k ?? null) === null);
         this.p.ganimet.el.classList.toggle('bos', !this.p.ganimet.govde.querySelector('.g-satir'));
         this.tuslar.style.opacity = ftl ? '0.28' : '';
@@ -354,11 +368,19 @@ export class Pencereler {
     private hizGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
         const kod = me?.hp ?? this.yerHedef, q = kod ? d.poi.find(p => p.kod === kod) : undefined, ben = this.b.bag.ben;
         const siradaki = this.harita.rota.siradaki();
+        const sicramaSarj = d.gx.hd && me && !me.olu
+            ? {
+                oran: Math.max(0, Math.min(1, (SICRAMA_HAZIRLIK - me.sj) / SICRAMA_HAZIRLIK)),
+                kalan: Math.max(0, me.sj),
+                hedefAd: sistemBul(d.gx.hd)?.ad ?? d.gx.hd,
+            }
+            : null;
         this.hizBari.guncelle({
             ...this.b.tavan(),
             hiz: loc?.hiz ?? me?.v ?? 0,
             hedef: q ? { ikon: poiIkonu(q, { gorevYeri: ben ? adimBul(ben.kayit.hikaye).yer || null : null, damarVar: k => this.b.bag.damarVar(k) }) ?? 'gezegen', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
             sicrama: siradaki && { ad: siradaki.ad, kalan: this.harita.rota.rota!.length - 1 },
+            sicramaSarj,
         });
     }
 
@@ -720,7 +742,7 @@ export class Pencereler {
 
     /** Yeni adım (bu tarayıcıda görülmemiş): telsizden akar, büyük ansa tam ekran açılır. K yeniden gösterir. */
     private hikaye(ben: BenPaketi | null): void {
-        if (!ben) return;
+        if (!ben || this.sinemaSuruyor) return;
         if (this.b.bag.d?.eg?.[0] === 'bekle') return;
         const anahtar = `oyun.hikaye.${ben.kayit.ad}`, a = adimBul(ben.kayit.hikaye), yazili = localStorage.getItem(anahtar);
         if (yazili === a.kod) return;
@@ -796,10 +818,10 @@ export class Pencereler {
         if ((this.hanSekme === 'ocak' && !labAc) || (this.hanSekme === 'birlestir' && !birAc) || (this.hanSekme === 'kontrat' && !sinAc) || (this.hanSekme === 'tersane' && !terAc)) this.hanSekme = 'tuccar';
         const sekmeler = `<div class="han-sekmeler">
             <button class="dugme kucuk-d${this.hanSekme === 'tuccar' ? '' : ' ikincil'}" data-han-s="tuccar">İkmal</button>
-            ${labAc ? `<button class="dugme kucuk-d${this.hanSekme === 'ocak' ? '' : ' ikincil'}" data-han-s="ocak">Laboratuvar</button>` : ''}
-            ${birAc ? `<button class="dugme kucuk-d${this.hanSekme === 'birlestir' ? '' : ' ikincil'}" data-han-s="birlestir">Birleştir</button>` : ''}
-            ${sinAc ? `<button class="dugme kucuk-d${this.hanSekme === 'kontrat' ? '' : ' ikincil'}" data-han-s="kontrat">Sinyal${tamamSayi ? ` (${tamamSayi}✓)` : ''}</button>` : ''}
-            ${terAc ? `<button class="dugme kucuk-d${this.hanSekme === 'tersane' ? '' : ' ikincil'}" data-han-s="tersane">Tersane</button>` : ''}
+            ${labAc ? `<button class="dugme kucuk-d${this.hanSekme === 'ocak' ? '' : ' ikincil'}${this.gorulmemis.has('lab') && this.hanSekme !== 'ocak' ? ' yeni-sari' : ''}" data-han-s="ocak">Laboratuvar</button>` : ''}
+            ${birAc ? `<button class="dugme kucuk-d${this.hanSekme === 'birlestir' ? '' : ' ikincil'}${this.gorulmemis.has('birlestir') && this.hanSekme !== 'birlestir' ? ' yeni-sari' : ''}" data-han-s="birlestir">Birleştir</button>` : ''}
+            ${sinAc ? `<button class="dugme kucuk-d${this.hanSekme === 'kontrat' ? '' : ' ikincil'}${this.gorulmemis.has('sinyal') && this.hanSekme !== 'kontrat' ? ' yeni-sari' : ''}" data-han-s="kontrat">Sinyal${tamamSayi ? ` (${tamamSayi}✓)` : ''}</button>` : ''}
+            ${terAc ? `<button class="dugme kucuk-d${this.hanSekme === 'tersane' ? '' : ' ikincil'}${this.gorulmemis.has('tersane') && this.hanSekme !== 'tersane' ? ' yeni-sari' : ''}" data-han-s="tersane">Tersane</button>` : ''}
             <span class="ara"></span>
             <span class="kucuk vurgu">${ikon('kredi', 13)} ${sayi(kredi)}</span>
             <span class="kucuk" style="color:#ffd26a">◈ ${oz.toFixed(1)}/${ozKap}</span>
@@ -956,7 +978,14 @@ export class Pencereler {
         scrollKoru(g, ['.ocak-liste', '.gp-tersane', '.birlestir-liste', '.kontrat-liste'], () => {
             if (!yama(g, html)) return;
             g.querySelectorAll<HTMLElement>('[data-han-s]').forEach(b => {
-                b.onclick = () => { this.hanSekme = b.dataset.hanS as typeof this.hanSekme; this.tuccar(d, ben); };
+                b.onclick = () => {
+                    this.hanSekme = b.dataset.hanS as typeof this.hanSekme;
+                    if (this.hanSekme === 'ocak') this.ozellikGoruldu('lab');
+                    else if (this.hanSekme === 'birlestir') this.ozellikGoruldu('birlestir');
+                    else if (this.hanSekme === 'kontrat') this.ozellikGoruldu('sinyal');
+                    else if (this.hanSekme === 'tersane') this.ozellikGoruldu('tersane');
+                    this.tuccar(d, ben);
+                };
             });
             g.querySelectorAll<HTMLElement>('[data-al]').forEach(b => { b.onclick = () => this.b.niyet({ t: 'al', i: Number(b.dataset.al) }); });
             g.querySelectorAll<HTMLElement>('[data-geri-al]').forEach(b => {
@@ -1055,6 +1084,60 @@ export class Pencereler {
         this.b.yon.kok.appendChild(el);
     }
 
+    // ---------------------------------------------------------------- Yeni özellik sarı işaretleri (T12-T13)
+
+    private ozellikGoruldu(...ozellikler: Ozellik[]): void {
+        let degisti = false;
+        for (const o of ozellikler) if (this.gorulmemis.delete(o)) degisti = true;
+        if (degisti && this.gorulmemisPilot) yeniOzellikYaz(localStorage, this.gorulmemisPilot, this.gorulmemis);
+        this.noktalariSenkronla();
+    }
+
+    private pencereAcildi(id: string): void {
+        if (id === 'gemi') this.yeniParcaNokta = false;
+        else if (id === 'gorev') this.ozellikGoruldu('gorev');
+        else if (id === 'ekip') this.ozellikGoruldu('parti');
+        else if (id === 'tuccar') this.ozellikGoruldu('ikmal');
+        else if (id === 'harita') this.ozellikGoruldu('sistem');
+        this.noktalariSenkronla();
+    }
+
+    private noktalariSenkronla(): void {
+        const g = this.gorulmemis;
+        this.b.yon.nokta('gorev', g.has('gorev'));
+        this.b.yon.nokta('ekip', g.has('parti'));
+        this.b.yon.nokta('tuccar', g.has('ikmal') || g.has('lab') || g.has('birlestir') || g.has('sinyal') || g.has('tersane'));
+        this.b.yon.nokta('harita', g.has('sistem') || g.has('galaksi'));
+        this.b.yon.nokta('gemi', this.yeniParcaNokta || g.has('tersane'));
+        this.gemi.tersaneYeniAyarla(g.has('tersane'), () => this.ozellikGoruldu('tersane'));
+        this.p.gorev.el.classList.toggle('yeni-sari-pen', g.has('gorev'));
+    }
+
+    private yeniAcilanlariKontrolEt(ben: BenPaketi, sis: string): void {
+        if (this.gorulmemisPilot !== ben.kayit.ad) {
+            this.gorulmemisPilot = ben.kayit.ad;
+            this.gorulmemis = yeniOzellikOku(localStorage, ben.kayit.ad);
+            this.oncekiAcik = null;
+        }
+        const simdiAcik = new Set<Ozellik>();
+        for (const o of SARI_OZELLIKLER) if (acikMi(o, ben.kayit, sis)) simdiAcik.add(o);
+        if (this.oncekiAcik === null) {
+            this.oncekiAcik = simdiAcik;
+            this.noktalariSenkronla();
+            return;
+        }
+        const yeni = [...simdiAcik].filter(o => !this.oncekiAcik!.has(o));
+        this.oncekiAcik = simdiAcik;
+        if (yeni.length > 0) {
+            const guncel = ozellikGorulmemisEkle(this.gorulmemis, yeni, sis);
+            if (guncel.size !== this.gorulmemis.size) {
+                this.gorulmemis = guncel;
+                yeniOzellikYaz(localStorage, this.gorulmemisPilot, this.gorulmemis);
+            }
+        }
+        this.noktalariSenkronla();
+    }
+
     // ---------------------------------------------------------------- Ganimet
 
     /** Yeni parça: 'ben' farkından. İlk paket sayılmaz. */
@@ -1064,7 +1147,7 @@ export class Pencereler {
             for (const p of ben.kayit.parcalar) {
                 if (this.gorulenParca.has(p.id)) continue;
                 this.ganimetSatiri(`${ikon(p.tur, 14)}<span>${parcaAdi(p)}</span>`, p.n);
-                this.b.yon.nokta('gemi', !this.p.gemi.acik);
+                if (!this.p.gemi.acik) this.yeniParcaNokta = true;
             }
         }
         this.lab.guncelle(ben.kayit);
@@ -1079,20 +1162,15 @@ export class Pencereler {
         this.gemi.guncelle(ben);
         if (this.sonHikaye !== null && ben.kayit.hikaye > this.sonHikaye && !ben.kayit.serbest) {
             const acilanlar = yeniAcilan(this.sonHikaye, ben.kayit.hikaye);
-            const PEN: Partial<Record<Ozellik, string>> = {
-                gemi: 'gemi', gorev: 'gorev', parti: 'ekip', ikmal: 'tuccar',
-                sistem: 'harita', galaksi: 'harita', lab: 'tuccar', birlestir: 'tuccar', sinyal: 'tuccar', tersane: 'gemi',
-            };
             const adlar: string[] = [];
             for (const o of acilanlar) {
-                const pid = PEN[o];
-                if (pid) this.b.yon.nokta(pid, true);
                 const ad = OZELLIK_ADI[o];
                 if (ad) adlar.push(ad);
             }
             if (adlar.length) this.b.mesaj?.(`${adlar[0]} açıldı`);
             this.ayarlar();
         }
+        this.noktalariSenkronla();
         this.sonHikaye = ben.kayit.hikaye;
     }
 
@@ -1212,7 +1290,7 @@ export class Pencereler {
             y.hidden = !y.hidden;
             y.textContent = y.hidden ? '' : anahtarOku(localStorage, this.b.bag.ad);
         };
-        g.querySelector<HTMLElement>('[data-adi]')!.onclick = pilotDegistir;
+        g.querySelector<HTMLElement>('[data-adi]')!.onclick = () => { this.p.ayarlar.kapat(); pilotDegistir(); };
     }
 
     // ---------------------------------------------------------------- GOD

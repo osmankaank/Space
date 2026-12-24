@@ -1,4 +1,4 @@
-// Pilot seçme ve oluşturma ekranı. Kayıtlar sunucuda, ada bağlı; tarayıcı yalnız burada oynanan adları bilir.
+// Pilot seçme, oluşturma ve silme ekranı. Kayıtlar sunucuda, ada bağlı; tarayıcı yalnız burada oynanan adları bilir.
 
 import { adTemizle } from '../../../shared/oyun/ag';
 import { adimBul } from '../../../shared/oyun/hikaye';
@@ -11,6 +11,8 @@ const LISTE = 'oyun.pilotlar', ESKI_AD = 'oyun.ad', OYNANAN = 'oyun.pilot';
 const ayni = (a: string, b: string) => a.toLocaleLowerCase('tr') === b.toLocaleLowerCase('tr');
 
 export const adEkle = (liste: string[], ad: string): string[] => [ad, ...liste.filter(a => !ayni(a, ad))];
+
+export const adCikar = (liste: string[], ad: string): string[] => liste.filter(a => !ayni(a, ad));
 
 /** `eski`: tek pilotlu sürümün adı. */
 export function adOku(ham: string | null, eski: string | null): string[] {
@@ -36,32 +38,107 @@ export function pilotDegistir(): void {
     location.reload();
 }
 
+function pilotYerelTemizle(ad: string): void {
+    const kalan = adCikar(adlar(), ad);
+    localStorage.setItem(LISTE, JSON.stringify(kalan));
+    const eski = localStorage.getItem(ESKI_AD);
+    if (eski && ayni(eski, ad)) localStorage.removeItem(ESKI_AD);
+    const kucuk = ad.toLocaleLowerCase('tr');
+    for (const k of [
+        `oyun.hikaye.${ad}`, `oyun.hikaye.${kucuk}`,
+        `oyun.yerimi.${kucuk}`, `oyun.egitim.ogrenilen.${kucuk}`,
+        `oyun.yeni.${kucuk}`, `oyun.anahtar.${kucuk}`,
+    ]) localStorage.removeItem(k);
+    const simdi = sessionStorage.getItem(OYNANAN);
+    if (simdi && ayni(simdi, ad)) sessionStorage.removeItem(OYNANAN);
+}
+
 const durumYaz = (p: PilotOzeti) => `${gemiTanim(p.gemi).ad} · ${p.han}`;
+
+const SIL_IKON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
 /** Ekranı `kok` içine kurar; pilot seçilince ya da oluşturulunca `basla` çağrılır. */
 export async function pilotSecKur(kok: HTMLElement, bag: Baglanti, basla: (ad: string) => void): Promise<void> {
-    const pilotlar = (await bag.pilotSor(adlar())).filter((p): p is PilotOzeti => !!p);
+    let pilotlar = (await bag.pilotSor(adlar())).filter((p): p is PilotOzeti => !!p);
+    let silOnay: string | null = null;
+    let hata = '';
 
     const liste = () => {
-        kok.innerHTML = `ÇÖKÜŞ<small>PİLOTUNU SEÇ</small><div class="pilot-liste"></div><button class="dugme">Yeni pilot</button>`;
+        if (!pilotlar.length) { olustur(); return; }
+        kok.innerHTML = `ÇÖKÜŞ<small>PİLOTUNU SEÇ</small><div class="pilot-liste"></div><div class="pilot-uyari" role="status"></div><button class="dugme" data-yeni>Yeni pilot</button>`;
         const l = kok.querySelector('.pilot-liste')!;
+        const uyari = kok.querySelector('.pilot-uyari')!;
+        if (hata) uyari.textContent = hata;
         for (const p of pilotlar) {
-            const b = document.createElement('button'), a = adimBul(p.hikaye);
-            b.className = 'pilot-kart';
-            b.innerHTML = '<b></b><span></span><span></span><em></em>';
-            const [ad, gemi, hikaye, kredi] = b.children;
-            ad.textContent = p.ad;
-            gemi.textContent = durumYaz(p);
-            hikaye.textContent = `Perde ${a.perde} · ${a.baslik}`;
-            kredi.textContent = `${p.kredi.toLocaleString('tr')} Kredi`;
-            b.onclick = () => basla(p.ad);
-            l.append(b);
+            const satir = document.createElement('div');
+            satir.className = 'pilot-satir';
+            if (silOnay && ayni(silOnay, p.ad)) {
+                satir.classList.add('onayda');
+                const metin = document.createElement('span');
+                metin.className = 'pilot-sil-metin';
+                metin.textContent = `${p.ad} kalıcı olarak silinsin mi?`;
+                const evet = document.createElement('button');
+                evet.type = 'button';
+                evet.className = 'dugme kucuk-d tehlike-btn';
+                evet.dataset.silOnay = p.ad;
+                evet.textContent = 'Sil';
+                const hayir = document.createElement('button');
+                hayir.type = 'button';
+                hayir.className = 'dugme ikincil kucuk-d';
+                hayir.textContent = 'Vazgeç';
+                hayir.onclick = () => { silOnay = null; hata = ''; liste(); };
+                evet.onclick = async () => {
+                    evet.disabled = hayir.disabled = true;
+                    const res = await bag.pilotSil(p.ad);
+                    if (res.ok) {
+                        pilotYerelTemizle(p.ad);
+                        pilotlar = pilotlar.filter(q => !ayni(q.ad, p.ad));
+                        silOnay = null;
+                        hata = '';
+                        liste();
+                    } else {
+                        silOnay = null;
+                        hata = res.neden ?? 'Pilot silinemedi.';
+                        liste();
+                    }
+                };
+                satir.append(metin, evet, hayir);
+            } else {
+                const b = document.createElement('button'), a = adimBul(p.hikaye);
+                b.type = 'button';
+                b.className = 'pilot-kart';
+                b.innerHTML = '<b></b><span></span><span></span><em></em>';
+                const [ad, gemi, hikaye, kredi] = b.children;
+                ad.textContent = p.ad;
+                gemi.textContent = durumYaz(p);
+                hikaye.textContent = `Perde ${a.perde} · ${a.baslik}`;
+                kredi.textContent = `${p.kredi.toLocaleString('tr')} Kredi`;
+                b.onclick = () => basla(p.ad);
+
+                const sil = document.createElement('button');
+                sil.type = 'button';
+                sil.className = 'pilot-sil';
+                sil.dataset.sil = p.ad;
+                sil.title = 'Pilotu sil';
+                sil.setAttribute('aria-label', `${p.ad} pilotunu sil`);
+                sil.innerHTML = SIL_IKON;
+                sil.onclick = (e) => {
+                    e.stopPropagation();
+                    silOnay = p.ad;
+                    hata = '';
+                    liste();
+                };
+                satir.append(b, sil);
+            }
+            l.append(satir);
         }
-        kok.querySelector<HTMLElement>('.dugme')!.onclick = olustur;
-        l.querySelector('button')!.focus();
+        kok.querySelector<HTMLElement>('[data-yeni]')!.onclick = olustur;
+        l.querySelector<HTMLButtonElement>('button')?.focus();
     };
 
     const olustur = () => {
+        silOnay = null;
+        hata = '';
         kok.innerHTML = `ÇÖKÜŞ<small>YENİ PİLOT</small>
             <form><input maxlength="16" placeholder="ad" aria-label="Pilot adı" autocomplete="off">
                 <div class="pilot-uyari" role="status"></div>

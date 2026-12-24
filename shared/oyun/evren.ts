@@ -360,15 +360,16 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
     };
     const gezegen = poi.tur === 'gezegen' ? su.sys.planets.find((_, i) => `${su.kod}/${i + 1}` === poi.kod) : undefined;
     const ay = poi.tur === 'ay' ? su.sys.moons.find(q => `${su.kod}/${q.id}` === poi.kod) : undefined;
-    const biyom = han || bos || h ? 'yok' : biyomSec(poi.tur, gezegen?.kind, ay?.kind, su.sys.star.kind, su.sistem.tohum ^ (poi.kod.charCodeAt(poi.kod.length - 1) || 0));
+    const ozelGok = ozelMi(su) && !poi.sahip;
+    const biyom = han || bos || h || ozelGok ? 'yok' : biyomSec(poi.tur, gezegen?.kind, ay?.kind, su.sys.star.kind, su.sistem.tohum ^ (poi.kod.charCodeAt(poi.kod.length - 1) || 0));
     const dunya = sistemKur({
         tohum: su.sistem.tohum,
         seviye,
         tur,
         oyuncu,
         zar: (e.tohum ^ karis(su.sistem.tohum, su.sistemNo, poi.kod.length * 131 + Math.round(poi.x))) >>> 0,
-        zengin: h ? 0 : zenginlik(su.sistem),
-        boss: h?.boss ?? (!han && !bos ? sistemBossAdi(su.sistem.tohum) : undefined),
+        zengin: h || ozelGok ? 0 : zenginlik(su.sistem),
+        boss: h?.boss ?? (!han && !bos && !ozelGok ? sistemBossAdi(su.sistem.tohum) : undefined),
         yildiz: poi.tur === 'yildiz',
         goc: poi.tur === 'yildiz' && su.sinyal?.tur === 'goc',
         sinif: su.sistem.yildiz,
@@ -376,9 +377,24 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         merkezZ: poi.z,
         yariCap: Math.max(3200, poi.localR),
         biyom,
-        muhafiz: !bitenMi(e, su.sistem, `muhafiz/${poi.kod}`),
-        bos: bos || !!h,   // hikâye yerinde yalnız sahnenin düşmanları
+        muhafiz: !ozelGok && !bitenMi(e, su.sistem, `muhafiz/${poi.kod}`),
+        bos: bos || !!h || ozelGok,   // hikâye yeri veya özel açılış gezegeni: kendi basit düşmanları eklenir
     });
+    if (ozelGok) {
+        // İlk galakside/başlangıç sisteminde gezegen ve ayların etrafına seyrek, basit pasif düşmanlar yerleştir (T2)
+        const z = zarci((su.sistem.tohum ^ karis(su.sistem.tohum, poi.kod.length * 73 + Math.round(poi.x), 0x5e7)) >>> 0);
+        const adet = 3 + Math.floor(z() * 2);
+        for (let k = 0; k < adet; k++) {
+            const aci = (k / adet) * Math.PI * 2 + z() * 0.7;
+            const r = 900 + z() * 1_400;
+            const d = objDusmanDogur(dunya, 'suru', Math.round(poi.x + Math.cos(aci) * r), Math.round(poi.z + Math.sin(aci) * r));
+            d.saldirgan = false;
+            d.ofke = null;
+            d.inatci = false;
+            d.tekrar = true;
+            d.can = d.maxCan = D.GEZGIN.can;
+        }
+    }
     if (poi.tur === 'kusak' && !bos) {
         const m = sistemMadeni(su.sistem);
         const bol = su.sinyal?.tur === 'damar', zengin = bol ? Math.min(3, m.zengin + 1) as 2 | 3 : m.zengin;
@@ -467,8 +483,7 @@ function egitimIzgaraKontrol(p: Pilot, yukleme = false): void {
                 if (bagSayi >= 2 || (bagSayi >= 1 && p.yapi.silahlar.length <= 1)) eg.bayrak |= EG_BAYRAK.bagla;
             }
         }
-        if (yukleme && kalkanYuvada >= 3) eg.dondurdu = true;
-        if (eg.dondurdu && kalkanYuvada >= 3) eg.bayrak |= EG_BAYRAK.kalkan;
+        if (kalkanYuvada >= 3) eg.bayrak |= EG_BAYRAK.kalkan;
     } else if (kod === 'ikinci_silah') {
         const takili = new Set(p.kayit.izgara.map(z => z.p));
         if (p.kayit.parcalar.some(q => q.tur === 'yildirim' && takili.has(q.id))) eg.bayrak |= EG_BAYRAK.silahTakti;
@@ -586,7 +601,7 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
     for (const { oyuncu, parca } of w.kazanc.parcalar) {
         const p = su.katilimcilar[oyuncu];
         if (!p) continue;
-        parcaEkle(p.kayit, parca.tur, parca.n, { zar: su.zar, essiz: parca.essiz });
+        parcaEkle(p.kayit, parca.tur, parca.n, { zar: su.zar, essiz: parca.essiz, taslar: parca.taslar });
         p.degisti = true;
         p.kaydet = true;
     }
@@ -667,7 +682,7 @@ function acilisOdulleriTamamla(k: Kayit): void {
     if (k.parcalar.filter(q => q.tur === 'kalkan').length < 3) parcaEkle(k, 'kalkan', 0);
     if (!k.parcalar.some(q => q.tur === 'motor' && q.n >= 1)) parcaEkle(k, 'motor', 1);
     if (!k.parcalar.some(q => q.tur === 'coklu')) parcaEkle(k, 'coklu', 1);
-    if (!k.parcalar.some(q => q.tur === 'yildirim')) parcaEkle(k, 'yildirim', 1);
+    if (!k.parcalar.some(q => q.tur === 'yildirim')) parcaEkle(k, 'yildirim', 1, { taslar: ['zincir'] });
 }
 
 /** Açık istasyona yanaşma: ambar güvende, kayıt yazılır, doğuş yeri olur, Öz Krediyle dolar, kalıcı stok açılır. */
@@ -759,10 +774,10 @@ function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, 
     let hanaDogdu = false;
     if (gx === undefined || gz === undefined) {
         if (ozel) {
-            if (adim === 'bekci' || adim === 'sicrama') {
+            if (adim === 'bekci' || adim === 'ikinci_silah' || adim === 'sicrama') {
                 const bk = cekirdekNoktasi(su.sys);
                 gx = bk.x - 650; gz = bk.z; gyon = Math.PI / 2;
-            } else if (adim === 'damar' || adim === 'ekli' || adim === 'ikinci_silah' || adim === 'cekirdek') {
+            } else if (adim === 'damar' || adim === 'cekirdek') {
                 const dm = kusakNoktasi(su.sys);
                 gx = dm.x - 650; gz = dm.z; gyon = Math.PI / 2;
             } else if (adim === 'hiz_bari' || adim === 'harita') {
@@ -879,11 +894,11 @@ export function pilotPoiListesi(su: SistemOdasi, p: Pilot): ScPoi[] {
         liste.push({ kod: hk, ad: hy.ad, tur: 'hikaye', x: pos.x, z: pos.z, localR: 4200, exR: 0, kutleR: 6500, r: 600 });
     }
     const h = p.kayit.hikaye;
-    if (ozelMi(su) && h >= adimNo('harita') && h <= adimNo('ikinci_silah')) {
+    if (ozelMi(su) && h >= adimNo('harita') && h <= adimNo('damar')) {
         const ks = kusakNoktasi(su.sys);
         liste.push({ kod: `${su.kod}/kusak`, ad: 'Kızıl Asteroit Kuşağı', tur: 'kusak', x: ks.x, z: ks.z, localR: 4_800, exR: 0, kutleR: 0, r: 550, sahip: p.id });
     }
-    if (ozelMi(su) && h >= adimNo('cekirdek') && h <= adimNo('bekci')) {
+    if (ozelMi(su) && h >= adimNo('cekirdek') && h <= adimNo('ikinci_silah')) {
         const ck = cekirdekNoktasi(su.sys);
         liste.push({ kod: `${su.kod}/cekirdek`, ad: 'Kırık Çekirdek', tur: 'hikaye', x: ck.x, z: ck.z, localR: 3_400, exR: 0, kutleR: 0, r: 600, sahip: p.id });
     }
@@ -907,6 +922,10 @@ function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
     for (const [tur, n] of a.oduller ?? []) parcaEkle(p.kayit, tur, n);
     for (let i = 0; i < (a.plaka ?? 0); i++) parcaEkle(p.kayit, 'plaka', 0);
     if (a.kod === 'bekci') {
+        if (!p.kayit.parcalar.some(q => q.tur === 'yildirim')) parcaEkle(p.kayit, 'yildirim', 1, { taslar: ['zincir'] });
+        const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
+        yakitAyarla(p.kayit, ho.kap);
+    } else if (a.kod === 'ikinci_silah') {
         const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
         yakitAyarla(p.kayit, ho.kap);
     }
@@ -1319,8 +1338,17 @@ export function evrenAdim(e: Evren, dt: number): void {
         su.t += dt;
         sistemKonumlari(su.sys, su.t);
 
-        // Sistemdeki POI listesi (+ aktif pilotların bu sistemdeki hikâye hedefleri); özel odada yalnız sahne yerleri
-        const poiList: ScPoi[] = ozelMi(su) ? [] : sistemPoiListesi(su.sys, su.sistem, null);
+        // Sistemdeki POI listesi (+ aktif pilotların bu sistemdeki hikâye hedefleri); özel odada sahne yerleri + uzaktaki gök cisimleri (seyrek basit düşmanlar)
+        const poiList: ScPoi[] = ozelMi(su)
+            ? (() => {
+                const ac = acilisNoktasi(su.sys), kv = kervanNoktasi(su.sys);
+                return sistemPoiListesi(su.sys, su.sistem, null).filter(q =>
+                    (q.tur === 'gezegen' || q.tur === 'ay')
+                    && Math.hypot(q.x - ac.x, q.z - ac.z) > 6_000
+                    && Math.hypot(q.x - kv.x, q.z - kv.z) > 6_000
+                );
+            })()
+            : sistemPoiListesi(su.sys, su.sistem, null);
         if (!ozelMi(su)) {
             const eklenenHikaye = new Set<string>();
             for (const p of aktifPilotlar) {
@@ -1338,11 +1366,11 @@ export function evrenAdim(e: Evren, dt: number): void {
         } else for (const p of aktifPilotlar) {
             const ac = acilisNoktasi(su.sys);
             poiList.push({ kod: `${su.kod}/acilis`, ad: 'Dış Enkaz', tur: 'hikaye', x: ac.x, z: ac.z, localR: 4_200, exR: 0, kutleR: 0, r: 600, sahip: p.id });
-            if (p.kayit.hikaye >= adimNo('harita')) {
+            if (p.kayit.hikaye >= adimNo('harita') && p.kayit.hikaye <= adimNo('damar')) {
                 const ks = kusakNoktasi(su.sys);
                 poiList.push({ kod: `${su.kod}/kusak`, ad: 'Kızıl Asteroit Kuşağı', tur: 'kusak', x: ks.x, z: ks.z, localR: 4_800, exR: 0, kutleR: 0, r: 550, sahip: p.id });
             }
-            if (p.kayit.hikaye >= adimNo('cekirdek')) {
+            if (p.kayit.hikaye >= adimNo('cekirdek') && p.kayit.hikaye <= adimNo('ikinci_silah')) {
                 const ck = cekirdekNoktasi(su.sys);
                 poiList.push({ kod: `${su.kod}/cekirdek`, ad: 'Kırık Çekirdek', tur: 'hikaye', x: ck.x, z: ck.z, localR: 3_400, exR: 0, kutleR: 0, r: 600, sahip: p.id });
             }
@@ -1504,15 +1532,19 @@ export function evrenAdim(e: Evren, dt: number): void {
             // Tembel yakınlık balonlarına kesintisiz bağla / ayır (tek aktif balon kuralı: çift tik ve hedef silinmesi yok)
             let enYakinKod: string | null = null;
             let enYakinD = Infinity;
+            let enYakinSahip = false;
             for (const poi of poiList) {
                 if (poi.sahip && poi.sahip !== p.id) continue;
                 const d = Math.hypot(g.x - poi.x, g.z - poi.z);
                 if (d <= SC.WAKE_R) bolgeAc(e, su, poi, poi.sahip ? 1 : aktifPilotlar.length, !!poi.sahip);
                 // Açık hanın çıkış çemberinin dışı av sahasıdır: han orada artık "bulunulan yer" sayılmaz
                 if (hanAcik && poi.tur === 'han' && d > SC.HAN_CIKIS_R) continue;
-                if (d < Math.max(poi.localR * 1.35, SC.WAKE_R) && d < enYakinD) {
+                const ic = d < Math.max(poi.localR * 1.35, SC.WAKE_R);
+                const sahipMi = poi.sahip === p.id;
+                if (ic && ((sahipMi && !enYakinSahip) || (sahipMi === enYakinSahip && d < enYakinD))) {
                     enYakinD = d;
                     enYakinKod = poi.kod;
+                    enYakinSahip = sahipMi;
                 }
             }
             for (const b of su.bolgeler.values()) {

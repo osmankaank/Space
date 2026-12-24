@@ -80,7 +80,18 @@
 .hr-ray button:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
 .hr-ray button.a { background: color-mix(in srgb, var(--c) 20%, transparent); border-color: var(--c); }
 .hr-ray button:nth-child(7), .hr-ray button:nth-child(12) { margin-bottom: 9px; }
-[data-duzey="sistem"] .hr-ray { display: none; }
+[data-duzey="sistem"] .hr-ray, [data-duzey="sistem"] .hr-suz { display: none; }
+.hr-suz {
+  position: absolute; left: 68px; top: 64px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 10px; border-radius: 9px;
+  background: var(--cam); border: 1px solid rgba(255, 214, 74, 0.45);
+  font-size: 12px; color: var(--yazi); backdrop-filter: blur(7px);
+}
+.hr-suz[hidden] { display: none; }
+.hr-suz b { color: #ffd86b; }
+.hr-suz button { border: 0; background: none; color: var(--soluk); font-size: 15px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.hr-suz button:hover { color: #fff; }
 
 .hr-panel { position: absolute; right: 16px; top: 64px; width: 340px; max-height: calc(100% - 180px); overflow: auto; background: var(--cam); border: 1px solid var(--kenar); border-radius: var(--kose); padding: 16px; backdrop-filter: blur(7px); }
 .hr-bas { display: flex; gap: 12px; align-items: center; }

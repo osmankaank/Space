@@ -54,7 +54,9 @@ export interface TurTanim {
     lanetli?: boolean;
     /** En erken hangi sistem seviyesinde düşer. */
     seviye: number;
-    /** Düşme ağırlığı (sınıf içinde). 0: normal zarla düşmez, ayrı zarı var. */
+    /** En düşük nadirlik kademesi (0 Gri .. 4 Turuncu). Hiçbir ekipmanın ayrı düşme ihtimali yoktur. */
+    minNadirlik?: Nadirlik;
+    /** Düşme ağırlığı: 1 düşebilir (tüm düşenler eşit), 0 normal düşmeden çıkmaz (Kara Borsa özel). */
     agirlik: number;
 }
 
@@ -68,40 +70,41 @@ const ARTI: Hucre[] = [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]];
 const TEK: Hucre[] = [[0, 0]];
 
 export const TURLER: Record<TurId, TurTanim> = {
-    lazer: { id: 'lazer', ad: 'Lazer', sinif: 'silah', sekil: L4, seviye: 1, agirlik: 10, aciklama: 'Seçili hedefe ışın' },
-    roket: { id: 'roket', ad: 'Roket', sinif: 'silah', sekil: I3, seviye: 1, agirlik: 8, aciklama: 'Seçili hedefe roket, vurunca patlar' },
-    mayin: { id: 'mayin', ad: 'Mayın', sinif: 'silah', sekil: T4, seviye: 1, agirlik: 8, aciklama: 'Arkana mayın bırakır' },
-    yildirim: { id: 'yildirim', ad: 'Yıldırım', sinif: 'silah', sekil: S4, seviye: 2, agirlik: 6, aciklama: 'Hedefe şimşek, düşmandan düşmana sıçrar' },
-    sok: { id: 'sok', ad: 'Şok Dalgası', sinif: 'silah', sekil: ARTI, seviye: 3, agirlik: 5, aciklama: 'Etrafına halka, düşmanları iter' },
-    dron: { id: 'dron', ad: 'Dron', sinif: 'silah', sekil: O4, seviye: 4, agirlik: 5, aciklama: '10 sn etrafında dönen dronlar ateş eder' },
+    lazer: { id: 'lazer', ad: 'Lazer', sinif: 'silah', sekil: L4, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Seçili hedefe ışın' },
+    roket: { id: 'roket', ad: 'Roket', sinif: 'silah', sekil: I3, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Seçili hedefe roket, vurunca patlar' },
+    mayin: { id: 'mayin', ad: 'Mayın', sinif: 'silah', sekil: T4, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Arkana mayın bırakır' },
+    yildirim: { id: 'yildirim', ad: 'Yıldırım', sinif: 'silah', sekil: S4, seviye: 2, minNadirlik: 1, agirlik: 1, aciklama: 'Hedefe şimşek, düşmandan düşmana sıçrar' },
+    sok: { id: 'sok', ad: 'Şok Dalgası', sinif: 'silah', sekil: ARTI, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Etrafına halka, düşmanları iter' },
+    dron: { id: 'dron', ad: 'Dron', sinif: 'silah', sekil: O4, seviye: 4, minNadirlik: 2, agirlik: 1, aciklama: '10 sn etrafında dönen dronlar ateş eder' },
 
-    coklu: { id: 'coklu', ad: 'Çoğaltıcı', sinif: 'destek', sekil: TEK, seviye: 1, agirlik: 10, aciklama: 'Daha çok ışın, roket, mayın' },
-    zincir: { id: 'zincir', ad: 'Sektirici', sinif: 'destek', sekil: TEK, seviye: 1, agirlik: 10, aciklama: 'Vuruş başka düşmanlara seker' },
-    patlama: { id: 'patlama', ad: 'Patlatıcı', sinif: 'destek', sekil: TEK, seviye: 1, agirlik: 10, aciklama: 'Vuruş patlar, çevreye hasar verir' },
-    hizli: { id: 'hizli', ad: 'Hızlandırıcı', sinif: 'destek', sekil: TEK, seviye: 1, agirlik: 10, aciklama: 'Bekleme kısalır' },
-    guclu: { id: 'guclu', ad: 'Güçlendirici', sinif: 'destek', sekil: TEK, seviye: 2, agirlik: 9, aciklama: 'Daha çok hasar' },
-    genis: { id: 'genis', ad: 'Genişletici', sinif: 'destek', sekil: TEK, seviye: 2, agirlik: 8, aciklama: 'Patlama ve alanlar büyür' },
-    delici: { id: 'delici', ad: 'Delici', sinif: 'destek', sekil: TEK, seviye: 3, agirlik: 7, aciklama: 'Işın düşmanı delip arkasındakine geçer' },
-    canemici: { id: 'canemici', ad: 'Can Emici', sinif: 'destek', sekil: TEK, seviye: 3, agirlik: 6, aciklama: 'Hasarın bir kısmı can olur' },
-    yavaslatan: { id: 'yavaslatan', ad: 'Yavaşlatıcı', sinif: 'destek', sekil: TEK, seviye: 3, agirlik: 6, aciklama: 'Vurulan düşman yavaşlar' },
-    nisangah: { id: 'nisangah', ad: 'Nişangâh', sinif: 'destek', sekil: TEK, seviye: 3, agirlik: 7, aciklama: 'Kritik vuruş şansı artar' },
-    hasarTetik: { id: 'hasarTetik', ad: 'Hasar Tetikleyici', sinif: 'destek', tetik: true, sekil: TEK, seviye: 3, agirlik: 5, aciklama: 'Hasar aldıkça bağlı silahı sana vurana ateşler' },
-    kritikTetik: { id: 'kritikTetik', ad: 'Kritik Tetikleyici', sinif: 'destek', tetik: true, sekil: TEK, seviye: 3, agirlik: 5, aciklama: 'Kritik vuruşta bağlı silahı o düşmana ateşler' },
-    // Çok nadir (§3): normal zarla düşmez; Elit ve boss sandığında ayrı zar.
-    otomatik: { id: 'otomatik', ad: 'Otomatik Ateşleyici', sinif: 'destek', tetik: true, sekil: TEK, seviye: 4, agirlik: 0, aciklama: 'Bağlı silah hazır oldukça kendiliğinden ateşler' },
-    yukseltici: { id: 'yukseltici', ad: 'Yükseltici', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, agirlik: 2, aciklama: 'Dokunduğu her parça bir renk yukarı sayılır' },
-    kalite: { id: 'kalite', ad: 'Ayarlayıcı', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, agirlik: 3, aciklama: 'Dokunduğu her parçanın değeri artar' },
-    kopru: { id: 'kopru', ad: 'Bağlayıcı', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, agirlik: 2, aciklama: 'İki yanındaki parçalar birbirine dokunuyor sayılır' },
-    // Kararsız (Kara Borsa / Çöküş Yarığı): normal zarla düşmez, yüksek güç + gerçek bedel.
+    coklu: { id: 'coklu', ad: 'Çoğaltıcı', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Daha çok ışın, roket, mayın' },
+    zincir: { id: 'zincir', ad: 'Sektirici', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Vuruş başka düşmanlara seker' },
+    patlama: { id: 'patlama', ad: 'Patlatıcı', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Vuruş patlar, çevreye hasar verir' },
+    hizli: { id: 'hizli', ad: 'Hızlandırıcı', sinif: 'destek', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Bekleme kısalır' },
+    guclu: { id: 'guclu', ad: 'Güçlendirici', sinif: 'destek', sekil: TEK, seviye: 2, minNadirlik: 1, agirlik: 1, aciklama: 'Daha çok hasar' },
+    genis: { id: 'genis', ad: 'Genişletici', sinif: 'destek', sekil: TEK, seviye: 2, minNadirlik: 1, agirlik: 1, aciklama: 'Patlama ve alanlar büyür' },
+    delici: { id: 'delici', ad: 'Delici', sinif: 'destek', sekil: TEK, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Işın düşmanı delip arkasındakine geçer' },
+    canemici: { id: 'canemici', ad: 'Can Emici', sinif: 'destek', sekil: TEK, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Hasarın bir kısmı can olur' },
+    yavaslatan: { id: 'yavaslatan', ad: 'Yavaşlatıcı', sinif: 'destek', sekil: TEK, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Vurulan düşman yavaşlar' },
+    nisangah: { id: 'nisangah', ad: 'Nişangâh', sinif: 'destek', sekil: TEK, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Kritik vuruş şansı artar' },
+    hasarTetik: { id: 'hasarTetik', ad: 'Hasar Tetikleyici', sinif: 'destek', tetik: true, sekil: TEK, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Hasar aldıkça bağlı silahı sana vurana ateşler' },
+    kritikTetik: { id: 'kritikTetik', ad: 'Kritik Tetikleyici', sinif: 'destek', tetik: true, sekil: TEK, seviye: 3, minNadirlik: 2, agirlik: 1, aciklama: 'Kritik vuruşta bağlı silahı o düşmana ateşler' },
+    // Turuncu kademe: ayrı zar yok, Turuncu (n=4) havuzunda eşit olasılıkla düşer.
+    otomatik: { id: 'otomatik', ad: 'Otomatik Ateşleyici', sinif: 'destek', tetik: true, sekil: TEK, seviye: 4, minNadirlik: 4, agirlik: 1, aciklama: 'Bağlı silah hazır oldukça kendiliğinden ateşler' },
+    // Mor kademe: ayrı zar yok, Mor+ (n>=3) havuzunda eşit olasılıkla düşer.
+    yukseltici: { id: 'yukseltici', ad: 'Yükseltici', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, minNadirlik: 3, agirlik: 1, aciklama: 'Dokunduğu her parça bir renk yukarı sayılır' },
+    kalite: { id: 'kalite', ad: 'Ayarlayıcı', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, minNadirlik: 3, agirlik: 1, aciklama: 'Dokunduğu her parçanın değeri artar' },
+    kopru: { id: 'kopru', ad: 'Bağlayıcı', sinif: 'destek', evrensel: true, sekil: TEK, seviye: 3, minNadirlik: 3, agirlik: 1, aciklama: 'İki yanındaki parçalar birbirine dokunuyor sayılır' },
+    // Kararsız (Kara Borsa / Çöküş Yarığı): normal düşmeden çıkmaz, yüksek güç + gerçek bedel.
     kanliGuc: { id: 'kanliGuc', ad: 'Kararsız Güç', sinif: 'destek', lanetli: true, sekil: TEK, seviye: 1, agirlik: 0, aciklama: '+%120 hasar, her atışta kalkanın %4\'ünü yer' },
     asiriIvme: { id: 'asiriIvme', ad: 'Aşırı İvme', sinif: 'destek', lanetli: true, sekil: TEK, seviye: 1, agirlik: 0, aciklama: '+%80 atış hızı, -%30 menzil' },
     cokusKirigi: { id: 'cokusKirigi', ad: 'Çöküş Kırığı', sinif: 'destek', lanetli: true, sekil: TEK, seviye: 1, agirlik: 0, aciklama: '+%40 kritik şansı, her atış +12 ısı ekler' },
 
-    kalkan: { id: 'kalkan', ad: 'Kalkan', sinif: 'govde', sekil: I2, seviye: 1, agirlik: 10, aciklama: 'Kalkan verir · Kalkan yoksa kalkan 0' },
-    motor: { id: 'motor', ad: 'Motor', sinif: 'govde', sekil: I2, seviye: 1, agirlik: 10, aciklama: 'Gemiyi yürütür · Motor yoksa gemi gidemez' },
-    zirh: { id: 'zirh', ad: 'Zırh', sinif: 'govde', sekil: TEK, seviye: 1, agirlik: 10, aciklama: 'Can ve can yenileme ekler' },
-    // Izgaraya takılmaz; Gemi penceresinde kilitli kareye bırakılır (§3). Ayrı zarla düşer.
-    plaka: { id: 'plaka', ad: 'Gövde Plakası', sinif: 'plaka', sekil: TEK, seviye: 1, agirlik: 0, aciklama: 'Kilitli bir kareye bırak: kare kalıcı açılır' },
+    kalkan: { id: 'kalkan', ad: 'Kalkan', sinif: 'govde', sekil: I2, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Kalkan verir · Kalkan yoksa kalkan 0' },
+    motor: { id: 'motor', ad: 'Motor', sinif: 'govde', sekil: I2, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Gemiyi yürütür · Motor yoksa gemi gidemez' },
+    zirh: { id: 'zirh', ad: 'Zırh', sinif: 'govde', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Can ve can yenileme ekler' },
+    // Mavi+ kademe: ayrı zar yok, Mavi+ (n>=2) havuzunda eşit olasılıkla düşer; kilitli kareyi açar.
+    plaka: { id: 'plaka', ad: 'Gövde Plakası', sinif: 'plaka', sekil: TEK, seviye: 1, minNadirlik: 2, agirlik: 1, aciklama: 'Kilitli bir kareye bırak: kare kalıcı açılır' },
 };
 
 export const turVarMi = (t: unknown): t is TurId => typeof t === 'string' && Object.prototype.hasOwnProperty.call(TURLER, t);

@@ -360,6 +360,11 @@ export class GemiPenceresi {
     private ambarAyar = { acik: true, liste: false };
     private sekme: 'izgara' | 'tersane' = 'izgara';
     private yuvaDondu = false;
+    private rehberKareler: readonly Hucre[] | null = null;
+    private rehberParcaId: string | null = null;
+    private rehberImza = '';
+    private tersaneYeni = false;
+    private onTersaneGoruldu: (() => void) | null = null;
 
     constructor(private p: Pencere, private niyet: (n: Niyet) => void, private olcek: () => number) {
         try { Object.assign(this.ambarAyar, JSON.parse(localStorage.getItem(AMBAR) ?? '{}')); } catch { /* bozuk ayar: varsayılan */ }
@@ -393,6 +398,56 @@ export class GemiPenceresi {
     /** Açılış yuva adımında Kalkan/parça döndürüldü mü. */
     yuvaDonduMu(): boolean {
         return this.yuvaDondu;
+    }
+
+    /** Eğitimde ekipman/skill yerleştirme hedef şekli ve ambardaki hedef parça sarı vurgusu. */
+    rehberAyarla(kareler: readonly Hucre[] | null, parcaId: string | null): void {
+        const imza = `${kareler ? kareler.map(h => h.join(',')).join(';') : ''}|${parcaId ?? ''}`;
+        if (imza === this.rehberImza) return;
+        this.rehberImza = imza;
+        this.rehberKareler = kareler;
+        this.rehberParcaId = parcaId;
+        this.rehberUygula();
+    }
+
+    /** Eğitim dışında Tersane yeni açıldığında sarı işaret gösterir. */
+    tersaneYeniAyarla(yeni: boolean, onGoruldu?: () => void): void {
+        this.onTersaneGoruldu = onGoruldu ?? null;
+        if (yeni === this.tersaneYeni) return;
+        this.tersaneYeni = yeni;
+        if (this.p.acik) this.ciz();
+    }
+
+    private rehberUygula(): void {
+        if (!this.p.acik) return;
+        const kat = this.izgaraEl?.querySelector<SVGGElement>('.gp-rehber-sekil');
+        if (kat) {
+            const ks = this.rehberKareler;
+            if (ks && ks.length > 0) {
+                const set = new Set(ks.map(h => anahtar(h[0], h[1])));
+                let d = '';
+                let dolgu = '';
+                for (const [x, y] of ks) {
+                    const X = x * C, Y = y * C;
+                    dolgu += `<rect class="gp-rh-dolgu" x="${X + 2}" y="${Y + 2}" width="${C - 4}" height="${C - 4}" rx="5"/>`;
+                    if (!set.has(anahtar(x, y - 1))) d += `M${X + 1.5} ${Y + 1.5}H${X + C - 1.5}`;
+                    if (!set.has(anahtar(x, y + 1))) d += `M${X + 1.5} ${Y + C - 1.5}H${X + C - 1.5}`;
+                    if (!set.has(anahtar(x - 1, y))) d += `M${X + 1.5} ${Y + 1.5}V${Y + C - 1.5}`;
+                    if (!set.has(anahtar(x + 1, y))) d += `M${X + C - 1.5} ${Y + 1.5}V${Y + C - 1.5}`;
+                }
+                const daire = ks.length === 1
+                    ? `<circle class="gp-rh-daire" cx="${ks[0][0] * C + C / 2}" cy="${ks[0][1] * C + C / 2}" r="14"/>`
+                    : '';
+                kat.innerHTML = `${dolgu}${daire}<path class="gp-rh-hat" d="${d}"/>`;
+            } else {
+                kat.innerHTML = '';
+            }
+        }
+        const pid = this.rehberParcaId;
+        this.p.govde.querySelectorAll<HTMLElement>('.gp-tas').forEach(el => {
+            const esles = !!pid && (el.dataset.p === pid || (el.dataset.pids?.split(',').includes(pid) ?? false));
+            el.classList.toggle('rehber-parca', esles);
+        });
     }
 
     /** Handa birleştirme ve satış açılır (§3). */
@@ -535,9 +590,10 @@ export class GemiPenceresi {
                 ? `<span class="gp-mini-taslar">${(p.taslar ?? []).map(dt => `<i title="${TURLER[dt].ad}">${ikon(dt, 9)}</i>`).join('')}</span>` : '';
             const kalHtml = kal > 0 ? `<span class="gp-kal-cubuk" style="width:${Math.round(kal / KALITE_MAX * 100)}%"></span>` : '';
             const ekSinif = `${p.essiz ? ' essiz' : ''}${p.muhurlu ? ' muhurlu' : ''}`;
+            const pids = g.map(x => x.id).join(',');
             return liste
-                ? `<div class="gp-tas satir-t n${p.n}${sec}${ekSinif}" data-p="${p.id}">${ikon(p.tur, 16)}<span class="ad">${parcaAdi(p)}${kal > 0 ? ` +${kal}` : ''}</span>${centik(p.n)}${tasHtml}<span class="ara"></span>${p.zar && p.zar !== 100 ? `<span class="kucuk soluk">%${p.zar}</span>` : ''}${g.length > 1 ? `<b>×${g.length}</b>` : ''}</div>`
-                : `<div class="gp-tas n${p.n}${sec}${ekSinif}" data-p="${p.id}">${ikon(p.tur, 20)}${tasHtml}${kalHtml}${g.length > 1 ? `<b>${g.length}</b>` : ''}</div>`;
+                ? `<div class="gp-tas satir-t n${p.n}${sec}${ekSinif}" data-p="${p.id}" data-pids="${pids}">${ikon(p.tur, 16)}<span class="ad">${parcaAdi(p)}${kal > 0 ? ` +${kal}` : ''}</span>${centik(p.n)}${tasHtml}<span class="ara"></span>${p.zar && p.zar !== 100 ? `<span class="kucuk soluk">%${p.zar}</span>` : ''}${g.length > 1 ? `<b>×${g.length}</b>` : ''}</div>`
+                : `<div class="gp-tas n${p.n}${sec}${ekSinif}" data-p="${p.id}" data-pids="${pids}">${ikon(p.tur, 20)}${tasHtml}${kalHtml}${g.length > 1 ? `<b>${g.length}</b>` : ''}</div>`;
         }).join('');
         const adet = gSira.reduce((n, g) => n + g.length, 0);
 
@@ -582,7 +638,7 @@ export class GemiPenceresi {
 
         const sekmeCubuk = `<div class="gp-sekmeler">
             <button class="dugme kucuk-d${this.sekme === 'izgara' ? '' : ' ikincil'}" data-sekme="izgara">Izgara & Halka</button>
-            ${this.izinler.tersane ? `<button class="dugme kucuk-d${this.sekme === 'tersane' ? '' : ' ikincil'}" data-sekme="tersane">Tersane (5 Gemi)</button>` : ''}
+            ${this.izinler.tersane ? `<button class="dugme kucuk-d${this.sekme === 'tersane' ? '' : ' ikincil'}${this.tersaneYeni && this.sekme !== 'tersane' ? ' yeni-sari' : ''}" data-sekme="tersane">Tersane (5 Gemi)</button>` : ''}
             <span class="ara"></span>
             <span class="kucuk soluk">V: <b>${gemi.aktifAd}</b></span>
         </div>`;
@@ -616,7 +672,7 @@ export class GemiPenceresi {
                     <div class="gp-sol">
                         <div class="gp-izgara" style="width:${W * C}px;height:${H * C}px">
                             <svg width="${W * C}" height="${H * C}" viewBox="0 0 ${W * C} ${H * C}">
-                                <defs>${defs}</defs>${zemin}<g class="gp-onizleme"></g>${buyuk}${isiklar}${taslar}${yazilar}<g class="gp-onizleme-ust"></g>
+                                <defs>${defs}</defs>${zemin}<g class="gp-onizleme"></g>${buyuk}${isiklar}${taslar}${yazilar}<g class="gp-onizleme-ust"></g><g class="gp-rehber-sekil"></g>
                             </svg>
                         </div>
                         <div class="gp-lejant"><span><i class="sw k"></i>Kalkan</span><span><i class="sw m"></i>Motor</span><span><i class="sw p"></i>Prizma</span><span><i class="sw h"></i>Hangar</span><span><i class="sw kilit"></i>Kilitli</span></div>
@@ -658,6 +714,7 @@ export class GemiPenceresi {
             this.izgaraEl?.querySelectorAll(`[data-p="${this.tut.pid}"]`).forEach(x => x.classList.add('tutuluyor'));
             this.onizle(this.sonFare);
         }
+        this.rehberUygula();
     }
 
     /** İmlecin yanında küçük parça kartı; null ya da parça tutulurken gizlenir. Pencerenin boyunu değiştirmez. */
@@ -692,7 +749,11 @@ export class GemiPenceresi {
     private bagla(): void {
         const g = this.p.govde;
         g.querySelectorAll<HTMLElement>('[data-sekme]').forEach(b => {
-            b.onclick = () => { this.sekme = b.dataset.sekme as 'izgara' | 'tersane'; this.ciz(); };
+            b.onclick = () => {
+                this.sekme = b.dataset.sekme as 'izgara' | 'tersane';
+                if (this.sekme === 'tersane') this.onTersaneGoruldu?.();
+                this.ciz();
+            };
         });
         g.querySelectorAll<HTMLElement>('[data-gemi-sec]').forEach(b => {
             b.onclick = () => this.niyet({ t: 'gemiSec', id: Number(b.dataset.gemiSec) });

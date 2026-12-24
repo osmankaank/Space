@@ -7,7 +7,7 @@ import { YILDIZLAR, type StarType } from './sistem';
 import { sistemKarsilasmalari } from './yildiz';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { GOREVLER } from './gorev';
-import { ADIMLAR, ESKI_ADIMLAR, ESKI_ADIMLAR_7, ESKI_ADIMLAR_8, adimNo } from './hikaye';
+import { ADIMLAR, ESKI_ADIMLAR, ESKI_ADIMLAR_7, ESKI_ADIMLAR_8, ESKI_ADIMLAR_9, adimNo } from './hikaye';
 import type { Kontrat } from './kontrat';
 import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, PLAKA_MADEN, bosKese, kalibreBedeli, type MadenKesesi, type MadenTur } from './maden';
 import {
@@ -25,8 +25,8 @@ export interface IstasyonKaydi {
 }
 
 export interface Kayit {
-    /** 2-8: eski kayıt sürümleri. 9: 5 bölgeli PoE 2 başlangıç eğitimi. */
-    surum: 9;
+    /** 2-9: eski kayıt sürümleri. 10: ekli adımı kaldırılmış, sade PoE 2 başlangıç eğitimi. */
+    surum: 10;
     /** 1: eski sürümde açılışı bitirmiş pilot — kademeli açılışta her şey açık. */
     serbest?: 1;
     ad: string;
@@ -131,7 +131,7 @@ export function yakitAyarla(k: Kayit, miktar: number): number {
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 9, ad, kredi: 0, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {},
+        surum: 10, ad, kredi: 0, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {},
         parcalar: [], izgara: [], cubuk: [], izgaralar: {}, cubuklar: {},
         halkalar: [{ id: 'h1', tur: 'kervan', dolu: HALKALAR.kervan.kap }],
         takiliHalkalar: ['h1'],
@@ -161,14 +161,18 @@ const zarliMi = (tur: TurId) => TURLER[tur].sinif === 'silah' || TURLER[tur].sin
  * Yeni parça. `opts.zar` verilirse (düşen/alınan) değer zarı ve silahsa gömülü
  * taşlar zarlanır; verilmezse temiz: zar 100, taş yok (başlangıç gemisi, GOD, denetim).
  */
-export function parcaEkle(k: Kayit, tur: TurId, n: Nadirlik, opts?: { zar?: () => number; essiz?: string }): Parca {
+export function parcaEkle(k: Kayit, tur: TurId, n: Nadirlik, opts?: { zar?: () => number; essiz?: string; taslar?: DestekTur[] }): Parca {
     const essizId = opts?.essiz && essizVarMi(opts.essiz) ? opts.essiz : undefined;
     const gercekTur = essizId ? ESSIZLER[essizId].tur : tur;
     const gercekN = essizId ? (4 as Nadirlik) : n;
     const p: Parca = { id: `p${k.sonrakiId++}`, tur: gercekTur, n: gercekN };
     if (essizId) p.essiz = essizId;
     if (zarliMi(gercekTur)) p.zar = opts?.zar ? zarAt(opts.zar) : 100;
-    if (TURLER[gercekTur].sinif === 'silah') p.taslar = opts?.zar ? gomuluTasZarla(opts.zar, gercekTur as SilahTur, gercekN) : [];
+    if (TURLER[gercekTur].sinif === 'silah') {
+        p.taslar = opts?.taslar
+            ? [...opts.taslar]
+            : opts?.zar ? gomuluTasZarla(opts.zar, gercekTur as SilahTur, gercekN) : [];
+    }
     k.parcalar.push(p);
     return p;
 }
@@ -229,8 +233,13 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     const gemiId = gemiTanim(sayi(h.gemi, 1, 1, GEMILER.length)).id;
     let hikaye = 0, serbest: 1 | undefined;
     const surum = h.surum ?? 1;
-    if (surum >= 9) {
+    if (surum >= 10) {
         hikaye = Math.min(ADIMLAR.length - 1, sayi(h.hikaye, 0, 0, 99));
+        if (h.serbest) serbest = 1;
+    } else if (surum === 9) {
+        const eski9 = sayi(h.hikaye, 0, 0, 99);
+        const kod9 = ESKI_ADIMLAR_9[Math.min(ESKI_ADIMLAR_9.length - 1, eski9)];
+        hikaye = adimNo(kod9 === 'ekli' ? 'cekirdek' : kod9);
         if (h.serbest) serbest = 1;
     } else if (surum === 8) {
         const eski8 = sayi(h.hikaye, 0, 0, 99);
@@ -252,7 +261,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         }
     }
     const k: Kayit = {
-        surum: 9,
+        surum: 10,
         ...(serbest ? { serbest } : {}),
         ad: typeof h.ad === 'string' && h.ad.trim() ? h.ad.trim().slice(0, 16) : ad,
         kredi: sayi(h.kredi, 0, 0, 1e9),
@@ -351,7 +360,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (!k.takiliHalkalar[0]) k.takiliHalkalar[0] = k.halkalar[0].id;
     yakitEsitle(k);
 
-    if (![2, 3, 4, 5, 6, 7, 8, 9].includes(h.surum ?? 1)) {
+    if (![2, 3, 4, 5, 6, 7, 8, 9, 10].includes(h.surum ?? 1)) {
         baslangicDiz(k);
         k.izgaralar[String(k.gemi)] = [...k.izgara];
         k.cubuklar[String(k.gemi)] = [...k.cubuk];
@@ -705,7 +714,7 @@ export function donustur(k: Kayit, pid: string, seviye: number, zar: () => numbe
     if (typeof p === 'string') return { tamam: false, neden: p };
     const eski = TURLER[p.tur];
     if (p.essiz || eski.agirlik === 0) return { tamam: false, neden: 'Bu modülün türü değişmez' };
-    const aday = Object.values(TURLER).filter(t => t.sinif === eski.sinif && t.agirlik > 0 && t.id !== p.tur && t.seviye <= Math.max(2, seviye) && !!t.evrensel === !!eski.evrensel);
+    const aday = Object.values(TURLER).filter(t => t.sinif === eski.sinif && t.agirlik > 0 && t.id !== p.tur && t.seviye <= Math.max(2, seviye) && (t.minNadirlik ?? 0) <= p.n && !!t.evrensel === !!eski.evrensel);
     if (!aday.length) return { tamam: false, neden: 'Dönüşecek tür yok' };
     const neden = harca(k, 'bakir', BEDEL.donustur[p.n]);
     if (neden) return { tamam: false, neden };

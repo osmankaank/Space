@@ -172,18 +172,12 @@ export const D = {
     /** Savunucu: seviye 1'de 2, her seviyede +1, en çok 8; seviye 3'ten bir de Elit. */
     ENKAZ_SAVUNUCU: [2, 8] as [number, number],
 
-    // --- ganimet (§10; Konsey: düşmandan ekipman düşme oranları %50 düşürüldü) ---
+    // --- ganimet (§10; düşmandan ekipman düşme oranları %50 düşürüldü; ayrı ekipman zarı yok) ---
     /** Parça (kutu) düşme şansı: Gezgin/Avcı, Elit, yaratık istasyonu, boss. */
-    KUCUK_PARCA: 0.0015,
-    ELIT_PARCA: 0.05,
-    ENKAZ_PARCA: 0.03,
-    BOSS_PARCA: 0.125,
-    PLAKA_ELIT: 0.0075,
-    PLAKA_ENKAZ: 0.01,
-    PLAKA_BOSS: 0.02,
-    /** Otomatik Ateşleyici (seviye 4'ten): Elit ve boss. */
-    OTO_ELIT: 0.00125,
-    OTO_BOSS: 0.0075,
+    KUCUK_PARCA: 0.00075,
+    ELIT_PARCA: 0.025,
+    ENKAZ_PARCA: 0.015,
+    BOSS_PARCA: 0.0625,
 
     // --- Öz damlaları (kesilen düşmanlardan çok yavaş dolum) ve yıldız korona ısısı ---
     FTL_ESIK: 520,

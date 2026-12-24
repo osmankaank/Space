@@ -118,14 +118,20 @@ export class GalaksiGorunum {
         this.kirle();
     }
 
-    /** Süzgeç ya da renk kipi değişti. */
-    suzgec(uyar: ((s: Sistem) => boolean) | null): void {
+    /** Süzgeç ya da renk kipi değişti; uyan sistem sayısını döner. */
+    suzgec(uyar: ((s: Sistem) => boolean) | null): number {
         const a = this.k.uyar.array as Float32Array;
-        this.k.liste.forEach((s, i) => { a[i] = !uyar || uyar(s) ? 1 : 0; });
+        let say = 0;
+        this.k.liste.forEach((s, i) => {
+            const ok = !uyar || uyar(s);
+            a[i] = ok ? 1 : 0;
+            if (ok) say++;
+        });
         this.k.uyar.needsUpdate = true;
         this.U.uSuz.value = uyar ? 1 : 0;
         this.yakinImza = '';
         this.kirle();
+        return say;
     }
 
     tehlikeRengi(acik: boolean): void { this.U.uTehlike.value = acik ? 1 : 0; this.kirle(); }

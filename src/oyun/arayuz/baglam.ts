@@ -4,7 +4,7 @@
 
 import type { DurumPaketi, OyuncuSatiri } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
-import { SICRAMA_HAZIRLIK, type Niyet } from '../../../shared/oyun/evren';
+import { type Niyet } from '../../../shared/oyun/evren';
 import { GOREVLER } from '../../../shared/oyun/gorev';
 import { adimBul } from '../../../shared/oyun/hikaye';
 import type { Kayit } from '../../../shared/oyun/kayit';
@@ -57,14 +57,13 @@ export function etkilesim(d: Pick<DurumPaketi, 'obj'>, ben: Pick<OyuncuSatiri, '
 
 export interface Serit { metin: string; oran: number | null; eylem: Eylem | null; eylem2?: Eylem | null }
 
-/** Üst ortadaki şerit: yalnız bir olay sürerken. */
-export function olaySeridi(d: DurumPaketi, ben: OyuncuSatiri | undefined, ad: (kod: string) => string, davet?: { id: string; ad: string } | null): Serit | null {
+/** Üst ortadaki şerit: yalnız bir olay sürerken (yıldız sıçraması artık hız barında gösterilir). */
+export function olaySeridi(d: DurumPaketi, ben: OyuncuSatiri | undefined, _ad: (kod: string) => string, davet?: { id: string; ad: string } | null): Serit | null {
     const gx = d.gx;
     if (gx.du) {
         const r = d.g.find(o => o.id === gx.du!.r)?.ad ?? '';
         return { metin: gx.du.g ? `Düello: ${r} · ${gx.du.g}` : `Düello: ${r} · ${gx.du.s} sn`, oran: null, eylem: null };
     }
-    if (gx.yd > 0) return { metin: `Sıçrama: ${ad(d.w.sis)}`, oran: null, eylem: null };
     if (ben?.olu && ben.kt) return { metin: 'Arkadaşın kaldırıyor', oran: ben.kt, eylem: null };
     if (ben?.olu) {
         return {
@@ -72,7 +71,6 @@ export function olaySeridi(d: DurumPaketi, ben: OyuncuSatiri | undefined, ad: (k
             oran: null, eylem: { ad: 'Vazgeç', n: { t: 'vazgec' } },
         };
     }
-    if (gx.hd && ben) return { metin: `Sıçrama hazırlanıyor: ${ad(gx.hd)}`, oran: (SICRAMA_HAZIRLIK - ben.sj) / SICRAMA_HAZIRLIK, eylem: null };
     if (d.w.f === 'sandik') return { metin: `Düşenleri topla · ${Math.max(0, Math.ceil(D.SANDIK_SURESI - d.w.ft))}`, oran: null, eylem: null };
     if (davet) return { metin: `${davet.ad} partiye çağırıyor`, oran: null, eylem: { ad: 'Katıl', n: { t: 'parti', is: 'davet', id: davet.id } }, eylem2: { ad: 'Reddet', n: { t: 'parti', is: 'red', id: davet.id } } };
     return null;
