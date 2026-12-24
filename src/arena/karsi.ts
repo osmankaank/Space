@@ -4,7 +4,7 @@ import type { GemiPlani } from '../../shared/arena/tanim';
 import { planOku } from '../../shared/arena/paylas';
 import { rastgele } from '../../shared/arena/savas';
 import { oduller, rakipUret, yeniEsya, yerUret } from '../../shared/arena/uretec';
-import { avlar, sonucla, yeniTur, type Tur } from '../../shared/arena/tur';
+import { avlar, sahipsizler, sonucla, yeniTur, type Tur } from '../../shared/arena/tur';
 import { HUY } from '../../shared/arena/pilot';
 import { BOYA } from './gemiModel';
 import { Oda } from './ag';
@@ -83,7 +83,7 @@ export class Karsi {
         this.oda.raunt(this.raunt);
         this.e.dovus({
             ben: planOku(JSON.parse(JSON.stringify(t.gemi)))!, dost, rakipler: [r.plan, ...(r.ekip ?? []), ...yoldas].map(p => ({ plan: planOku(JSON.parse(JSON.stringify(p)))!, huy: r.huy, boya: r.dev ? BOYA.dev : BOYA.rakip, kacis: r.dev ? 1 : 0 })),
-            ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum), ust: `${t.dovus}. dövüş`, ad: r.ad, ag: this.oda.bag(),
+            ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum), yer: r.yer, sahipsiz: r.yer === 'mezarlik' ? sahipsizler(t) : undefined, ust: `${t.dovus}. dövüş`, ad: r.ad, ag: this.oda.bag(),
         }, s => {
             sonucla(t, s.kazandi, s.ganimet, s.kalan, s.sure);
             this.raunt++; this.rakipPlan = null;

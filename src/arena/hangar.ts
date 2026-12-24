@@ -18,6 +18,7 @@ import { adDan } from '../../shared/arena/paylas';
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const TUR_AD = { cekirdek: '', govde: 'Gövde', silah: 'Silah', destek: 'Destek', motor: 'Motor', beceri: 'Beceri', pasif: 'Sistem' } as const;
 const ZOR_AD = ['Kolay', 'Denk', 'Zor'];
+const YER_AD = { mezarlik: 'Mezarlık: ortada sahipsiz parçalar yüzüyor', gunes: 'Kara güneş: her şeyi kendine çeker', mayin: 'Mayın tarlası: ikinize de patlar' } as const;
 
 export class Hangar {
     private kok = new THREE.Group();
@@ -90,7 +91,7 @@ export class Hangar {
             if (r.konuk) b.classList.add('konuk');
             const p = [r.plan, ...(r.ekip ?? [])].flatMap(q => q.yerler).filter(y => !['kokpit', 'kiris', 'uzunkiris'].includes(y.esya.kod)).sort((a, c) => parcaDegeri({ ...c.esya, yan: 0 }) - parcaDegeri({ ...a.esya, yan: 0 })), gor = new Map<ParcaKod, Esya>();
             for (const y of p) if (!gor.has(y.esya.kod)) gor.set(y.esya.kod, y.esya);
-            b.innerHTML = `<img class="gemi" src="${gemiResmi(r.plan, r.dev ? BOYA.dev : BOYA.rakip, 300)}" alt=""><div><b>${r.ad}</b><small>${r.konuk ? 'Bir oyuncunun gemisi' : r.dev ? `Dev · ${tanim(r.dev).ad} taşıyor, bir kez kaçar` : r.ekip ? `${r.ekip.length + 1} gemi birden` : t.dovus === 1 ? 'Acemi' : `${ZOR_AD[r.zor + 1]} · ${TEMA[r.tema].ad}`}</small><div class="esyalar">${[...gor.values()].slice(0, 5).map(e => `<span data-kod="${e.kod}" data-renk="${e.renk}" style="--r:${hex(RENK[e.renk])}"><img src="${parcaResmi(e.kod, e.renk, BOYA.rakip)}" alt=""></span>`).join('')}</div></div>`;
+            b.innerHTML = `<img class="gemi" src="${gemiResmi(r.plan, r.dev ? BOYA.dev : BOYA.rakip, 300)}" alt=""><div><b>${r.ad}</b><small>${r.konuk ? 'Bir oyuncunun gemisi' : r.dev ? `Dev · ${tanim(r.dev).ad} taşıyor, bir kez kaçar` : r.ekip ? `${r.ekip.length + 1} gemi birden` : t.dovus === 1 ? 'Acemi' : `${ZOR_AD[r.zor + 1]} · ${TEMA[r.tema].ad}`}</small>${r.yer ? `<small class="yer">${YER_AD[r.yer]}</small>` : ''}<div class="esyalar">${[...gor.values()].slice(0, 5).map(e => `<span${[...t.ambar, ...t.gemi.yerler.map(y => y.esya)].some(q => birlesir(q, e)) ? ' class="es"' : ''} data-kod="${e.kod}" data-renk="${e.renk}" style="--r:${hex(RENK[e.renk])}"><img src="${parcaResmi(e.kod, e.renk, BOYA.rakip)}" alt=""></span>`).join('')}</div></div>`;
             b.onclick = () => { if (this.kapali || this.tur.secim) return; this.kapali = true; ses.cal('kilit'); if (this.karsi?.oy) { b.classList.add('secili'); this.karsi.oy(i); } else this.avla(r); };
             b.onpointerenter = () => ses.cal('tik');
             k.append(b);

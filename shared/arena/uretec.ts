@@ -2,7 +2,7 @@
 
 import { KODLAR, PARCA, acikMi, tanim, type Esya, type GemiPlani, type ParcaKod, type Yer } from './tanim';
 import { enIyiYer } from './izgara';
-import { rastgele, type Kaya } from './savas';
+import { rastgele, type Kaya, type YerTur } from './savas';
 import type { Huy } from './pilot';
 
 export interface Tema { ad: string; silah: ParcaKod[]; destek: ParcaKod[]; ek: ParcaKod[]; zirh: number; motor: number; huy: Partial<Huy>; ilk: number }
@@ -24,7 +24,7 @@ export type TemaAd = keyof typeof TEMA;
 
 const ADLAR = ['Poyraz', 'Karga', 'Kuzgun', 'Çakal', 'Barut', 'Bozkurt', 'Yılan', 'Kıvılcım', 'Fırtına', 'Gölge', 'Taş', 'Atmaca', 'Doru', 'Demir', 'Kül', 'Sis', 'Akrep', 'Tilki', 'Şahin', 'Buz', 'Diken', 'Kara', 'Rüzgâr', 'Kor', 'Yaban', 'Şimşek', 'Kaya', 'Ayaz', 'Deli', 'Toz'];
 
-export interface Rakip { ad: string; tema: TemaAd; plan: GemiPlani; huy: Huy; tohum: number; seviye: number; zor: number; /** Yanındaki gemiler. */ ekip?: GemiPlani[]; /** Dev av: taşıdığı özel parça. */ dev?: ParcaKod; /** Bir oyuncunun gemisi. */ konuk?: boolean }
+export interface Rakip { ad: string; tema: TemaAd; plan: GemiPlani; huy: Huy; tohum: number; seviye: number; zor: number; /** Yanındaki gemiler. */ ekip?: GemiPlani[]; /** Dev av: taşıdığı özel parça. */ dev?: ParcaKod; /** Bir oyuncunun gemisi. */ konuk?: boolean; yer?: YerTur }
 
 const kademe = (sev: number, r: number): number => {
     const o = (sev - 1) * 0.38 + r * 1.3 - 0.6;   // 1. dövüş hep gri, 10.'da mavi-mor

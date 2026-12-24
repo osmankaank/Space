@@ -2,9 +2,9 @@
 
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HUCRE, RENK, tanim, type GemiPlani, type ParcaKod } from '../../shared/arena/tanim';
+import { HUCRE, RENK, tanim, type Esya, type GemiPlani, type ParcaKod } from '../../shared/arena/tanim';
 import { anahtar, kopanlar, type Modul } from '../../shared/arena/izgara';
-import { BOS_GIRDI, DT, Savas, seviyeCan, type Enkaz, type Girdi, type Kaya, type Olay, type SGemi } from '../../shared/arena/savas';
+import { BOS_GIRDI, DT, Savas, seviyeCan, type Enkaz, type Girdi, type Kaya, type Olay, type SGemi, type YerTur, GUNES_R } from '../../shared/arena/savas';
 import { Pilot, parcaDegeri, type Huy } from '../../shared/arena/pilot';
 import { AlanVfx } from '../oyun/alanVfx';
 import { PatlamaVfx } from '../oyun/patlamaVfx';
@@ -26,6 +26,7 @@ export interface DovusKur {
     /** Ekipteki her geminin can payı. */
     ekipCan?: number;
     seviye: number; tohum: number; kayalar: Kaya[];
+    yer?: YerTur; sahipsiz?: Esya[];
     ust: string;
     /** Rakibin ekranda yazan adı. */
     ad?: string;
@@ -97,7 +98,7 @@ export class Dovus {
         const taraf = [{ plan: kur.ben, takim: 0, canCarpan: can, kacis: 1, yanar: !!kur.ag && !kur.dost, sahip: kur.ag && !kur.dost ? kur.ben.ad : undefined }, ...kur.rakipler.map(r => ({ plan: r.plan, takim: 1, canCarpan: can * (kur.ekipCan ?? 1) * ortakCan, kacis: r.kacis ?? 0, yanar: true, sahip: r.sahip }))];
         // Çevrimiçinde iki taraf gemileri aynı sırada kurar: 0 odayı kuran, 1 gelen
         const d = kur.dost && { plan: kur.dost.plan, takim: 0, canCarpan: can, kacis: 1 };
-        this.s = new Savas({ gemiler: d ? [...(this.ben ? [d, taraf[0]] : [taraf[0], d]), ...taraf.slice(1)] : this.ben ? [{ ...taraf[1], takim: 0 }, { ...taraf[0], takim: 1 }] : taraf, tohum: kur.tohum, kayalar: kur.kayalar });
+        this.s = new Savas({ gemiler: d ? [...(this.ben ? [d, taraf[0]] : [taraf[0], d]), ...taraf.slice(1)] : this.ben ? [{ ...taraf[1], takim: 0 }, { ...taraf[0], takim: 1 }] : taraf, tohum: kur.tohum, kayalar: kur.yer === 'gunes' ? [] : kur.kayalar, yer: kur.yer, sahipsiz: kur.sahipsiz });
         this.oto = kur.otomatik ? new Pilot(kur.otomatik, kur.tohum + 5 + this.ben) : null;
         const ai = kur.rakipler.map((r, i) => new Pilot(r.huy, kur.tohum + 11 + i));
         this.pilot = kur.dost ? [null, null, ...ai] : [this.oto, ...ai];
@@ -427,6 +428,12 @@ export class Dovus {
         }
         isinSesi.ver(this.kur.sessiz ? 0 : isinG); testereSesi.ver(this.kur.sessiz ? 0 : tesG);
         this.mermileriCiz(on, sdt);
+        if (s.yer === 'gunes') {
+            const n = 1 + 0.05 * Math.sin(t * 3.1);
+            this.isik.ekle(ISIK.top, 0, Y, 0, 0, GUNES_R * 1.5 * n, GUNES_R * 1.5 * n, 0xffa030, 3.2, 3); this.isik.ekle(ISIK.top, 0, Y - 1, 0, 0, GUNES_R * 3.4, GUNES_R * 3.4, 0xff5a18, 0.7, 5);
+            for (let i = 0; i < 3; i++) { const q = 1 - ((t * 0.32 + i / 3) % 1); this.isik.ekle(ISIK.halka, 0, Y - 3, 0, 0, 40 + 150 * q, 40 + 150 * q, 0xff8a3a, 0.35 * (1 - q)); }
+            if (sdt > 0 && Math.random() < 0.6) this.havuz.sac(1, () => { const a = rast(0, 6.28), v = rast(20, 70); return kiv(Math.sin(a) * GUNES_R, Math.cos(a) * GUNES_R, Math.sin(a) * v, Math.cos(a) * v, rast(0.5, 1.1), rast(1, 2), 0xffa040, 2, 2); });
+        }
         this.delikCiz(on, sdt, t);
         this.enkazCiz(on, dt, t);
         this.hedefCiz(t);
@@ -478,7 +485,7 @@ export class Dovus {
         for (const d of s.dronlar) { if (n >= 32) break; const h = Math.atan2(d.vx, d.vz); m4.compose(p.set(d.x + d.vx * on, Y + 9, d.z + d.vz * on), q.setFromEuler(e.set(0, h, 0)), o); this.dronOrg.setMatrixAt(n, m4); this.dronOrg.setColorAt(n++, c.setHex(d.takim === this.bt ? 0x9fdcff : 0xff9a80)); this.isik.ekle(ISIK.alev, d.x - Math.sin(h) * 5, Y + 9, d.z - Math.cos(h) * 5, h + Math.PI, 1.1, 5, d.takim === this.bt ? BEN_RENK : RAKIP_RENK, 1.4, d.faz); }
         this.dronOrg.count = n; this.dronOrg.instanceMatrix.needsUpdate = true; if (this.dronOrg.instanceColor) this.dronOrg.instanceColor.needsUpdate = true;
         n = 0;
-        for (const d of s.mayinlar) { if (n >= 24) break; m4.compose(p.set(d.x, Y + 2, d.z), q.setFromEuler(e.set(d.t, d.t * 0.7, 0)), o); this.mayinOrg.setMatrixAt(n++, m4); this.isik.ekle(ISIK.halka, d.x, Y, d.z, 0, 34, 34, d.takim === this.bt ? BEN_RENK : 0xff3020, 0.1 + 0.18 * Math.max(0, Math.sin(d.t * 9))); }
+        for (const d of s.mayinlar) { if (n >= 24) break; m4.compose(p.set(d.x, Y + 2, d.z), q.setFromEuler(e.set(d.t, d.t * 0.7, 0)), o); this.mayinOrg.setMatrixAt(n++, m4); this.isik.ekle(ISIK.halka, d.x, Y, d.z, 0, 34, 34, d.takim === this.bt ? BEN_RENK : d.takim === 2 ? 0xffb040 : 0xff3020, 0.1 + 0.18 * Math.max(0, Math.sin(d.t * 9))); }
         this.mayinOrg.count = n; this.mayinOrg.instanceMatrix.needsUpdate = true;
     }
 

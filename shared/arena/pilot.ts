@@ -93,7 +93,8 @@ export class Pilot {
             x += ex * k; z += ez * k;
         }
         for (const k of s.kayalar) { const rx = b.x - k.x, rz = b.z - k.z, l = Math.hypot(rx, rz) || 1, a = b.yaricap + k.r + 34; if (l < a) { const g = (1 - l / a) * 3; x += (rx / l) * g + (rz / l) * g * 0.7 * this.yon; z += (rz / l) * g - (rx / l) * g * 0.7 * this.yon; } }
-        const R = s.yaricap, bd = Math.hypot(b.x, b.z);
+        const R = s.yaricap, bd = Math.hypot(b.x, b.z) || 1;
+        if (s.yer === 'gunes' && bd < b.yaricap + 78) { const g = (1 - bd / (b.yaricap + 78)) * 4 + 0.6; x += (b.x / bd) * g + (b.z / bd) * g * 0.6 * this.yon; z += (b.z / bd) * g - (b.x / bd) * g * 0.6 * this.yon; }
         if (bd > R - 80) { const g = ((bd - R + 80) / 80) * 2.6; x -= (b.x / bd) * g; z -= (b.z / bd) * g; if (bd > R - 40) this.yonT = Math.min(this.yonT, 0.3); }
         if (this.kacT > s.t) { x += this.kacX * 2; z += this.kacZ * 2; }
         // Acemi ağırdan alır: kolay izlenir, kolay vurulur

@@ -1,8 +1,8 @@
 // KOPUŞ dövüş hesabı: 60 Hz, tarayıcıdan ve çizimden bağımsız, aynı tohum ve aynı girdi aynı sonucu verir.
 // Gemi parçalardan oluşur. Vurulan parça patlar; kokpite bağlantısı kesilen parça sağlam kopar ve üstünden geçenin olur.
 
-import { DAYANIM, GUC, HUCRE, tanim, type GemiPlani, type ParcaKod } from './tanim';
-import { YAN_GUC, anahtar, destekle, hucreHaritasi, komsular, kopanlar, modullereCevir, takilacakGrup, takilacakYer, ucus, type Modul, type SilahHesap, type UcusHesap } from './izgara';
+import { DAYANIM, GUC, HUCRE, tanim, type Esya, type GemiPlani, type ParcaKod } from './tanim';
+import { YAN_GUC, anahtar, destekle, hucreHaritasi, komsular, kopanlar, modulYap, modullereCevir, sekil, takilacakGrup, takilacakYer, ucus, type Modul, type SilahHesap, type UcusHesap } from './izgara';
 
 export const DT = 1 / 60;
 export const ARENA_R = 330;
@@ -100,7 +100,11 @@ export type Olay =
 /** Dövüş ilerledikçe silahlar çoğalır; parçalar da sağlamlaşır ki dövüşün boyu korunsun. İki tarafa eşit. */
 export const seviyeCan = (sev: number): number => 1 + (sev - 1) * 0.5 + (sev - 1) ** 2 * 0.03;
 
-export interface SavasKur { gemiler: { plan: GemiPlani; takim: number; kokpitCan?: number; canCarpan?: number; kacis?: number; yanar?: boolean; /** Parçalarında yazacak ad. */ sahip?: string }[]; tohum: number; kayalar?: Kaya[]; arenaR?: number }
+/** Özel dövüş yerleri: yüzen sahipsiz parçalar, her şeyi çeken güneş, iki tarafa da patlayan mayınlar. */
+export type YerTur = 'mezarlik' | 'gunes' | 'mayin';
+export const GUNES_R = 27;
+
+export interface SavasKur { gemiler: { plan: GemiPlani; takim: number; kokpitCan?: number; canCarpan?: number; kacis?: number; yanar?: boolean; /** Parçalarında yazacak ad. */ sahip?: string }[]; tohum: number; kayalar?: Kaya[]; arenaR?: number; yer?: YerTur; /** Mezarlıkta yüzen sahipsiz parçalar. */ sahipsiz?: Esya[] }
 
 const kis = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const aciFark = (a: number, b: number): number => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -127,12 +131,20 @@ export class Savas {
     kazanan = -1;
     readonly r: Rast;
     private no = 1;
+    readonly yer: YerTur | null;
     private arenaR: number;
 
     constructor(k: SavasKur) {
         this.r = rastgele(k.tohum);
         this.kayalar = k.kayalar ?? [];
         this.arenaR = k.arenaR ?? ARENA_R;
+        this.yer = k.yer ?? null;
+        (k.sahipsiz ?? []).forEach((e, i, l) => {
+            const h = sekil(e.kod, 0), m = modulYap(5000 + i, { ...e, id: -5000 - i }, h, 0, 0, k.gemiler[0]?.canCarpan ?? 1), a = (i / l.length) * 6.283 + this.r(), d = 40 + this.r() * 70;
+            m.kaynak = -1;
+            this.enkazlar.push({ id: this.no++, x: Math.sin(a) * d * 1.6, z: Math.cos(a) * d * 0.7, vx: (this.r() - 0.5) * 20, vz: (this.r() - 0.5) * 20, a: this.r() * 6.283, va: (this.r() - 0.5), m: [m], ox: m.mx, oz: m.mz, t: 1, cek: -1, yaricap: 13 });
+        });
+        if (this.yer === 'mayin') for (let i = 0; i < 13; i++) { const a = this.r() * 6.283, d = 30 + this.r() * 220; this.mayinlar.push({ id: this.no++, takim: 2, sahip: -1, x: Math.sin(a) * d, z: Math.cos(a) * d * 0.55, vx: 0, vz: 0, t: 0, hasar: 40 * (k.gemiler[0]?.canCarpan ?? 1) }); }
         const say = [0, 0], top = [0, 1].map(t => k.gemiler.filter(g => g.takim === t).length);
         k.gemiler.forEach((g, i) => {
             const m = modullereCevir(g.plan, g.kokpitCan ?? 1), n = say[g.takim]++, yan = (n - (top[g.takim] - 1) / 2) * 110;
@@ -226,6 +238,12 @@ export class Savas {
             let uz: Modul | null = null, ud = 0;
             for (const m of g.m) { const [x, z] = this.modulYeri(g, m), q = Math.hypot(x, z); if (q > ud) { ud = q; uz = m; } }
             if (uz) this.vur(g, uz, (14 + 26 * kis((this.t - DARALMA.bas) / 40, 0, 2)) * DT, uz.mx, uz.mz, 'sinir', -1, true);
+        }
+        if (this.yer === 'gunes') {
+            // Güneş çeker; değen parça erir
+            const l = d || 1, f = 150 * Math.max(0, 1 - l / this.arenaR) * DT;
+            g.vx -= (g.x / l) * f; g.vz -= (g.z / l) * f;
+            if (l < GUNES_R + g.yaricap) for (const m of [...g.m]) { const [x, z] = this.modulYeri(g, m); if (Math.hypot(x, z) < GUNES_R + 9) this.vur(g, m, m.canMax * 0.55 * DT, x, z, 'gunes', -1, true); if (g.olu || g.sonuk) return; }
         }
         for (const b of g.beceri) for (const q of b.birim) q.bekle = Math.max(0, q.bekle - DT);
         this.beceriSay(g);
@@ -484,6 +502,11 @@ export class Savas {
                 m.vx = Math.sin(a + f) * hiz; m.vz = Math.cos(a + f) * hiz;
             }
         }
+        if (this.yer === 'gunes' && m.tip !== 'ray') {
+            const l = Math.hypot(m.x, m.z) || 1, f = 520 * Math.max(0, 1 - l / 200) * DT;
+            m.vx -= (m.x / l) * f; m.vz -= (m.z / l) * f;
+            if (l < GUNES_R) return false;
+        }
         const adim = hiz * DT, n = Math.max(1, Math.ceil(adim / 5)), sx = (m.vx * DT) / n, sz = (m.vz * DT) / n;
         for (let i = 0; i < n; i++) {
             m.x += sx; m.z += sz;
@@ -679,7 +702,7 @@ export class Savas {
             q.t += DT;
             const e = Math.exp(-2.4 * DT);
             q.vx *= e; q.vz *= e; q.x += q.vx * DT; q.z += q.vz * DT;
-            let pat = q.t > 14;
+            let pat = q.t > 14 && q.takim < 2;
             if (q.t > 0.6) for (const g of this.gemiler) if (!g.olu && g.takim !== q.takim && Math.hypot(g.x - q.x, g.z - q.z) < g.yaricap + 14) pat = true;
             if (!pat) { kal.push(q); continue; }
             this.olay.push({ t: 'mayin', x: q.x, z: q.z });

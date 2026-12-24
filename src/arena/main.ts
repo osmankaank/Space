@@ -1,8 +1,9 @@
 // KOPUŞ: menü → hangar (gemi + av) → dövüş → hangar … on av, üç can. Tur tarayıcının içinde koşar, sunucu gerekmez.
 
 import { rakipUret, yerUret, type Rakip } from '../../shared/arena/uretec';
-import { DOVUS_SAYISI, avlar, katCan, sonucla, turOku, turTohum, yeniTur, type Tur } from '../../shared/arena/tur';
+import { DOVUS_SAYISI, avlar, katCan, sahipsizler, sonucla, turOku, turTohum, yeniTur, type Tur } from '../../shared/arena/tur';
 import { modullereCevir } from '../../shared/arena/izgara';
+import type { YerTur } from '../../shared/arena/savas';
 import type { Huy } from '../../shared/arena/pilot';
 import { ses } from '../oyun/ses';
 import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../vfx/sarsinti';
@@ -12,7 +13,7 @@ import { Hangar } from './hangar';
 import { HAVA, Kare, Y } from './kare';
 import { gemiResmi, parcaResmi } from './resim';
 import { Karsi } from './karsi';
-import { gemiOku, gemiYaz } from '../../shared/arena/paylas';
+import { adDan, gemiOku, gemiYaz } from '../../shared/arena/paylas';
 import { ACILIS, tanim, type GemiPlani, type ParcaKod } from '../../shared/arena/tanim';
 
 const KAYIT = 'kopus.tur', REKOR = 'kopus.rekor', AD = 'kopus.ad', KONUK = 'kopus.konuk';
@@ -144,7 +145,7 @@ class Oyun {
         document.body.classList.add('dovuste');
         this.dovus = new Dovus(this.kare, this.ui, this.tuval, {
             ben: t.gemi, rakipler: [r.plan, ...(r.ekip ?? [])].map(plan => ({ plan, huy: r.huy, boya: r.dev ? BOYA.dev : undefined, kacis: r.dev || r.konuk ? 1 : 0, sahip: r.konuk ? r.ad : undefined })), ekipCan: (r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1) * katCan(t.kat),
-            otomatik: this.oto ? { beceri: 0.75, toplar: true, mesafe: 0.9, kokpit: 0.15 } : undefined, ad: r.ad, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum),
+            otomatik: this.oto ? { beceri: 0.75, toplar: true, mesafe: 0.9, kokpit: 0.15 } : undefined, ad: r.ad, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum), yer: r.yer, sahipsiz: r.yer === 'mezarlik' ? sahipsizler(t) : undefined,
             ust: `${t.dovus}. dövüş`, ogret: t.dovus === 1,
         }, s => {
             sonucla(t, s.kazandi, s.ganimet, s.kalan, s.sure);
@@ -166,12 +167,35 @@ class Oyun {
         m.innerHTML = `<h1 class="${son ? 'zafer' : ''}">${son ? 'Hepsini parçaladın' : `${t.dovus}. dövüşte düştün`}</h1><p>${t.koparilan} parça kopardın, ${t.galibiyet} gemi indirdin. ${Math.floor(t.sure / 60)} dakika ${Math.round(t.sure % 60)} saniye savaştın.</p>
             <div class="album">${t.album.filter(Boolean).map((u, i) => `<figure><img src="${u}" alt=""><figcaption>${i + 1}</figcaption></figure>`).join('')}</div>
             ${yeni.length ? `<div class="acilan"><small>Sıradaki turda bu parçalar da gemilerde görülecek</small>${yeni.map(k => `<span><img src="${parcaResmi(k as ParcaKod, 0, BOYA.rakip)}" alt=""><b>${tanim(k as ParcaKod).ad}</b></span>`).join('')}</div>` : ''}${son ? `<p class="haber">${t.kat + 1}. kat açıldı: rakipler daha dayanıklı ve daha usta.</p>` : ''}
-            <div class="sec"><button class="ana yeni">Bir tur daha</button><button class="yan yolla">Gemini arkadaşına yolla</button><button class="yan don">Menü</button></div>`;
+            <div class="sec"><button class="ana yeni">Bir tur daha</button><button class="yan kart2">Resmini kaydet</button><button class="yan yolla">Gemini arkadaşına yolla</button><button class="yan don">Menü</button></div>`;
+        m.querySelector<HTMLElement>('.kart2')!.onclick = e => void this.avKarti(t, son, e.currentTarget as HTMLElement);
         m.querySelector<HTMLElement>('.yolla')!.onclick = e => void this.kopyala(`${location.origin}${location.pathname}#gemi=${kod}`, e.currentTarget as HTMLElement, 'Bağlantı kopyalandı');
         m.querySelector<HTMLElement>('.yeni')!.onclick = () => { this.tur = yeniTur(t.gemi.ad, Date.now() % 1_000_000_007, konuklar(), r.tur + 1, son ? t.kat + 1 : t.kat); this.hangarAc(); };
         m.querySelector<HTMLElement>('.don')!.onclick = () => this.menuAc();
         this.ui.append(m);
         this.menu = m;
+    }
+
+    /** Tek resim: gemi, büyüyüşü ve kimden ne koparıldığı. */
+    private async avKarti(t: Tur, son: boolean, d: HTMLElement): Promise<void> {
+        const c = document.createElement('canvas'), W = c.width = 1200, H = c.height = 675, x = c.getContext('2d')!;
+        const res = (u: string) => new Promise<HTMLImageElement>(r => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+        const g = x.createRadialGradient(780, 300, 40, 700, 320, 900); g.addColorStop(0, '#1d2c49'); g.addColorStop(0.5, '#0b1222'); g.addColorStop(1, '#04060c');
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+        for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(200,220,255,${Math.random() * 0.6})`; x.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5); }
+        const b = await res(gemiResmi(t.gemi, BOYA.ben, 900)); x.drawImage(b, 560, 20, 620, 620);
+        const yazi = (s: string, px: number, py: number, b2: number, r: string, k = 700) => { x.font = `${k} ${b2}px Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif`; x.fillStyle = r; x.fillText(s, px, py); };
+        yazi(t.gemi.ad, 56, 120, 78, '#fff'); yazi(son ? 'Hepsini parçaladı' : `${t.dovus}. dövüşte düştü`, 58, 166, 28, son ? '#ffd35a' : '#ff8a94', 600);
+        yazi(`${t.koparilan} parça kopardı, ${t.galibiyet} gemi indirdi`, 58, 206, 22, '#a9b8cd', 400);
+        const sah = [...new Set([...t.gemi.yerler.map(y => y.esya), ...t.ambar].filter(e => e.sahip).map(e => `${tanim(e.kod).ad}: ${adDan(e.sahip!)}`))].slice(0, 4);
+        sah.forEach((s, i) => yazi(s, 58, 260 + i * 32, 22, '#8ff5dc', 500));
+        const l = t.album.filter(Boolean), en = Math.min(96, 560 / Math.max(1, l.length));
+        for (const [i, u] of l.entries()) x.drawImage(await res(u), 52 + i * en, H - 70 - en, en, en);
+        yazi('KOPUŞ', 56, H - 28, 30, '#fff'); yazi('Beğendiğin silahı rakibin gemisinden kopar', 176, H - 30, 18, '#8b9ab0', 400);
+        const p = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png'));
+        if (!p) return;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(p); a.download = `kopus-${t.gemi.ad}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        d.textContent = 'Kaydedildi';
     }
 
     private async kopyala(m: string, d: HTMLElement, oldu: string): Promise<void> {
@@ -255,7 +279,7 @@ class Oyun {
         const r = rakipUret(sev, 0, t * 77 + 1), b = rakipUret(sev, 0, t * 91 + 5);
         this.kare.hava(HAVA[t % HAVA.length], t);
         document.body.classList.add('dovuste');
-        this.dovus = new Dovus(this.kare, this.ui, this.tuval, { ben: b.plan, rakipler: [{ plan: r.plan, huy: r.huy }], seviye: sev, tohum: t, kayalar: yerUret(sev, t), ust: `Dövüş ${sev}`, otomatik: bot ? { ...b.huy, beceri: 0.8 } : undefined }, s => console.log('bitti', JSON.stringify(s)));
+        this.dovus = new Dovus(this.kare, this.ui, this.tuval, { ben: b.plan, rakipler: [{ plan: r.plan, huy: r.huy }], seviye: sev, tohum: t, kayalar: yerUret(sev, t), yer: (new URLSearchParams(location.search).get('yer') ?? undefined) as YerTur | undefined, sahipsiz: new URLSearchParams(location.search).get('yer') === 'mezarlik' ? sahipsizler({ ...yeniTur('x', t), dovus: sev }) : undefined, ust: `Dövüş ${sev}`, otomatik: bot ? { ...b.huy, beceri: 0.8 } : undefined }, s => console.log('bitti', JSON.stringify(s)));
     }
     private vitrinKur(sev: number, t: number, q: URLSearchParams): void {
         this.kare.hava(HAVA[t % HAVA.length], t);

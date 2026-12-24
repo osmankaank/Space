@@ -86,7 +86,7 @@ export class Kare {
         if (!h.gezegen) return;
         const doku = this.gezDoku.load(`/assets/gezegen/${h.gezegen}_renk.webp`);
         doku.colorSpace = THREE.SRGBColorSpace;
-        const m = new THREE.MeshStandardMaterial({ map: doku, color: 0x3c4452, roughness: 1, metalness: 0, envMapIntensity: 0.05 });   // koyu: gemiler önde okunsun
+        const m = new THREE.MeshStandardMaterial({ map: doku, color: 0x272d38, roughness: 1, metalness: 0, envMapIntensity: 0.05 });   // koyu: gemiler önde okunsun
         const kenar = new THREE.Color(h.gezRenk);
         m.onBeforeCompile = s => {
             s.uniforms.uKenar = { value: kenar };

@@ -53,8 +53,13 @@ export const katCan = (kat: number): number => 1 + kat * 0.14;
 export function avlar(t: Tur): Rakip[] {
     const l = avSec(t);
     for (const r of l) r.huy = { ...r.huy, beceri: Math.min(0.97, r.huy.beceri + t.kat * 0.05) };
+    // Üçüncü dövüşten sonra avlardan biri çoğu zaman özel bir yerdedir
+    const r = rastgele(turTohum(t, 8));
+    if (t.dovus >= 3 && !devMi(t.dovus) && r() < 0.75) l[Math.floor(r() * l.length)].yer = (['mezarlik', 'gunes', 'mayin'] as const)[Math.floor(r() * 3)];
     return l;
 }
+/** Mezarlıkta yüzen parçalar: kim önce kaparsa. */
+export const sahipsizler = (t: Tur): Esya[] => oduller(Math.min(10, t.dovus + 1), rastgele(turTohum(t, 12)), 4 + Math.floor(t.dovus / 4), 0, t.acik);
 function avSec(t: Tur): Rakip[] {
     if (t.dovus === 1) return ilkAvlar(t);
     const out: Rakip[] = [];

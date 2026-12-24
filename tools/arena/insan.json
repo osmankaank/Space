@@ -9,9 +9,6 @@
   "bekle": 1300
  },
  {
-  "js": "[...document.querySelectorAll('.kart')].find(k=>k.querySelector('[data-kod=roket]')).click()"
- },
- {
   "bekle": 1700
  },
  {
@@ -87,7 +84,7 @@
   "cek": "p3"
  },
  {
-  "js": "document.querySelector('.secim button').click()"
+  "js": "document.querySelector('.secim button')?.click()"
  },
  {
   "bekle": 500
@@ -103,6 +100,9 @@
  },
  {
   "cek": "p4"
+ },
+ {
+  "js": "'ogretim bitti mi: '+(oyun.tur.dovus===2)+' ambar '+oyun.tur.ambar.length+' bagli olmayan '+document.querySelectorAll('.olcu p').length"
  },
  {
   "js": "'gemi: '+oyun.tur.gemi.yerler.map(y=>y.esya.kod+'@'+y.x+','+y.z+'d'+y.d)"
