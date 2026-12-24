@@ -141,7 +141,7 @@ try {
 // ---------------------------------------------------------------- uzayda bulunan da hemen diske yazılır
 {
     const s = new OyunServer({ port: 4016, kayitlar: KAYIT }), oku = () => JSON.parse(readFileSync(join(KAYIT, 'gezen.json'), 'utf8')) as { parcalar: unknown[] };
-    writeFileSync(join(KAYIT, 'gezen.json'), JSON.stringify({ ...yeniKayit('gezen'), hikaye: adimNo('sonmus') }));
+    writeFileSync(join(KAYIT, 'gezen.json'), JSON.stringify({ ...yeniKayit('gezen'), hikaye: adimNo('yagma') }));
     await s.start();
     const bekle = (ms: number) => new Promise(r => setTimeout(r, ms)), once = oku().parcalar.length;
     const ws = new WebSocket('ws://127.0.0.1:4016', { headers: { host: 'localhost' } }), n = (x: object) => ws.send(JSON.stringify({ t: 'n', n: x }));

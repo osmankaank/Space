@@ -98,8 +98,8 @@ function doKlon(yol: string, boy: number): THREE.Group {
     return g;
 }
 
-function gemiKur(gemiId = 1, halkaTur: HalkaTur = 'kervan', halka2Tur: HalkaTur | null = null): GemiCizim {
-    const rec = buildGemi3D(gemiId, halkaTur, halka2Tur);
+function gemiKur(gemiId = 1, halkaTur: HalkaTur = 'kervan'): GemiCizim {
+    const rec = buildGemi3D(gemiId, halkaTur);
     return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, tepme: 0, rec, kal: 0, canOran: 0, yon: 0, gorselYon: 0, x: 0, z: 0 };
 }
 
@@ -508,15 +508,14 @@ export class Sahne {
             gorulen.add(s.id);
             const benim = s.id === benId;
             let c = this.gemiler.get(s.id);
-            const h2 = s.h2t ?? null;
-            if (c && (c.rec.gemiId !== s.gid || c.rec.halkaTur !== s.ht || c.rec.halka2Tur !== h2)) {
+            if (c && (c.rec.gemiId !== s.gid || c.rec.halkaTur !== s.ht)) {
                 this.sahne.remove(c.g);
                 for (const m of c.dronlar) this.sahne.remove(m);
                 c = undefined;
             }
             let yeniKuruldu = false;
             if (!c) {
-                c = gemiKur(s.gid ?? 1, s.ht ?? 'kervan', h2);
+                c = gemiKur(s.gid ?? 1, s.ht ?? 'kervan');
                 c.x = s.x; c.z = s.z; c.yon = c.gorselYon = s.yon;
                 c.g.rotation.y = s.yon;
                 this.sahne.add(c.g);
@@ -594,7 +593,7 @@ export class Sahne {
 
     private dronlar(c: GemiCizim, s: OyuncuSatiri, t: number): void {
         while (c.dronlar.length < s.dr) {
-            const m = modelKur(`${gemiTanim(c.rec.gemiId).uretici}_uzak`, 20).g;   // üreticinin küçük gövdesi
+            const m = modelKur(gemiTanim(c.rec.gemiId).hanedan === 'ayaz' ? 'ayaz_uzak' : 'demirkor_uzak', 20).g;
             this.sahne.add(m);
             c.dronlar.push(m);
         }

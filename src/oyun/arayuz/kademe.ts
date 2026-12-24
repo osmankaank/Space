@@ -21,11 +21,11 @@ export const ACILIR: Record<Ozellik, string> = {
     hiz: 'hiz_bari',
     mini: 'harita', katman: 'harita',
     oz: 'sicrama', sicrama: 'sicrama',
-    gorev: 'yagma', parti: 'yagma', ikmal: 'yagma', sistem: 'yagma',
+    gorev: 'yagma', parti: 'yagma', ikmal: 'yagma', sistem: 'yagma', tersane: 'yagma',
     lab: 'sonmus', damar: 'sonmus', takas: 'sonmus',
     galaksi: 'muhur', birlestir: 'muhur',
     sinyal: 'iz', duello: 'iz',
-    tersane: 'yuk', acikUcus: 'yuk',
+    acikUcus: 'yuk',
 };
 
 /** Açılınca tek satır duyurulan başlıca sistemler. */

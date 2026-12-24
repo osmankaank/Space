@@ -92,7 +92,6 @@ export interface Gemi {
     /** Faz 3: Gemi kimliği (1..5), takılı Halkalar, Öz oranı (0..1) ve V çekirdek yeteneği durumu. */
     gemiId: number;
     halkaTur: HalkaTur;
-    halka2Tur: HalkaTur | null;
     ozOran: number;
     vCd: number;
     vAktif: boolean;
@@ -196,6 +195,8 @@ export interface Dusman {
     denge?: number;
     dengeT?: number;
     dengeKat?: number;
+    /** Kim en son ne zaman vurdu (dünya saniyesi): tecrübe yalnız bunlara gider. */
+    vuranlar?: Record<string, number>;
     /** Önder'in coşkusuna kalan. */
     coskun?: number;
     kabuk?: number;
@@ -345,6 +346,8 @@ export interface Dunya {
         maden: Partial<MadenKesesi>;
         parcalar: { oyuncu: string; parca: ParcaZari }[];
         kesilen: Record<string, number>;
+        /** Düşmanı vuranların ham tecrübesi; pilotun seviyesi evrende hesaba katılır. */
+        tecrube: Record<string, number>;
         oz: Record<string, number>;
         bossYenildi: string | null;
     };
@@ -559,7 +562,7 @@ export function sistemKur(a: SistemAyari): Dunya {
         gemiler: {}, dusmanlar: [], enkazlar: [], krediler: [], dusenler: [], mayinlar: [],
         alanlar: [], ucanlar: [], mermiler: [], damarlar: [], soklar: [],
         istasyon: a.tur === 'istasyon' ? { x: cx, z: cx === 0 && cz === 0 ? D.GIRIS.z - 520 : cz } : null,
-        olaylar: [], kazanc: { kredi: 0, maden: {}, parcalar: [], kesilen: {}, oz: {}, bossYenildi: null },
+        olaylar: [], kazanc: { kredi: 0, maden: {}, parcalar: [], kesilen: {}, tecrube: {}, oz: {}, bossYenildi: null },
         sinif: a.sinif ?? null, yildiz: !!a.yildiz, acil: !!a.acil, goc: !!a.goc,
         biyom: biyomKur(biyomTur, cx, cz, yariCap, zar, a.seviye),
         sonrakiId: 1, yeniden: [], toplamKesilen: 0,
@@ -587,7 +590,7 @@ export function gemiOlustur(id: string, ad: string, yapi: Yapi, x: number, z: nu
         olu: false, olumsuz: false, hizCarpani: 1, anlikHiz: yapi.hiz, vx: 0, vz: 0, sarj: 0, isi: 0,
         hiz: 0, scGaz: 0, seyir: 0, surus: null, kavga: 0, scYon: yon, cekim: 0, imza: 20, darbeT: 0, ftlGordu: false, hedefPoi: null, icBolge: null,
         gizli: false, jetSure: 0, superSarj: 0,
-        gemiId: yapi.gemiId ?? 1, halkaTur: 'kervan', halka2Tur: null, ozOran: 1,
+        gemiId: yapi.gemiId ?? 1, halkaTur: 'kervan', ozOran: 1,
         vCd: 0, vAktif: false, vSure: 0, vPencere: 0, vDurus: 0, kalkanEmilen: 0, sahteIz: null, halkaMontajT: 0, kaliciDronT: 0,
     };
 }
@@ -863,7 +866,7 @@ function parcaBirak(
         const a = (i++ / 4) * PI2 + w.zar();
         const parca: ParcaZari = ez
             ? { tur: ez.tur, n: 4, essiz: ez.id }
-            : tur ? { tur, n: tur === 'plaka' ? 2 : renkZarla(w.zar, sv, kayma) }
+            : tur ? { tur, n: renkZarla(w.zar, sv, kayma) }
                 : parcaZarla(w.zar, sv, kayma, evrensel, w.sinif ? KIMLIK[w.sinif].egilim : undefined);
         const p: DusenParca = {
             id: w.sonrakiId++, x: Math.round(x + Math.sin(a) * 40), z: Math.round(z + Math.cos(a) * 40), parca, sahip: g.id, bayrak,
@@ -965,7 +968,7 @@ export function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null
     d.can -= gercekMiktar;
     if (s && (s.tur === 'roket' || s.tur === 'sok') && d.can > 0 && !cansiz(d)) dengeVur(w, d, Math.min(1, miktar / s.hasar));
     w.olaylar.push(['v', d.id, Math.round(gercekMiktar), Math.round(d.x), Math.round(d.z), g?.id ?? '', kritik ? 1 : arkadan ? 2 : 0]);
-    if (g) kizdir(w, d, g.id);
+    if (g) { kizdir(w, d, g.id); (d.vuranlar ??= {})[g.id] = w.t; }
     if (s && s.yavaslatan > 0) {
         if (d.yavas <= 0) d.yavasOran = 0;
         d.yavas = D.YAVAS_SURE;
@@ -979,6 +982,8 @@ export function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null
     }
 }
 
+const BOSS_TECRUBE = 30;
+
 function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
     d.olu = true;
     if (d.tur === 'kristal') {
@@ -990,6 +995,8 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
     w.toplamKesilen++;
     w.olaylar.push(['o', d.id, Math.round(d.x), Math.round(d.z), OLUM_KODU[d.tur]]);
     if (g) w.kazanc.kesilen[g.id] = (w.kazanc.kesilen[g.id] ?? 0) + 1;
+    const tecrube = (d.tur === 'boss' ? BOSS_TECRUBE : DEGER[d.tur].puan) * (d.n ? 2 : 1);
+    for (const [id, t] of Object.entries(d.vuranlar ?? {})) if (w.t - t <= 10) w.kazanc.tecrube[id] = (w.kazanc.tecrube[id] ?? 0) + tecrube;
     // Kesilen düşmanlardan çok küçük Öz damlaları (yavaş dolum).
     const ozMiktar = d.tur === 'boss' ? D.OZ_BOSS
         : d.tur === 'bekci' ? 1.4
@@ -1201,10 +1208,8 @@ function hedefler(w: Dunya, g: Gemi, ana: Dusman, ek: number): Dusman[] {
 
 const kritikMi = (w: Dunya, s: SilahYapi, g?: Gemi | null) => {
     const isiBonus = g && g.isi >= 45 ? 0.35 : 0;
-    const ocBonus = g && g.gemiId === 3 && g.vAktif ? 0.25 : 0;
-    return w.zar() < Math.min(0.95, s.kritik + isiBonus + ocBonus);
+    return w.zar() < Math.min(0.95, s.kritik + isiBonus);
 };
-const kritikCarpan = (g?: Gemi | null) => (g && g.gemiId === 3 && g.vAktif ? KRITIK_CARPAN * 1.5 : KRITIK_CARPAN);
 
 function plazmaKayayaVur(w: Dunya, kaya: { x: number; z: number; r: number; can: number; olu: boolean }, hasar: number, g: Gemi | null): void {
     if (kaya.olu) return;
@@ -1232,7 +1237,7 @@ function firlat(w: Dunya, g: Gemi, s: SilahYapi, d: Dusman, tur: 'lazer' | 'roke
     const kritik = kritikMi(w, s, g);
     w.ucanlar.push({
         kaynak: g.id, hedef: d.id, kalan: hipot(d.x - ox, d.z - oz) / hiz,
-        hasar: s.hasar * pay * (kritik ? kritikCarpan(g) : 1), silah: s, tur, zincir: s.zincir, vurulan: [d.id], ox, oz, kritik,
+        hasar: s.hasar * pay * (kritik ? KRITIK_CARPAN : 1), silah: s, tur, zincir: s.zincir, vurulan: [d.id], ox, oz, kritik,
     });
     w.olaylar.push(['a', g.id, d.id, SILAH_KODU[tur], s.n, ek]);
 }
@@ -1379,8 +1384,7 @@ function ates(w: Dunya, g: Gemi, s: SilahYapi, kaynak: AtisKaynagi, hedef: Dusma
             g.dron[s.pid] = { kalan: D.DRON_SURE, ates: 0, oran };
             break;
     }
-    // Kündekâr Öz Yakımı aktifken +%45 atış hızı!
-    g.cd[s.pid] = g.gemiId === 3 && g.vAktif ? s.sarj / 1.45 : s.sarj;
+    g.cd[s.pid] = s.sarj;
     // Lanetli destek bedelleri: Kanlı Güç kalkan yer, Çöküş Kırığı silah ısısı biriktirir.
     if (s.kanliBedel > 0 && !g.olumsuz) {
         g.kalkan = Math.max(0, g.kalkan - g.yapi.maxKalkan * s.kanliBedel);

@@ -6,8 +6,8 @@ import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePa
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, seferBedeli, type Niyet } from '../../../shared/oyun/evren';
 import { GK, HANLAR, acikHan, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
-import { ESKI_ADIMLAR, adimBul } from '../../../shared/oyun/hikaye';
-import { ucluler, type Uclu } from '../../../shared/oyun/kayit';
+import { ESKI_ADIMLAR, adimBul, adimNo } from '../../../shared/oyun/hikaye';
+import { HANEDAN_DEGISIM, ucluler, type Uclu } from '../../../shared/oyun/kayit';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
@@ -18,7 +18,8 @@ import {
     ESSIZLER, NADIRLIK, TURLER,
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
-import { URETICILER, tersane } from '../../../shared/oyun/uretici';
+import { HANEDANLAR, HANEDAN_SIRA, tersane, type HanedanId } from '../../../shared/oyun/hanedan';
+import { SEVIYE_TAVAN, bosKare, ihtiyac } from '../../../shared/oyun/seviye';
 import { sistemMadeni } from '../../../shared/oyun/yildiz';
 import { DUSMAN_ADI, dusmanBasligi, yerAdi } from '../adlar';
 import { ekCoz } from '../../../shared/oyun/ekler';
@@ -38,7 +39,7 @@ import { GOREVLER, type Gorev } from '../../../shared/oyun/gorev';
 import { SINYALLER, sistemSinyali } from '../../../shared/oyun/sinyal';
 import { yildizRengi } from '../harita/galaksiKatman';
 import { tas } from '../harita/panel';
-import { GemiPenceresi, centik, gemiSiluetSvg, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti, ureticiRozeti, ureticiSirasi } from './gemi';
+import { GemiPenceresi, centik, gemiSiluetSvg, hanedanRozeti, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti } from './gemi';
 import { HizBari } from './hizBari';
 import { EtkilesimCubugu, OlaySeridi, etkilesim, gorevSatirlari, olaySeridi } from './baglam';
 import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
@@ -239,7 +240,8 @@ export class Pencereler {
             <div class="satir" data-oz-satir><span class="etiket-k" style="width:44px">Öz</span>${cubuk('yakit', 'yak')}</div>
             <div class="satir" data-isi-satir style="display:none"><span class="etiket-k" style="width:44px">Isı</span>${cubuk('tehlike ince', 'isi')}</div>
             <div class="satir"><span class="ara"></span>
-                <span class="vurgu">${ikon('kredi', 15)}</span><span class="buyuk" data-kredi>0</span></div>
+                <span class="vurgu">${ikon('kredi', 15)}</span><span class="buyuk" data-kredi>0</span><span class="ara"></span><span class="sv" data-sv></span></div>
+                <div class="sv-cizgi" title="Tecrübe"><i data-sv-c></i></div>
             <div class="satir maden-satir" data-maden></div>
             <div data-durum-ek></div>
             <div class="satir" data-imha-satir style="display:none;margin-top:6px">
@@ -351,7 +353,7 @@ export class Pencereler {
         else if (d.gx.yd > 0 || ftl) this.sureSayac.yol += dtS;
         else this.sureSayac.savas += dtS;
         if (this.p.god) this.godOlcum(d);
-        this.gemi.izin(han, han, han ? tersane(d.w.sis) : null, this.acik('tersane'));
+        this.gemi.izin(han, han);
     }
 
     private hizGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
@@ -467,6 +469,13 @@ export class Pencereler {
         doldur(g.querySelector('[data-c="yak"] > i'), d.gx.yk / Math.max(1, hKap));
         yaz(g.querySelector('[data-c="yak"] > b'), `${d.gx.yk.toFixed(1)} / ${hKap}`);
         yaz(g.querySelector('[data-kredi]'), sayi(me?.kr ?? 0));
+        const kayit = this.b.bag.ben?.kayit;
+        if (kayit) {
+            const bos = bosKare(kayit);
+            this.p.gemi.haberVer(bos > 0);
+            yama(g.querySelector<HTMLElement>('[data-sv]')!, `${kayit.seviye}. seviye${bos > 0 && this.acik('gemi') ? ` <b title="Gemi (G) penceresinde açabileceğin kare">+${bos}</b>` : ''}`);
+            doldur(g.querySelector('[data-sv-c]'), kayit.seviye >= SEVIYE_TAVAN ? 1 : kayit.tecrube / ihtiyac(kayit.seviye));
+        }
         const isiSat = g.querySelector<HTMLElement>('[data-isi-satir]');
         if (isiSat) {
             const isi = me?.isi ?? 0;
@@ -787,7 +796,7 @@ export class Pencereler {
         const g = this.p.tuccar.govde;
         const kayit = ben.kayit;
         const takili = new Set(kayit.izgara.map(z => z.p));
-        const ambar = kayit.parcalar.filter(p => !takili.has(p.id) && TURLER[p.tur].sinif !== 'plaka').sort(parcaSirala);
+        const ambar = kayit.parcalar.filter(p => !takili.has(p.id)).sort(parcaSirala);
         const aktifKontratlar = kayit.kontratlar ?? [];
         const tamamSayi = aktifKontratlar.filter(c => c.durum === 'tamam').length;
         const labAc = this.acik('lab'), birAc = this.acik('birlestir'), sinAc = this.acik('sinyal'), terAc = this.acik('tersane');
@@ -877,23 +886,16 @@ export class Pencereler {
             govdeHtml = portreBaslik('Sinyal Subayı', 'Sinyal Kayıtları', 'Dört sıçrama içindeki fırsatlar · ekipçe tamamlanır, her istasyonda teslim edilir.', 'kahya') + aktifHtml + panoHtml;
         } else {
             const u = tersane(d.w.sis) ?? 'demirkor';
-            govdeHtml = portreBaslik('Tersane Şefi', `${URETICILER[u].ad} Tersanesi`, URETICILER[u].soz, 'tersane')
-                + `<div class="gp-tersane">${ureticiSirasi(u).map(gm => {
-                    const acikMi = (kayit.acikGemiler ?? [1]).includes(gm.id);
-                    const aktifMi = kayit.gemi === gm.id;
-                    const semaSayi = gm.sema ? (kayit.semalar?.[gm.sema] ?? 0) : 1;
-                    const bedelNot = acikMi || gm.uretici !== u ? '' : `<span class="kucuk soluk">${sayi(gm.fiyat)} Kr · Şema ${semaSayi}/1</span>`;
-                    const btn = aktifMi
-                        ? '<button class="dugme kucuk-d" disabled>Aktif</button>'
-                        : acikMi
-                            ? `<button class="dugme kucuk-d" data-han-gemi-sec="${gm.id}">Geç</button>`
-                            : gm.uretici !== u
-                                ? `<span class="kucuk soluk">${URETICILER[gm.uretici].ad} tersanelerinde</span>`
-                                : `<button class="dugme ikincil kucuk-d" data-han-gemi-insa="${gm.id}" ${semaSayi > 0 && kredi >= gm.fiyat ? '' : 'disabled'}>İnşa Et</button>`;
-                    return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}${!acikMi && gm.uretici !== u ? ' rakip' : ''}">
-                        <div class="tersane-satir">${gemiSiluetSvg(gm.id)}<div style="flex:1;min-width:0">
-                            <div class="satir"><b>${gm.ad}</b>${ureticiRozeti(gm)}<span class="kucuk soluk">${gm.rol} · ${gm.halkaYuvasi} Halka</span><span class="ara"></span>${bedelNot}${btn}</div>
-                            <div class="kucuk soluk">${gm.pasifAciklama}</div>
+            const secer = kayit.hikaye >= adimNo('yagma') || !!kayit.serbest;
+            govdeHtml = portreBaslik('Tersane Şefi', `${HANEDANLAR[u].ad} Tersanesi`, kayit.gemi === 1 ? 'Kokpitine bir gövde seç. İlki bedava.' : 'Gövdeni değiştirebilirsin. Parçaların ve açtığın kareler yerinde kalır.', 'tersane')
+                + `<div class="gp-tersane">${HANEDAN_SIRA.map(id => {
+                    const h = HANEDANLAR[id], gm = gemiTanim(h.gemi), aktifMi = kayit.gemi === h.gemi, bedel = kayit.gemi === 1 ? 0 : HANEDAN_DEGISIM;
+                    const btn = aktifMi ? '<button class="dugme kucuk-d" disabled>Takılı</button>'
+                        : `<button class="dugme kucuk-d" data-hanedan="${id}" ${!secer || kredi < bedel ? 'disabled' : ''}>${bedel ? `Değiştir · ${sayi(bedel)} Kredi` : 'Bunu al'}</button>`;
+                    return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}">
+                        <div class="tersane-satir">${gemiSiluetSvg(h.gemi)}<div style="flex:1;min-width:0">
+                            <div class="satir">${hanedanRozeti(id)}<span class="kucuk soluk">${h.soz}</span><span class="ara"></span>${btn}</div>
+                            <div class="kucuk">${h.kural}</div>
                             <div class="kucuk" style="color:#ffd878"><b>V · ${gm.aktifAd}:</b> ${gm.aktifAciklama}</div>
                         </div></div>
                     </div>`;
@@ -926,11 +928,8 @@ export class Pencereler {
             g.querySelectorAll<HTMLElement>('[data-kon-teslim]').forEach(b => {
                 b.onclick = () => this.b.niyet({ t: 'kontratTeslim', kod: b.dataset.konTeslim! });
             });
-            g.querySelectorAll<HTMLElement>('[data-han-gemi-sec]').forEach(b => {
-                b.onclick = () => this.b.niyet({ t: 'gemiSec', id: Number(b.dataset.hanGemiSec) });
-            });
-            g.querySelectorAll<HTMLElement>('[data-han-gemi-insa]').forEach(b => {
-                b.onclick = () => this.b.niyet({ t: 'gemiInsa', id: Number(b.dataset.hanGemiInsa) });
+            g.querySelectorAll<HTMLElement>('[data-hanedan]').forEach(b => {
+                b.onclick = () => this.b.niyet({ t: 'hanedanSec', h: b.dataset.hanedan as HanedanId });
             });
         });
     }
@@ -949,7 +948,7 @@ export class Pencereler {
         el.className = 'incele-ortu';
         el.innerHTML = `<div class="incele-kutu">
             <div class="satir" style="margin-bottom:8px">
-                <div><b>${p.ad}</b> <span class="kucuk soluk">· ${gm.ad} (${gm.rol})</span></div>
+                <div><b>${p.ad}</b> <span class="kucuk soluk">· ${gm.ad}</span></div>
                 <span class="ara"></span>
                 <button class="dugme ikincil kucuk-d" data-inc-kapat>×</button>
             </div>
@@ -1136,10 +1135,10 @@ export class Pencereler {
             ['suru 20', 'Düşman 20'], ['suru 300', 'Düşman 300'], ['elit', 'Elit'], ['boss', 'Boss'], ['oldur', 'Öldür'],
             ['gec', 'Sistemi temizle'], ['kaybet', 'Gemim düşsün'], ['olumsuz', 'Ölümsüz'],
             ['hiz', 'Hız ×3'], ['sarj', 'Şarj'], ['kredi 15000', '+15.000 Kredi'], ['yakit 170', 'Öz Tam'], ['yakit 0', 'Öz 0'],
-            ['gemi 1', '1:Kavis'], ['gemi 2', '2:Gölge'], ['gemi 3', '3:Atmaca'], ['gemi 4', '4:Burç'], ['gemi 5', '5:Turna'],
-            ['halka derin', 'H:Derin'], ['halka sessiz', 'H:Sessiz'], ['halka asiri', 'H:Aşırı'], ['sema', 'Tüm Şema'], ['lanetli', 'Kararsız'],
+            ['gemi 1', 'Çekirdek'], ['gemi 4', 'Karkas'], ['gemi 2', 'Zemheri'], ['gemi 5', 'Sürgün'],
+            ['halka derin', 'H:Derin'], ['halka sessiz', 'H:Sessiz'], ['halka asiri', 'H:Aşırı'], ['lanetli', 'Kararsız'],
             ['essiz', 'Eşsiz Ver'], ['maden hepsi 50', '+50 Maden'],
-            ['parca', 'Rastgele parça'], ['parca coklu 0', 'Çoğaltıcı'], ['parca plaka 0', 'Plaka'], ['sifirla', 'Kaydı sıfırla'],
+            ['parca', 'Rastgele parça'], ['parca coklu 0', 'Çoğaltıcı'], ['seviye', 'Seviye +1'], ['sifirla', 'Kaydı sıfırla'],
         ];
         p.govde.innerHTML = `<div>${komutlar.map(([k, ad]) => `<button class="dugme ikincil kucuk-d" data-k="${k}">${ad}</button>`).join('')}
             <button class="dugme ikincil kucuk-d" data-sayac-sifirla>Süre sıfırla</button></div>

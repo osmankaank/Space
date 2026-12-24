@@ -126,8 +126,6 @@ export interface ObjPaket {
     kb?: KaraBorsaSatiri[];
 }
 
-export const SEMA_LISTESI = ['sema_golge', 'sema_kundekar', 'sema_burc', 'sema_kervansaray'] as const;
-export type SemaKodu = (typeof SEMA_LISTESI)[number];
 
 const PI2 = Math.PI * 2;
 const AV_ADLARI = ['Arnuva', 'Zidanza', 'Urhi', 'Tarkas', 'Nikmad'];

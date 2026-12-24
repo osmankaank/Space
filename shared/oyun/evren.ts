@@ -23,18 +23,18 @@ import {
 import { parcaZarla } from './ganimet';
 import { acikBolge, duelloAdim, duelloBitir, duelloKur, golgeEsitle, type Duello } from './duello';
 import { EK_SIRA, liderYap } from './ekler';
-import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, ikinciHalka, type HalkaTur } from './halka';
+import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, type HalkaTur } from './halka';
 import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from './hikaye';
 import {
-    acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, gemiDegistir, gemiInsa, halkaAktar, halkaEkle, halkaTak, hepsiniBirlestir,
-    kaldir, kalibreEt, kopya, lazerSec, muhurle, parcaEkle, plakaAc, plakaUret, sat, sekilTasi, semaEkle, sok, yakitAyarla, yakitDegistir, yakitEsitle,
+    acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, halkaAktar, halkaEkle, halkaTak, hanedanSec, hepsiniBirlestir,
+    kaldir, kalibreEt, kopya, lazerSec, muhurle, parcaEkle, sat, sekilTasi, sok, yakitAyarla, yakitDegistir, yakitEsitle,
     verimle, yeniKayit, yerlestir, yukselt, type IstasyonKaydi, type Kayit, type MuhurSonuc,
 } from './kayit';
 import { GOREVLER, ATLAS_MADEN, atlasEkle, gorevAc, gorevBitir, type Gorev } from './gorev';
 import { MAX_AKTIF_KONTRAT, istasyonPanosu, sistemBossAdi, type Kontrat, type KontratHedefTur } from './kontrat';
 import {
-    SEMA_LISTESI, hareketliObjAdimi, olayTuru, sistemObjektifleriKur,
-    type ObjektifDurum,
+    hareketliObjAdimi, olayTuru, sistemObjektifleriKur,
+    type ObjektifDurum, type ObjTur,
     DUGUM_KORUMA, DUGUM_YAKIN, type ObjDugum,
 } from './objektif';
 import {
@@ -50,7 +50,8 @@ import {
 import { acilisNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler';
 import { SINYALLER, sistemDilimi, sistemSinyali, type SinyalTur } from './sinyal';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
-import { URETICILER, tersane } from './uretici';
+import { HANEDANLAR, hanedanVarMi, type HanedanId } from './hanedan';
+import { SEVIYE_TAVAN, avPuani, hikayePuani, kareAc, karsilasmaPuani, tecrubeEkle } from './seviye';
 import { TAKAS_KILIT, bosTeklif, takasUygula, teklifGecerli, type Takas, type TakasPaketi, type TakasYani, type Teklif } from './takas';
 import { KIMLIK, dusmanAcik, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { SC, sistemPoiListesi, type ScPoi } from './supercruise';
@@ -65,7 +66,7 @@ export const YER_OMRU = 60;
 
 export interface TuccarSatiri { tur: TurId; n: Nadirlik; fiyat: number; alindi: boolean }
 
-export type LabIs = 'kalibre' | 'donustur' | 'yukselt' | 'verim' | 'dahili' | 'sekil' | 'asiri' | 'plaka';
+export type LabIs = 'kalibre' | 'donustur' | 'yukselt' | 'verim' | 'dahili' | 'sekil' | 'asiri';
 
 export type Niyet =
     | { t: 'git'; x: number; z: number }
@@ -79,7 +80,7 @@ export type Niyet =
     | { t: 'lazer'; p: string }
     | { t: 'yerlestir'; p: string; x: number; y: number; r: number }
     | { t: 'kaldir'; p: string }
-    | { t: 'ac'; p: string; x: number; y: number }
+    | { t: 'kareAc'; x: number; y: number }
     | { t: 'cubuk'; i: number; j: number }
     | { t: 'birlestir'; p: string; p2?: string; p3?: string }
     /** Takılı olmayan bütün gri ve yeşil üçlüler. */
@@ -130,11 +131,10 @@ export type Niyet =
     | { t: 'arenaSec'; objId: string; devam: boolean }
     /** Faz 3: Gemi çekirdek aktif yeteneği (V tuşu). */
     | { t: 'gemiV' }
-    /** Faz 3: Açık handa gemi değiştir veya şema + Krediyle inşa et. */
-    | { t: 'gemiSec'; id: number }
-    | { t: 'gemiInsa'; id: number }
+    /** Yanaşıkken Tersane'den gövde alır ya da değiştirir. */
+    | { t: 'hanedanSec'; h: HanedanId }
     /** Faz 3: Halka tak / değiştir, handa takas et veya co-op arkadaşına aktar. */
-    | { t: 'halkaTak'; yuva: number; id: string }
+    | { t: 'halkaTak'; id: string }
     | { t: 'halkaTakas'; tur: HalkaTur }
     | { t: 'halkaAktar'; hedefId: string; halkaId: string }
     | { t: 'parti'; is: 'davet' | 'red' | 'at' | 'lider'; id: string }
@@ -305,10 +305,8 @@ export function bitenler(e: Evren): string[] {
 function gemiHalkaSenkron(p: Pilot, g: Gemi): void {
     yakitEsitle(p.kayit);
     const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
-    const h2 = ikinciHalka(p.kayit.halkalar, p.kayit.takiliHalkalar);
     g.gemiId = p.kayit.gemi;
     g.halkaTur = ho.tur;
-    g.halka2Tur = h2 ? h2.tur : null;
     g.ozOran = ho.kap > 0 ? Math.max(0, Math.min(1, ho.dolu / ho.kap)) : 0;
     if (ho.superSarj) { g.superSarj = 1; p.superSarj = 1; }
 }
@@ -482,19 +480,17 @@ function egitimIzgaraKontrol(p: Pilot, yukleme = false): void {
     const kod = ADIMLAR[p.kayit.hikaye]?.kod;
     if (kod === 'izgara') {
         const byId = new Map(p.kayit.parcalar.map(q => [q.id, q]));
-        let kalkanYuvada = 0;
         for (const z of p.kayit.izgara) {
             const pr = byId.get(z.p);
             if (!pr) continue;
             const yuv = p.yapi.yuva[z.p] ?? 1;
-            if (pr.tur === 'kalkan' && yuv > 1) kalkanYuvada++;
+            if (pr.tur === 'kalkan' && yuv > 1) eg.bayrak |= EG_BAYRAK.kalkan;
             if (pr.tur === 'motor' && pr.n >= 1 && yuv > 1) eg.bayrak |= EG_BAYRAK.motor;
             if (pr.tur === 'coklu') {
                 const bagSayi = p.yapi.baglar.filter(([d]) => d === z.p).length;
                 if (bagSayi >= 2 || (bagSayi >= 1 && p.yapi.silahlar.length <= 1)) eg.bayrak |= EG_BAYRAK.bagla;
             }
         }
-        if (kalkanYuvada >= 3) eg.bayrak |= EG_BAYRAK.kalkan;
     } else if (kod === 'ikinci_silah') {
         const takili = new Set(p.kayit.izgara.map(z => z.p));
         if (p.kayit.parcalar.some(q => q.tur === 'yildirim' && takili.has(q.id))) eg.bayrak |= EG_BAYRAK.silahTakti;
@@ -624,6 +620,11 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
         toplamKesim += n;
     }
     w.kazanc.kesilen = {};
+    for (const [id, n] of Object.entries(w.kazanc.tecrube)) {
+        const p = su.katilimcilar[id];
+        if (p) tecrubeVer(p, avPuani(n, w.seviye, p.kayit.seviye));
+    }
+    w.kazanc.tecrube = {};
     if (toplamKesim > 0) kontratIlerleSistem(su, 'kesim', undefined, toplamKesim);
     if (w.goc && su.sinyal?.tur === 'goc' && (su.sinyal.kesim += toplamKesim) >= 20) {
         for (const id of Object.keys(w.gemiler)) {
@@ -926,12 +927,29 @@ function partiEsitle(e: Evren): void {
     }
 }
 
+/** Tecrübe yazar; seviye atlarsa kayıt hemen saklanır. Haberini istemci verir. */
+function tecrubeVer(p: Pilot, n: number): void {
+    const atlanan = tecrubeEkle(p.kayit, n);
+    p.degisti = true;
+    if (atlanan) p.kaydet = true;
+}
+
+/** Karşılaşma bitti: yakınındaki pilotlara tecrübe, bekleyen kayıt ve görevlere sayım. */
+function karsilasmaBitti(su: SistemOdasi, o: { tur: ObjTur; x: number; z: number }): void {
+    const puan = karsilasmaPuani(tehlikeSeviyesi(su.sistem.tehlike));
+    for (const p of Object.values(su.katilimcilar)) {
+        const g = su.gemiler[p.id];
+        if (p.cevrimici && g && !g.olu && Math.hypot(g.x - o.x, g.z - o.z) < 5_000) tecrubeVer(p, puan);
+    }
+    kontratIlerleSistem(su, 'obj', o.tur, 1);
+}
+
 function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
     const a = ADIMLAR[p.kayit.hikaye];
     if (!a || a.t !== t || a.yer !== yer) return;
     p.kayit.hikaye++;
     for (const [tur, n] of a.oduller ?? []) parcaEkle(p.kayit, tur, n);
-    for (let i = 0; i < (a.plaka ?? 0); i++) parcaEkle(p.kayit, 'plaka', 0);
+    tecrubeVer(p, hikayePuani(a.kod === ACILIS_SON || acilista(p.kayit.hikaye), p.kayit.seviye));
     if (a.kod === 'bekci') {
         if (!p.kayit.parcalar.some(q => q.tur === 'yildirim')) parcaEkle(p.kayit, 'yildirim', 1, { taslar: ['zincir'] });
         const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
@@ -1503,14 +1521,6 @@ export function evrenAdim(e: Evren, dt: number): void {
                 g.halkaMontajT = Math.max(0, g.halkaMontajT - dt);
                 g.hedef = g.surus = null; g.scGaz = g.seyir = 0; g.hiz = 0; g.saldiri = false;
             }
-            // Kündekâr Öz Yakımı (Overchannel): 0.8 Öz/sn yakar, Öz <= 5 olunca otomatik kapanır
-            if (g.gemiId === 3 && g.vAktif) {
-                yakitDegistir(p.kayit, -0.8 * dt);
-                if (p.kayit.yakit <= 5) {
-                    g.vAktif = false;
-                    mesajSistem(su, `${p.ad}: Öz Yakımı kapandı (Öz ≤ 5)`);
-                }
-            }
             // Burç Siper Çapası (Bastion): gemi sabitlenir (hiz = 0)
             const sabit = (g.gemiId === 4 && g.vAktif) || g.halkaMontajT > 0;
             const sakaHiz = g.gemiId === 1 && g.vSure > 0 ? 1.2 : 1;
@@ -1879,7 +1889,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                 o.durum = 'tamam';
                 const oz = 1.6 + su.zar();
                 objGanimetBirak(b.dunya, o.x, o.z, krediBaz * 1.5, 1, false, false, oz);
-                kontratIlerleSistem(su, 'obj', o.tur, 1);
+                karsilasmaBitti(su, o);
                 mesajSistem(su, `Konvoy güvende. Koruma ödülü (+${oz.toFixed(1)} Öz)`);
             }
         }
@@ -1968,7 +1978,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     o.durum = 'tamam';
                     const oz = Math.min(5, o.carpan * 1.1);
                     objGanimetBirak(b.dunya, o.x, o.z, Math.round(krediBaz * o.carpan), Math.max(1, Math.floor(o.carpan)), o.carpan >= 2.5, o.carpan >= 3, oz);
-                    kontratIlerleSistem(su, 'obj', o.tur, 1);
+                    karsilasmaBitti(su, o);
                     mesajSistem(su, `Çöküş Yarığı ×${o.carpan.toFixed(1)} çarpanla kapandı (+${oz.toFixed(1)} Öz)`);
                 } else if (o.sure <= 0) {
                     o.durum = 'tamam';
@@ -1977,7 +1987,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     const oz = 4.5 + su.zar() * 1.5;
                     objGanimetBirak(b.dunya, o.x, o.z, Math.round(krediBaz * 4), 3, true, true, oz);
                     for (const pp of pilotlar) madenVer(pp, 'oniks', ASIRI_ONIKS);
-                    kontratIlerleSistem(su, 'obj', o.tur, 1);
+                    karsilasmaBitti(su, o);
                     mesajSistem(su, `Çöküş Yarığı zirvesi (×4.0)! Yarık ganimeti, +${ASIRI_ONIKS} Oniks, +${oz.toFixed(1)} Öz`);
                 }
             }
@@ -2018,7 +2028,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                             const oz = 5.0;
                             objGanimetBirak(b.dunya, o.x, o.z, o.havuzKredi ?? Math.round(krediBaz * 5), o.havuzParca ?? 5, true, true, oz);
                             for (const pp of pilotlar) madenVer(pp, 'oniks', ASIRI_ONIKS);
-                            kontratIlerleSistem(su, 'obj', o.tur, 1);
+                            karsilasmaBitti(su, o);
                             mesajSistem(su, `✦ Halka Arenası 5/5 TAMAMLANDI! Büyük ödül, +${ASIRI_ONIKS} Oniks`);
                         } else {
                             o.durum = 'durak';
@@ -2067,7 +2077,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                 } else if (o.sure <= 0) {
                     o.durum = 'tamam';
                     objGanimetBirak(b.dunya, o.x, o.z, krediBaz * 2.1, 2, true, false, 2.5);
-                    kontratIlerleSistem(su, 'obj', o.tur, 1);
+                    karsilasmaBitti(su, o);
                     mesajSistem(su, '✦ Sinyal Kulesi başarıyla savunuldu! (+2,5 Öz & modül ganimeti)');
                 }
             }
@@ -2092,8 +2102,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     o.durum = 'tamam';
                     const oz = 2.6 + su.zar() * 1.4;
                     objGanimetBirak(b.dunya, o.x, o.z, krediBaz * 2.2, 2, true, true, oz);
-                    const semaKod = SEMA_LISTESI[Math.floor(su.zar() * SEMA_LISTESI.length) % SEMA_LISTESI.length];
-                    semaEkle(yakinPilot.p.kayit, semaKod);
+                    madenVer(yakinPilot.p, sistemMadeni(su.sistem).tur, 6);
                     // Garantili yeni Sinyal Kaydı düşür (yer varsa)
                     const kayitlar = yakinPilot.p.kayit.kontratlar ?? (yakinPilot.p.kayit.kontratlar = []);
                     if (kayitlar.length < MAX_AKTIF_KONTRAT) {
@@ -2104,8 +2113,8 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                         }
                     }
                     yakinPilot.p.degisti = true;
-                    kontratIlerleSistem(su, 'obj', o.tur, 1);
-                    mesajSistem(su, `${o.ad} etkisizleştirildi! (+${oz.toFixed(1)} Öz & şema)`);
+                    karsilasmaBitti(su, o);
+                    mesajSistem(su, `${o.ad} etkisizleştirildi! (+${oz.toFixed(1)} Öz, 6 ${MADENLER[sistemMadeni(su.sistem).tur].ad})`);
                 }
             }
         }
@@ -2291,7 +2300,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             } else if (g.gemiId === 2) {
                 // Gölge — Faz Kayması (14 sn CD: 280 br ileri atıl, kilitleri kır, 3 sn sahte Öz izi)
                 if (g.vCd > 0) return;
-                g.vCd = 14;
+                g.vCd = 14; g.vPencere = D.SAVUSTURMA_SN;
                 g.sahteIz = { x: g.x, z: g.z, kalan: 3.0 };
                 g.x += Math.sin(g.yon) * 280;
                 g.z += Math.cos(g.yon) * 280;
@@ -2300,12 +2309,6 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                     for (const d of b.dunya.dusmanlar) if (!d.olu && d.ofke === g.id && d.tur !== 'boss') d.uzak = 0;
                 }
                 mesajSistem(su, `${p.ad}: Ani Atılma!`);
-            } else if (g.gemiId === 3) {
-                // Kündekâr — Öz Yakımı (Aç/Kapa: 0.8 Öz/sn)
-                if (!g.vAktif && p.kayit.yakit <= 6) { mesajSistem(su, `${p.ad}: Öz Yakımı için en az 6 Öz gerek`); return; }
-                g.vAktif = !g.vAktif;
-                g.vCd = 1.5;
-                mesajSistem(su, `${p.ad}: Öz Yakımı ${g.vAktif ? 'AÇIK' : 'KAPALI'}`);
             } else if (g.gemiId === 4) {
                 // Burç — Siper Çapası (Aç/Kapa: sabitlen, 220 br %60 hasar emen Altın Kubbe)
                 if (!g.vAktif && (g.hiz > SC.FTL_ESIK || g.scGaz > 0.05)) { mesajSistem(su, `${p.ad}: hızlı uçuşta Çapa açılamaz`); return; }
@@ -2322,38 +2325,23 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             }
             return;
         }
-        case 'gemiSec': {
-            if (!su || !p.hanIcinde || !sayi(n.id)) return;
-            if (gemiDegistir(p.kayit, Math.floor(n.id))) {
-                yapiYenile(e, p);
-                mesajSistem(su, `${p.ad} gemisini değiştirdi: ${gemiTanim(p.kayit.gemi).ad}`);
-            }
-            return;
-        }
-        case 'gemiInsa': {
-            if (!su || !p.hanIcinde || p.aranan > 0 || !sayi(n.id)) return;
-            const tasarim = gemiTanim(Math.floor(n.id));
-            if (tasarim.uretici !== tersane(su.kod)) { mesajSistem(su, `${tasarim.ad} ${URETICILER[tasarim.uretici].ad} tersanelerinde yapılır`); return; }
-            const res = gemiInsa(p.kayit, Math.floor(n.id));
-            if (res.tamam) {
-                p.degisti = true;
-                p.kaydet = true;
-                mesajSistem(su, `${p.ad} yeni gemi inşa etti: ${gemiTanim(Math.floor(n.id)).ad}!`);
-            } else if (res.neden) {
-                mesajSistem(su, res.neden);
-            }
+        case 'hanedanSec': {
+            if (!su || !p.hanIcinde || p.aranan > 0 || !hanedanVarMi(n.h) || p.kayit.hikaye < adimNo('yagma')) return;
+            const r = hanedanSec(p.kayit, n.h);
+            if (!r.tamam) { p.degisti = true; mesajSistem(su, `${p.ad}: ${r.neden}`); return; }
+            if (g) { g.vAktif = false; g.vCd = 0; g.vDurus = 0; }
+            yapiYenile(e, p);
+            p.kaydet = true;
+            mesajSistem(su, `${p.ad} ${HANEDANLAR[n.h].ad} gövdesi taktı`);
             return;
         }
         case 'halkaTak': {
-            if (!su || !g || g.olu || !sayi(n.yuva) || !metin(n.id)) return;
-            const yuvaIdx = Math.floor(n.yuva);
-            // Kervansaray'ın 2. yuvasıyla yer değişimi anlıktır; diğer gemiler açık uzayda 10 sn montaj kilidi alır
-            const kervansaraySwap = p.kayit.gemi === 5 && p.kayit.takiliHalkalar.includes(n.id);
-            if (!p.hanIcinde && !kervansaraySwap) {
-                if (g.hiz > SC.FTL_ESIK || g.scGaz > 0.05) { mesajSistem(su, 'Supercruise hızında Halka değiştirilemez (Shift\'i bırak)'); return; }
+            if (!su || !g || g.olu || !metin(n.id)) return;
+            if (!p.hanIcinde) {   // açık uzayda 10 sn montaj
+                if (g.hiz > SC.FTL_ESIK || g.scGaz > 0.05) { mesajSistem(su, 'Hızlı uçuşta Halka değişmez (Shift\'i bırak)'); return; }
                 g.halkaMontajT = 10;
             }
-            if (halkaTak(p.kayit, yuvaIdx, n.id)) {
+            if (halkaTak(p.kayit, n.id)) {
                 gemiHalkaSenkron(p, g);
                 p.degisti = true;
                 p.kaydet = true;
@@ -2367,7 +2355,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (p.kayit.kredi < t.fiyat) { mesajSistem(su, `${t.ad} için ${t.fiyat} Kredi gerek`); return; }
             p.kayit.kredi -= t.fiyat;
             const yeniH = halkaEkle(p.kayit, n.tur, t.kap);
-            halkaTak(p.kayit, 0, yeniH.id);
+            halkaTak(p.kayit, yeniH.id);
             if (g) gemiHalkaSenkron(p, g);
             p.degisti = true;
             p.kaydet = true;
@@ -2403,7 +2391,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                 o.durum = 'tamam';
                 const oz = Math.round(tur * 0.9 * 10) / 10;
                 objGanimetBirak(b.dunya, o.x, o.z, o.havuzKredi ?? 450, o.havuzParca ?? 1, tur >= 3, tur >= 4, oz);
-                kontratIlerleSistem(su, 'obj', o.tur, 1);
+                karsilasmaBitti(su, o);
                 mesajSistem(su, `✦ ${p.ad} Halka Arenası Tur ${tur} ganimetini aldı (+${oz.toFixed(1)} Öz)!`);
             } else {
                 const yeniTur = tur + 1;
@@ -2474,14 +2462,14 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                         o.sure = 20;
                         const oz = 3.0 + su.zar() * 2.0;
                         objGanimetBirak(b.dunya, o.x, o.z, krediBaz * 2.4, 2, true, true, oz);
-                        // Sökülebilir yarı dolu sahipsiz Halka + gemi şeması!
+                        // Sökülebilir yarı dolu sahipsiz Halka
                         const hTurler: HalkaTur[] = ['kervan', 'derin', 'sessiz', 'asiri'];
                         const ht = hTurler[Math.floor(su.zar() * hTurler.length) % hTurler.length];
                         halkaEkle(p.kayit, ht, Math.round(HALKALAR[ht].kap * 0.55));
-                        semaEkle(p.kayit, SEMA_LISTESI[Math.floor(su.zar() * SEMA_LISTESI.length) % SEMA_LISTESI.length]);
+                        madenVer(p, sistemMadeni(su.sistem).tur, 6);
                         p.degisti = true;
-                        kontratIlerleSistem(su, 'obj', o.tur, 1);
-                        mesajSistem(su, `KRUVAZÖR ÇEKİRDEĞİ KIRILDI! 20 sn içinde 950 br dışına kaç (+${oz.toFixed(1)} Öz, yarı dolu Halka & şema)!`);
+                        karsilasmaBitti(su, o);
+                        mesajSistem(su, `Çekirdek kırıldı. 20 saniye içinde enkazdan uzaklaş (+${oz.toFixed(1)} Öz, yarı dolu Halka)`);
                     }
                 }
             }
@@ -2553,11 +2541,8 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         case 'kaldir':
             if (metin(n.p) && kaldir(p.kayit, n.p)) yapiYenile(e, p);
             return;
-        case 'ac':
-            if (metin(n.p) && sayi(n.x) && sayi(n.y) && plakaAc(p.kayit, n.p, n.x, n.y)) {
-                yapiYenile(e, p);
-                if (su) mesajSistem(su, `${p.ad}: geminin bir karesi açıldı`);
-            } else p.degisti = true;
+        case 'kareAc':
+            if (sayi(n.x) && sayi(n.y) && kareAc(p.kayit, Math.floor(n.x), Math.floor(n.y))) { yapiYenile(e, p); p.kaydet = true; } else p.degisti = true;
             return;
         case 'cubuk':
             if (sayi(n.i) && sayi(n.j) && cubukDegistir(p.kayit, n.i, n.j)) yapiYenile(e, p);
@@ -2622,9 +2607,9 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             return;
         }
         case 'lab': {
-            if (!p.hanIcinde || !su || (n.is !== 'plaka' && !metin(n.p))) return;
+            if (!p.hanIcinde || !su || !metin(n.p)) return;
             if (e.takaslar.some(t => t.a === p.id || t.b === p.id)) return;   // gösterilen parça onaydan sonra değişmesin
-            const k = p.kayit, pid = n.p ?? '', once = k.parcalar.find(x => x.id === pid), ad = once ? parcaAdi(once) : '';
+            const k = p.kayit, pid = n.p, once = k.parcalar.find(x => x.id === pid), ad = once ? parcaAdi(once) : '';
             const kare = (h: unknown): h is [number, number] => Array.isArray(h) && h.length === 2 && h.every(v => Number.isInteger(v));
             const r = n.is === 'kalibre' ? kalibreEt(k, pid)
                 : n.is === 'donustur' ? donustur(k, pid, tehlikeSeviyesi(su.sistem.tehlike), su.zar)
@@ -2632,8 +2617,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                 : n.is === 'verim' ? verimle(k, pid, su.zar)
                 : n.is === 'dahili' ? dahiliYenile(k, pid, su.zar)
                 : n.is === 'sekil' ? (kare(n.al) && kare(n.koy) ? sekilTasi(k, pid, n.al, n.koy) : null)
-                : n.is === 'asiri' ? muhurle(k, pid, su.zar)
-                : n.is === 'plaka' ? plakaUret(k) : null;
+                : n.is === 'asiri' ? muhurle(k, pid, su.zar) : null;
             if (!r) return;
             if (!r.tamam) { p.degisti = true; mesajSistem(su, `${p.ad}: ${r.neden}`); return; }
             yapiYenile(e, p);
@@ -2644,7 +2628,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                 : n.is === 'dahili' ? 'dahili modülleri yenilendi'
                 : n.is === 'sekil' ? 'şekli değişti'
                 : n.is === 'asiri' ? `· ${(r as MuhurSonuc).metin}` : '';
-            mesajSistem(su, n.is === 'plaka' ? `${p.ad}: Gövde Plakası üretti` : `${p.ad}: ${ad} ${son}`);
+            mesajSistem(su, `${p.ad}: ${ad} ${son}`);
             return;
         }
         case 'kontratAl': {
@@ -2771,9 +2755,8 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
             break;
         }
         case 'gemi': {
-            const gid = tam(0, 1, 1, GEMILER.length);
-            if (!p.kayit.acikGemiler.includes(gid)) p.kayit.acikGemiler.push(gid);
-            if (p.kayit.gemi !== gid) gemiDegistir(p.kayit, gid);
+            const gid = tam(0, 1, 1, 5);
+            p.kayit.gemi = gemiTanim(gid).id;
             yapiYenile(e, p);
             if (su) mesajSistem(su, `GOD: ${gemiTanim(gid).ad}`);
             break;
@@ -2781,18 +2764,17 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
         case 'halka': {
             const tur = halkaTurVarMi(a[0]) ? a[0] : 'derin';
             const yeniH = halkaEkle(p.kayit, tur);
-            halkaTak(p.kayit, 0, yeniH.id);
+            halkaTak(p.kayit, yeniH.id);
             if (g) gemiHalkaSenkron(p, g);
             p.degisti = true;
             if (su) mesajSistem(su, `GOD: ${HALKALAR[tur].ad} takıldı`);
             break;
         }
-        case 'sema': {
-            for (const s of SEMA_LISTESI) semaEkle(p.kayit, s);
-            p.degisti = true;
-            if (su) mesajSistem(su, 'GOD: tüm gemi şemaları eklendi');
+        case 'seviye':   // seviye <1-30>
+            p.kayit.seviye = tam(0, p.kayit.seviye + 1, 1, SEVIYE_TAVAN);
+            p.kayit.tecrube = 0;
+            p.degisti = p.kaydet = true;
             break;
-        }
         case 'lanetli': {
             parcaEkle(p.kayit, 'kanliGuc', 3);
             parcaEkle(p.kayit, 'asiriIvme', 3);

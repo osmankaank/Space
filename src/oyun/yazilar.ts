@@ -94,7 +94,7 @@ export class Yazilar {
                 const m = o[1];
                 if (m.includes('Aşırı Yük:') || m.includes('Büyük İkramiye') || m.includes('Çöküş Riski')) ses.ocak('muhur');
                 else if (m.includes('kalibre edildi')) ses.ocak('bile');
-                else if (/ → |bir üst renge|verimi %|dahili modülleri|şekli değişti|Gövde Plakası üretti/.test(m)) ses.ocak('dov');
+                else if (/ → |bir üst renge|verimi %|dahili modülleri|şekli değişti/.test(m)) ses.ocak('dov');
                 else if (m.includes('ayrıştırıldı')) ses.ocak('sok');
                 else if (m.includes('Sinyal Kaydı')) ses.kontrat();
                 else if (m.includes('enkazından')) ses.ganimet(4, 0);

@@ -38,8 +38,6 @@ export function takasUygula(a: Kayit, b: Kayit, ta: Teklif, tb: Teklif): boolean
         const p = new Set(t.parcalar), h = new Set(t.halkalar), o = { p: k.parcalar.filter(x => p.has(x.id)), h: k.halkalar.filter(x => h.has(x.id)) };
         k.parcalar = k.parcalar.filter(x => !p.has(x.id));
         k.halkalar = k.halkalar.filter(x => !h.has(x.id));
-        for (const g of Object.keys(k.izgaralar)) k.izgaralar[g] = k.izgaralar[g].filter(z => !p.has(z.p));   // başka geminin ızgarasında da kalmasın
-        for (const g of Object.keys(k.cubuklar)) k.cubuklar[g] = k.cubuklar[g].map(id => (id && p.has(id) ? null : id));
         k.kredi -= t.kredi;
         for (const m of MADEN_TURLERI) k.maden[m] -= t.maden[m] ?? 0;
         return o;

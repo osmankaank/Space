@@ -24,8 +24,8 @@ const YOL: Record<string, string> = {
     hasarTetik: '<path d="M12 2.8 l7.5 2.8 v5.8 c0 4.8 -3.3 7.9 -7.5 9.2 c-4.2 -1.3 -7.5 -4.4 -7.5 -9.2 v-5.8 z"/><path d="M13 6.8 l-3 5.2 h4 l-3 5.2"/>',
     kritikTetik: '<path d="M12 2.5 l2.4 5.6 l6.1 0.6 l-4.6 4 l1.4 6 L12 15.6 l-5.3 3.1 l1.4 -6 l-4.6 -4 l6.1 -0.6 z"/>',
     otomatik: '<path d="M20 12 a8 8 0 0 1 -13.6 5.7"/><path d="M4 12 a8 8 0 0 1 13.6 -5.7"/><path d="M18 2.8 v4 h-4 M6 21.2 v-4 h4"/>',
-    // gövde plakası ve kilit
-    plaka: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 8 v8 M8 12 h8"/>',
+    // açılabilir kare ve kilit
+    arti: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 8 v8 M8 12 h8"/>',
     kilit: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5 v-3 a4 4 0 0 1 8 0 v3"/>',
     // evrensel destekler
     yukseltici: '<path d="M5.5 13 L12 6.5 l6.5 6.5 M5.5 19 L12 12.5 l6.5 6.5"/><path d="M12 2.5 v2"/>',

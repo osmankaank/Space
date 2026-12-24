@@ -97,14 +97,6 @@ export function aktifHalka(
     return halkalar[0] ?? null;
 }
 
-export function ikinciHalka(
-    halkalar: readonly HalkaParca[],
-    takili: readonly (string | null)[],
-): HalkaParca | null {
-    const id = takili[1];
-    return id ? (halkalar.find(x => x.id === id) ?? null) : null;
-}
-
 export interface HalkaOzellik {
     tur: HalkaTur;
     kap: number;

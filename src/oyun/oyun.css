@@ -103,6 +103,9 @@ body {
 }
 .r-simge:hover { opacity: 1; color: var(--yazi); }
 .r-simge.acik { opacity: 1; color: var(--vurgu); }
+.r-simge.haber { color: var(--vurgu); animation: r-haber 1.8s ease-in-out infinite; }
+@keyframes r-haber { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .r-simge.haber { animation: none; opacity: 1; } }
 .r-simge.acik::after {
   content: '';
   position: absolute;
@@ -386,7 +389,7 @@ body {
 .gp-ana { display: flex; flex-direction: column; gap: 10px; }
 .gp-ust { display: flex; gap: 16px; align-items: flex-start; }
 .gp-sol { flex: none; }
-.gp-izgara { position: relative; }
+.gp-izgara { position: relative; margin: 26px 8px 8px; }
 .gp-izgara svg, .gp-hayalet svg { display: block; overflow: visible; }
 .gp-dolgu rect { fill: rgba(8, 15, 28, 0.78); }
 .gp-tas-ic { fill: rgba(8, 15, 28, 0.96); }
@@ -402,11 +405,21 @@ tspan.kotu { fill: var(--tehlike); }
 .gp-o.kotu { fill: rgba(255, 77, 94, 0.22); stroke: var(--tehlike); }
 .gp-o.degis { fill: rgba(255, 211, 107, 0.18); stroke: #ffd36b; }
 .gp-o.degis.ust { fill: none; stroke-dasharray: 5 3; }
-.gp-lejant { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 11px; color: var(--soluk); }
-.gp-lejant .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
-.sw.k { background: rgba(73, 166, 255, 0.4); }
-.sw.m { background: rgba(45, 200, 150, 0.4); }
-.sw.kilit { border: 1px dashed var(--soluk); }
+.gp-ada { fill: rgba(120, 150, 190, 0.045); stroke-width: 1.4; }
+.gp-ada-ad { font-size: 11px; font-weight: 600; text-anchor: middle; letter-spacing: 0.03em; }
+.gp-kenet { stroke-width: 5; stroke-linecap: round; }
+.gp-ac { cursor: pointer; animation: gp-ac 2.4s ease-in-out infinite; }
+.gp-ac:hover { stroke-width: 2.5; }
+@keyframes gp-ac { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .gp-ac { animation: none; } }
+.gp-kare-notu { margin-top: 10px; font-size: 12px; color: var(--soluk); }
+.gp-kural { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.gp-kural > span:nth-last-child(2) { flex: 1; }
+.hanedan { padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--h); border: 1px solid color-mix(in srgb, var(--h) 45%, transparent); background: color-mix(in srgb, var(--h) 13%, transparent); }
+.sv { font-size: 12px; color: var(--soluk); }
+.sv b { color: var(--vurgu); }
+.sv-cizgi { height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(150, 180, 220, 0.16); overflow: hidden; }
+.sv-cizgi > i { display: block; height: 100%; background: var(--vurgu); }
 
 .gp-bag { width: 270px; font-size: 12.5px; line-height: 1.5; }
 .gp-silah { padding: 7px 0; border-bottom: 1px solid rgba(120, 200, 255, 0.1); }
@@ -1182,8 +1195,6 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
   flex-wrap: wrap;
 }
 .gp-sekmeler { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-.gp-lejant .sw.p { background: rgba(245, 196, 81, 0.7); border-color: #ffd86b; }
-.gp-lejant .sw.h { background: rgba(88, 220, 240, 0.5); border-color: #5ee6ff; }
 .gp-halka-kutu {
   margin-top: 8px;
   padding: 8px;
@@ -1307,8 +1318,6 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .lab-satir .lab-bedel { font-size: 12px; white-space: nowrap; }
 .lab-satir .dugme { height: 24px; min-width: 54px; white-space: nowrap; }
 .lab-neden { text-align: right; max-width: 130px; }
-.lab-plaka { margin-top: 8px; }
-.lab-plaka .ad { flex: none; }
 .lab-kareler { display: grid; gap: 3px; justify-content: center; margin: 8px 0; }
 .lab-kareler > * { color: inherit; width: 26px; height: 26px; padding: 0; border-radius: 5px; border: 1px solid transparent; background: none; }
 .lab-kareler .dolu { background: color-mix(in srgb, currentColor 45%, #0a101c); border-color: currentColor; cursor: pointer; }
@@ -1363,10 +1372,6 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
   color: #ffe28a;
 }
 /* Üretici rozeti ve rakibin gemisi */
-.uretici { padding: 1px 7px; border-radius: 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; }
-.uretici.demirkor { color: #ffb45c; background: rgba(255, 150, 50, 0.13); border: 1px solid rgba(255, 150, 50, 0.4); }
-.uretici.ayaz { color: #e6f4ff; background: rgba(190, 225, 255, 0.12); border: 1px solid rgba(190, 225, 255, 0.45); }
-.gp-gemi-kart.rakip { opacity: 0.55; }
 .tersane-satir { display: flex; align-items: center; gap: 10px; }
 .tersane-siluet { flex-shrink: 0; display: block; opacity: 0.95; }
 .incele-ortu {

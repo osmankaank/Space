@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import type { DurumPaketi } from '../../shared/oyun/ag';
 import { gemiTanim } from '../../shared/oyun/parca';
 import type { DekorTur } from '../../shared/oyun/sahneler';
-import type { UreticiId } from '../../shared/oyun/uretici';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import { parlamaAz } from '../vfx/sarsinti';
 import { fitTo } from './cizim';
@@ -53,9 +52,9 @@ export class DekorCizim {
         }
     }
 
-    private kur(tur: DekorTur, boy = 260, uretici: UreticiId = 'demirkor'): Nesne {
+    private kur(tur: DekorTur, boy = 260, model: 'demirkor' | 'ayaz' = 'demirkor'): Nesne {
         const g = new THREE.Group(), malzeme: THREE.MeshStandardMaterial[] = [];
-        if (tur === 'kervan') g.add(modelKur(uretici, boy).g);   // kervanlar Demirkor gövdesi: halkalı, siyah
+        if (tur === 'kervan') g.add(modelKur(model, boy).g);   // kervanlar Demirkor gövdesi: halkalı, siyah
         else {
             const { yol, boy: yapiBoy } = YAPI[tur];
             if (doModel(yol)) {

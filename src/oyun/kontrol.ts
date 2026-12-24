@@ -266,10 +266,10 @@ function ok(kosul: unknown, mesaj: string): void {
         && rk({ adim: 'izgara', gemiAcik: true, bayrak: EG_BAYRAK.kalkan | EG_BAYRAK.motor | EG_BAYRAK.bagla })!.tuslar[0] === 'G',
         'ızgara dersi sırayla: G aç → Kalkan → Motor → Çoğaltıcı → G kapat');
     const kareStr = (ks: ReturnType<typeof rehberHedefKareler>) => ks?.map(h => h.join(',')).join(';') ?? '';
-    ok(kareStr(rehberHedefKareler('kalkanParca')) === '1,4;2,4'
-        && kareStr(rehberHedefKareler('motorParca')) === '4,5;5,5'
-        && kareStr(rehberHedefKareler('cokluParca')) === '3,1'
-        && kareStr(rehberHedefKareler('silahParca')) === '5,1;6,1;4,2;5,2',
+    ok(kareStr(rehberHedefKareler('kalkanParca')) === '6,2;6,3'
+        && kareStr(rehberHedefKareler('motorParca')) === '3,5;4,5'
+        && kareStr(rehberHedefKareler('cokluParca')) === '5,1'
+        && kareStr(rehberHedefKareler('silahParca')) === '3,2;3,3;4,3;4,4',
         'ekipman ve yeni skill hedefleri tam şekil hücreleriyle parlar');
 
     // T6: Taktik adımında V/arkadan zorunlu değil, yalnız Roket Q bir kez gösterilir
@@ -504,7 +504,7 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
     /** Tahmin ile sunucu 5 sn itkiyle uçar; düzeltme yok; fark saniye olarak (o hızda kaç sn'lik yol). `burun`: ortada sunucudaki burun bu kadar döner, paketler tahmini düzeltir. */
     const uc = (tur: HalkaTur, burun = 0): { fark: number; burun: number } => {
         const e = evrenKur(3), p = giris(e, 'a', 'A', () => ({ ...yeniKayit('A'), hikaye: adimNo('sonmus') })), su = e.sistemler['Sultanhanı'], g = su.gemiler.a, t = new Tahmin(), once = performance.now;
-        halkaTak(p.kayit, 0, halkaEkle(p.kayit, tur).id);
+        halkaTak(p.kayit, halkaEkle(p.kayit, tur).id);
         Object.assign(g, { x: 150_000, z: -200_000, yon: 0, scYon: 0 });
         const paket = () => sistemDurumPaketi(su, sistemGemileri(su), p, galaksiDurumu(e, p), false);
         let simdi = 0;

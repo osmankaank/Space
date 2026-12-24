@@ -18,13 +18,13 @@ export interface Gorev {
     is: { tur: 'obj'; obj: ObjTur } | { tur: 'damar'; zincir: number } | { tur: 'muhafiz' };
     /** Haritada ve Navigasyon'da tek satır. */
     hedef: string;
-    odul: { parca?: [TurId, Nadirlik]; plaka?: 1; maden?: Partial<MadenKesesi> };
+    odul: { parca?: [TurId, Nadirlik]; maden?: Partial<MadenKesesi> };
 }
 
 export const GOREVLER: readonly Gorev[] = [
     { kod: 'fener', ad: 'Susan Kule', sistem: 'VM-91-4', adim: 'muhur', is: { tur: 'obj', obj: 'kule' }, hedef: 'Sinyal Kulesi\'ni ayakta tut', odul: { parca: ['kalkan', 1], maden: { elmas: 10 } } },
     { kod: 'kor', ad: 'Kayıp Madenci', sistem: 'YL-39-6', adim: 'muhur', is: { tur: 'damar', zincir: 5 }, hedef: 'Maden zincirini 5\'e çıkar', odul: { parca: ['guclu', 1] } },
-    { kod: 'golge', ad: 'Yakıt Gemisi', sistem: 'VN-81-5', adim: 'iz', is: { tur: 'obj', obj: 'kruvazor' }, hedef: 'Kruvazör enkazının çekirdeğini patlat', odul: { plaka: 1 } },
+    { kod: 'golge', ad: 'Yakıt Gemisi', sistem: 'VN-81-5', adim: 'iz', is: { tur: 'obj', obj: 'kruvazor' }, hedef: 'Kruvazör enkazının çekirdeğini patlat', odul: { maden: { yakut: 12, kobalt: 6 } } },
     { kod: 'kanca', ad: 'Erra\'nın Geçidi', sistem: 'VM-78-3', adim: 'iz', is: { tur: 'muhafiz' }, hedef: 'Bölge muhafızını yen', odul: { maden: { yakut: 20 } } },
     { kod: 'kapsul', ad: 'Kaydın İkinci Yarısı', sistem: 'VP-24-5', adim: 'yuk', is: { tur: 'obj', obj: 'iz_surme' }, hedef: 'Kaydı çalan kaptanı bul ve indir', odul: { parca: ['kopru', 1], maden: { elmas: 15 } } },
 ];
@@ -42,7 +42,6 @@ export function gorevBitir(k: Kayit, sistem: string, is: Gorev['is']['tur'], ne:
     if (!q || (q.is.tur === 'obj' && q.is.obj !== ne) || (q.is.tur === 'damar' && !(Number(ne) >= q.is.zincir))) return null;
     k.gorev[q.kod] = 2;
     if (q.odul.parca) parcaEkle(k, ...q.odul.parca);
-    if (q.odul.plaka) parcaEkle(k, 'plaka', 0);
     for (const m of MADEN_TURLERI) k.maden[m] += q.odul.maden?.[m] ?? 0;
     return q;
 }

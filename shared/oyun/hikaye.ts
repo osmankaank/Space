@@ -45,8 +45,6 @@ export interface Adim {
     telsiz?: string;
     /** Adım geçilince verilen parçalar: [tür, nadirlik] listesi. */
     oduller?: readonly (readonly [TurId, Nadirlik])[];
-    /** Adım geçilince verilen Gövde Plakası. */
-    plaka?: number;
 }
 
 
@@ -69,25 +67,25 @@ export const ADIMLAR: Adim[] = [
     // --- Bölge 2 · Enkaz (~1.800 br) ---
     { kod: 'enkaz', perde: 1, baslik: 'Enkaz', hedef: 'İlerideki yük gemisi enkazına yaklaş', t: 'yaklas', yer: 'kervan', telsiz: 'enkaz', oduller: [['kalkan', 0], ['motor', 1], ['coklu', 1]] },
     { kod: 'izgara', perde: 1, baslik: 'Gemi ve Parçalar', hedef: 'Yeni parçaları gemi ızgarasına yerleştir', t: 'ders', yer: 'izgara', telsiz: 'izgara' },
-    { kod: 'taktik', perde: 1, baslik: 'Çatışma', hedef: 'Gelen iki düşman dalgasını yen', t: 'temizle', yer: 'kervan', telsiz: 'taktik' },
+    { kod: 'taktik', perde: 1, baslik: 'Çatışma', hedef: 'Gelen iki düşman dalgasını yen', t: 'temizle', yer: 'kervan', telsiz: 'taktik', oduller: [['zirh', 0]] },
     // --- Bölge 3 · Gezegen Yörüngesi (~32.000 br) ---
     { kod: 'hiz_bari', perde: 1, baslik: 'Hız ve Işık Hızı', hedef: 'Shift ile ışık hızı çizgisini geç ve yavaşla', t: 'ders', yer: 'hiz_bari', telsiz: 'hiz_bari' },
     { kod: 'harita', perde: 1, baslik: 'Harita ve Otomatik Uçuş', hedef: 'Haritadan Kızıl Kuşak\'ı seç ve Shift ile uç', t: 'yaklas', yer: 'kusak', telsiz: 'harita' },
     // --- Bölge 4 · Kızıl Asteroit Kuşağı (~55.000 br) ---
     { kod: 'damar', perde: 1, baslik: 'Maden Damarı', hedef: 'Parlayan yakut kayalarını kır', t: 'ders', yer: 'damar', telsiz: 'damar' },
     // --- Bölge 5 · Kırık Çekirdek (~60.000 br) ---
-    { kod: 'cekirdek', perde: 1, baslik: 'Kırık Çekirdek', hedef: 'Haritadan Kırık Çekirdek\'i seç ve uç', t: 'yaklas', yer: 'cekirdek', telsiz: 'cekirdek' },
+    { kod: 'cekirdek', perde: 1, baslik: 'Kırık Çekirdek', hedef: 'Haritadan Kırık Çekirdek\'i seç ve uç', t: 'yaklas', yer: 'cekirdek', telsiz: 'cekirdek', oduller: [['zirh', 0]] },
     { kod: 'bekci', perde: 1, baslik: 'Sistem Bekçisi', hedef: 'Sistem Bekçisi\'ni yen ve Yıldırım silahını topla', t: 'temizle', yer: 'cekirdek', telsiz: 'bekci' },
     { kod: 'ikinci_silah', perde: 1, baslik: 'Yeni Silah', hedef: 'Yıldırım silahını gemiye tak ve dene', t: 'ders', yer: 'ikinci_silah', telsiz: 'ikinci_silah' },
     { kod: 'sicrama', perde: 1, baslik: 'İlk Sıçrama', hedef: 'Otrar sistemine sıçra · J', t: 'varis', yer: 'Sultanhanı', telsiz: 'sicrama' },
     { kod: 'isik', perde: 1, baslik: 'Otrar', hedef: 'İstasyona uç ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
     // --- Ortak dünya: 1. Perde "Son Konvoy" ---
     { kod: 'yagma', perde: 1, baslik: 'Vurulan Konvoy', hedef: 'Vurulan konvoya git, Namtar\'ı yen · Harita (M)', t: 'yen', yer: 'Sultanhanı/yagma', telsiz: 'yagma' },
-    { kod: 'sonmus', perde: 1, baslik: 'Boş Reaktörler', hedef: 'Otrar\'a dön ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus' },
+    { kod: 'sonmus', perde: 1, baslik: 'Boş Reaktörler', hedef: 'Otrar\'a dön ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus', oduller: [['kalkan', 0]] },
     { kod: 'muhur', perde: 1, baslik: 'Sevkiyat Kaydı', hedef: 'Suyab\'a yanaş · Harita (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
     { kod: 'iz', perde: 1, baslik: 'Muvatal\'ın Rotası', hedef: 'VN-83-2\'deki konvoyu bul, Nergal\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
-    { kod: 'yuk', perde: 1, baslik: 'Kayıt Dışı Yük', hedef: 'Seyir kaydını Sarkel\'e götür', t: 'yanas', yer: 'Alay Han', plaka: 1, telsiz: 'yuk' },
-    { kod: 'sir', perde: 1, baslik: 'Yükün Kaynağı', hedef: 'Gövde Plakası senin: Gemi (G) penceresinde kilitli bir kareye bırak · 2. perde yazılıyor', t: 'son', yer: '', telsiz: 'sir' },
+    { kod: 'yuk', perde: 1, baslik: 'Kayıt Dışı Yük', hedef: 'Seyir kaydını Sarkel\'e götür', t: 'yanas', yer: 'Alay Han', telsiz: 'yuk' },
+    { kod: 'sir', perde: 1, baslik: 'Yükün Kaynağı', hedef: '1. perde bitti. Muvatal\'ın izi içeriye, merkeze gidiyor · 2. perde yazılıyor', t: 'son', yer: '', telsiz: 'sir' },
 ];
 
 /**
@@ -118,6 +116,7 @@ export const TELSIZ: Record<string, Satir[]> = {
     yagma: [
         { kim: 'Sencar', soz: 'Üç aydır merkezden konvoy gelmiyor. Dün gece biri bu sistemde vuruldu.', yuz: 'pervin' },
         { kim: 'Sencar', soz: 'Sen de o yönden geldin. Enkaza git, ne bulursan bana getir.', yuz: 'pervin' },
+        { kim: 'Sencar', soz: 'Kokpitle yola çıkılmaz. Tersanede üç gövde var, birini al.', yuz: 'pervin' },
     ],
     yagma_1: [{ kim: 'Kavis', soz: 'İlk gemi boş. Gövdesi sağlam, reaktörü çalışmıyor.' }],
     yagma_2: [{ kim: 'Kayıt 9', soz: 'Yüke dokunmadılar. Reaktördeki Öz\'ü çekip gittiler.', yuz: 'yagma' }],

@@ -72,10 +72,10 @@ export function ogrenilenYaz(depo: Pick<Storage, 'setItem'>, ad: string, kume: R
  * tam şekil hücreleri (ör. 2 karelik Kalkan/Motor, 1 karelik Çoğaltıcı, 4 karelik S-şekilli Yıldırım).
  */
 export function rehberHedefKareler(isik: RehberIsik): readonly Hucre[] | null {
-    if (isik === 'kalkanParca' || isik === 'yuvaKare') return [[1, 4], [2, 4]];
-    if (isik === 'motorParca' || isik === 'motorKare') return [[4, 5], [5, 5]];
-    if (isik === 'cokluParca' || isik === 'bagKare') return [[3, 1]];
-    if (isik === 'silahParca' || isik === 'silahKare') return [[5, 1], [6, 1], [4, 2], [5, 2]];
+    if (isik === 'kalkanParca' || isik === 'yuvaKare') return [[6, 2], [6, 3]];
+    if (isik === 'motorParca' || isik === 'motorKare') return [[3, 5], [4, 5]];
+    if (isik === 'cokluParca' || isik === 'bagKare') return [[5, 1]];
+    if (isik === 'silahParca' || isik === 'silahKare') return [[3, 2], [3, 3], [4, 3], [4, 4]];
     return null;
 }
 

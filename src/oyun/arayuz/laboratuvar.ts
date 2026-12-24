@@ -3,7 +3,7 @@
 
 import type { LabIs, Niyet } from '../../../shared/oyun/evren';
 import { acikKareler, dahiliYenile, donustur, kalibreEt, muhurle, verimle, yukselt, type Kayit } from '../../../shared/oyun/kayit';
-import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, PLAKA_MADEN, kalibreBedeli, type MadenKesesi, type MadenTur } from '../../../shared/oyun/maden';
+import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, kalibreBedeli, type MadenKesesi, type MadenTur } from '../../../shared/oyun/maden';
 import { BILE_KREDI, BIRLESTIRME_BEDELI, SOK_OZ, TURLER, parcaAdi, parcaSekli, sekilTasinmis, sigarMi, yapiHesapla, type Hucre, type Parca } from '../../../shared/oyun/parca';
 import { tas } from '../harita/panel';
 import { centik, izgaraOnizlemeSvg, parcaKarti, parcaSirala, sayi } from './gemi';
@@ -24,7 +24,7 @@ const bol = Object.fromEntries(MADEN_TURLERI.map(t => [t, 1e6])) as MadenKesesi;
 
 /** Maden dışında bir engel varsa nedeni: iş, madeni bol bir kopyada denenir. */
 function engel(is: LabIs, p: Parca, k: Kayit): string {
-    const q = { ...p }, d: Kayit = { ...k, parcalar: [q], izgara: [], cubuk: [], izgaralar: {}, cubuklar: {}, maden: { ...bol } }, zar = () => 0;
+    const q = { ...p }, d: Kayit = { ...k, parcalar: [q], izgara: [], cubuk: [], maden: { ...bol } }, zar = () => 0;
     if (is === 'sekil') return p.muhurlu ? 'Bu modül işlenmez' : sekilYerleri(parcaSekli(p)).length ? '' : 'Tek karelik modül';
     const r = is === 'kalibre' ? kalibreEt(d, p.id) : is === 'donustur' ? donustur(d, p.id, 1, zar) : is === 'yukselt' ? yukselt(d, p.id, zar)
         : is === 'verim' ? verimle(d, p.id, zar) : is === 'dahili' ? dahiliYenile(d, p.id, zar) : muhurle(d, p.id, zar);
@@ -74,7 +74,7 @@ export class Laboratuvar {
 
     html(k: Kayit, kredi: number): string {
         this.guncelle(k);
-        const takili = new Set(k.izgara.map(z => z.p)), l = k.parcalar.filter(p => TURLER[p.tur].sinif !== 'plaka').sort(parcaSirala);
+        const takili = new Set(k.izgara.map(z => z.p)), l = [...k.parcalar].sort(parcaSirala);
         const gemide = l.filter(p => takili.has(p.id)), ambar = l.filter(p => !takili.has(p.id));
         this.secili ??= (gemide[0] ?? ambar[0])?.id ?? null;
         const sec = l.find(p => p.id === this.secili) ?? null;
@@ -85,12 +85,9 @@ export class Laboratuvar {
                 ${p.taslar?.length ? `<span class="kucuk vurgu">✦${p.taslar.length}</span>` : ''}${p.zar ? `<span class="kucuk soluk${zarSnf}">%${p.zar}</span>` : ''}</button>`;
         };
         const grup = (ad: string, liste: Parca[], g: boolean) => liste.length ? `<div class="ocak-grup-baslik">${ad} (${liste.length})</div>${liste.map(p => oge(p, g)).join('')}` : '';
-        const plaka = MADEN_TURLERI.filter(t => t !== 'oniks'), plakaEksik = plaka.find(t => k.maden[t] < PLAKA_MADEN);
         return `<div class="lab-kese">${MADEN_TURLERI.map(t => `<span class="${k.maden[t] ? '' : 'soluk'}" title="${MADENLER[t].ad}">${tas(t, 15)}${sayi(k.maden[t])}</span>`).join('')}</div>
             <div class="ocak-kutu"><div class="ocak-liste">${l.length ? grup('Gemide', gemide, true) + grup('Ambar', ambar, false) : '<div class="kucuk soluk">İşlenecek modül yok.</div>'}</div>
-            ${sec ? this.sagHtml(sec, k, kredi, takili.has(sec.id)) : ''}</div>
-            <div class="lab-satir lab-plaka">${ikon('plaka', 16)}<span class="ad">Gövde Plakası üret</span><span class="kucuk soluk">${plaka.map(t => tas(t, 11)).join('')} ${PLAKA_MADEN}'er</span><span class="ara"></span>
-                <button class="dugme kucuk-d${plakaEksik ? ' ikincil' : ''}" ${plakaEksik ? `data-lab-bul="${plakaEksik}"` : 'data-lab-is="plaka"'}>${plakaEksik ? 'Haritada bul' : 'Üret'}</button></div>`;
+            ${sec ? this.sagHtml(sec, k, kredi, takili.has(sec.id)) : ''}</div>`;
     }
 
     private sagHtml(p: Parca, k: Kayit, kredi: number, takili: boolean): string {
@@ -145,7 +142,7 @@ export class Laboratuvar {
             if (is === 'sekil') { this.sekil = { al: null, koy: null }; this.b.yenile(); return; }
             if (is === 'asiri' && performance.now() - this.asiriT >= 4000) { this.asiriT = performance.now(); this.b.yenile(); return; }   // geri alınmaz: iki tıklama
             this.asiriT = 0;
-            this.b.niyet(is === 'plaka' ? { t: 'lab', is } : { t: 'lab', is, p });
+            this.b.niyet({ t: 'lab', is, p });
         });
         her('lab-kare', (v, el) => {
             const h = v.split(',').map(Number) as [number, number];

@@ -26,5 +26,3 @@ export const BEDEL: Record<'donustur' | 'yukselt' | 'verim' | 'dahili' | 'sekil'
 };
 /** Kalibrasyonun sıradaki +2'si: 1, 2, … 10 Kükürt (sıfırdan tavana 55). */
 export const kalibreBedeli = (kalite: number): number => 1 + Math.floor(kalite / 2);
-/** Bir Gövde Plakası: Oniks dışındaki altı madenden bu kadar. */
-export const PLAKA_MADEN = 15;

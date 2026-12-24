@@ -84,6 +84,10 @@ export class Pencere {
     y = 0;
     /** Rıhtımda görünüyor mu (durumsal pencereler için). */
     gorunur = true;
+    /** Bekleyen bir iş var: rıhtımdaki simge parlar. */
+    private haber = false;
+    haberVer(v: boolean): void { if (v !== this.haber) { this.haber = v; this.y_.rihtimCiz(); } }
+    get haberli(): boolean { return this.haber && !this.acik; }
     yerlesti = false;
     /** Elle taşındı: ekran değişince yerinde kalır. */
     tasindi = false;
@@ -427,7 +431,7 @@ export class PencereYoneticisi {
 
     rihtimCiz(): void {
         const ic = [...this.pencereler.values()].filter(p => p.gorunur && this.izinli(p)).map(p => {
-            return `<button class="r-simge${p.acik ? ' acik' : ''}" data-id="${p.ayar.id}" title="${p.ayar.baslik}${p.ayar.tus ? ` (${p.ayar.tus.toUpperCase()})` : ''}">${ikon(p.ayar.ikon, 18)}</button>`;
+            return `<button class="r-simge${p.acik ? ' acik' : ''}${p.haberli ? ' haber' : ''}" data-id="${p.ayar.id}" title="${p.ayar.baslik}${p.ayar.tus ? ` (${p.ayar.tus.toUpperCase()})` : ''}">${ikon(p.ayar.ikon, 18)}</button>`;
         }).join('');
         if (this.rihtimHtml === ic) return;
         this.rihtimHtml = ic;

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
 import { acilista, adimBul } from '../../shared/oyun/hikaye';
+import { bosKare } from '../../shared/oyun/seviye';
 import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
 import { SC } from '../../shared/oyun/supercruise';
 import { UC, hizliOran, kameraZoomOrani, ucusCarpani } from '../../shared/oyun/ucus';
@@ -82,6 +83,7 @@ class Oyun {
     private aciklama!: AciklamaPaneli;
     private ogrenilen = new Set<string>();
     private ogrenilenPilot = '';
+    private sonSeviye = 0;
     private sinema = new AcilisSinema();
     private kameraYon = 0;
     private wasGemiAcik = false;
@@ -194,7 +196,12 @@ class Oyun {
             if (b.kayit.ad !== this.ogrenilenPilot) {
                 this.ogrenilenPilot = b.kayit.ad;
                 this.ogrenilen = ogrenilenOku(localStorage, b.kayit.ad);
+                if (b.kayit.tasindi) this.yazilar.mesaj(`Gemin yeni gövdeye taşındı. Sığmayan parçalar ambarda, ${bosKare(b.kayit)} kare açabilirsin.`);
+            } else if (b.kayit.seviye > this.sonSeviye) {
+                this.yazilar.mesaj(`${b.kayit.seviye}. seviye.${bosKare(b.kayit) > 0 ? ' Gemide bir kare açabilirsin.' : ''}`);
+                ses.cal('parca_don');
             }
+            this.sonSeviye = b.kayit.seviye;
             this.tahmin.halka(ucusCarpani(b.kayit));
             this.yazilar.gorevYeri = adimBul(b.kayit.hikaye).yer || null;
             this.sinema.adim(adimBul(b.kayit.hikaye).kod);
