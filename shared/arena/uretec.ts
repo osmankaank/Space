@@ -24,7 +24,7 @@ export type TemaAd = keyof typeof TEMA;
 
 const ADLAR = ['Poyraz', 'Karga', 'Kuzgun', 'Çakal', 'Barut', 'Bozkurt', 'Yılan', 'Kıvılcım', 'Fırtına', 'Gölge', 'Taş', 'Atmaca', 'Doru', 'Demir', 'Kül', 'Sis', 'Akrep', 'Tilki', 'Şahin', 'Buz', 'Diken', 'Kara', 'Rüzgâr', 'Kor', 'Yaban', 'Şimşek', 'Kaya', 'Ayaz', 'Deli', 'Toz'];
 
-export interface Rakip { ad: string; tema: TemaAd; plan: GemiPlani; huy: Huy; tohum: number; seviye: number; zor: number; /** Yanındaki gemiler. */ ekip?: GemiPlani[]; /** Dev av: taşıdığı özel parça. */ dev?: ParcaKod }
+export interface Rakip { ad: string; tema: TemaAd; plan: GemiPlani; huy: Huy; tohum: number; seviye: number; zor: number; /** Yanındaki gemiler. */ ekip?: GemiPlani[]; /** Dev av: taşıdığı özel parça. */ dev?: ParcaKod; /** Bir oyuncunun gemisi. */ konuk?: boolean }
 
 const kademe = (sev: number, r: number): number => {
     const o = (sev - 1) * 0.38 + r * 1.3 - 0.6;   // 1. dövüş hep gri, 10.'da mavi-mor
@@ -40,7 +40,7 @@ export const yeniEsya = (kod: ParcaKod, renk = 0): Esya => ({ id: no++, kod, ren
 /** Kayıttan dönünce kimlikler çakışmasın. */
 export const kimlikIlerlet = (en: number): void => { no = Math.max(no, en + 1); };
 
-export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => number): GemiPlani {
+export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => number, ozel?: ParcaKod): GemiPlani {
     const T = TEMA[temaAd], plan: GemiPlani = { ad: '', yerler: [{ esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 }] };
     const uygun = (l: ParcaKod[]): ParcaKod[] => { const u = l.filter(k => tanim(k).ilk <= sev + 1); return u.length ? u : l.slice(0, 1); };
     const sec = (l: ParcaKod[]): ParcaKod => l[Math.floor(r() * l.length)];
@@ -53,6 +53,8 @@ export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => nu
     const ekle = (kod: ParcaKod, yan = 0, deg?: Yer): Yer | null => { const y = koy(kod, yan, deg); if (y) n++; return y; };
     ekle(sec(uygun(T.silah)), 0);
     ekle('motor', 0);
+    // Devin özel parçası gövde dolmadan, bir kirişin ucuna
+    if (ozel && tanim(ozel).tur !== 'destek') { const k = koy('uzunkiris', 1), y = k && enIyiYer(plan, yeniEsya(ozel, 2), r, 1, k); if (y) plan.yerler.push(y); }
     let adim = 0;
     while (n < parca && adim++ < 60) {
         const q = adim % 6;
@@ -69,6 +71,12 @@ export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => nu
 }
 
 /** `sev` 1..10. `zor` −1 kolay, 0 denk, 1 zor: parça sayısı ve pilotun ustalığı. */
+/** Gerçek bir oyuncunun yaptığı gemi, yapay pilotla. */
+export function konukRakip(plan: GemiPlani, sev: number, tohum: number): Rakip {
+    return { ad: plan.ad, tema: 'avci', plan, huy: { beceri: Math.min(0.92, 0.2 + sev * 0.07), toplar: true, mesafe: 0.9, kokpit: 0.35 }, tohum, seviye: sev, zor: 1, konuk: true };
+}
+export const buyuklukFarki = (plan: GemiPlani, sev: number): number => (plan.yerler.length - 1) / buyukluk(sev);
+
 export function rakipUret(sev: number, zor: number, tohum: number, haric: TemaAd[] = []): Rakip {
     const r = rastgele(tohum), aday = Object.keys(TEMA).filter(t => TEMA[t].ilk <= sev && !haric.includes(t) && (sev === 1 || t !== 'acemi'));
     const tema = aday[Math.floor(r() * aday.length)] ?? 'avci', T = TEMA[tema];
@@ -84,9 +92,8 @@ const DEV_AD = ['Kıyamet', 'Yutan', 'Demirbaş', 'Karabasan', 'Son Nefes', 'Kö
 export function devUret(sev: number, ozel: ParcaKod, tohum: number): Rakip {
     const r = rastgele(tohum), tema = (Object.keys(TEMA) as TemaAd[]).filter(t => TEMA[t].ilk <= sev && t !== 'acemi' && t !== 'bicici');
     const t = ozel === 'kiskac' ? 'pompaci' : tema[Math.floor(r() * tema.length)], T = TEMA[t];
-    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.92 : 0.6)), t, r);
+    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.92 : 0.6)), t, r, ozel);
     if (tanim(ozel).tur === 'destek') { const s = plan.yerler.filter(y => tanim(y.esya.kod).tur === 'silah').sort((a, b) => b.x - a.x); for (const q of s) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1, q); if (y) { plan.yerler.push(y); break; } } }
-    else { const k = enIyiYer(plan, yeniEsya('uzunkiris', 1), r, 1); if (k) { plan.yerler.push(k); const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1, k); if (y) plan.yerler.push(y); } }
     if (!plan.yerler.some(y => y.esya.kod === ozel)) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1); if (y) plan.yerler.push(y); }
     for (let i = 0; i < sev / 4; i++) { const y = enIyiYer(plan, yeniEsya(sev > 6 ? 'agirzirh' : 'zirh', 1), r, 1); if (y) plan.yerler.push(y); }
     const ad = DEV_AD[Math.floor(r() * DEV_AD.length)];

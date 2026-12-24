@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "arkadas": "npm run build && npm --prefix server run arkadas"
+    "arkadas": "npm run build && npm --prefix server run arkadas",
+    "kopus": "vite build --config tools/arena/vite.kopus.ts && npm --prefix server run kopus"
   },
   "dependencies": {
     "postprocessing": "^6.39.6",

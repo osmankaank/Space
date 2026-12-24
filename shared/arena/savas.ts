@@ -93,7 +93,8 @@ export interface SavasKur { gemiler: { plan: GemiPlani; takim: number; kokpitCan
 
 const kis = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const aciFark = (a: number, b: number): number => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
-export const rastgele = (s: number): (() => number) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
+export type Rast = (() => number) & { durum(): number; kur(v: number): void };
+export const rastgele = (s: number): Rast => Object.assign(() => { s |= 0; s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }, { durum: () => s, kur: (v: number) => { s = v; } });
 
 export class Savas {
     t = 0;
@@ -106,7 +107,7 @@ export class Savas {
     kayalar: Kaya[];
     olay: Olay[] = [];
     kazanan = -1;
-    readonly r: () => number;
+    readonly r: Rast;
     private no = 1;
     private arenaR: number;
 
@@ -500,10 +501,11 @@ export class Savas {
 
     private beceriler(g: SGemi): void {
         g.beceri.forEach((b, i) => {
-            const bas = (g.girdi.beceri >> i) & 1 && !((g.oncekiBeceri >> i) & 1), q = bas ? b.birim.find(w => w.bekle <= 0 && w.modul.some(m => this.t >= m.sus)) : null;
-            if (q) { q.bekle = b.sure; this.beceriYap(g, { kod: b.kod, modul: q.modul }); }
+            const bit = 1 << i, tutulu = (g.girdi.beceri & bit) !== 0;
+            if (!tutulu) { g.oncekiBeceri &= ~bit; return; }
+            const q = !(g.oncekiBeceri & bit) ? b.birim.find(w => w.bekle <= 0 && w.modul.some(m => this.t >= m.sus)) : null;
+            if (q) { q.bekle = b.sure; g.oncekiBeceri |= bit; this.beceriYap(g, { kod: b.kod, modul: q.modul }); }
         });
-        g.oncekiBeceri = g.girdi.beceri;
     }
 
     private beceriYap(g: SGemi, b: Pick<Beceri, 'kod' | 'modul'>): void {
@@ -786,11 +788,38 @@ export class Savas {
         this.olay.push({ t: 'bitti', kazanan: this.kazanan });
     }
 
+    /** İki tarayıcıda hesap ayrıştı mı: durumun kısa özeti. */
+    imza(): number {
+        let h = Math.round(this.t * 60);
+        const kat = (v: number) => { h = Math.imul(h ^ Math.round(v * 64), 16777619) | 0; };
+        for (const g of this.gemiler) { kat(g.x); kat(g.z); kat(g.a); kat(g.m.length); kat(g.kokpit.can); }
+        kat(this.mermiler.length); kat(this.enkazlar.length);
+        return h;
+    }
+    /** Bütün durum düz veri olarak; `al` ile öbür tarafta aynen kurulur. */
+    ver(): string {
+        return JSON.stringify({ t: this.t, no: this.no, r: this.r.durum(), k: this.kazanan, m: this.mermiler, d: this.dronlar, y: this.mayinlar, e: this.enkazlar, dl: this.delikler, g: this.gemiler.map(g => ({ ...g, h: 0, u: 0, kokpit: g.kokpit.id, isin: [], beceri: g.beceri.map(b => ({ kod: b.kod, birim: b.birim.map(q => [q.esya, q.bekle]) })) })) });
+    }
+    al(ham: string): void {
+        const d = JSON.parse(ham);
+        this.t = d.t; this.no = d.no; this.r.kur(d.r); this.kazanan = d.k; this.mermiler = d.m; this.dronlar = d.d; this.mayinlar = d.y; this.enkazlar = d.e; this.delikler = d.dl;
+        d.g.forEach((q: SGemi & { kokpit: unknown }, i: number) => {
+            const g = this.gemiler[i], bek = new Map((q.beceri as unknown as { birim: [number, number][] }[]).flatMap(b => b.birim)), kid = q.kokpit as unknown as number;
+            Object.assign(g, q, { beceri: g.beceri, h: g.h, u: g.u });
+            g.kokpit = g.m.find(m => m.id === kid) ?? g.kokpit;
+            const kal = g.kalkan.can;
+            this.yenile(g);
+            g.kalkan.can = kal;
+            for (const b of g.beceri) for (const w of b.birim) w.bekle = bek.get(w.esya) ?? 0;
+            this.beceriSay(g);
+        });
+    }
+
     /** Kazananın ganimeti: rakipten kopup takılan ya da boşlukta kalan sağlam parçalar. */
     ganimet(takim: number): { kod: ParcaKod; renk: number }[] {
         const out: { kod: ParcaKod; renk: number }[] = [];
         for (const g of this.gemiler) if (g.takim === takim) for (const m of g.m) if (m.gecici && m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
-        for (const e of this.enkazlar) for (const m of e.m) if (m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
+        if (this.kazanan === takim) for (const e of this.enkazlar) for (const m of e.m) if (m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
         return out;
     }
 }

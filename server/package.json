@@ -6,6 +6,7 @@
     "scripts": {
         "dev": "tsx watch src/index.ts",
         "arkadas": "tsx src/index.ts arkadas",
+        "kopus": "tsx src/kopus.ts",
         "build": "tsc",
         "start": "node dist/server/src/index.js"
     },

@@ -47,6 +47,8 @@ try {
         if (a.tusBas && !basili.has(a.tusBas)) { basili.add(a.tusBas); await tus('keyDown', a.tusBas); }
         if (a.tusBirak) { basili.delete(a.tusBirak); await tus('keyUp', a.tusBirak); }
         if (a.bekle) await bekle(a.bekle);
+        if (a.dosyaYaz) writeFileSync(join(cikti, a.dosyaYaz), String(await js(a.deger)));
+        if (a.dosyaBekle) { const d = join(cikti, a.dosyaBekle); for (let i = 0; i < 100 && !existsSync(d); i++) await bekle(100); await js(a.sonra.replace('$D', readFileSync(d, 'utf8'))); }
         if (a.js) { const v = await js(a.js); if (v !== undefined && v !== null) console.log(typeof v === 'string' ? v : JSON.stringify(v)); }
         if (a.fare) await fare('mouseMoved', ...a.fare);
         if (a.bas) { await fare('mouseMoved', ...a.bas); await fare('mousePressed', ...a.bas, sol); await bekle(40); await fare('mouseReleased', ...a.bas, sol); }

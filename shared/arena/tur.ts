@@ -2,7 +2,7 @@
 
 import { OZEL, PARCA, tanim, type Esya, type GemiPlani, type ParcaKod, type Yer } from './tanim';
 import { bagliYerler, enIyiYer, sigar } from './izgara';
-import { devUret, ekipUret, kimlikIlerlet, oduller, rakipUret, yeniEsya, type Rakip } from './uretec';
+import { buyuklukFarki, devUret, ekipUret, kimlikIlerlet, konukRakip, oduller, rakipUret, yeniEsya, type Rakip } from './uretec';
 import { rastgele } from './savas';
 
 export const DOVUS_SAYISI = 10, CAN = 3, AMBAR = 18;
@@ -26,14 +26,16 @@ export interface Tur {
     bitti: 'sampiyon' | 'kayip' | null;
     /** Her dövüşe girilen geminin küçük resmi: sonda geminin hikâyesi. */
     album: string[];
+    /** Oyuncuların yolladığı ve kendi eski gemilerin; boyu tutan dövüşte av olarak çıkar. */
+    konuk: GemiPlani[];
 }
 
 export function baslangicGemi(ad: string): GemiPlani {
     return { ad, yerler: [{ esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 }, { esya: yeniEsya('lazer'), x: 0, z: 2, d: 0 }, { esya: yeniEsya('motor'), x: 0, z: -2, d: 0 }] };
 }
 
-export const yeniTur = (ad: string, tohum: number): Tur =>
-    ({ v: 1, tohum, dovus: 1, can: CAN, deneme: 0, gemi: baslangicGemi(ad), ambar: [yeniEsya('kiris'), yeniEsya('zirh')], secim: null, secimNeden: null, koparilan: 0, galibiyet: 0, sure: 0, bitti: null, album: [] });
+export const yeniTur = (ad: string, tohum: number, konuk: GemiPlani[] = []): Tur =>
+    ({ v: 1, tohum, dovus: 1, can: CAN, deneme: 0, gemi: baslangicGemi(ad), ambar: [yeniEsya('kiris'), yeniEsya('zirh')], secim: null, secimNeden: null, koparilan: 0, galibiyet: 0, sure: 0, bitti: null, album: [], konuk });
 
 export const devMi = (d: number): boolean => d === 5 || d === DOVUS_SAYISI;
 
@@ -48,9 +50,11 @@ export function avlar(t: Tur): Rakip[] {
         const r = rastgele(turTohum(t, 3)), var_ = new Set([...t.gemi.yerler.map(y => y.esya.kod), ...t.ambar.map(e => e.kod)]), oz = [...OZEL].sort(() => r() - 0.5).sort((a, b) => +var_.has(a) - +var_.has(b));
         return oz.slice(0, 3).map((k, i) => devUret(Math.min(10, t.dovus), k, turTohum(t, i + 1)));
     }
+    const kn = t.dovus >= 3 ? t.konuk.filter(k => { const f = buyuklukFarki(k, t.dovus); return f > 0.72 && f < 1.35; }) : [], kr = rastgele(turTohum(t, 6));
     const ek = t.dovus >= 4 ? Math.floor(rastgele(turTohum(t, 5))() * 4) : -1;   // dörtte üç: seçeneklerden biri ekip
     for (let i = 0; i < 3; i++) {
         if (i === ek) { out.push(ekipUret(Math.min(10, t.dovus), turTohum(t, i + 1))); continue; }
+        if (i === 2 && kn.length && kr() < 0.7) { const k = kn[Math.floor(kr() * kn.length)]; out.push(konukRakip(k, Math.min(10, t.dovus), turTohum(t, i + 1))); continue; }
         const z = i - 1, r = rakipUret(Math.min(10, t.dovus), z, turTohum(t, i + 1), out.map(o => o.tema));
         out.push(r);
     }
@@ -169,6 +173,7 @@ export function turOku(ham: string | null): Tur | null {
         if (!t || t.v !== 1 || t.bitti || !t.gemi?.yerler?.length) return null;
         const hep = [...t.gemi.yerler.map(y => y.esya), ...t.ambar, ...(t.secim ?? [])];
         if (hep.some(e => !(e.kod in PARCA))) return null;
+        t.konuk ??= []; t.album ??= [];
         kimlikIlerlet(Math.max(...hep.map(e => e.id)));
         return t;
     } catch { return null; }

@@ -1,0 +1,88 @@
+// Canlı karşılaşmanın akışı: oda, hangarlar, rauntlar. Üç raunt alan kazanır. Yenilen daha iyi bir parça seçer.
+
+import type { GemiPlani } from '../../shared/arena/tanim';
+import { planOku } from '../../shared/arena/paylas';
+import { rastgele } from '../../shared/arena/savas';
+import { oduller, yeniEsya, yerUret } from '../../shared/arena/uretec';
+import { yeniTur, type Tur } from '../../shared/arena/tur';
+import { HUY } from '../../shared/arena/pilot';
+import { BOYA } from './gemiModel';
+import { Oda } from './ag';
+import type { DovusKur, DovusSonuc } from './dovus';
+
+export const RAUNT = 3;
+export interface KarsiEkran {
+    hangar: (t: Tur, k: KarsiBilgi) => void;
+    dovus: (k: DovusKur, bitti: (s: DovusSonuc) => void) => void;
+    bekle: (yazi: string, kod?: string) => void;
+    son: (kazandi: boolean, ben: number, o: number, rakip: string, yeniden: () => void) => void;
+    hata: (yazi: string) => void;
+}
+export interface KarsiBilgi { rakip: string; skor: [number, number]; raunt: number; hazir: () => void; sure: number }
+
+export class Karsi {
+    private oda = new Oda();
+    private tohum = 0; private raunt = 0; private skor: [number, number] = [0, 0];
+    private tur!: Tur;
+    private rakipAd = 'Rakip';
+    private benHazir = false; private rakipPlan: GemiPlani | null = null; private rakipRaunt = 0; private yeniden = [false, false];
+
+    constructor(private ad: string, private e: KarsiEkran) {
+        this.oda.onIleti = m => this.ileti(m);
+        this.oda.onKapandi = n => this.e.hata(n === 'gitti' ? 'Arkadaşın ayrıldı.' : 'Bağlantı koptu.');
+    }
+
+    async ac(kod?: string): Promise<void> {
+        this.e.bekle(kod ? 'Odaya giriliyor' : 'Oda açılıyor');
+        try { await this.oda.baglan(kod); } catch (h) {
+            const n = (h as Error).message;
+            this.e.hata(n === 'yok' ? 'Bu odayı bulamadım. Kod yanlış ya da oda kapanmış.' : n === 'dolu' ? 'Bu odada zaten iki kişi var.' : 'Sunucuya ulaşamadım. "npm run kopus" açık mı?');
+            return;
+        }
+        if (this.oda.yer === 0) this.e.bekle('Arkadaşını bekliyorum', this.oda.kod);
+    }
+
+    private ileti(m: { t: string; [k: string]: unknown }): void {
+        if (m.t === 'geldi') { this.tohum = Math.floor(Math.random() * 1e9); this.oda.yolla({ t: 'basla', tohum: this.tohum, ad: this.ad }); }
+        else if (m.t === 'basla') { this.tohum = Number(m.tohum) || 1; this.adAl(m.ad); this.oda.yolla({ t: 'ad', ad: this.ad }); this.macKur(); }
+        else if (m.t === 'ad') { this.adAl(m.ad); this.macKur(); }
+        else if (m.t === 'hazir') { const p = planOku(m.plan); if (!p) { this.e.hata('Arkadaşının gemisi okunamadı.'); return; } this.rakipPlan = p; this.rakipRaunt = Number(m.raunt); this.dene(); }
+        else if (m.t === 'yeniden') { this.yeniden[1] = true; this.yenidenDene(); }
+    }
+    private adAl(a: unknown): void { this.rakipAd = String(a ?? 'Rakip').replace(/[<>&"'`]/g, '').slice(0, 16) || 'Rakip'; }
+
+    private macKur(): void {
+        this.raunt = 1; this.skor = [0, 0]; this.yeniden = [false, false]; this.rakipPlan = null; this.rakipRaunt = 0;
+        this.tur = yeniTur(this.ad, this.tohum);
+        // İkisine de aynı başlangıç: fark, nasıl dizdiğinde
+        const r = rastgele(this.tohum);
+        this.tur.ambar = [yeniEsya('kiris'), yeniEsya('kiris'), yeniEsya('zirh'), yeniEsya('motor'), ...oduller(3, r, 4)];
+        this.hangarAc();
+    }
+    private hangarAc(): void {
+        this.benHazir = false;
+        this.e.hangar(this.tur, { rakip: this.rakipAd, skor: this.skor, raunt: this.raunt, sure: this.raunt === 1 ? 75 : 50, hazir: () => { if (this.benHazir) return; this.benHazir = true; this.oda.yolla({ t: 'hazir', raunt: this.raunt, plan: this.tur.gemi }); this.dene(); } });
+    }
+    private dene(): void {
+        if (!this.benHazir || !this.rakipPlan || this.rakipRaunt !== this.raunt) return;
+        const sev = Math.min(10, 1 + this.raunt * 2), tohum = (this.tohum + this.raunt * 7919) >>> 0;
+        this.oda.raunt(this.raunt);
+        // Kendi planım da telden geçmiş gibi kurulur: iki tarafta birebir aynı olsun
+        this.e.dovus({ ben: planOku(JSON.parse(JSON.stringify(this.tur.gemi)))!, rakipler: [{ plan: this.rakipPlan, huy: HUY, boya: BOYA.rakip }], seviye: sev, tohum, kayalar: yerUret(sev, tohum), ust: `${this.raunt}. raunt`, ad: this.rakipAd, ag: this.oda.bag() }, s => this.rauntBitti(s));
+    }
+    private rauntBitti(s: DovusSonuc): void {
+        this.skor[s.kazandi ? 0 : 1]++;
+        this.rakipPlan = null;
+        for (const g of s.ganimet) if (g.kod !== 'kokpit') this.tur.ambar.push(yeniEsya(g.kod, g.renk));
+        if (Math.max(...this.skor) >= RAUNT) { this.e.son(this.skor[0] > this.skor[1], this.skor[0], this.skor[1], this.rakipAd, () => { this.yeniden[0] = true; this.oda.yolla({ t: 'yeniden' }); this.yenidenDene(); }); return; }
+        const r = rastgele((this.tohum + this.raunt * 31 + this.oda.yer) >>> 0);
+        this.tur.secim = oduller(Math.min(10, 2 + this.raunt * 2), r, 3, s.kazandi ? 0 : 1);
+        this.tur.secimNeden = s.kazandi ? 'zafer' : 'yenilgi';
+        this.raunt++;
+        this.tur.dovus = Math.min(4, this.raunt + 1);
+        this.hangarAc();
+    }
+    private yenidenDene(): void { if (this.yeniden[0] && this.yeniden[1]) { this.tohum = (this.tohum * 48271) % 2147483647; this.macKur(); } else if (this.yeniden[0]) this.e.bekle('Arkadaşının rövanşı kabul etmesini bekliyorum'); }
+    kapat(): void { this.oda.kapat(); }
+    get ayrisma(): number { return this.oda.ayrisma; }
+}
