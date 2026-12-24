@@ -583,7 +583,7 @@ export class Dovus {
         if (h.length) { const cx = h.reduce((a, g) => a + g.x, 0) / h.length, cz = h.reduce((a, g) => a + g.z, 0) / h.length; hx = b.x + (cx - b.x) * 0.44; hz = b.z + (cz - b.z) * 0.44; for (const g of h) { ay = Math.max(ay, Math.hypot(g.x - b.x, (g.z - b.z) * 1.55)); r = Math.max(r, g.yaricap); } }
         else if (s.kazanan === this.bt) { ay = 60; }
         if (!this.oto && s.kazanan < 0) { hx += Math.max(-90, Math.min(90, this.nisan.x - b.x)) * 0.12; hz += Math.max(-90, Math.min(90, this.nisan.z - b.z)) * 0.12; }
-        const uz = Math.min(560, Math.max(235, 118 + ay * 0.78 + r * 1.15));
+        const uz = Math.min(560, Math.max(235, 124 + ay * 0.8 + r * 1.35));
         const e = 1 - Math.exp(-dt * (s.kazanan >= 0 ? 1.4 : 4.2));
         this.kamHedef.x += (hx - this.kamHedef.x) * e; this.kamHedef.z += (hz - this.kamHedef.z) * e;
         this.kamUzak += (uz - this.kamUzak) * (1 - Math.exp(-dt * (this.girisT < 1.6 ? 3.4 : 1.9)));

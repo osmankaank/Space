@@ -67,11 +67,12 @@ export class Pilot {
 
     private hareket(s: Savas, b: SGemi, h: SGemi, d: number, ux: number, uz: number): void {
         const us = this.huy.beceri;
-        let top = 0, ist = 0;
-        for (const m of b.m) if (m.silah) { const g = m.silah.hasar * (m.silah.adet / Math.max(0.2, m.silah.ara || 0.25)); top += g; ist += g * (m.silah.tip === 'testere' ? 4 : m.silah.menzil * (m.kod === 'sacma' ? 0.42 : 0.5)); }
-        const mesafe = Math.max(b.yaricap + h.yaricap * 0.55, (top ? ist / top : 200) * this.huy.mesafe);
+        let top = 0, ist = 0, bic = 0;
+        for (const m of b.m) if (m.silah) { const g = m.silah.hasar * (m.silah.adet / Math.max(0.2, m.silah.ara || 0.25)); top += g; if (m.silah.tip === 'testere') bic += g; ist += g * (m.silah.tip === 'testere' ? 4 : m.silah.menzil * (m.kod === 'sacma' ? 0.42 : 0.5)); }
+        const dal = bic > top * 0.45;   // testereli gemi dönmez, üstüne gelir
+        const mesafe = dal ? (b.yaricap + h.yaricap) * 0.4 : Math.max(b.yaricap + h.yaricap * 0.55, (top ? ist / top : 200) * this.huy.mesafe);
         if ((this.yonT -= 0.12) <= 0) { this.yonT = 0.9 + this.r() * 2.4; if (this.r() < 0.55) this.yon *= -1; }
-        const rad = Math.max(-1, Math.min(1, (d - mesafe) / 70)), teg = 0.95 * this.yon * (1 - Math.min(0.8, Math.abs(rad) * 0.55));
+        const rad = Math.max(-1, Math.min(1, (d - mesafe) / 70)), teg = (dal ? 0.35 : 0.95) * this.yon * (1 - Math.min(0.8, Math.abs(rad) * 0.55));
         let x = ux * rad + uz * teg, z = uz * rad - ux * teg;
 
         // Gelen mermiden kaçış
@@ -81,7 +82,7 @@ export class Pilot {
             if (t < 0 || t > 0.5) continue;
             const px = rx - m.vx * t, pz = rz - m.vz * t, q = Math.hypot(px, pz);
             if (q > b.yaricap + 8) continue;
-            const l = q || 1, k = (m.hasar > 25 ? 2.2 : 0.8) * us;
+            const l = q || 1, k = (m.hasar > 25 ? 2.2 : 0.8) * us * (dal ? 0.4 : 1);
             x += (px / l) * k; z += (pz / l) * k;
         }
         for (const q of s.mayinlar) if (q.takim !== b.takim) { const rx = b.x - q.x, rz = b.z - q.z, l = Math.hypot(rx, rz) || 1; if (l < b.yaricap + 60) { x += (rx / l) * 1.4 * us; z += (rz / l) * 1.4 * us; } }
