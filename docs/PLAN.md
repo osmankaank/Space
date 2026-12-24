@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, Three.js, ws, tsx, Vite; modeller Blender 5.3 (`tools/*.py`) ve Meshy.
 
-**Spec:** `docs/TASARIM.md` (bugünkü oyun ve kararlar), `docs/PERDE1_METIN.md` (1. perde metni), `docs/taslak/gemi-2.png` (gemi ve parçaları, kullanıcının cevabını bekliyor; `gemi-1.png` reddedildi). Bu planla TASARIM çelişirse bu plan geçerlidir; her bölümün sonunda TASARIM ona göre düzeltilir.
+**Spec:** `docs/TASARIM.md` (bugünkü oyun ve kararlar), `docs/PERDE1_METIN.md` (1. perde metni), `docs/taslak/gemi-2.png` (onaylanan gemi ve beş parçası), `docs/GEMI_PROMPTLARI.md` (parça görsellerinin promptları). Bu planla TASARIM çelişirse bu plan geçerlidir; her bölümün sonunda TASARIM ona göre düzeltilir.
 
 ---
 
@@ -22,12 +22,13 @@
 | **D** İstasyonlar ve modeller | Her yıldızda başka duran istasyonlar; DarkOrbit'ten iz yok | Ekran görüntüsü kendi oyununa mı benziyor? |
 | **E** 2–5. perdeler ve final | Hanedan savaşından merkezin patlamasına | Sonu akılda kalıyor mu? |
 
-**Önceki plandan üç fark, nedeniyle:**
+**Önceki plandan dört fark, nedeniyle:**
 1. **Gemi, açılıştan önce geliyor.** Açılışta kamera geminin üstüne iniyor, eğitim de ızgarayı öğretiyor. Gemi sonra değişirse ikisini de iki kez yapardım.
 2. **Çekirdek 18 değil 20 kare, sonu 47 değil 49.** Ölçtüm: 18 kareye Lazer, Roket, iki Motor, Kalkan ve Çoğaltıcı ilk yeni silahla birlikte sığmıyor. 20 karede yedi ayrı dizilim var.
-3. **"10, 20, 30. seviyede evre" kalktı.** Tek kural var: açık kareye değen kareyi açarsın. Kanadın ilk karesini açınca kanat gemiye kenetlenir.
+3. **"10, 20, 30. seviyede evre" kalktı.** Tek kural var: açık kareye değen kareyi açarsın. Bir parçanın ilk karesini açınca o parça gemiye kenetlenir.
+4. **Gövdeni 2. perdede değil Otrar'a ilk yanaştığında seçersin.** Küçük kokpitle bir perde boyu uçmak yerine ilk çeyrek saatte gemin büyür. Hangi hanedanın motorunu taşıdığın ise 2. perdede başına iş açar.
 
-**Kredi (Meshy, bugün 1.366 var):** B için en çok 370, D için en çok 260. Her harcamadan önce tutarı söyleyip onay isterim.
+**Görseller ve kredi:** Görselleri sen Gemini'de üretirsin, promptu ben yazarım. Meshy yalnız üç boyutlu model için harcanır (bugün 1.357 kredi var): B için en çok 360, D için en çok 200. Her harcamadan önce tutarı söyleyip onay isterim.
 
 ---
 
@@ -39,7 +40,7 @@
 - **Kod kimlikleri değişmez** (`demirkor`, `ayaz`, `Sultanhanı`…); yalnız görünen ad değişir. Eski kayıtta parça kaybolmaz.
 - **Yazı kuralı:** bugünün Türkçesi; her replik kim, ne ya da nerede sorusunu cevaplar; bilmece, şiir, ünlem, BÜYÜK HARF yok. Nadirliğin adı yazmaz.
 - **Görünüş:** yeni bir görünüşte önce tek görsel gösterilir. Düz küp, küre, ikosfer model olarak girmez. Halka gemiyi çember gibi sarmaz; sekizgen altın süs yok.
-- **Kredi** (Meshy, Magnific) sormadan harcanmaz. DarkOrbit varlığı git'e girmez. Yankılı ses yok.
+- **Görsel üretimi kullanıcıda** (Gemini); prompt burada yazılır. **Kredi** (Meshy, Magnific) sormadan harcanmaz. DarkOrbit varlığı git'e girmez. Yankılı ses yok.
 - **Test sunucusu 4003/4000.** 3000/3003, `osman.json`'un aslı ve ana klasör kullanıcının.
 - **"Denetim"** her görevde şudur: `python tools/denetim.py` → son satır `HEPSI GECTI` (A1 ekler). Kural değişikliği `shared/oyun/kontrol.ts`'e, ekran hesabı `src/oyun/kontrol.ts`'e denetim yazar; önce yazılır, kaldığı görülür. Örneklerdeki `yakin(a, b)` ±%1'dir; öbür yardımcı adlar denetimin içinde yazılır.
 - **"Canlı bakış"**: 4003'te test pilotuyla önce ve sonra ekran görüntüsü. Sonunda sunucu kapanır, `.claude/launch.json` geri alınır, test pilotu silinir.
@@ -126,13 +127,23 @@ ok(yakin(eliteDengesi(ekRoket), 0.35 / 2), 'zayıf atış denge çubuğunu da az
 
 # Bölüm B: gemi, seviye, hanedan
 
-**Fikir:** Küçük beyaz kokpit senin. 1. perdenin sonunda bir hanedan seçersin; kokpitin onun kara gövdesine kenetlenir ve her seviyede açtığın kareyle büyür. Silahların gövdenin üstünde görünür.
+**Fikir:** Gemi beş parçadan oluşur (kullanıcının `gemi-2.png` üstündeki numaraları). Küçük bir çekirdekle başlarsın, her seviyede bir kare açarsın; bir parçanın ilk karesi açılınca o parça gemiye kenetlenir.
 
-**Görünüş kuralı** (ilk çizim "çöp kamyonu gibi" diye reddedildi): üst üste binen keskin plakalar, aralarından görünen koyu iskelet, asimetrik ama dengeli siluet, plakalara dağılmış yuvarlak silah yuvaları (dolu ya da boş). Uçak kabini, kuyruk kanadı, geniş boş yüzey, düz kutu yok.
+| No | Parça | Kare | İşi (ekranda bu cümle) | Ne zaman |
+|---|---|---|---|---|
+| 1 | **Çekirdek** | 20, hepsi açık | Senin gemin | başlangıç |
+| 2 | **Gövde** | 10 | Üç motorlu arka. Hangi hanedandan aldığın geminin kuralını ve V'sini belirler | Otrar'da seçilir |
+| 3 | **Kanatlar** | 4 + 4 | Birbirinin aynası; Roket ya da Mayın'la dolar | Gövde'ye kenetlenir |
+| 4 | **Bıçak** | 6 | Kalkan yuvası: üç Kalkan burada tam güçle çalışır | Çekirdeğe kenetlenir |
+| 5 | **Top** | 6 | Buraya takılan **tek** silah %40 sert vurur ve gemide dev hâliyle durur | Çekirdeğe kenetlenir |
 
-**Çizim beğenilirse ızgara ona uyar:** gemi-2'de dört parça var (bıçak, top, iki kanatlı motor). O zaman 20 kilitli kanat karesi üç ada yerine dört adaya, beşer kareyle bölünür; aşağıdaki maskeler B1 başlarken buna göre çizilir ve "her kareye ulaşılır" denetiminden geçer. Yuvarlak silah yuvaları ızgaradaki silahların modelde durduğu yerdir.
+İlk karende Bıçak mı, Top mu, Gövde mi: ilk gerçek yapı kararı budur ve pilotundur.
 
-### Task B1: Çekirdek, hanedan gövdeleri ve kenetler
+**Üretilecek model yedi tane:** çekirdek, kanat (aynası kodla), bıçak, top ve üç hanedan gövdesi. 1, 3, 4, 5 herkeste ortaktır; hanedanın rengiyle boyanır.
+
+**Görünüş kuralı:** üst üste binen keskin plakalar, aralarından görünen koyu iskelet, asimetrik ama dengeli siluet, plakalarda yuvarlak silah yuvaları. Uçak kabini, geniş boş yüzey, düz kutu yok.
+
+### Task B1: Beş parçalı gemi ve kenetler
 
 **Files:** Modify `shared/oyun/parca.ts` (`GEMILER`, `GemiTanim`, `yapiHesapla` `dogrudan`), `shared/oyun/kayit.ts` (`BASLANGIC`), `src/oyun/arayuz/rehber.ts:74`, `tools/denge.mts`, `shared/oyun/kontrol.ts` (eski kareye bağlı ~50 satır)
 
@@ -141,40 +152,38 @@ ok(yakin(eliteDengesi(ekRoket), 0.35 / 2), 'zayıf atış denge çubuğunu da az
   - `GEMILER` kimlikleri: **1 çekirdek, 4 Karkas, 2 Zemheri, 5 Sürgün** (3 silinir). Kimlikler korunur ki V yeteneklerinin `gemiId === n` kodu olduğu gibi çalışsın.
   - `KENET: Record<number, readonly [Hucre, Hucre][]>`: uçları birbirine dokunuyor sayılır
   - `acilabilirKareler(gemi: number, acilan: readonly string[]): string[]`: açık bir kareye kenardan ya da kenetle değen kilitli kareler
-  - `adaOf(gemi: number, x: number, y: number): 'cekirdek' | 'sol' | 'sag' | 'kuyruk'`
+  - `adaOf(gemi: number, x: number, y: number): 'cekirdek' | 'govde' | 'solKanat' | 'sagKanat' | 'bicak' | 'top'`
 
-Hepsi 12 sütun; çekirdek her gövdede **aynı yerde** durur ki hanedan seçince parçalar oynamasın (büyük harf açık, küçük harf kilitli):
+12 sütun; üst yarı herkeste aynı, hanedan yalnız Gövde'nin yuvalarını değiştirir (büyük harf açık, küçük harf kilitli). Gövde seçilmeden önceki gemi (1) yalnız üst altı satırdır.
 
 ```
-çekirdek (1)      Karkas (4)        Zemheri (2)       Sürgün (5)
-.....xx.....      kk...xx...kk      .....xx.....      kk...xx.....
-....xXXx....      kk..xXXx..kk      ....xXXx....      kk..xXXx....
-....xXXx....      xx..xXXx..xx      .x..xXXx..x.      xx..xXXx..x.
-....KXXK....      ....KXXK....      .x..KXXK..x.      ....KXXK..x.
-....KXXK....      ....KXXK....      xx..KXXK..xx      ....KXXK..xx
-...xXXXXx...      ...xXXXXx...      xm.xXXXXx.mx      ...xXXXXx.mx
-...mMMMMm...      ...mMMMMm...      ...mMMMMm...      ...mMMMMm...
-                  ............      ............      ............
-                  ....xxxx....      ...mxxxxm...      ...hxxxxh...
-                  ....mmmm....      ....m..m....      ....h..h....
+üst yarı (hepsi)   Karkas (4)     Zemheri (2)    Sürgün (5)
+.....XX.....       ............   ............   ............
+.kk..XX..xx.       ..x.kkkk.x..   ..x.xxxx.x..   ..x.xhhx.x..
+.kk.KXXK.xx.       .xx.mmmm.xx.   .xx.mmmm.xx.   .xx.mhhm.xx.
+.kk.KXXK.xx.       ..x..mm..x..   ..x..mm..x..   ..x..mm..x..
+....XXXX....
+....MMMM....
 ```
 
-- Çekirdek 20 açık + 10 kilitli; gövdeler 20 + 30. Doğrulandı: her kilitli kareye ulaşılıyor.
-- Kenet: Karkas `(1,2)-(4,2)`, `(7,2)-(10,2)` · Zemheri `(1,5)-(3,5)`, `(8,5)-(10,5)` · Sürgün `(1,2)-(4,2)`, `(8,5)-(10,5)` · hepsinde kuyruk `(5,6)-(5,8)`, `(6,6)-(6,8)`.
-- Sürgün'ün sol çatalı Karkas'tan, sağ kanadı Zemheri'den, kuyruğu kendi hangarıdır: yamalı gemi.
-- Başlangıç parçaları: Lazer `(5,3,r0)`, Roket `(7,3,r1)`, Motor `(4,6)` ve `(6,6)`. Açılış şunları verir: gri Kalkan `(4,3,r1)`, yeşil Motor (birini değiştirir), yeşil Çoğaltıcı `(6,4)`. Bekçi'nin Yıldırım'ı `(5,1,r1)`'e sığar.
+- 20 açık + 30 kilitli (Bıçak 6, Top 6, Gövde 10, kanatlar 8). Kodla doğrulandı: her kareye ulaşılır, kanatlar `x → 11 − x` ile birebir aynadır, Top'a Şok dışındaki beş silah da sığar.
+- **Kenet:** `(2,3)-(4,3)` Bıçak · `(7,3)-(9,3)` Top · `(5,5)-(5,7)` ve `(6,5)-(6,7)` Gövde · `(2,7)-(4,7)` ve `(7,7)-(9,7)` kanatlar.
+- **Başlangıç:** Lazer `(5,2,r0)`, Roket `(7,2,r1)`, Motor `(4,5)` ve `(6,5)`. Açılış şunları verir: gri Kalkan `(4,2,r1)`, yeşil Motor (birini değiştirir), yeşil Çoğaltıcı `(6,3)`; Çoğaltıcı ikisine de dokunur. Bekçi'nin Yıldırım'ı `(5,0,r1)`'e sığar.
+- **Top kuralı:** parçada tam bir silah varsa `hasar × 1,4`; iki silah varsa hiçbiri almaz. `SilahYapi.dev: boolean` istemciye büyük modeli çizdirir.
 
 - [ ] **Step 1: Denetimler**
 
 ```ts
 for (const g of GEMILER) ok(acikSayisi(g.id) === 20 && hepsineUlasilir(g.id), `${g.ad}: 20 açık kare, kilitlilerin hepsine ulaşılır`);
 ok(ayniYerde([1, 2, 4, 5]), 'çekirdek her gövdede aynı karelerdedir');
-ok(!acilabilirKareler(4, []).includes('1,2') && acilabilirKareler(4, ['4,2']).includes('1,2'), 'çatal ancak keneti açılınca açılır');
-ok(bagVar(4, ['4,2', '1,2', '0,2', '0,1', '0,0'], 'guclu@4,2', 'lazer@0,0'), 'destek kenetin öbür yanındaki silahı besler');
+ok(ayniKume(acilabilirKareler(4, []), ['2,3', '9,3', '5,7', '6,7']), 'başta yalnız Bıçak, Top ve Gövde kenetleri açılır');
+ok(!acilabilirKareler(4, []).includes('2,7') && acilabilirKareler(4, ['5,7', '4,7']).includes('2,7'), 'kanat Gövde\'ye kenetlenir');
+ok(bagVar(4, TOP_KARELERI, 'guclu@7,3', 'lazer@9,1'), 'çekirdekteki destek kenetin öbür yanındaki silahı besler');
+ok(hasar('lazer topta') === 390 * 1.4 && hasar('topta iki silah') === 390, 'Top yalnız tek silahı güçlendirir');
 ok(acilisDizilimiSigar(), 'başlangıç, açılış parçaları ve ilk Yıldırım aynı anda takılır');
 ```
 - [ ] **Step 2:** Kaldığını gör. **Step 3:** Uygula; `rol`, `fiyat`, `sema`, `halkaYuvasi` alanları silinir (Halka yuvası herkeste bir). `kontrol.ts`, `rehber.ts` ve `denge.mts`'teki kareler yeni yerlere taşınır; bir denetimin **anlamı** değişmez.
-- [ ] **Step 4:** Denetim; commit: `feat(gemi): cekirdek, uc hanedan govdesi ve kenetler`
+- [ ] **Step 4:** Denetim; commit: `feat(gemi): bes parcali gemi ve kenetler`
 
 ### Task B2: Tecrübe ve seviye
 
@@ -197,7 +206,7 @@ ok(acilisDizilimiSigar(), 'başlangıç, açılış parçaları ve ilk Yıldır�
 ok([1, 10, 20, 29].map(ihtiyac).join() === '70,228,844,2744', 'seviye bedelleri');
 ok(avPuani(10, 1, 1) === 10 && yakin(avPuani(10, 1, 5), 7.62) && avPuani(10, 1, 30) === 0 && avPuani(10, 14, 30) === 10, 'zayıf düşman az, denk düşman tam verir');
 ok(tecrubeEkle(k, 70 + 80) === 2 && k.seviye === 3 && bosKare(k) === 2, 'iki seviye, iki kare');
-ok(!kareAc(k, 1, 2) && kareAc(k, 4, 2) && bosKare(k) === 1, 'yalnız değen kare açılır, puanı harcanır');
+ok(!kareAc(k, 9, 1) && kareAc(k, 9, 3) && bosKare(k) === 1, 'yalnız değen kare açılır, puanı harcanır');
 ok(tasinan.tecrube < vuran.tecrube * 0.25, 'uzakta bekleyen 1. seviye arkadaş taşınarak büyümez');
 ok(tavandaki.tecrube === 0 && tecrubeEkle(tavandaki, 1e6) === 0, '30. seviyede birikmez, taşmaz');
 ```
@@ -216,7 +225,7 @@ Partide pilot payını **vurduğu düşmandan** alır (son 10 sn içinde hasar v
 | Eskide | Yenide |
 |---|---|
 | 34 açık kare + açtıkların + eldeki plakalar | `seviye = min(30, 1 + (açık − 20) + plaka)`; kareler puan olarak gelir, pilot kendisi açar |
-| Kavis · Atmaca ve Gölge · Burç · Turna | çekirdek · Zemheri · Karkas · Sürgün |
+| Kavis · Atmaca ve Gölge · Burç · Turna | Gövdesiz çekirdek (Tersane'de bedava seçer) · Zemheri · Karkas · Sürgün |
 | Satın alınan gemiler, şemalar | Kredi: 3.500, 5.500, 7.500, 10.000 geri; şema başına 500 |
 | Takılı parçalar | `yenidenDiz`: silah, motor, kalkan, zırh, destek sırasıyla yerleşir, sığmayan ambara |
 | İkinci Halka | ambara |
@@ -259,23 +268,23 @@ ok(JSON.stringify(kayitDuzelt(yeni)) === JSON.stringify(yeni), 'ikinci açılı�
 
 **Interfaces:** Consumes B1–B4. Produces Niyet `{ t: 'hanedanSec'; h: HanedanId }`; `hanedanSec(k: Kayit, h: HanedanId): { tamam: boolean; neden?: string; inen: number }`
 
-**Kararlar:** 1. perdenin son adımı (`sir`) bitince Tersane'de üç kart açılır: siluet, kural cümlesi, V, tek düğme. İlk seçim bedava; değiştirmek 20.000 Kredi. Gemi penceresi adaları ayrı çizer (hanedan renginde ince kenar), kenetler ışıklı çizgidir; açılabilecek kareler yavaşça parlar, tıklayınca açılır.
+**Kararlar:** Otrar'a ilk yanaşınca (`isik` adımı bitince) Tersane'de üç Gövde kartı açılır: görünüşü, kural cümlesi, V, tek düğme. Sencar söyler: `Kokpitle yola çıkılmaz. Tersanede üç gövde var, birini al.` İlk seçim ve 2. perdedeki bir değişim bedava, sonrası 20.000 Kredi. Gemi penceresi beş parçayı ayrı ada olarak çizer (hanedan renginde ince kenar), kenetler ışıklı çizgidir; açılabilecek kareler yavaşça parlar, tıklayınca açılır. Kilitli parçanın üstüne gelince işi tek cümleyle yazar.
 
-- [ ] **Step 1: Denetimler:** `1. perde bitmeden seçilemez` · `çekirdekteki parçalar yerinde kalır` · `değiştirince kanattaki parça ambara iner, kareleri puan olarak döner, seviye değişmez` · `Kredi yetmezse hiçbir şey değişmez`.
+- [ ] **Step 1: Denetimler:** `Otrar'a ilk yanaşmadan önce seçilemez` · `çekirdekteki parçalar yerinde kalır` · `değiştirince kanattaki parça ambara iner, kareleri puan olarak döner, seviye değişmez` · `Kredi yetmezse hiçbir şey değişmez`.
 - [ ] **Step 2:** Uygula, geçir. **Step 3:** Canlı bakış: dolu ızgarayla üç hanedan, 1280×720'de pencere taşmaz.
 - [ ] **Step 4:** Commit: `feat(hanedan): secim ekrani ve adali izgara`
 
 ### Task B6: Gemi modelleri
 
-**Files:** Create `public/assets/model/{cekirdek,karkas,zemheri,surgun}.glb`, `silah_{lazer,roket,mayin,yildirim,sok,dron}.glb`; Modify `tools/model_hazirla.py` (ada kesme), `src/oyun/modeller.ts`, `src/oyun/gemiler3d.ts`, `src/oyun/sahne.ts`, `shared/oyun/ag.ts` (`OyuncuSatiri`)
+**Files:** Create `public/assets/model/{cekirdek,kanat,bicak,top,govde_karkas,govde_zemheri,govde_surgun}.glb`, `silah_{lazer,roket,mayin,yildirim,sok,dron}.glb`; Modify `tools/model_hazirla.py` (kenet yüzünü hizalama), `src/oyun/modeller.ts`, `src/oyun/gemiler3d.ts`, `src/oyun/sahne.ts`, `shared/oyun/ag.ts` (`OyuncuSatiri`)
 
 **Interfaces:**
-- Produces: `buildGemi3D(gemiId: number, adalar: number, silahlar: readonly [SilahTur, number, number][], halkaTur: HalkaTur): Gemi3DKaydi`; `kareYeri(gemiId: number, x: number, y: number): THREE.Vector3`; ağda `ada: number` (bit: 1 sol, 2 sağ, 4 kuyruk) ve `sl: string`
+- Produces: `buildGemi3D(gemiId: number, adalar: number, silahlar: readonly [SilahTur, number, number][], halkaTur: HalkaTur): Gemi3DKaydi`; `kareYeri(gemiId: number, x: number, y: number): THREE.Vector3`; ağda `ada: number` (bit: 1 gövde, 2 sol kanat, 4 sağ kanat, 8 bıçak, 16 top) ve `sl: string`
 
-- [ ] **Step 1:** Düzeltilmiş gemi görseli (9 kredi, onayla). **Beğenilmeden modele geçilmez.**
-- [ ] **Step 2:** Çekirdek ve Karkas: her biri tek parça üretilir (39 kredi), Blender'da çekirdek yuvası, sol, sağ ve kuyruk diye dört düğüme ayrılır; kesik yüzler kenet plakasıyla kapanır. Kullanıcı onaylarsa Zemheri ve Sürgün (her birine önce tek görsel).
-- [ ] **Step 3:** Altı silah modeli (düşük üçgen, 15'er kredi). Silah, ızgaradaki karesinin gövdedeki yerinde durur; ışını kendi namlusundan çıkar.
-- [ ] **Step 4:** Denetimler: `açılmamış ada çizilmez` · `ağdaki satır 5 silahla 40 baytı geçmez` · `model yoksa oyun sürer` · `model_denetle` hepsinde sıfır normal 0.
+- [ ] **Step 1:** Beş parçanın görselleri kullanıcıdan gelir (`GEMI_PROMPTLARI.md`, çapraz ve tam üstten). Eksiği olan parça için düzeltme promptu yazılır; üç boyuta ancak temiz görselle geçilir.
+- [ ] **Step 2:** Çekirdek, kanat, bıçak, top ve Karkas gövdesi iki görselden üretilir (`meshy_multi_image_to_3d`, tanesi 30 kredi, onayla). Blender'da ölçüsü ızgaraya oturtulur, kenet yüzleri hizalanır; sol kanat sağın aynasıdır. Turuncu plakalar ayrı malzeme olur, oyunda hanedanın rengini alır (Karkas turuncu, Zemheri soluk mavi, Sürgün yeşil). **Birleşik gemi kullanıcıya gösterilir;** beğenilirse Zemheri ve Sürgün gövdeleri.
+- [ ] **Step 3:** Altı silah modeli (15'er kredi, görseli yine kullanıcıdan). Silah, ızgaradaki karesinin üstündeki yuvada durur, ışını kendi namlusundan çıkar. Top'taki silah 2,2 kat büyük çizilir.
+- [ ] **Step 4:** Denetimler: `açılmamış parça çizilmez` · `sol kanat sağın aynası` · `ağdaki satır 5 silahla 40 baytı geçmez` · `model yoksa oyun sürer` · `model_denetle` hepsinde sıfır normal 0.
 - [ ] **Step 5:** Canlı bakış (60, 200, 500 zoom; dört arkadaş yan yana). Commit: `feat(gemi): buyuyen govde ve gorunen silahlar`
 
 ### Task B7: Eğitim ve denge yeni gemiye oturur
@@ -284,7 +293,7 @@ ok(JSON.stringify(kayitDuzelt(yeni)) === JSON.stringify(yeni), 'ikinci açılı�
 
 - [ ] **Step 1:** Ödüller: `taktik` ve `cekirdek` birer gri Zırh, `sonmus` bir gri Kalkan. Açılış bitince pilot 3. seviyededir; ilk seviye atlayışında kare açma dersi bir kez gösterilir.
 - [ ] **Step 2: Ölçüm.** Aynı bot açılış Bekçi'sini, Namtar'ı ve Nergal'i B öncesi süresinin ve aldığı hasarın ±%15'inde bitirir. Tek kol: `GEMI_TEMEL.can` (bugün 2.500).
-- [ ] **Step 3:** Yeni pilotla açılıştan hanedan seçimine kadar canlı oyna, süreyi not et. TASARIM §3, §10, §13 düzeltilir. Commit: `feat(egitim): yeni gemi dersi ve denge`
+- [ ] **Step 3:** Yeni pilotla açılıştan 1. perdenin sonuna kadar canlı oyna, süreyi not et. TASARIM §3, §10, §13 düzeltilir. Commit: `feat(egitim): yeni gemi dersi ve denge`
 
 **Soru B:** "Bu benim gemim" diyor musun?
 
@@ -346,7 +355,7 @@ class KameraSahnesi { oynat(kod: string, kareler: readonly Kare[]): void; gec():
 
 - [ ] **Step 1:** `KITAP.md` yeni adlar ve hanedanlarla baştan yazılır: dünya, taraflar, kişiler, beş perdenin adım tablosu (Bölüm E'dekiler), yazım kuralı. En çok 150 satır. Kullanıcı okur.
 - [ ] **Step 2:** VN-83-2 değişir (HATALAR 14): üç ışık yakma yok. Öndeki gemi Öz sızdırıyor; damlayan ize uçup üç sızıntıyı kapatırsın, her kapanışta bir sürü gelir. Son gemide Nergal beslenirken bulunur.
-- [ ] **Step 3:** Perde sonu sahnesi (C1 ile, metni `PERDE1_METIN.md`'de), ardından hanedan seçimi (B5) açılır.
+- [ ] **Step 3:** Perde sonu sahnesi (C1 ile, metni `PERDE1_METIN.md`'de).
 - [ ] **Step 4:** Mesaj dili (HATALAR 15): `denetim.py` ekrana çıkan metinlerde ünlem, altı harften uzun büyük harfli kelime ve `br` birimi ararsa kalır; hepsi yeniden yazılır. Commit: `feat(perde1): yeni sahne, kitap ve mesaj dili`
 
 **Soru C:** Açılışı bir arkadaşına göstermek ister misin?
@@ -361,7 +370,7 @@ class KameraSahnesi { oynat(kod: string, kareler: readonly Kare[]): void; gec():
 
 **Interfaces:** Produces `istasyonDizilimi(tohum: number, hanedan: HanedanId, boy: 1 | 2 | 3): Modul[]`; `interface Modul { tur: ModulTur; x: number; y: number; z: number; don: 0 | 1 | 2 | 3 }`
 
-- [ ] **Step 1:** Otrar'ın tek görseli (9 kredi, onayla). Beğenilmeden modele geçilmez.
+- [ ] **Step 1:** Otrar'ın promptu yazılır, görseli kullanıcı üretir. Beğenilmeden modele geçilmez.
 - [ ] **Step 2:** 14 modül: omurga, dirsek, dört yol, rıhtım kolu, büyük rıhtım, yaşam bloğu, depo rafı, Öz tankı, kule, anten, radyatör kanadı, hangar ağzı, kaptan köşkü, kırık uç. Aynı ölçü ağı, aynı bağlantı ağzı; malzeme hanedandan (Karkas kara ve paslı kenar, Zemheri beyaz ve dar ışık, Sürgün yamalı). Toplam en çok 60 bin üçgen, tek doku takımı.
 - [ ] **Step 3: Denetimler:** `aynı tohum aynı istasyon` · `modüller iç içe girmez, hepsi omurgaya bağlı` · `yanaşma ağzının önü 400 br boş` · `24 istasyonun 24'ü farklı dizilir`.
 - [ ] **Step 4:** Uygula; canlıda dört istasyon yan yana görüntü. Commit: `feat(istasyon): tohumdan dizilen istasyon`
@@ -394,7 +403,7 @@ class KameraSahnesi { oynat(kod: string, kareler: readonly Kare[]): void; gec():
 | `enkazParca`, `ganimet`, `kasa` | kırık uç ve depo modülleri | ben |
 | `mayin`, `cekirdek` | mayın modeli; çekirdek kod efekti | ben |
 
-Senin beşin: GLB, en çok 15 bin üçgen, tek 2K doku takımı, burun +Z, lisans CC0 ya da CC-BY (bağlantısını sakla). Bulamadığını sen istersen 39 krediye ürettiririm.
+Senin beşin: GLB, en çok 15 bin üçgen, tek 2K doku takımı, burun +Z, lisans CC0 ya da CC-BY (bağlantısını sakla). Bulamadığının promptunu yazarım; görselini üretirsen 30 krediye modele çeviririm.
 
 - [ ] **Step 1:** Benimkiler; her birinin görüntüsü tek karede. **Step 2:** Seninkiler geldikçe `model_hazirla.py`'den geçer. **Step 3:** `do.ts` silinir. Denetim: `src/` içinde `assets/do` geçmez; `public/assets/do` olmadan oyun eksiksiz çizilir. Commit: `feat(model): DarkOrbit varliklari kalkti`
 
@@ -422,7 +431,7 @@ Sarkel'in çözdüğü kaydı üç hanedan da istiyor.
 | Adım | Yer | Ne olur | Tetik |
 |---|---|---|---|
 | Çağrı | Balasagun | Üç elçi, üç teklif | `yanas` |
-| Gövde | Balasagun tersanesi | Bir hanedana katılırsın (B5) | `sec` |
+| Taraf | Balasagun tersanesi | Motorunu taşıdığın hanedan seni kendi adamı sayıyor: yemin et ya da bedava gövde değiştir | `sec` |
 | İlk emir | TS-32-9 | Karkas: konvoyu koru · Zemheri: kuleyi ayakta tut · Sürgün: kruvazörü soy | `obj` |
 | İkinci Kapı | TS-61-7 | Ölü kapının iskeletini tara, 60 sn dayan. Kapı bir an yanar | `dayan` |
 | Rakip kaptan | RS-99-8 | Öbür hanedanın kaptanı (İdrimi, Zimri ya da Puzur) aynı kaydın peşinde | `yen` |
@@ -495,6 +504,6 @@ Hatra'dan merkeze 335 Öz gerekir, depo 100. Yıldızdan doldurmak bir saat sür
 
 A1 → A2 → A3 → **sen oynarsın** → B1 … B7 → **sen oynarsın** → C1 … C5 → **sen oynarsın** → D1 … D3 → **sen oynarsın** → E1 … E6.
 
-Senin onayını bekleyen yerler: A1'de iki eşyanın görüntüsü · B6'da gemi görseli ve kredi · C2'de açılışın kareleri · C5'te kitap · D1'de istasyon görseli · E2–E5'te her perdenin metni.
+Senin onayını bekleyen yerler: A1'de iki eşyanın görüntüsü · B6'dan önce parça görselleri (senden), sonra birleşik gemi ve kredi · C2'de açılışın kareleri · C5'te kitap · D1'de istasyon görseli (senden) · E2–E5'te her perdenin metni.
 
-**En büyük risk B bölümü:** eski kayıtlar, ızgara ve eğitim birlikte değişiyor. Bu yüzden önce kurallar ve kayıt göçü biter (B1–B3), model en sona kalır (B6); model gecikse de oyun eski gövdeyle oynanır.
+**En büyük risk B bölümü:** eski kayıtlar, ızgara ve eğitim birlikte değişiyor. Bu yüzden önce kurallar ve kayıt göçü biter (B1–B3), model en sona kalır (B6). Görseller gecikse de oyun eski gövdeyle oynanır.
