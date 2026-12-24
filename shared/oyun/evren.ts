@@ -1171,7 +1171,8 @@ function handaDog(e: Evren, p: Pilot, ucretli = true): void {
     p.kaydet = true;
     sistemeKoy(e, p, p.kayit.han);
     const hanSu = e.sistemler[p.oda];
-    if (hanSu && !acilis) mesajSistem(hanSu, `${p.ad} istasyona çekildi${a.kredi || a.oz ? ` (−${a.kredi} Kredi${a.oz ? `, −${a.oz} Öz` : ''})` : ''}`);
+    const odenen = [a.kredi && `−${a.kredi} Kredi`, a.oz && `−${a.oz} Öz`].filter(Boolean).join(', ');
+    if (hanSu && !acilis) mesajSistem(hanSu, `${p.ad} istasyona çekildi${odenen && ` (${odenen})`}`);
 }
 
 // ---------------------------------------------------------------- bağlantı

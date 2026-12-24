@@ -23,6 +23,9 @@
 | 14 | B | Hikâye | Yağma ve Sessiz Kervan aynı "üç ölü gemi, sonra boss" kalıbı | `sahneler.ts` | açık, Faz 2 |
 | 15 | C | Mesajlar | "KRUVAZÖR ÇEKİRDEĞİ KIRILDI! 20 sn içinde 950 br dışına kaç" gibi büyük harfli, birimli metinler | — | açık, Faz 2 |
 | 16 | C | Tasarım belgesi | Düşme oranları koddakinden dört kat yüksek yazıyor | Belge eskidi | düzeldi |
+| 17 | B | Dev Kruvazör | Tek enkaz seviye 5'te yaklaşık 2.600 Kredi bırakıyor, bir yer ortalaması 250 | `krediBaz × 2,4`, iki parça ve ara görev ödülü üst üste | açık, B7'de ölçülecek |
+| 18 | C | Çekilme mesajı | "−0 Kredi, −59 Öz" yazıyor | Sıfır kalem de yazılıyor | düzeldi |
+| 19 | C | Kuşak | Yeşil lekeli plazma kayaları yeni maden kayalarının yanında sırıtıyor | DarkOrbit modeli | açık, D3 |
 
 ## Bakılan yerler
 
@@ -32,8 +35,12 @@ yenileyip kaldığı yerden sürme.
 
 Yalnız otomatik denetimle bakılan: parti, takas, düello, kayıt göçü, damar, ekli düşmanlar, laboratuvar işleri.
 
+25 Aralık'ta canlıda: Arena (yaklaşınca başlıyor, tur ve kat yazıyor), dört duraklık tek yolculuk (170'ten 59 Öz'e), Dev Kruvazör baştan
+sona (muhafızlar, iki jeneratör, çekirdek, geri sayım, kaçış; başlangıç gemisi tek başına yenemiyor), maden kayası ve zincir.
+
 ## Bakılmadı
 
-Eğitimin 5–15. adımları ekranda · yağma ve Sessiz Kervan sahneleri · Arena ve Kara Borsa'nın ekranı · fareyle uçuş · iki
+Eğitimin 5–15. adımları ekranda (yeni gemi eğitimiyle birlikte bakılacak) · yağma ve Sessiz Kervan sahneleri · Kara Borsa'nın ekranı · yolda
+pusu (yalnız denetimde) · fareyle uçuş · iki
 gerçek pilotla parti, takas ve düello · uzun oturumda bellek · silinecek dört objektif (Eski Kapsül, Kopan Kargo, Sessiz
 Geçiş, Tutulma).
