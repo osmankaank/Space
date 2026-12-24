@@ -74,7 +74,7 @@ export const ADIMLAR: Adim[] = [
     { kod: 'hiz_bari', perde: 1, baslik: 'Hız ve Işık Hızı', hedef: 'Shift ile ışık hızı çizgisini geç ve yavaşla', t: 'ders', yer: 'hiz_bari', telsiz: 'hiz_bari' },
     { kod: 'harita', perde: 1, baslik: 'Harita ve Otomatik Uçuş', hedef: 'Haritadan Kızıl Kuşak\'ı seç ve Shift ile uç', t: 'yaklas', yer: 'kusak', telsiz: 'harita' },
     // --- Bölge 4 · Kızıl Asteroit Kuşağı (~55.000 br) ---
-    { kod: 'damar', perde: 1, baslik: 'Maden Damarı', hedef: 'Parlayan yakut kristallerini kır', t: 'ders', yer: 'damar', telsiz: 'damar' },
+    { kod: 'damar', perde: 1, baslik: 'Maden Damarı', hedef: 'Parlayan yakut kayalarını kır', t: 'ders', yer: 'damar', telsiz: 'damar' },
     // --- Bölge 5 · Kırık Çekirdek (~60.000 br) ---
     { kod: 'cekirdek', perde: 1, baslik: 'Kırık Çekirdek', hedef: 'Haritadan Kırık Çekirdek\'i seç ve uç', t: 'yaklas', yer: 'cekirdek', telsiz: 'cekirdek' },
     { kod: 'bekci', perde: 1, baslik: 'Sistem Bekçisi', hedef: 'Sistem Bekçisi\'ni yen ve Yıldırım silahını topla', t: 'temizle', yer: 'cekirdek', telsiz: 'bekci' },
@@ -106,7 +106,7 @@ export const TELSIZ: Record<string, Satir[]> = {
     temas_vuruldu: [{ kim: 'Kavis', soz: 'Yerde kırmızı alan görünce patlamadan çık.' }],
     hiz_bari: [{ kim: 'Kavis', soz: 'Ana motor açıldı. Gezegenden uzaklaştıkça hızın artar.' }],
     harita: [{ kim: 'Kavis', soz: 'Kızıl Asteroit Kuşağı haritada işaretli.' }],
-    damar: [{ kim: 'Kavis', soz: 'Yakut kristalleri önünde. Parlayan komşuyu kırdıkça daha çok maden çıkar.' }],
+    damar: [{ kim: 'Kavis', soz: 'Yakut damarlı kayalar önünde. Parlayan komşuyu kırdıkça daha çok maden çıkar.' }],
     cekirdek: [{ kim: 'Kavis', soz: 'Kırık Çekirdek\'te kullanılabilir Öz var. Halkayı orada doldurabiliriz.' }],
     bekci: [{ kim: 'Kavis', soz: 'Bekçi uyandı. Canı yarıya inince destek çağırır.' }],
     ikinci_silah: [{ kim: 'Kavis', soz: 'Bekçiden bir Yıldırım silahı çıktı. Tak ve dene.' }],

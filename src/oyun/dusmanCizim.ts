@@ -34,7 +34,7 @@ export const BUYUK: Record<number, BuyukTanim> = {
     9: { model: 'kapan', boy: 64, ton: [3.2, 1.2, 0.18] },              // Kapan: kızıl
     10: { model: 'yuva', boy: 92, ton: [1.2, 0.6, 9] },                 // Taşıyıcı: mavi keseler
     11: { model: 'kalkanli', boy: 84, onAci: D.AYNA_ACI, ayna: true },   // Yansıtıcı: ayna gibi
-    12: { model: 'kristal', boy: 92 },                                  // Damar kristali
+    12: { model: 'kristal', boy: 130 },                                 // maden damarı
     13: { model: 'gezgin', boy: 50 },                                   // ekli Gezgin
     14: { model: 'cokus', boy: 60 },                                    // ekli Avcı
 };
@@ -73,12 +73,13 @@ export function parlama(kalan: number, sure: number, sakin: boolean): number {
 }
 
 const BEYAZ = new THREE.Color(0xffffff);
-/** Kristalin ışığı madenin renginde: sönükte kısık, parlayanda güçlü. */
+/** Damarın ışığı madenin renginde: sönükte kısık, parlayanda güçlü. Kayanın kendisi (`govde`) boyanmaz, yalnız oyuğun yansıması. */
 export function kristalIsik(b: BuyukGovde, renk: THREE.Color, parlak: number): void {
     for (const m of b.malzeme) {
-        m.color.copy(renk).lerp(BEYAZ, 0.1).multiplyScalar(parlak ? 0.6 : 0.32);
+        const kristal = m.name === 'isik';
+        if (kristal) m.color.copy(renk).lerp(BEYAZ, 0.12);
         m.emissive.copy(renk);
-        m.emissiveIntensity = parlak ? parlak * 1.9 : 0.25;
+        m.emissiveIntensity = (parlak ? parlak * 2.4 : 0.5) * (kristal ? 1 : 0.8);
     }
 }
 

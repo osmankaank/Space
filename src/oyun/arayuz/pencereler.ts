@@ -646,7 +646,7 @@ export class Pencereler {
             const e = d.e.find(x => x[0] === id);
             const s = this.b.ist.suru.get(id);
             if (e) {
-                ad = e[1] === 12 && d.dm ? `${MADENLER[MADEN_TURLERI[d.dm[0] - 1]].ad} kristali` : '';
+                ad = e[1] === 12 && d.dm ? `${MADENLER[MADEN_TURLERI[d.dm[0] - 1]].ad} kayası` : '';
                 if (!ad) {
                     const b = dusmanBasligi(e[1], e[8] ?? 0, ekCoz(e[9] ?? 0), d.w.ba);
                     ad = b.ad; renk = b.renk;

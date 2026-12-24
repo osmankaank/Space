@@ -145,7 +145,7 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
 
         // --- Bölge 4 · Kızıl Asteroit Kuşağı ---
         case 'damar':
-            return { tuslar: [], is: 'Parlayan yakut kristallerini kır', isaret: 'dusman', isik: null, sira: 8 };
+            return { tuslar: [], is: 'Parlayan yakut kayalarını kır', isaret: 'dusman', isik: null, sira: 8 };
 
         // --- Bölge 5 · Kırık Çekirdek & Sistem Bekçisi & Yeni Silah ---
         case 'cekirdek':

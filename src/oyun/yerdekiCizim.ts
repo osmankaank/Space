@@ -1,5 +1,5 @@
-// Yerdeki Kredi külçesi ve maden parçası (tools/yerdeki_pisir.py). Işık saçmazlar, yıldızın ışığını yansıtırlar;
-// yalnız madenin kristali kendi renginde hafifçe içten aydınlıktır. Tür başına tek çizim: yüzlercesi bir çağrıda.
+// Yerdeki Kredi külçesi ve damardan kopmuş maden parçası (tools/esya_pisir.py). Işık saçmazlar, yıldızın ışığını
+// yansıtırlar; yalnız kayanın oyuğundaki maden kendi renginde hafifçe aydınlıktır. Tür başına tek çizim: yüzlercesi bir çağrıda.
 
 import * as THREE from 'three';
 import { modelKur, MODEL } from './modeller';
@@ -10,7 +10,7 @@ const DONUS = 0.6;
 
 export class YerdekiCizim {
     private kredi: THREE.InstancedMesh[];
-    /** Kaya ve kristal; renk yalnız kristale işler. */
+    /** Kaya ve oyuğundaki maden; kayanın kendisi boyanmaz. */
     private maden: THREE.InstancedMesh[];
     private adet = { kredi: 0, maden: 0 };
     private o = new THREE.Object3D();
@@ -26,10 +26,15 @@ export class YerdekiCizim {
                 n.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
                 n.count = 0;
                 n.frustumCulled = false;
-                if (mal.name === 'isik') {
+                if (ad === 'maden') {
+                    const kaya = mal.name !== 'isik';
                     n.setColorAt(0, new THREE.Color(1, 1, 1));
                     mal.emissiveIntensity = MODEL.maden.isik;
-                    mal.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'); };
+                    mal.onBeforeCompile = s => {
+                        s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;');
+                        if (kaya) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '');
+                    };
+                    mal.customProgramCacheKey = () => (kaya ? 'maden-kaya' : 'maden');
                 }
                 sahne.add(n);
                 l.push(n);

@@ -113,8 +113,8 @@ export const D = {
     KAPAN: { can: 2100, hiz: 108, hasar: 135, yaricap: 24, bekleme: 1.8, menzil: 260, mesafe: 185, kredi: 9, puan: 3 } as DusmanDegeri,
     TASIYICI: { can: 3400, hiz: 78, hasar: 0, yaricap: 32, bekleme: 9.0, menzil: 380, mesafe: 290, kredi: 11, puan: 4 } as DusmanDegeri,
     YANSITICI: { can: 2900, hiz: 82, hasar: 120, yaricap: 28, bekleme: 1.7, menzil: 290, mesafe: 195, kredi: 10, puan: 4 } as DusmanDegeri,
-    /** Damar kristali: durur, vurulunca kırılır. */
-    KRISTAL: { can: 3000, hiz: 0, hasar: 0, yaricap: 26, bekleme: 1e9, menzil: 0, mesafe: 0, kredi: 0, puan: 0 } as DusmanDegeri,
+    /** Kuşaktaki damarlı kaya: durur, vurulunca kırılır. */
+    KRISTAL: { can: 3000, hiz: 0, hasar: 0, yaricap: 40, bekleme: 1e9, menzil: 0, mesafe: 0, kredi: 0, puan: 0 } as DusmanDegeri,
     /** Yansıtıcı'nın aynası: yarı açısı (rad) ve geri yolladığı pay. İstemci yayı da bundan çizer. */
     AYNA_ACI: 78 * Math.PI / 180,
     AYNA_PAY: 0.50,

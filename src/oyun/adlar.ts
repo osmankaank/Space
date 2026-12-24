@@ -9,7 +9,7 @@ import { OBJ_ADI, olayTuru } from '../../shared/oyun/objektif';
 
 export const DUSMAN_ADI: Record<DusmanTur, string> = {
     suru: 'Leşçi', avci: 'Avcı', elit: 'Elit', boss: 'Bölge Muhafızı', kalkanli: 'Kalkanlı', topcu: 'Topçu', yuva: 'Yuva', mayinci: 'Mayıncı',
-    baglayici: 'Bağlayıcı', bekci: 'Bekçi', kapan: 'Kapan', tasiyici: 'Taşıyıcı', yansitici: 'Yansıtıcı', kristal: 'Kristal', pilot: 'Pilot',
+    baglayici: 'Bağlayıcı', bekci: 'Bekçi', kapan: 'Kapan', tasiyici: 'Taşıyıcı', yansitici: 'Yansıtıcı', kristal: 'Maden kayası', pilot: 'Pilot',
 };
 
 /** Kuşağın haritadaki ve uzaydaki adı. */

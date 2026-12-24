@@ -9,7 +9,7 @@ const KOK = fileURLToPath(new URL('../public/assets/model/', import.meta.url));
 const AYAZ_KOK = join(KOK, 'ayaz');
 
 /** Üçgen, doku kenarı, dosya (MB). Oyuncu gemileri ve boss ayrıntılı, düşman hafif, sürü en hafif. */
-const SINIR = (ad) => (/_uzak$|^gezgin$/.test(ad) ? [1_900, 512, 0.6] : /^(demirkor|ayaz)/.test(ad) ? [25_500, 2048, 3] : ad === 'kristal' ? [1_500, 512, 0.6] : ad === 'kredi' ? [700, 256, 0.2] : ad === 'maden' ? [900, 256, 0.2] : ad === 'dev' ? [14_500, 2048, 3] : [8_500, 1024, 1.6]);
+const SINIR = (ad) => (/_uzak$|^gezgin$/.test(ad) ? [1_900, 512, 0.6] : /^(demirkor|ayaz)/.test(ad) ? [25_500, 2048, 3] : ad === 'kristal' ? [4_000, 1024, 1.3] : ad === 'kredi' ? [700, 256, 0.2] : ad === 'maden' ? [900, 256, 0.2] : ad === 'dev' ? [14_500, 2048, 3] : [8_500, 1024, 1.6]);
 
 /** Ayaz modüler parça sözleşmesi: [üçgen sınırı, zorunlu düğüm adları]. */
 const MODUL_SOZLESME = {

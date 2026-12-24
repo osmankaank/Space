@@ -88,7 +88,7 @@ export function istasyonPanosu(han: Sistem, zaman: number, biten: (s: Sistem, ne
     };
     const damar = () => ekle(
         s => s.yildiz !== han.yildiz && sistemMadeni(s).zengin >= 2 && sistemUret(s).belts.some(b => kalanKristal(biten(s, `damar/${s.kod}/${b.id}`)) >= 5),
-        s => { const m = sistemMadeni(s); return { hedefTur: 'damar', baslik: `${MADENLER[m.tur].ad} damarı ${'◆'.repeat(m.zengin)}`, hedefAd: 'Kristal zincirini 5\'e çıkar', modlar: [], odulOz: 24 }; }, 380);
+        s => { const m = sistemMadeni(s); return { hedefTur: 'damar', baslik: `${MADENLER[m.tur].ad} damarı ${'◆'.repeat(m.zengin)}`, hedefAd: 'Maden zincirini 5\'e çıkar', modlar: [], odulOz: 24 }; }, 380);
     if (!ekle(s => !!sistemSinyali(s, zaman) && !biten(s, 'sinyal'),
         s => { const q = sistemSinyali(s, zaman)!; return { hedefTur: 'sinyal', baslik: SINYALLER[q.tur].ad, hedefAd: SINYALLER[q.tur].soz, modlar: [], odulOz: 20, bitis: Math.floor(zaman + q.kalan) }; }, 420)) damar();
     damar();

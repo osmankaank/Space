@@ -9,7 +9,7 @@ import { HIKAYE_YERLERI } from './hikaye';
 export type SinyalTur = 'damar' | 'goc' | 'yarik' | 'yardim';
 /** `soz`: haritada ve panoda, sistemde ne değiştiği. */
 export const SINYALLER: Record<SinyalTur, { ad: string; soz: string }> = {
-    damar: { ad: 'Parlak Damar', soz: 'Kristal başına iki kat maden' },
+    damar: { ad: 'Parlak Damar', soz: 'Kaya başına iki kat maden' },
     goc: { ad: 'Göç', soz: 'Yıldızın çevresinde iki kat sürü' },
     yarik: { ad: 'Yarık Kabarması', soz: 'Çöküş Yarığı ×2 ile açılır' },
     yardim: { ad: 'Yardım Çağrısı', soz: 'Kuşatılmış konvoy bekliyor' },

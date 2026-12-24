@@ -24,11 +24,11 @@ export const MODEL = {
     baglayici: M('baglayici', 92, 8_500, 5),
     /** Kadim Bekçi: ölü yıldız uygarlığından, sekiz köşeli yıldız. */
     bekci: M('bekci', 150, 8_500, 4),
-    /** Damar kristali (tools/esya_pisir.py): ışığının rengi madenin. */
-    kristal: M('kristal', 92, 1_500, 1),
-    /** Yerdeki Kredi külçesi ve maden parçası (tools/yerdeki_pisir.py); madenin kristali türünün renginde. */
+    /** Kuşaktaki maden damarı (tools/esya_pisir.py): oyuklu asteroit, oyuklarının ışığı madenin renginde. */
+    kristal: M('kristal', 130, 4_000, 1),
+    /** Yerdeki Kredi külçesi ve damardan kopan maden parçası. */
     kredi: M('kredi', 12, 700, 0),
-    maden: M('maden', 20, 900, 0.6),
+    maden: M('maden', 22, 900, 0.6),
     /** Az üçgenli hâller: sürü ve dronlar. */
     demirkor_uzak: M('demirkor_uzak', 20, 1_900, 5),
     ayaz_uzak: M('ayaz_uzak', 20, 1_900, 3),

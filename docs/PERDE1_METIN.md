@@ -57,9 +57,9 @@ yanar, kontrol sana geçer. Yaklaşık 25 saniye, her tuşla geçilir. Telsiz ko
 > **Kavis:** Kızıl Asteroit Kuşağı haritada işaretli.
 
 ### Maden Damarı
-*Hedef: Parlayan yakut kristallerini kır*
+*Hedef: Parlayan yakut kayalarını kır*
 
-> **Kavis:** Yakut kristalleri önünde. Parlayan komşuyu kırdıkça daha çok maden çıkar.
+> **Kavis:** Yakut damarlı kayalar önünde. Parlayan komşuyu kırdıkça daha çok maden çıkar.
 
 ### Kırık Çekirdek
 *Hedef: Haritadan Kırık Çekirdek'i seç ve uç*
@@ -157,7 +157,7 @@ Kamera Sarkel'den uzaklaşır, Sarmal'ın içine bakar: istasyon ışıkları me
 > **Sencar:** Kule yeniden yayında. O hattı artık görebiliyorum.
 
 ### Kayıp Madenci (YL-39-6)
-*Hedef: Kristal zincirini 5'e çıkar*
+*Hedef: Maden zincirini 5'e çıkar*
 
 > **Sencar:** YL-39-6'da zengin bir yakut damarı var. Oraya giden madenciden haber yok.
 >

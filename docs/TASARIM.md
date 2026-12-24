@@ -168,7 +168,7 @@ düştüğünü değil.
 
 Nötron çoğu istasyona 1–2 durak, kara delik 1–3 duraktır; Urkeş, Nisibis, Karkamış ve Ugarit çevresinde kara delik yoktur. Oniks muhafızdan ve sinyallerden de gelir.
 
-- **Damar:** kuşakta yedi kristal. Kırılan, komşularını 6 sn parlatır; parlayanı vurmak zinciri uzatır. Her kırık düşman çağırır.
+- **Damar:** kuşakta yedi oyuklu kaya; maden yalnız kayanın deliklerinin içindedir. Kırılan, komşularını 6 sn parlatır; parlayanı vurmak zinciri uzatır. Her kırık düşman çağırır.
 - **Sinyal:** her an yıldızların %1,5'i yarım saatlik bir olay yaşar: Parlak Damar, Göç, Yarık Kabarması, Yardım Çağrısı.
 - **Bir kerelik:** biten karşılaşma ve yenilen muhafız yarım saat geri gelmez.
 
@@ -187,7 +187,7 @@ Peşinde düşman varken hızlı uçuş çalışmaz.
   durak durak gitmekle aynıdır. Yol kesilirse o durakta kavgaya düşersin, kavga sürerken yeniden sıçranmaz.
 - Düşmüş istasyonlara sefer yok; merkeze inen yol hep uçularak geçilir.
 
-**Öz** şuralardan dolar: istasyon (Kredi'yle) · yıldızdan yavaş çekim (yaratıklar sezer) · Ayrıştır · kristal zinciri · kesilen düşmandan küçük damla.
+**Öz** şuralardan dolar: istasyon (Kredi'yle) · yıldızdan yavaş çekim (yaratıklar sezer) · Ayrıştır · maden zinciri · kesilen düşmandan küçük damla.
 **Bedeli ve düşme oranları gevşetilmez.**
 
 **Arkadaşla:** parti en çok 5 kişi, lider sıçrarken aynı sistemdekiler birlikte gider · haritada ortak işaret · düşeni 3,5 sn yanında durarak

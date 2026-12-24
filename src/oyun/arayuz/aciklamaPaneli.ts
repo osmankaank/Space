@@ -142,10 +142,10 @@ export function aciklamaIcerigi(adim: string, sema: Sema): AciklamaKarti | null 
         case 'damar':
             return {
                 adim, ustBaslik: 'BÖLGE 4 · MADENCİLİK', baslik: 'Maden Damarı ve Zincir',
-                ozet: 'Asteroit kuşağındaki yakut kristallerini kırarak maden topla.',
+                ozet: 'Asteroit kuşağındaki yakut damarlı kayaları kırarak maden topla.',
                 maddeler: [
-                    { baslik: 'Parlayan Komşu', metin: 'Bir kristali kırdığında yakındaki komşu kristal parlar.' },
-                    { baslik: 'Zincir Bonusu', metin: 'Parlayan kristalleri sönmeden art arda kırarsan zincir büyür ve daha fazla Yakut düşer.' },
+                    { baslik: 'Parlayan Komşu', metin: 'Bir kayayı kırdığında yakındaki komşu kaya parlar.' },
+                    { baslik: 'Zincir Bonusu', metin: 'Parlayan kayaları sönmeden art arda kırarsan zincir büyür ve daha fazla Yakut düşer.' },
                 ],
             };
         case 'cekirdek':
