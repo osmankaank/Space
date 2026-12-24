@@ -77,7 +77,7 @@ export class Dovus {
     private kamHedef = new THREE.Vector3(); private kamUzak = 460;
     private girisT = 0;
     private elektrik: { x1: number; z1: number; x2: number; z2: number; t: number }[] = [];
-    private sonTakilan = -1;
+    private sonTakilan = -1; private uyariT = -9;
     private kesim: { x: number; z: number; t: number; r: number }[] = [];
     private halkalar: { x: number; z: number; r: number; renk: number; t: number; omur: number; ice: boolean }[] = [];
     private namlular: { x: number; z: number; a: number; t: number; r: number; renk: number }[] = [];
@@ -312,7 +312,7 @@ export class Dovus {
                 this.kare.sarsinti.ekle(0.25 + guc * 0.3);
                 this.havuz.sac(26, () => { const a = rast(0, 6.28), v = rast(40, 260); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.25, 0.8), rast(0.6, 1.4), Math.random() < 0.5 ? 0xffd890 : 0xff8a40, 2.2, Math.random() < 0.3 ? 2 : 0); });
                 if (dus) { this.kesim.push({ x: o.x, z: o.z, t: 0, r: 30 + deg * 2 }); this.kare.vurus = Math.max(this.kare.vurus, guc); if (deg > 2.2 && !this.kur.ag) { this.yavas.push({ t: 0.07, k: 0 }, { t: 0.2 + guc * 0.2, k: 0.16 }); this.kare.sok(o.x, o.z, 0.25 * guc); } this.yazi(o.x, o.z, o.kodlar.length > 1 ? `${ad} +${o.kodlar.length - 1} koptu` : `${ad} koptu`, 'altin'); }
-                else if (o.g === this.ben && deg > 2.2) this.yazi(o.x, o.z, `${ad} koptu, geri al`, 'kirmizi');
+                else if (o.g === this.ben && deg > 2.2 && s.t - this.uyariT > 1.6) { this.uyariT = s.t; this.yazi(o.x, o.z, 'Koptu, geri al', 'kirmizi'); }
                 break;
             }
             case 'takildi': {

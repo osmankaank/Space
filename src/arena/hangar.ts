@@ -79,7 +79,7 @@ export class Hangar {
             <section class="olcu"></section>
             <section class="avlar">${this.karsi && !this.karsi.oy ? `<h2>${this.karsi.raunt}. raunt</h2><p class="karsi-not">${this.karsi.raunt === 1 ? 'İkinizin de elinde aynı parçalar var.' : 'Kopardıkların sende kaldı.'} Gemini diz, hazır olunca başla.</p><button class="ana hazirim">Hazırım<small></small></button>` : `<h2>${this.karsi ? `${this.karsi.rakip} ile sıradaki avınız` : 'Sıradaki avın'}</h2><div class="kartlar"></div>`}</section>
             <div class="bilgi"></div><div class="surukle"></div>`;
-        this.el.querySelector<HTMLElement>('.diz')!.onclick = () => { const n = kendinDiz(this.tur); if (n) { sesEk.takma(2); for (const y of this.tur.gemi.yerler.slice(-n)) this.parlat(y.esya.id); } else ses.cal('parca_uymaz'); this.yenile(); };
+        this.el.querySelector<HTMLElement>('.diz')!.onclick = () => { if (this.kapali) return; const n = kendinDiz(this.tur); if (n) { sesEk.takma(2); for (const y of this.tur.gemi.yerler.slice(-n)) this.parlat(y.esya.id); } else ses.cal('parca_uymaz'); this.yenile(); };
         const hz = this.el.querySelector<HTMLButtonElement>('.hazirim');
         if (hz) hz.onclick = () => { if (this.tur.secim) return; this.kalan = -1; this.kapali = true; hz.disabled = true; hz.textContent = 'Arkadaşın diziyor'; this.karsi!.hazir(); };
         this.kalan = this.karsi?.sure ?? -1;
@@ -114,7 +114,7 @@ export class Hangar {
             d.className = 'esya'; d.dataset.kod = e.kod; d.dataset.renk = String(e.renk); if (e.sahip) d.dataset.sahip = e.sahip; d.style.setProperty('--r', hex(RENK[e.renk]));
             const es = [...t.ambar, ...t.gemi.yerler.map(y => y.esya)].some(q => birlesir(q, e));
             d.innerHTML = `<img src="${parcaResmi(e.kod, e.renk)}" alt="${tanim(e.kod).ad}">${es ? '<u title="Aynısı var: üst üste koyunca birleşir"></u>' : ''}`;
-            d.onpointerdown = q => { q.preventDefault(); this.fx = q.clientX; this.fy = q.clientY; if (!this.tur.secim) this.al(e, 0); };
+            d.onpointerdown = q => { q.preventDefault(); this.fx = q.clientX; this.fy = q.clientY; if (!this.tur.secim && !this.kapali) this.al(e, 0); };
             d.onpointerenter = () => { if (this.tut) this.tut.ambarda = e; };
             d.onpointerleave = () => { if (this.tut?.ambarda === e) this.tut.ambarda = null; };
             raf.append(d);

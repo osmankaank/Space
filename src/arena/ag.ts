@@ -1,7 +1,7 @@
 // Canlı karşılaşma: iki tarayıcı aynı hesabı yapar, tel üstünden yalnız girdiler gider (kilit adım).
 // Hesaplar ayrışırsa odayı kuranın durumu öbürüne kopyalanır.
 
-import type { Girdi, Savas } from '../../shared/arena/savas';
+import { BOS_GIRDI, type Girdi, type Savas } from '../../shared/arena/savas';
 
 type Ileti = { t: string; [k: string]: unknown };
 
@@ -22,6 +22,8 @@ export class Oda {
     private uzakG = new Map<number, Girdi>();
     private imzalar = new Map<number, number>();
     private tur = 0;
+    /** Öbür taraf çıktı ya da bağlantı koptu. */
+    koptu = false;
     ayrisma = 0;
     onIleti: (m: Ileti) => void = () => { /* ekran bağlar */ };
     onKapandi: (neden: string) => void = () => { /* ekran bağlar */ };
@@ -40,13 +42,13 @@ export class Oda {
             const zaman = setTimeout(() => { if (!acildi) { ws.close(); j(new Error('sunucu')); } }, 6000);
             ws.onopen = () => ws.send(JSON.stringify(kod ? { t: 'gir', kod } : { t: 'kur' }));
             ws.onerror = () => { if (!acildi) { clearTimeout(zaman); j(new Error('sunucu')); } };
-            ws.onclose = () => { if (acildi) this.onKapandi('koptu'); };
+            ws.onclose = () => { if (acildi && !this.koptu) { this.koptu = true; this.onKapandi('koptu'); } };
             ws.onmessage = e => {
                 const m = JSON.parse(e.data as string) as Ileti;
                 if (m.t === 'oda') { acildi = true; clearTimeout(zaman); this.kod = m.kod as string; this.yer = m.yer as 0 | 1; r(); return; }
                 if (m.t === 'yok') { clearTimeout(zaman); j(new Error(m.neden as string)); return; }
                 if (m.t === 'g') { if (m.r === this.tur) this.uzakG.set(m.n as number, m.g as Girdi); else if ((m.r as number) > this.tur) this.erken.push(m); return; }
-                if (m.t === 'gitti') { this.onKapandi('gitti'); return; }
+                if (m.t === 'gitti') { this.koptu = true; this.onKapandi('gitti'); return; }
                 if (m.t === 'i') { if (m.r === this.tur) this.imzalar.set(m.n as number, m.i as number); return; }
                 if (m.t === 'durum') { if (m.r === this.tur) this.bekleyen = { n: m.n as number, d: m.d as string }; return; }
                 this.onIleti(m);
@@ -71,7 +73,7 @@ export class Oda {
         return {
             ben: this.yer, gecikme: 6,
             gonder: (n, g) => this.yolla({ t: 'g', r: this.tur, n, g }),
-            uzak: n => this.uzakG.get(n) ?? null,
+            uzak: n => this.uzakG.get(n) ?? (this.koptu ? { ...BOS_GIRDI } : null),
             durum: () => { const b = this.bekleyen; this.bekleyen = null; return b; },
             imza: (n, s) => {
                 const i = s.imza();

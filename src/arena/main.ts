@@ -231,6 +231,8 @@ class Oyun {
         this.karsi = new Karsi(oku(AD) ?? 'Anka', {
             bekle: (y, k) => bekle(y, k),
             hata: y => { this.karsi?.kapat(); this.karsi = null; this.temizle(); bekle(y, undefined, 'Menü'); },
+            belli: () => !!this.dovus && !this.vitrin && this.dovus.s.kazanan >= 0,
+            dostGitti: () => { const y = this.ui.querySelector<HTMLButtonElement>('.menu.son .yeni'); if (y) { y.disabled = true; y.textContent = 'Arkadaşın ayrıldı'; } else if (this.ui.querySelector('.bekle')) { this.temizle(); bekle('Arkadaşın ayrıldı.', undefined, 'Menü'); } },
             hangar: (t, k) => { this.temizle(); this.kare.hava(HAVA[k.raunt % HAVA.length], k.raunt * 7 + 1); this.hangar = new Hangar(this.kare, this.ui, this.tuval, t, () => { /* av yok */ }, () => { /* kayıt yok */ }, k); },
             dovus: (k, b) => { this.temizle(); this.kare.hava(HAVA[k.tohum % HAVA.length], k.tohum % 9973); document.body.classList.add('dovuste'); this.dovus = new Dovus(this.kare, this.ui, this.tuval, new URLSearchParams(location.search).has('otokarsi') ? { ...k, otomatik: { beceri: 0.7, toplar: true, mesafe: 0.9, kokpit: 0.2 } } : k, b); },
             son: (kz, a, b, r, y) => {
