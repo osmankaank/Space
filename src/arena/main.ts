@@ -21,6 +21,9 @@ interface Rekor { tur: number; sampiyon: number; enUzak: number; koparilan: numb
 
 const BOS_REKOR: Rekor = { tur: 0, sampiyon: 0, enUzak: 0, koparilan: 0, kat: 0 };
 
+/** Kopyalanan bağlantıların başı. localhost arkadaşta açılmaz: ev sahibinin ağdaki adresi sunucudan alınır. */
+let SAYFA = `${location.origin}${location.pathname}`;
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) void fetch('/adres').then(q => q.json()).then((l: string[]) => { if (l[0]) SAYFA = `${l[0]}/`; }).catch(() => { /* geliştirme sunucusu ya da ağ yok: yerel adres kalır */ });
 const HASIM = 'kopus.hasim';
 const GUN = 'kopus.gun', GUN_SONUC = 'kopus.gunSonuc';
 const bugun = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -206,9 +209,9 @@ class Oyun {
             ${hs ? `<div class="hasimlik"><img src="${gemiResmi(hs.plan, hs.dev ? BOYA.dev : BOYA.rakip, 200)}" alt=""><p><b>${hs.ad}</b> ${hs.hasim} parçanı taktı.<br>Sonraki turda, ${t.dovus}. dövüşte karşında.</p></div>` : ''}${yeni.length ? `<div class="acilan"><small>Sıradaki turda bu parçalar da gemilerde görülecek</small>${yeni.map(k => `<span><img src="${parcaResmi(k as ParcaKod, 0, BOYA.rakip)}" alt=""><b>${tanim(k as ParcaKod).ad}</b></span>`).join('')}</div>` : ''}${son ? `<p class="haber">${t.kat + 1}. kat açıldı: rakipler daha dayanıklı ve daha usta.</p>` : ''}
             <div class="sec"><button class="ana yeni">Bir tur daha</button>${t.gun ? '<button class="yan sonuc">Günün sonucunu kopyala</button>' : ''}<button class="yan kart2">Resmini kaydet</button><button class="yan yolla">Gemini arkadaşına yolla</button><button class="yan don">Menü</button></div>`;
         const sn = m.querySelector<HTMLElement>('.sonuc');
-        if (sn) sn.onclick = () => void this.kopyala(`KOPUŞ, günün turu ${t.gun!.split('-').reverse().join('.')}: ${son ? 'sonuna vardım' : `${t.dovus}. dövüşte düştüm`}, ${t.koparilan} parça kopardım. ${location.origin}${location.pathname}`, sn, 'Kopyalandı');
+        if (sn) sn.onclick = () => void this.kopyala(`KOPUŞ, günün turu ${t.gun!.split('-').reverse().join('.')}: ${son ? 'sonuna vardım' : `${t.dovus}. dövüşte düştüm`}, ${t.koparilan} parça kopardım. ${SAYFA}`, sn, 'Kopyalandı');
         m.querySelector<HTMLElement>('.kart2')!.onclick = e => void this.avKarti(t, son, e.currentTarget as HTMLElement);
-        m.querySelector<HTMLElement>('.yolla')!.onclick = e => void this.kopyala(`${location.origin}${location.pathname}#gemi=${kod}`, e.currentTarget as HTMLElement, 'Bağlantı kopyalandı');
+        m.querySelector<HTMLElement>('.yolla')!.onclick = e => void this.kopyala(`${SAYFA}#gemi=${kod}`, e.currentTarget as HTMLElement, 'Bağlantı kopyalandı');
         m.querySelector<HTMLElement>('.yeni')!.onclick = () => { this.tur = { ...yeniTur(t.gemi.ad, Date.now() % 1_000_000_007, konuklar(), r.tur + 1, son ? t.kat + 1 : t.kat), eskiHasim: hasimOku() }; this.hangarAc(); };
         m.querySelector<HTMLElement>('.don')!.onclick = () => this.menuAc();
         this.ui.append(m);
@@ -260,7 +263,7 @@ class Oyun {
             if (!this.dovus && !this.hangar) this.vitrinDovus();
             const d = document.createElement('div');
             d.className = 'bekle';
-            const adres = `${location.origin}${location.pathname}#oda=${k}`;
+            const adres = `${SAYFA}#oda=${k}`;
             d.innerHTML = `<h2>${yazi}</h2>${k ? `<div class="kod">${k}</div><p>Arkadaşın bu kodu yazsın ya da bağlantıyı açsın.</p><button class="ana kopya">Bağlantıyı kopyala</button>` : ''}<button class="yan geri">${dugme}</button>`;
             const c = d.querySelector<HTMLElement>('.kopya');
             if (c) c.onclick = () => void this.kopyala(adres, c, 'Kopyalandı');

@@ -8,11 +8,14 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exec } from 'node:child_process';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { adresler } from './adres.js';
 
 const PORT = Number(process.env.KOPUS_PORT ?? 3010), KOK = fileURLToPath(new URL('../../dist-kopus', import.meta.url));
 const TUR: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.json': 'application/json' };
 
 const http = createServer((q, y) => {
+    // Sayfa localhost'tan açıldıysa kopyalanan bağlantı arkadaşta açılmaz: ağdaki adres buradan alınır
+    if (q.url === '/adres') { y.writeHead(200, { 'content-type': TUR['.json'], 'cache-control': 'no-store' }).end(JSON.stringify(adresler(networkInterfaces(), PORT).map(d => d.url))); return; }
     const yol = decodeURIComponent((q.url ?? '/').split('?')[0]), d = normalize(join(KOK, yol === '/' ? 'arena.html' : yol));
     if (!d.startsWith(KOK + sep) || !existsSync(d) || !statSync(d).isFile()) { y.writeHead(404).end('Bulunamadı'); return; }
     y.writeHead(200, { 'content-type': TUR[extname(d)] ?? 'application/octet-stream', 'cache-control': yol.includes('/assets/') ? 'max-age=86400' : 'no-cache' });
@@ -64,9 +67,8 @@ const kapiHatasi = (h: NodeJS.ErrnoException): void => {
 let soylendi = false;
 for (const q of [http, wss]) q.on('error', h => { if (!soylendi) { soylendi = true; kapiHatasi(h); } });
 http.listen(PORT, () => {
-    const l = Object.values(networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a!.address);
     console.log(`\n  KOPUŞ açık: http://localhost:${PORT}\n`);
-    for (const a of l) console.log(`  Aynı ağdaki arkadaşın için: http://${a}:${PORT}`);
+    for (const a of adresler(networkInterfaces(), PORT)) console.log(`  Arkadaşın için (${a.ad}): ${a.url}`);
     console.log('');
     if (process.env.KOPUS_AC) exec(`start http://localhost:${PORT}`);
 });

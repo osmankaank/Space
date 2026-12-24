@@ -69,12 +69,14 @@ export class Kare {
     private boy: () => void = () => { /* kurucuda bağlanır */ };
     /** Çözünürlük payı: kare hızı düşerse azalır, rahatlarsa geri çıkar. */
     netlik = 1;
-    private ort = 1 / 60; private netT = 0;
+    private ort = 1 / 60; private netT = 0; private dusT = 0;
     private netlikAyarla(dt: number): void {
-        this.ort += (Math.min(0.1, dt) - this.ort) * 0.04;
+        this.ort += (Math.min(0.1, dt) - this.ort) * 0.04; this.dusT -= dt;
         if ((this.netT += dt) < 1.6) return;
-        const y = this.ort > 1 / 48 ? Math.max(0.55, this.netlik - 0.12) : this.ort < 1 / 58 && this.netlik < 1 ? Math.min(1, this.netlik + 0.04) : this.netlik;
+        // Düşen çözünürlük yirmi saniye geri çıkmaz: yoksa sınırda gidip gelir
+        const y = this.ort > 1 / 56 ? Math.max(0.55, this.netlik - 0.1) : this.ort < 1 / 59 && this.netlik < 1 && this.dusT <= 0 ? Math.min(1, this.netlik + 0.04) : this.netlik;
         this.netT = 0;
+        if (y < this.netlik) this.dusT = 20;
         if (Math.abs(y - this.netlik) > 0.01) { this.netlik = y; this.boy(); }
     }
 
