@@ -16,7 +16,7 @@ export const TEMA: Record<string, Tema> = {
     bicici: { ad: 'Biçici', silah: ['testere', 'testere', 'sacma'], destek: ['genisletici', 'emici', 'atesleyici'], ek: ['atilma', 'kanca'], zirh: 1.3, motor: 1.6, huy: { mesafe: 0.6, kokpit: 0.2 }, ilk: 3 },
     plazmaci: { ad: 'Plazmacı', silah: ['plazma', 'plazma', 'lazer'], destek: ['genisletici', 'agirlastirici', 'atesleyici', 'gudumleyici'], ek: ['kalkan', 'sok'], zirh: 1, motor: 0.9, huy: { mesafe: 1 }, ilk: 3 },
     isinci: { ad: 'Işıncı', silah: ['isin', 'isin', 'lazer'], destek: ['delici', 'iletken', 'dondurucu', 'emici'], ek: ['kalkan', 'atilma'], zirh: 0.9, motor: 1.2, huy: { mesafe: 0.85 }, ilk: 3 },
-    keskin: { ad: 'Keskin', silah: ['ray', 'ray', 'lazer'], destek: ['agirlastirici', 'delici', 'hizlandirici', 'iletken'], ek: ['atilma', 'mayin'], zirh: 0.5, motor: 1.2, huy: { mesafe: 1.25, kokpit: 0.7 }, ilk: 4 },
+    keskin: { ad: 'Keskin', silah: ['ray', 'ray', 'lazer'], destek: ['agirlastirici', 'delici', 'hizlandirici', 'iletken'], ek: ['atilma', 'mayin'], zirh: 0.5, motor: 1.2, huy: { mesafe: 1.25, kokpit: 0.55 }, ilk: 4 },
     droncu: { ad: 'Droncu', silah: ['dron', 'dron', 'roket'], destek: ['iletken', 'hizlandirici', 'sektirici'], ek: ['kalkan', 'onarim'], zirh: 1, motor: 1, huy: { mesafe: 1.2 }, ilk: 5 },
     kale: { ad: 'Kale', silah: ['lazer', 'plazma', 'roket'], destek: ['sektirici', 'cogaltici', 'gudumleyici'], ek: ['kalkan', 'onarim', 'sok'], zirh: 2.1, motor: 0.9, huy: { mesafe: 0.9 }, ilk: 5 },
 };
@@ -32,7 +32,7 @@ const kademe = (sev: number, r: number): number => {
 };
 
 /** Dövüş başına denk rakibin parça sayısı (kokpit hariç): oyuncunun ulaştığı büyüklüğe göre ölçüldü (tools/arena/turbot.ts). */
-const BUYUKLUK = [3, 5, 8, 10, 12, 15, 18, 21, 23, 25];
+const BUYUKLUK = [3, 7, 9, 11, 13, 15, 18, 21, 23, 25];
 const buyukluk = (sev: number): number => BUYUKLUK[Math.max(0, Math.min(9, sev - 1))];
 
 let no = 1;
@@ -108,7 +108,7 @@ const DEV_AD = ['Kıyamet', 'Yutan', 'Demirbaş', 'Karabasan', 'Son Nefes', 'Kö
 export function devUret(sev: number, ozel: ParcaKod, tohum: number, acik = 99): Rakip {
     const r = rastgele(tohum), tema = (Object.keys(TEMA) as TemaAd[]).filter(t => TEMA[t].ilk <= sev && t !== 'acemi' && t !== 'bicici' && acikMi(TEMA[t].silah[0], acik));
     const t = ozel === 'kiskac' ? 'pompaci' : tema[Math.floor(r() * tema.length)], T = TEMA[t];
-    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.7 : 0.5)), t, r, ozel, DEV_BICIM[Math.abs(tohum) % 3], acik);
+    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.7 : 0.45)), t, r, ozel, DEV_BICIM[Math.abs(tohum) % 3], acik);
     if (tanim(ozel).tur === 'destek') { const s = plan.yerler.filter(y => tanim(y.esya.kod).tur === 'silah').sort((a, b) => b.x - a.x); for (const q of s) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1, q); if (y) { plan.yerler.push(y); break; } } }
     if (!plan.yerler.some(y => y.esya.kod === ozel)) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1); if (y) plan.yerler.push(y); }
     for (let i = 0; i < sev / 4; i++) { const y = enIyiYer(plan, yeniEsya(sev > 6 && acikMi('agirzirh', acik) ? 'agirzirh' : 'zirh', 1), r, 1); if (y) plan.yerler.push(y); }
