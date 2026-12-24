@@ -4,6 +4,7 @@ import { GUC, OZEL, PARCA, acikMi, tanim, type Esya, type GemiPlani, type ParcaK
 import { bagliYerler, enIyiYer, sigar } from './izgara';
 import { buyuklukFarki, devUret, ekipUret, kimlikIlerlet, konukRakip, oduller, rakipUret, yeniEsya, type Rakip } from './uretec';
 import { rastgele } from './savas';
+import { parcaDegeri } from './pilot';
 
 export const DOVUS_SAYISI = 10, CAN = 3, AMBAR = 18;
 
@@ -133,7 +134,7 @@ export function secimAl(t: Tur, i: number): void {
 export const birlesir = (a: Esya, b: Esya): boolean => a !== b && a.id !== b.id && a.kod === b.kod && a.renk === b.renk && a.renk < 4 && a.kod !== 'kokpit';
 
 /** Ambardan ya da gemiden alıp ızgaraya koyar. Aynı parçanın üstüne konursa birleşir. Dönüş: ne oldu. */
-export function koy(t: Tur, esya: Esya, x: number, z: number, d: 0 | 1, ustunde?: Yer): 'kondu' | 'birlesti' | 'sigmaz' {
+export function koy(t: Tur, esya: Esya, x: number, z: number, d: 0 | 1, ustunde?: Yer): 'kondu' | 'birlesti' | 'sigmaz' | 'dolu' {
     const eski = t.gemi.yerler.find(y => y.esya === esya);
     if (ustunde && ustunde !== eski && birlesir(ustunde.esya, esya)) {
         kaldir(t, esya);
@@ -142,6 +143,7 @@ export function koy(t: Tur, esya: Esya, x: number, z: number, d: 0 | 1, ustunde?
     }
     const y: Yer = { esya, x, z, d };
     if (!sigar(t.gemi, y, eski)) return 'sigmaz';
+    if (!tasinir(t, esya)) return 'dolu';
     if (eski) { eski.x = x; eski.z = z; eski.d = d; }
     else { t.ambar = t.ambar.filter(e => e !== esya); t.gemi.yerler.push(y); }
     return 'kondu';
@@ -177,17 +179,47 @@ export function besle(t: Tur, e: Esya): boolean {
 }
 export const besinOrani = (t: Tur): number => { const r = t.gemi.yerler.find(y => y.esya.kod === 'kokpit')!.esya.renk, o = r ? ESIK[r - 1] : 0; return r >= 4 ? 1 : (t.besin - o) / (ESIK[r] - o); };
 
-/** Ambardakileri gemiye kendiliğinden dizer; sığmayan ve yeri iyi olmayan ambarda kalır. */
+/** Kokpitin rengine göre taşıdığı parça sayısı. Kiriş sayılmaz: kol yapmak bedava, ne takacağın seçim. */
+export const TASIMA = [8, 11, 14, 18, 22];
+const sayilir = (k: ParcaKod): boolean => k !== 'kokpit' && k !== 'kiris' && k !== 'uzunkiris';
+export const tasima = (t: Tur): { var_: number; en: number } => ({ var_: t.gemi.yerler.filter(y => sayilir(y.esya.kod)).length, en: TASIMA[t.gemi.yerler.find(y => y.esya.kod === 'kokpit')!.esya.renk] });
+/** Bu parça gemiye eklenebilir mi: gemide olan yer değiştirir, kiriş her zaman girer. */
+export const tasinir = (t: Tur, e: Esya): boolean => { const q = tasima(t); return !sayilir(e.kod) || q.var_ < q.en || t.gemi.yerler.some(y => y.esya === e); };
+
+/** Dengeli bir gemide türlerin payı: kendi dizen önce eksik olanı takar. */
+const PAY: Record<string, number> = { silah: 0.34, destek: 0.2, motor: 0.18, govde: 0.16, beceri: 0.08, pasif: 0.04 };
+/** Ambardakileri gemiye kendiliğinden dizer; sığmayan, taşınmayan ve yeri iyi olmayan ambarda kalır. */
 export function kendinDiz(t: Tur, enCok = 99): number {
-    const r = rastgele(turTohum(t, 40)), sira = ['govde', 'silah', 'motor', 'pasif', 'beceri', 'destek', 'cekirdek'];
+    const r = rastgele(turTohum(t, 40)), denendi = new Set<Esya>();
     let n = 0;
-    for (const e of [...t.ambar].sort((a, b) => sira.indexOf(tanim(a.kod).tur) - sira.indexOf(tanim(b.kod).tur) || b.renk - a.renk)) {
-        if (n >= enCok || (e.kod === 'kiris' && t.gemi.yerler.length > 14)) continue;
-        const y = enIyiYer(t.gemi, e, r, tanim(e.kod).tur === 'motor' ? 0 : 1) ?? enIyiYer(t.gemi, e, r, 0);
+    while (n < enCok) {
+        const say = (tur: string): number => t.gemi.yerler.filter(y => tanim(y.esya.kod).tur === tur && sayilir(y.esya.kod)).length, hep = tasima(t).en;
+        const puan = (e: Esya): number => (sayilir(e.kod) ? parcaDegeri({ ...e, yan: 0 }) * Math.max(0.05, 1.15 - say(tanim(e.kod).tur) / (hep * (PAY[tanim(e.kod).tur] ?? 0.05))) : t.gemi.yerler.filter(y => !sayilir(y.esya.kod)).length < 5 ? 99 : 0);
+        const e = t.ambar.filter(q => !denendi.has(q) && tasinir(t, q)).map(q => [puan(q), q] as const).sort((a, b) => b[0] - a[0])[0];
+        if (!e || e[0] <= 0) break;
+        denendi.add(e[1]);
+        const y = enIyiYer(t.gemi, e[1], r, tanim(e[1].kod).tur === 'motor' ? 0 : 1) ?? enIyiYer(t.gemi, e[1], r, 0);
         if (!y) continue;
-        t.ambar = t.ambar.filter(q => q !== e); t.gemi.yerler.push(y); n++;
+        t.ambar = t.ambar.filter(q => q !== e[1]); t.gemi.yerler.push(y); n++;
     }
     return n;
+}
+/** Yapay oyuncunun hangarı: birleştirir, dizer, zayıfı güçlüyle değiştirir, artanı kokpite yedirir. */
+export function ustaDiz(t: Tur): void {
+    const birles = (): void => { for (let q = 0; q < 6; q++) for (const a of [...t.ambar]) { if (!t.ambar.includes(a)) continue; const y = t.gemi.yerler.find(z => birlesir(z.esya, a)); if (y) { koy(t, a, 0, 0, 0, y); continue; } const b = t.ambar.find(z => birlesir(z, a)); if (b) ambaraBirles(t, a, b); } };
+    const deger = (e: Esya): number => parcaDegeri({ ...e, yan: 0 });
+    birles(); kendinDiz(t);
+    for (const e of [...t.ambar].sort((a, b) => deger(b) - deger(a))) {
+        const w = t.gemi.yerler.filter(y => sayilir(y.esya.kod) && tanim(y.esya.kod).tur === tanim(e.kod).tur && deger(y.esya) < deger(e) * 0.8).sort((a, b) => deger(a.esya) - deger(b.esya))[0];
+        if (!w) continue;
+        const once = t.gemi.yerler;
+        t.gemi.yerler = once.filter(y => y !== w);
+        const y = enIyiYer(t.gemi, e, rastgele(turTohum(t, 41)), 1);
+        if (y) t.gemi.yerler.push(y);
+        if (!y || bagsizlar(t).length) { t.gemi.yerler = once; continue; }
+        t.ambar = [...t.ambar.filter(q => q !== e), w.esya];
+    }
+    for (const e of [...t.ambar].sort((a, b) => deger(a) - deger(b))) if (t.ambar.includes(e) && besle(t, e)) { birles(); kendinDiz(t); }
 }
 
 export const bagsizlar = (t: Tur): Yer[] => { const b = bagliYerler(t.gemi); return t.gemi.yerler.filter(y => !b.has(y)); };

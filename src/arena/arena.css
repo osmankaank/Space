@@ -101,3 +101,4 @@ kbd { display:inline-block; min-width:28px; padding:3px 8px; margin:0 3px; text-
 .meydan { width:max-content; max-width:520px; display:flex; align-items:center; gap:22px; margin:4px 0 14px; padding:12px 26px 12px 14px; background:rgba(28,10,12,.62); border:1px solid rgba(255,110,90,.35); border-radius:14px; text-align:left; } .meydan img { width:150px; height:150px; } .meydan h2 { margin:0 0 4px; } .meydan p { margin:0 0 12px; } .sec button:disabled { opacity:.55; cursor:default; }
 .sec button.yan small { display:block; font-size:12px; opacity:.7; margin-top:2px; }
 .ogret { bottom:22px !important; top:auto !important; }
+.olcu .tasi b i { font-style:normal; color:var(--soluk); font-weight:400; } .olcu .tasi.dolu b { color:var(--altin); } .olcu .tasi.dolu span i { background:var(--altin); }

@@ -6,7 +6,7 @@ import { adDan, gemiOku, gemiYaz, planOku } from '../../shared/arena/paylas';
 import { Pilot, HUY } from '../../shared/arena/pilot';
 import { Savas } from '../../shared/arena/savas';
 import { denkSeviye, devUret, ekipUret, rakipUret, yeniEsya, yerUret } from '../../shared/arena/uretec';
-import { ambaraBirles, avlar, besle, gunTuru, kendinDiz, koy, sonucla, turOku, yeniTur } from '../../shared/arena/tur';
+import { ambaraBirles, avlar, besle, gunTuru, kendinDiz, koy, sonucla, bagsizlar, tasima, tasinir, turOku, ustaDiz, yeniTur } from '../../shared/arena/tur';
 
 const testler: Record<string, () => void> = {
     'kiriş gidince ucundaki silah sağlam kopar, kokpit tarafı kalır'() {
@@ -46,6 +46,16 @@ const testler: Record<string, () => void> = {
         const k = { esya: yeniEsya('kokpit'), x: 0, z: 0, d: 0 as const }, top = (l: GemiPlani['yerler']) => modullereCevir({ ad: 'x', yerler: l }).find(m => m.kod === 'kokpit')!.silah!.hasar;
         assert.equal(top([k]), top([k, { esya: yeniEsya('lazer'), x: 0, z: 2, d: 0 }]) * 3);
         assert.equal(top([k, { esya: yeniEsya('zirh'), x: 1, z: 0, d: 0 }]), top([k]));
+    },
+    'kokpit sınırı kadar parça taşır, kiriş sayılmaz, yedirince sınır büyür'() {
+        const t = yeniTur('a', 5); t.ambar = Array.from({ length: 30 }, () => yeniEsya('zirh'));
+        kendinDiz(t); assert.equal(tasima(t).var_, 8);
+        const k = yeniEsya('kiris'), z = t.ambar[0]; t.ambar.push(k);
+        assert.equal(tasinir(t, k), true); assert.equal(tasinir(t, z), false);
+        while (!besle(t, t.ambar[0])); assert.equal(tasima(t).en, 11); assert.equal(tasinir(t, t.ambar[0]), true);
+    },
+    'usta dizen gemi hep bağlı ve sınırın içinde'() {
+        for (let i = 0; i < 25; i++) { const t = yeniTur('a', i); for (let k = 0; k < 6; k++) { t.ambar.push(...rakipUret(2 + k, 0, i * 9 + k).plan.yerler.filter(y => y.esya.kod !== 'kokpit').map(y => yeniEsya(y.esya.kod, y.esya.renk))); ustaDiz(t); assert.equal(bagsizlar(t).length, 0, `tohum ${i}`); const q = tasima(t); assert.ok(q.var_ <= q.en); } }
     },
     'aynı tohum aynı dövüş'() {
         const kos = () => { const a = rakipUret(6, 0, 11), b = rakipUret(6, 0, 12), s = new Savas({ gemiler: [{ plan: a.plan, takim: 0 }, { plan: b.plan, takim: 1 }], tohum: 3, kayalar: yerUret(6, 3) }), p = [new Pilot(a.huy, 1), new Pilot(b.huy, 2)]; for (let i = 0; i < 900; i++) { s.gemiler.forEach((g, k) => { if (!g.olu) g.girdi = { ...p[k].karar(s, g) }; }); s.adim(); } return s.imza(); };

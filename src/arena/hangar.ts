@@ -5,7 +5,7 @@ import { BOY, EN, HUCRE, RENK, tanim, type Esya, type ParcaKod, type Yer } from 
 import { anahtar, donebilir, modullereCevir, ozet, saniyelik, sekil, sigar, yerHucre, type Hucre, type Modul } from '../../shared/arena/izgara';
 import { parcaDegeri } from '../../shared/arena/pilot';
 import { TEMA, type Rakip } from '../../shared/arena/uretec';
-import { AMBAR, CAN, DOVUS_SAYISI, ambara, ambaraBirles, avlar, bagsizlar, besinOrani, besle, birlesir, kendinDiz, koy, secimAl, type Tur } from '../../shared/arena/tur';
+import { AMBAR, CAN, DOVUS_SAYISI, ambara, ambaraBirles, avlar, bagsizlar, besinOrani, besle, birlesir, kendinDiz, koy, secimAl, type Tur, tasima, tasinir, ustaDiz } from '../../shared/arena/tur';
 import { ses } from '../oyun/ses';
 import { sesEk } from './sesEk';
 import { BOYA, GemiModel } from './gemiModel';
@@ -130,7 +130,9 @@ export class Hangar {
     private olcuYaz(): void {
         const o = ozet(this.tur.gemi), satir = (ad: string, v: number, e: number, tavan: number) => { const f = v - e; return `<div><small>${ad}</small><b>${v}</b>${f ? `<em class="${f > 0 ? 'art' : 'azal'}">${f > 0 ? '+' : ''}${f}</em>` : ''}<span><i style="transform:scaleX(${Math.min(1, v / tavan)})"></i></span></div>`; };
         this.el.querySelector('.olcu')!.innerHTML = satir('Can', o.can, this.taban.can, 5200) + satir('Hız', o.hiz, this.taban.hiz, 190) + satir('Ateş', o.guc, this.taban.guc, 900);
-        const bz = bagsizlar(this.tur).length;
+        const bz = bagsizlar(this.tur).length, tq = tasima(this.tur), dolu = tq.var_ >= tq.en;
+        this.el.querySelector('.olcu')!.insertAdjacentHTML('afterbegin', `<div class="tasi${dolu ? ' dolu' : ''}"><small>Parça</small><b>${tq.var_}<i>/${tq.en}</i></b><span><i style="transform:scaleX(${Math.min(1, tq.var_ / tq.en)})"></i></span></div>`);
+        if (dolu && tq.en < 22 && this.tur.ambar.some(e => !tasinir(this.tur, e))) this.el.querySelector('.olcu')!.insertAdjacentHTML('beforeend', '<p class="yedir">Yer kalmadı. Fazlasını kokpitin üstüne bırak: yutar, daha çok parça taşır.</p>');
         if (bz) this.el.querySelector('.olcu')!.innerHTML += `<p>${bz === 1 ? 'Bir parça' : `${bz} parça`} kokpite bağlı değil, uçmaz.</p>`;
     }
 
@@ -214,7 +216,7 @@ export class Hangar {
             }
         }
         const eski = this.tur.gemi.yerler.find(y => y.esya === t.esya), y = t.ustunde ?? t.aday;
-        const ol = !!t.ustunde || (!!t.aday && sigar(this.tur.gemi, t.aday, eski));
+        const ol = !!t.ustunde || (!!t.aday && sigar(this.tur.gemi, t.aday, eski) && tasinir(this.tur, t.esya));
         this.yerC.renk(t.besle ? 0x5fd0ff : t.ustunde ? 0xffd35a : ol ? 0x5fe88c : 0xff4d5e);
         this.yerC.goster(y ? yerHucre(y).flatMap(([a, b]) => (a ? [[a, b], [-a, b]] : [[a, b]]) as Hucre[]) : null, this.kare.t);
         if (this.hayalet) {
@@ -233,11 +235,11 @@ export class Hangar {
         this.el.classList.remove('tutuyor');
         this.hayalet?.sok(); this.hayalet = null; this.yerC.goster(null);
         this.el.querySelector<HTMLElement>('.surukle')!.style.opacity = '0';
-        if (t.besle) { const k = t.ustunde!.esya, a = besle(this.tur, t.esya); sesEk.takma(a ? 4 : 1); this.parlat(k.id, a ? 1.8 : 0.8); this.duyur(a ? 'Kokpit güçlendi' : 'Kokpit yuttu', a ? RENK[k.renk] : 0xc4ccd8); }
+        if (t.besle) { const k = t.ustunde!.esya, a = besle(this.tur, t.esya); sesEk.takma(a ? 4 : 1); this.parlat(k.id, a ? 1.8 : 0.8); this.duyur(a ? `Kokpit artık ${tasima(this.tur).en} parça taşır` : 'Kokpit yuttu', a ? RENK[k.renk] : 0xc4ccd8); }
         else if (t.ustunde) { const u = t.ustunde; koy(this.tur, t.esya, 0, 0, 0, u); this.birlesti(u.esya); }
         else if (t.aday && t.oynadi) {
             const s = koy(this.tur, t.esya, t.aday.x, t.aday.z, t.d);
-            if (s === 'kondu') { ses.cal('parca_tak'); sesEk.takma(0); this.parlat(t.esya.id); } else ses.cal('parca_uymaz');
+            if (s === 'kondu') { ses.cal('parca_tak'); sesEk.takma(0); this.parlat(t.esya.id); } else { ses.cal('parca_uymaz'); if (s === 'dolu') this.duyur(`Kokpit ${tasima(this.tur).en} parça taşır`, 0xff7a5a); }
         }
         else if (t.ambarda && birlesir(t.ambarda, t.esya)) { const h = t.ambarda; ambaraBirles(this.tur, t.esya, h); this.birlesti(h); }
         else if (this.panelde() && t.oynadi) this.ambaraAl(t.esya);
@@ -282,8 +284,7 @@ export class Hangar {
     kendinOyna(): void {
         const t = this.tur;
         if (t.secim) { secimAl(t, 0); this.el.querySelector('.secim')?.remove(); }
-        for (let q = 0; q < 6; q++) for (const a of [...t.ambar]) { if (!t.ambar.includes(a)) continue; const y = t.gemi.yerler.find(z => birlesir(z.esya, a)); if (y) { koy(t, a, 0, 0, 0, y); continue; } const b = t.ambar.find(z => birlesir(z, a)); if (b) ambaraBirles(t, a, b); }
-        kendinDiz(t);
+        ustaDiz(t);
         this.yenile();
         setTimeout(() => { if (!this.kapali) this.el.querySelectorAll<HTMLElement>('.kart')[t.dovus % 3].click(); }, 900);
     }

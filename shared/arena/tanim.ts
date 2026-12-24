@@ -82,7 +82,7 @@ export const PARCA = {
     roket: { ad: 'Roketatar', tur: 'silah', sekil: kare(2, 1), can: 70, kutle: 3, ne: 'Kendi izler, yandan vurur', ilk: 2, sans: 6,
         silah: S({ tip: 'roket', hasar: 17, ara: 1.9, hiz: 250, menzil: 560, adet: 2, sacilma: 1.5, r: 3, alan: 15, gudum: 2.5, tepme: 8 }) },
     ray: { ad: 'Ray Topu', tur: 'silah', sekil: kare(1, 4), can: 85, kutle: 5, ne: 'Dolar, sonra gemiyi baştan sona deler', ilk: 4, sans: 4,
-        silah: S({ tip: 'ray', hasar: 42, ara: 2.2, hiz: 1500, menzil: 560, r: 2.4, delme: 4, dolum: 0.55, tepme: 70 }) },
+        silah: S({ tip: 'ray', hasar: 40, ara: 2.2, hiz: 1500, menzil: 560, r: 2.4, delme: 4, dolum: 0.55, tepme: 70 }) },
     isin: { ad: 'Işın', tur: 'silah', sekil: kare(1, 3), can: 75, kutle: 3.4, ne: 'Kesintisiz yakar. Kısa menzilli', ilk: 3, sans: 5,
         silah: S({ tip: 'isin', hasar: 34, menzil: 215, r: 1.5 }) },
     testere: { ad: 'Testere', tur: 'silah', sekil: kare(2, 2), can: 320, kutle: 4.4, ne: 'Değdiğini biçer', ilk: 3, sans: 4,

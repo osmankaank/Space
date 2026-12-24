@@ -27,12 +27,12 @@ const ADLAR = ['Poyraz', 'Karga', 'Kuzgun', 'Çakal', 'Barut', 'Bozkurt', 'Yıla
 export interface Rakip { ad: string; tema: TemaAd; plan: GemiPlani; huy: Huy; tohum: number; seviye: number; zor: number; /** Yanındaki gemiler. */ ekip?: GemiPlani[]; /** Dev av: taşıdığı özel parça. */ dev?: ParcaKod; /** Bir oyuncunun gemisi. */ konuk?: boolean; yer?: YerTur }
 
 const kademe = (sev: number, r: number): number => {
-    const o = (sev - 1) * 0.38 + Math.max(0, sev - 5) * 0.34 + r * 1.3 - 0.6;   // 1. dövüş hep gri, 10.'da mor; geç oyunda oyuncu parça birleştirir, rakip de geri kalmasın
+    const o = (sev - 1) * 0.38 + Math.max(0, sev - 5) * 0.42 + r * 1.3 - 0.6;   // 1. dövüş hep gri, 10.'da mor; geç oyunda oyuncu parça birleştirir, rakip de geri kalmasın
     return Math.max(0, Math.min(4, Math.floor(o)));
 };
 
 /** Dövüş başına denk rakibin parça sayısı (kokpit hariç): oyuncunun ulaştığı büyüklüğe göre ölçüldü (tools/arena/turbot.ts). */
-const BUYUKLUK = [3, 5, 8, 10, 12, 16, 22, 30, 39, 46];
+const BUYUKLUK = [3, 5, 8, 10, 12, 15, 18, 21, 23, 25];
 const buyukluk = (sev: number): number => BUYUKLUK[Math.max(0, Math.min(9, sev - 1))];
 
 let no = 1;
@@ -61,7 +61,7 @@ export function gemiUret(sev: number, parca: number, temaAd: TemaAd, r: () => nu
         return y;
     };
     let n = 0;
-    const govde = (kod: ParcaKod, yan = 0): Yer | null => { const y = koy(kod, yan); if (y) n++; return y; };
+    const govde = (k: ParcaKod, yan = 0): Yer | null => { const kod = k === 'motor' && plan.yerler.filter(q => q.esya.kod === 'motor').length >= 4 ? 'zirh' : k, y = koy(kod, yan); if (y) n++; return y; };
     /** Kol: başaramazsa hiçbir şey bırakmaz. */
     const kol = (uc: ParcaKod, dolu: number): boolean => {
         const once = plan.yerler.length, k = koy(r() < 0.4 && sev > 2 ? 'uzunkiris' : 'kiris', 1), kume = new Set<Yer>(k ? [k] : []);
