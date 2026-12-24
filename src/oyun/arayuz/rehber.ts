@@ -163,7 +163,7 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
         case 'ikinci_silah':
             if (!varMi(b, EG_BAYRAK.silahTakti)) {
                 if (!d.gemiAcik) return { tuslar: ogrendi(d, 'gemi') ? [] : ['G'], is: 'Gemi penceresinde Yıldırım\'ı tak', isaret: null, isik: 'gemiSimge', sira: 11 };
-                return { tuslar: [], is: 'Yıldırım\'ı sarı şekle yerleştir', isaret: null, isik: 'silahParca', sira: 11 };
+                return { tuslar: [], is: 'Yıldırım\'ı sarı şekle yerleştir', alt: 'Yer dar: Kalkan yuvasına taşan silah zayıf vurur. Gövden olunca taşırsın', isaret: null, isik: 'silahParca', sira: 11 };
             }
             if (!ogrendi(d, 'silah2')) {
                 return { tuslar: [d.ikinciTus], is: 'Yeni Yıldırım silahını dene', isaret: 'dusman', isik: null, sira: 11 };

@@ -145,7 +145,7 @@ export class PartiPenceresi {
         const uyeHtml = satirlar.map(u => {
             const pSat = ptById.get(u.id)!, yer = pSat[6], dur = pSat[2];
             const gemi = d.g.find(o => o.id === u.id);
-            const menuAcik = this.acikMenu === u.id;
+            const menuAcik = this.acikMenu === u.id || istT.includes(u.id) || istD.includes(u.id);   // gelen istek satırın içinde saklı kalmasın
             let menu = '';
             if (menuAcik) {
                 const tuslar: string[] = [];

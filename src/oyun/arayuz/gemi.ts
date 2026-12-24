@@ -763,8 +763,9 @@ export class GemiPenceresi {
             if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < KAYMA) return;
             const p = this.parca(b.pid);
             if (p) {
-                // Açılış ızgara dersinde Kalkan dikey başlar: R/Sağ Tık ile döndürmeden dikey mavi yuvaya sığmaz.
-                const r0 = this.ben && adimBul(this.ben.kayit.hikaye).kod === 'izgara' && p.tur === 'kalkan' && !this.yuvaDondu ? 1 : 0;
+                // Açılış derslerinde Kalkan ve Yıldırım dikey başlar: rehberin gösterdiği yere döndürmeden oturur.
+                const ders = this.ben && adimBul(this.ben.kayit.hikaye).kod;
+                const r0 = !this.yuvaDondu && ((ders === 'izgara' && p.tur === 'kalkan') || (ders === 'ikinci_silah' && p.tur === 'yildirim')) ? 1 : 0;
                 this.basla(p.id, r0, dondur(parcaSekli(p), r0)[0], false, false, e);
             }
             return;

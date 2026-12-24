@@ -691,7 +691,8 @@ class Oyun {
             alanda, gemiAcik, dondurdu: this.pen.gemi.yuvaDonduMu(),
             tutuyor: this.pen.gemi.tutuyor(), hedefSecili, ikinciTus,
             uzak: yerHedef ? uzak(yerHedef) : 0,
-            govde: !k || egitimde || k.hikaye < adimNo('yagma') ? undefined : k.gemi === 1 ? 'yok' : bosKare(k) > 0 ? 'kare' : undefined,
+            // Telsiz konuşurken (ikisi aynı yerde durur) ve kavgada ders açılmaz
+            govde: !k || egitimde || k.hikaye < adimNo('yagma') || this.pen.telsiz.dolu || me?.kv || d.gx.du ? undefined : k.gemi === 1 ? 'yok' : bosKare(k) > 0 ? 'kare' : undefined,
             istasyon: d.gx.hn !== 1 ? undefined : this.pen.istasyonAcik() ? 'acik' : 'yanasik',
             ogrenilen: this.ogrenilen,
         }) : null;

@@ -64,9 +64,13 @@ export class InputManager {
         return button === 'left' ? this.isMouseDown : this.isRightMouseDown;
     }
 
-    private onMouseMove = (event: MouseEvent) => {
+    private readPosition(event: MouseEvent): void {
         const rect = this.canvas.getBoundingClientRect();
         this.mousePosition = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    }
+
+    private onMouseMove = (event: MouseEvent) => {
+        this.readPosition(event);
         const worldPos = this.getWorldPosition(this.mousePosition);
         this.updateCursor(worldPos);
         if (this.isHolding()) {
@@ -86,6 +90,7 @@ export class InputManager {
 
     /** Ctrl+left: force move. Left: context action (attack, loot, or move). Right: its own event. */
     private onMouseDown = (event: MouseEvent) => {
+        this.readPosition(event);   // a tap or a refocusing click arrives without a move before it
         const worldPos = this.getWorldPosition(this.mousePosition);
         if (event.button === 0) {
             this.isMouseDown = true;
