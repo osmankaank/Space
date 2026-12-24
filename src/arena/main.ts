@@ -1,21 +1,24 @@
 // KOPUŞ: menü → hangar (gemi + av) → dövüş → hangar … on av, üç can. Tur tarayıcının içinde koşar, sunucu gerekmez.
 
 import { rakipUret, yerUret, type Rakip } from '../../shared/arena/uretec';
-import { DOVUS_SAYISI, avlar, sonucla, turOku, turTohum, yeniTur, type Tur } from '../../shared/arena/tur';
+import { DOVUS_SAYISI, avlar, katCan, sonucla, turOku, turTohum, yeniTur, type Tur } from '../../shared/arena/tur';
 import { modullereCevir } from '../../shared/arena/izgara';
 import type { Huy } from '../../shared/arena/pilot';
 import { ses } from '../oyun/ses';
+import { parlamaAz, parlamaAzAyarla, sarsintiAyari } from '../vfx/sarsinti';
 import { BOYA, GemiModel } from './gemiModel';
 import { Dovus } from './dovus';
 import { Hangar } from './hangar';
 import { HAVA, Kare, Y } from './kare';
-import { gemiResmi } from './resim';
+import { gemiResmi, parcaResmi } from './resim';
 import { Karsi } from './karsi';
 import { gemiOku, gemiYaz } from '../../shared/arena/paylas';
-import type { GemiPlani } from '../../shared/arena/tanim';
+import { ACILIS, tanim, type GemiPlani, type ParcaKod } from '../../shared/arena/tanim';
 
 const KAYIT = 'kopus.tur', REKOR = 'kopus.rekor', AD = 'kopus.ad', KONUK = 'kopus.konuk';
-interface Rekor { tur: number; sampiyon: number; enUzak: number; koparilan: number }
+interface Rekor { tur: number; sampiyon: number; enUzak: number; koparilan: number; kat: number }
+
+const BOS_REKOR: Rekor = { tur: 0, sampiyon: 0, enUzak: 0, koparilan: 0, kat: 0 };
 
 const oku = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const yaz = (k: string, v: string | null): void => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* özel pencere: yalnız bu oturum */ } };
@@ -41,7 +44,7 @@ class Oyun {
     private son = 0;
     hizli = 1;
 
-    rekor(): Rekor { try { return { tur: 0, sampiyon: 0, enUzak: 0, koparilan: 0, ...JSON.parse(oku(REKOR) ?? '{}') }; } catch { return { tur: 0, sampiyon: 0, enUzak: 0, koparilan: 0 }; } }
+    rekor(): Rekor { try { return { ...BOS_REKOR, ...JSON.parse(oku(REKOR) ?? '{}') }; } catch { return { ...BOS_REKOR }; } }
 
     basla(): void {
         const ac = () => ses.ac();
@@ -93,14 +96,17 @@ class Oyun {
         const t = turOku(oku(KAYIT)), r = this.rekor(), m = document.createElement('div');
         m.className = 'menu';
         m.innerHTML = `<h1>KOPUŞ</h1><p>Dükkân yok. Beğendiğin silahı rakibin gemisinden koparırsın.</p>
-            <label>Geminin adı<input maxlength="16" spellcheck="false" value=""></label>
+            <label>Geminin adı<input maxlength="16" spellcheck="false" value=""></label>${r.kat ? '<div class="kat"><small>Zorluk</small><button aria-label="Kolaylaştır">−</button><b></b><button aria-label="Zorlaştır">+</button></div>' : ''}
             <div class="sec">${t ? `<button class="ana devam">Devam et<small>${t.dovus}. dövüş, ${t.can} can</small></button><button class="yan yeni">Baştan başla</button>` : '<button class="ana yeni">Başla</button>'}<button class="yan karsi">Arkadaşınla oyna</button></div>${this.haber ? `<p class="haber">${this.haber}</p>` : ''}
             <footer>${r.tur ? `${r.tur} tur · en uzak ${r.enUzak}. dövüş · ${r.sampiyon ? `${r.sampiyon} kez sonuna kadar · ` : ''}${r.koparilan} parça koparıldı` : 'WASD uç, fareyle nişan al, sol tık ateş'}</footer>`;
+        let kat = r.kat;
+        const kt = m.querySelector<HTMLElement>('.kat');
+        if (kt) { const y = () => { kt.querySelector('b')!.textContent = kat ? `${kat}. kat` : 'Olağan'; }; y(); const [az, cok] = kt.querySelectorAll('button'); az.onclick = () => { kat = Math.max(0, kat - 1); y(); }; cok.onclick = () => { kat = Math.min(r.kat, kat + 1); y(); }; }
         const ad = m.querySelector('input')!;
         ad.value = oku(AD) ?? 'Anka';
         const adAl = () => { const a = ad.value.trim() || 'Anka'; yaz(AD, a); return a; };
         m.querySelector<HTMLElement>('.yeni')!.onclick = () => {
-            this.tur = yeniTur(adAl(), Date.now() % 1_000_000_007, konuklar());
+            this.tur = yeniTur(adAl(), Date.now() % 1_000_000_007, konuklar(), r.tur, kat);
             // Hiç oynamamış biri menüden doğrudan dövüşe girer; hangarı ilk parçasıyla görür
             if (r.tur === 0 && !t) this.dovuseGir(avlar(this.tur)[1]); else this.hangarAc();
         };
@@ -137,7 +143,7 @@ class Oyun {
         this.kare.hava(HAVA[(t.dovus + r.zor + 1) % HAVA.length], r.tohum % 9973);
         document.body.classList.add('dovuste');
         this.dovus = new Dovus(this.kare, this.ui, this.tuval, {
-            ben: t.gemi, rakipler: [r.plan, ...(r.ekip ?? [])].map(plan => ({ plan, huy: r.huy, boya: r.dev ? BOYA.dev : undefined, kacis: r.dev || r.konuk ? 1 : 0, sahip: r.konuk ? r.ad : undefined })), ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1,
+            ben: t.gemi, rakipler: [r.plan, ...(r.ekip ?? [])].map(plan => ({ plan, huy: r.huy, boya: r.dev ? BOYA.dev : undefined, kacis: r.dev || r.konuk ? 1 : 0, sahip: r.konuk ? r.ad : undefined })), ekipCan: (r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1) * katCan(t.kat),
             otomatik: this.oto ? { beceri: 0.75, toplar: true, mesafe: 0.9, kokpit: 0.15 } : undefined, ad: r.ad, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum),
             ust: `${t.dovus}. dövüş`, ogret: t.dovus === 1,
         }, s => {
@@ -149,7 +155,8 @@ class Oyun {
     private turBitti(): void {
         const t = this.tur!, r = this.rekor(), son = t.bitti === 'sampiyon';
         yaz(KAYIT, null);
-        yaz(REKOR, JSON.stringify({ tur: r.tur + 1, sampiyon: r.sampiyon + +son, enUzak: Math.max(r.enUzak, Math.min(DOVUS_SAYISI, t.dovus)), koparilan: r.koparilan + t.koparilan }));
+        yaz(REKOR, JSON.stringify({ tur: r.tur + 1, sampiyon: r.sampiyon + +son, enUzak: Math.max(r.enUzak, Math.min(DOVUS_SAYISI, t.dovus)), koparilan: r.koparilan + t.koparilan, kat: son ? Math.max(r.kat, t.kat + 1) : r.kat }));
+        const yeni = ACILIS[r.tur + 1] ?? [];
         const kod = gemiYaz(t.gemi);
         if (t.dovus >= 4) konukEkle(kod);   // eski gemin bir gün karşına çıkar
         this.temizle();
@@ -158,9 +165,10 @@ class Oyun {
         m.className = 'menu son';
         m.innerHTML = `<h1 class="${son ? 'zafer' : ''}">${son ? 'Hepsini parçaladın' : `${t.dovus}. dövüşte düştün`}</h1><p>${t.koparilan} parça kopardın, ${t.galibiyet} gemi indirdin. ${Math.floor(t.sure / 60)} dakika ${Math.round(t.sure % 60)} saniye savaştın.</p>
             <div class="album">${t.album.filter(Boolean).map((u, i) => `<figure><img src="${u}" alt=""><figcaption>${i + 1}</figcaption></figure>`).join('')}</div>
+            ${yeni.length ? `<div class="acilan"><small>Sıradaki turda bu parçalar da gemilerde görülecek</small>${yeni.map(k => `<span><img src="${parcaResmi(k as ParcaKod, 0, BOYA.rakip)}" alt=""><b>${tanim(k as ParcaKod).ad}</b></span>`).join('')}</div>` : ''}${son ? `<p class="haber">${t.kat + 1}. kat açıldı: rakipler daha dayanıklı ve daha usta.</p>` : ''}
             <div class="sec"><button class="ana yeni">Bir tur daha</button><button class="yan yolla">Gemini arkadaşına yolla</button><button class="yan don">Menü</button></div>`;
         m.querySelector<HTMLElement>('.yolla')!.onclick = e => void this.kopyala(`${location.origin}${location.pathname}#gemi=${kod}`, e.currentTarget as HTMLElement, 'Bağlantı kopyalandı');
-        m.querySelector<HTMLElement>('.yeni')!.onclick = () => { this.tur = yeniTur(t.gemi.ad, Date.now() % 1_000_000_007, konuklar()); this.hangarAc(); };
+        m.querySelector<HTMLElement>('.yeni')!.onclick = () => { this.tur = yeniTur(t.gemi.ad, Date.now() % 1_000_000_007, konuklar(), r.tur + 1, son ? t.kat + 1 : t.kat); this.hangarAc(); };
         m.querySelector<HTMLElement>('.don')!.onclick = () => this.menuAc();
         this.ui.append(m);
         this.menu = m;
@@ -230,7 +238,9 @@ class Oyun {
         if (!ac) return;
         const d = document.createElement('div');
         d.className = 'durak';
-        d.innerHTML = `<h2>${this.karsi ? 'Dövüş sürüyor' : 'Durdu'}</h2><label>Ses<input type="range" min="0" max="100" value="${Math.round(ses.ayar.ana * 100)}"></label><button class="ana">Devam et</button><button class="yan">Turu bırak</button>`;
+        d.innerHTML = `<h2>${this.karsi ? 'Dövüş sürüyor' : 'Durdu'}</h2><label>Ses<input type="range" min="0" max="100" value="${Math.round(ses.ayar.ana * 100)}"></label><label class="kutucuk"><input type="checkbox" class="sars"${sarsintiAyari() > 0 ? ' checked' : ''}>Ekran sarsıntısı</label><label class="kutucuk"><input type="checkbox" class="parl"${parlamaAz() ? ' checked' : ''}>Parlamaları azalt</label><button class="ana">Devam et</button><button class="yan">Turu bırak</button>`;
+        d.querySelector<HTMLInputElement>('.sars')!.onchange = e => { const v = (e.target as HTMLInputElement).checked ? 70 : 0; sarsintiAyari(v); this.kare.sarsinti.carpan = v / 100; };
+        d.querySelector<HTMLInputElement>('.parl')!.onchange = e => parlamaAzAyarla((e.target as HTMLInputElement).checked);
         d.querySelector('input')!.oninput = e => ses.ayarla({ ana: Number((e.target as HTMLInputElement).value) / 100 });
         const [dv, br] = d.querySelectorAll('button');
         dv.onclick = () => this.durdur(false);

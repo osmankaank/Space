@@ -92,3 +92,6 @@ kbd { display:inline-block; min-width:28px; padding:3px 8px; margin:0 3px; text-
 .besin { display:block; height:5px; border-radius:3px; background:rgba(150,180,215,.18); overflow:hidden; margin-top:8px; } .besin i { display:block; height:100%; background:#5fd0ff; transform-origin:left; } .sahip { color:var(--altin); }
 .hangar header { background:linear-gradient(rgba(4,6,12,.75),transparent); top:0; padding:20px 0 26px; }
 .haber2 { top:26%; }
+.acilan { display:flex; align-items:center; gap:14px; margin-bottom:28px; } .acilan small { font-size:13px; color:var(--soluk); max-width:150px; line-height:1.4; } .acilan span { width:92px; text-align:center; padding:8px 6px; border-radius:11px; background:rgba(255,211,90,.08); border:1px solid rgba(255,211,90,.35); } .acilan img { width:60px; height:60px; object-fit:contain; } .acilan b { display:block; font-size:12px; font-weight:500; }
+.kat { display:flex; align-items:center; gap:10px; margin-bottom:20px; } .kat small { color:var(--soluk); } .kat b { min-width:76px; text-align:center; } .kat button { width:32px; height:32px; font:inherit; font-size:18px; color:#fff; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); border-radius:8px; cursor:pointer; }
+.durak .kutucuk { margin:0; color:var(--yazi); cursor:pointer; }

@@ -40,7 +40,7 @@ void main() {
     a = exp(-x * x * 3.2 / (w * w)) * pow(1.0 - k, 1.35) * (0.65 + 0.7 * n) * smoothstep(0.0, 0.05, k); ic = exp(-x * x * 14.0 / (w * w)) * pow(1.0 - k, 3.0);
   } else if (vO.x < 5.5) {     // ip: örgülü tel
     float o = sin(y * vO.z * 1.4) * 0.35; a = smoothstep(0.5, 0.1, abs(vP.x - o)) * 0.9 + smoothstep(0.5, 0.1, abs(vP.x + o)) * 0.9;
-  } else { float d = length(vP); a = smoothstep(0.16, 0.0, abs(d - 0.84)); ic = a * 0.3; }
+  } else { float d = length(vP), k = vO.y; a = smoothstep(k, 0.0, abs(d - 1.0 + k)) * step(d, 1.0); a *= a; ic = a * 0.35; }
   vec3 c = mix(vR.rgb, vec3(1.0, 0.98, 0.94), clamp(ic, 0.0, 1.0) * 0.85);
   gl_FragColor = vec4(c * (a + ic * 1.3) * vR.a, 0.0);
 }`;
@@ -68,6 +68,7 @@ export class IsikCiz {
     /** `aci`: boyuna yön (sin, cos). */
     ekle(tur: number, x: number, y: number, z: number, aci: number, en: number, boy: number, renk: number, guc = 1, tohum = 0): void {
         if (this.n >= KAP) return;
+        if (tur === ISIK.halka) tohum = Math.min(0.2, 5 / Math.max(1, en));   // halkanın kalınlığı çapıyla büyümez
         const i = this.n++;
         this.c.setHex(renk);
         this.yer.setXYZW(i, x, y, z, aci); this.olcu.setXYZW(i, en, boy, tur, tohum); this.renk.setXYZW(i, this.c.r, this.c.g, this.c.b, guc);

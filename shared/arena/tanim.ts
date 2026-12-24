@@ -51,6 +51,12 @@ export interface ParcaTanim {
     ozel?: boolean;
 }
 
+/** Kaç tur bitirince görülmeye başlar. Yazmayan baştan açıktır. */
+export const ACILIS: readonly (readonly string[])[] = [
+    [], ['isin', 'atesleyici', 'onarim'], ['testere', 'genisletici', 'sok'], ['ray', 'sektirici', 'karadelik'],
+    ['dron', 'gudumleyici', 'dondurucu'], ['ayna', 'iletken', 'ikizleyici'], ['emici', 'tetikleyici', 'agirzirh'],
+];
+
 const kare = (en: number, boy: number): [number, number][] => Array.from({ length: en * boy }, (_, i) => [i % en, Math.floor(i / en)]);
 const S = (s: Partial<SilahTanim> & Pick<SilahTanim, 'tip' | 'hasar'>): SilahTanim =>
     ({ ara: 0, hiz: 0, menzil: 0, adet: 1, sacilma: 0, r: 2, delme: 0, alan: 0, gudum: 0, dolum: 0, tepme: 0, ...s });
@@ -124,6 +130,8 @@ export const PARCA = {
 
 export type ParcaKod = keyof typeof PARCA;
 export const KODLAR = Object.keys(PARCA) as ParcaKod[];
+/** `tur` tur bitirmiş birinin karşısına çıkabilir mi. */
+export const acikMi = (k: ParcaKod, tur: number): boolean => { const i = ACILIS.findIndex(l => l.includes(k)); return i <= 0 || tur >= i; };
 export const OZEL = KODLAR.filter(k => (PARCA[k] as ParcaTanim).ozel);
 export const tanim = (k: ParcaKod): ParcaTanim => PARCA[k];
 

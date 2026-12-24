@@ -24,7 +24,7 @@ export const HAVA: Hava[] = [
 
 export class Kare {
     readonly sahne = new THREE.Scene();
-    readonly kamera = new THREE.PerspectiveCamera(42, 1, 1, 6000);
+    readonly kamera = new THREE.PerspectiveCamera(42, 1, 1, 9000);
     readonly r: THREE.WebGLRenderer;
     readonly vfx: VfxPipeline;
     readonly arka = new UzayArka();
@@ -86,16 +86,17 @@ export class Kare {
         if (!h.gezegen) return;
         const doku = this.gezDoku.load(`/assets/gezegen/${h.gezegen}_renk.webp`);
         doku.colorSpace = THREE.SRGBColorSpace;
-        const m = new THREE.MeshStandardMaterial({ map: doku, color: 0x20252f, roughness: 1, metalness: 0, envMapIntensity: 0.05 });   // koyu: gemiler önde okunsun
+        const m = new THREE.MeshStandardMaterial({ map: doku, color: 0x3c4452, roughness: 1, metalness: 0, envMapIntensity: 0.05 });   // koyu: gemiler önde okunsun
         const kenar = new THREE.Color(h.gezRenk);
         m.onBeforeCompile = s => {
             s.uniforms.uKenar = { value: kenar };
             s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uKenar;')
-                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kn = pow(clamp(1.0 - dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);\ntotalEmissiveRadiance += uKenar * kn * 0.085;');
+                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat kn = pow(clamp(1.0 - dot(normalize(vViewPosition), normal), 0.0, 1.0), 4.0);\ntotalEmissiveRadiance += uKenar * kn * 0.5;');
         };
-        this.gez = new THREE.Mesh(new THREE.SphereGeometry(430, 64, 40), m);
+        this.gez = new THREE.Mesh(new THREE.SphereGeometry(1500, 128, 80), m);
         this.gez.receiveShadow = false;
-        this.gez.position.set(tohum % 2 ? 960 : -980, -1500, -900);
+        // Köşeden taşan dev ufuk: yalnız kenarı ve havası görünür
+        this.gez.position.set(tohum % 2 ? 2050 : -2050, -2600, tohum % 3 ? -1250 : 1350);
         this.gez.rotation.set(0.4, tohum % 7, 0.25);
         this.sahne.add(this.gez);
     }

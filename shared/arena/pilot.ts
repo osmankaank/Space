@@ -68,7 +68,7 @@ export class Pilot {
     private hareket(s: Savas, b: SGemi, h: SGemi, d: number, ux: number, uz: number): void {
         const us = this.huy.beceri;
         let top = 0, ist = 0;
-        for (const m of b.m) if (m.silah) { const g = m.silah.hasar * (m.silah.adet / Math.max(0.2, m.silah.ara || 0.25)); top += g; ist += g * (m.silah.tip === 'testere' ? 4 : m.silah.menzil * (m.kod === 'sacma' ? 0.42 : 0.6)); }
+        for (const m of b.m) if (m.silah) { const g = m.silah.hasar * (m.silah.adet / Math.max(0.2, m.silah.ara || 0.25)); top += g; ist += g * (m.silah.tip === 'testere' ? 4 : m.silah.menzil * (m.kod === 'sacma' ? 0.42 : 0.5)); }
         const mesafe = Math.max(b.yaricap + h.yaricap * 0.55, (top ? ist / top : 200) * this.huy.mesafe);
         if ((this.yonT -= 0.12) <= 0) { this.yonT = 0.9 + this.r() * 2.4; if (this.r() < 0.55) this.yon *= -1; }
         const rad = Math.max(-1, Math.min(1, (d - mesafe) / 70)), teg = 0.95 * this.yon * (1 - Math.min(0.8, Math.abs(rad) * 0.55));

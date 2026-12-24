@@ -54,6 +54,21 @@ try {
         if (a.bas) { await fare('mouseMoved', ...a.bas); await fare('mousePressed', ...a.bas, sol); await bekle(40); await fare('mouseReleased', ...a.bas, sol); }
         if (a.surukle) { const [x1, y1, x2, y2] = a.surukle; await fare('mouseMoved', x1, y1); await fare('mousePressed', x1, y1, sol); for (let i = 1; i <= 8; i++) { await fare('mouseMoved', x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8, { button: 'left', buttons: 1 }); await bekle(25); } await fare('mouseReleased', x2, y2, sol); }
         if (a.tus) { await tus('keyDown', a.tus); await bekle(a.sure ?? 60); await tus('keyUp', a.tus); }
+        if (a.kayit) {
+            // Ekran kaydı: kareler gerçek zamanlarıyla birleştirilir (ffmpeg gerekir)
+            const kare = [], d = join(cikti, `${a.kayit}_kare`);
+            mkdirSync(d, { recursive: true });
+            const al = m => { const q = JSON.parse(m); if (q.method !== 'Page.screencastFrame') return; kare.push({ t: q.params.metadata.timestamp, d: q.params.data }); void cagir('Page.screencastFrameAck', { sessionId: q.params.sessionId }); };
+            ws.on('message', al);
+            await cagir('Page.startScreencast', { format: 'jpeg', quality: 82, maxWidth: a.en ?? 1280, maxHeight: 900, everyNthFrame: a.atla ?? 2 });
+            await bekle(a.sure);
+            await cagir('Page.stopScreencast');
+            ws.off('message', al);
+            let l = '';
+            kare.forEach((k, i) => { const f = `${String(i).padStart(5, '0')}.jpg`; writeFileSync(join(d, f), Buffer.from(k.d, 'base64')); l += `file '${f}'\nduration ${Math.max(0.005, (kare[i + 1]?.t ?? k.t + 0.03) - k.t).toFixed(4)}\n`; });
+            writeFileSync(join(d, 'liste.txt'), l);
+            console.log(`${kare.length} kare, ${(kare.at(-1).t - kare[0].t).toFixed(1)} sn`);
+        }
         if (a.cek) { const r = await cagir('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); writeFileSync(join(cikti, `${a.cek}.jpg`), Buffer.from(r.data, 'base64')); }
     } };
     await yurut(adimlar);

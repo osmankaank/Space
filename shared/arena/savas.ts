@@ -5,8 +5,8 @@ import { DAYANIM, GUC, HUCRE, tanim, type GemiPlani, type ParcaKod } from './tan
 import { YAN_GUC, anahtar, destekle, hucreHaritasi, komsular, kopanlar, modullereCevir, takilacakGrup, takilacakYer, ucus, type Modul, type SilahHesap, type UcusHesap } from './izgara';
 
 export const DT = 1 / 60;
-export const ARENA_R = 390;
-const DARALMA = { bas: 50, sure: 60, son: 130 } as const;
+export const ARENA_R = 330;
+const DARALMA = { bas: 50, sure: 60, son: 110 } as const;
 export const SURE_TAVAN = 150;
 
 export interface Girdi {
@@ -139,7 +139,7 @@ export class Savas {
             for (const x of m) { x.kaynak = g.takim; if (g.sahip) x.sahip ??= g.sahip; if (g.canCarpan) { x.canMax *= g.canCarpan; x.can = x.canMax; } if (x.silah) x.bekle = 0.4 + this.r() * 0.5; }
             const yon = g.takim === 0 ? 1 : -1;   // takım 0 ekranın altında başlar (z +), yukarı bakar
             const s: SGemi = {
-                id: i, takim: g.takim, ad: g.plan.ad, x: yan, z: yon * 190, vx: 0, vz: 0, a: g.takim === 0 ? Math.PI : 0, va: 0,
+                id: i, takim: g.takim, ad: g.plan.ad, x: yan, z: yon * 150, vx: 0, vz: 0, a: g.takim === 0 ? Math.PI : 0, va: 0,
                 m, h: hucreHaritasi(m), u: ucus(m), kokpit: m.find(x => x.kod === 'kokpit')!, beceri: [], kalkan: { can: 0, max: 0, son: -9 },
                 yavas: 0, yavasT: 0, atilT: 0, carpT: 0, girdi: { ...BOS_GIRDI }, oncekiBeceri: 0, olu: false, sonuk: false, yanar: g.yanar ?? false, kacis: g.kacis ?? 0, dokunulmaz: 0, kirli: false, yaricap: 0, isin: [],
             };

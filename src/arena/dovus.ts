@@ -93,7 +93,7 @@ export class Dovus {
         const can = seviyeCan(kur.seviye);
         this.ben = kur.ag?.ben ?? 0;
         this.bt = kur.dost ? 0 : this.ben;
-        const ortakCan = kur.dost ? 1.55 : 1;
+        const ortakCan = kur.dost ? (kur.rakipler.length > 1 ? 1.2 : 1.9) : 1;
         const taraf = [{ plan: kur.ben, takim: 0, canCarpan: can, kacis: 1, yanar: !!kur.ag && !kur.dost, sahip: kur.ag && !kur.dost ? kur.ben.ad : undefined }, ...kur.rakipler.map(r => ({ plan: r.plan, takim: 1, canCarpan: can * (kur.ekipCan ?? 1) * ortakCan, kacis: r.kacis ?? 0, yanar: true, sahip: r.sahip }))];
         // Çevrimiçinde iki taraf gemileri aynı sırada kurar: 0 odayı kuran, 1 gelen
         const d = kur.dost && { plan: kur.dost.plan, takim: 0, canCarpan: can, kacis: 1 };
@@ -572,16 +572,16 @@ export class Dovus {
 
     private kameraAdim(dt: number): void {
         const s = this.s, k = this.kare, ben = s.gemiler[this.ben], b = ben.olu ? s.gemiler.find(g => g.takim === this.bt && !g.olu) ?? ben : ben, h = s.gemiler.filter(g => g.takim !== this.bt && !g.olu);
-        let hx = b.x, hz = b.z, ay = 120, r = b.yaricap;
-        if (h.length) { const cx = h.reduce((a, g) => a + g.x, 0) / h.length, cz = h.reduce((a, g) => a + g.z, 0) / h.length; hx = b.x + (cx - b.x) * 0.44; hz = b.z + (cz - b.z) * 0.44; for (const g of h) { ay = Math.max(ay, Math.hypot(g.x - b.x, (g.z - b.z) * 1.5)); r = Math.max(r, g.yaricap); } }
+        let hx = b.x, hz = b.z, ay = 110, r = b.yaricap;
+        if (h.length) { const cx = h.reduce((a, g) => a + g.x, 0) / h.length, cz = h.reduce((a, g) => a + g.z, 0) / h.length; hx = b.x + (cx - b.x) * 0.44; hz = b.z + (cz - b.z) * 0.44; for (const g of h) { ay = Math.max(ay, Math.hypot(g.x - b.x, (g.z - b.z) * 1.55)); r = Math.max(r, g.yaricap); } }
         else if (s.kazanan === this.bt) { ay = 60; }
         if (!this.oto && s.kazanan < 0) { hx += Math.max(-90, Math.min(90, this.nisan.x - b.x)) * 0.12; hz += Math.max(-90, Math.min(90, this.nisan.z - b.z)) * 0.12; }
-        const uz = Math.min(640, Math.max(300, 175 + ay * 0.86 + r * 1.5));
+        const uz = Math.min(560, Math.max(235, 118 + ay * 0.78 + r * 1.15));
         const e = 1 - Math.exp(-dt * (s.kazanan >= 0 ? 1.4 : 4.2));
         this.kamHedef.x += (hx - this.kamHedef.x) * e; this.kamHedef.z += (hz - this.kamHedef.z) * e;
         this.kamUzak += (uz - this.kamUzak) * (1 - Math.exp(-dt * (this.girisT < 1.6 ? 3.4 : 1.9)));
-        k.bak.set(this.kamHedef.x, 0, this.kamHedef.z);
-        k.uzak = this.kamUzak; k.egim += (0.56 - k.egim) * e;
+        k.bak.set(this.kamHedef.x, 0, this.kamHedef.z - this.kamUzak * 0.045);   // üstteki şerit gemiyi örtmesin
+        k.uzak = this.kamUzak; k.egim += (0.5 - k.egim) * e;
         k.hiz.x = b.vx; k.hiz.z = b.vz;
     }
 

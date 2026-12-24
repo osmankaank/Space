@@ -3,7 +3,7 @@
 import type { GemiPlani } from '../../shared/arena/tanim';
 import { planOku } from '../../shared/arena/paylas';
 import { rastgele } from '../../shared/arena/savas';
-import { oduller, yeniEsya, yerUret } from '../../shared/arena/uretec';
+import { oduller, rakipUret, yeniEsya, yerUret } from '../../shared/arena/uretec';
 import { avlar, sonucla, yeniTur, type Tur } from '../../shared/arena/tur';
 import { HUY } from '../../shared/arena/pilot';
 import { BOYA } from './gemiModel';
@@ -78,9 +78,11 @@ export class Karsi {
         // Oylar ayrıysa yazı tura: iki tarafta aynı sonuç
         const l = this.oda.yer === 0 ? [this.benOy, this.dostOy] : [this.dostOy, this.benOy], t = this.tur, r = avlar(t)[l[0] === l[1] ? l[0] : l[Math.floor(rastgele((this.tohum + this.raunt * 97) >>> 0)() * 2)]];
         const dost = { plan: this.rakipPlan, ad: this.rakipAd };
+        // İki kişiye iki rakip: tek avın yanına bir de yoldaş gelir
+        const yoldas = !r.ekip && !r.dev && t.dovus > 1 ? [rakipUret(Math.min(10, t.dovus), 0, r.tohum + 9).plan] : [];
         this.oda.raunt(this.raunt);
         this.e.dovus({
-            ben: planOku(JSON.parse(JSON.stringify(t.gemi)))!, dost, rakipler: [r.plan, ...(r.ekip ?? [])].map(p => ({ plan: planOku(JSON.parse(JSON.stringify(p)))!, huy: r.huy, boya: r.dev ? BOYA.dev : BOYA.rakip, kacis: r.dev ? 1 : 0 })),
+            ben: planOku(JSON.parse(JSON.stringify(t.gemi)))!, dost, rakipler: [r.plan, ...(r.ekip ?? []), ...yoldas].map(p => ({ plan: planOku(JSON.parse(JSON.stringify(p)))!, huy: r.huy, boya: r.dev ? BOYA.dev : BOYA.rakip, kacis: r.dev ? 1 : 0 })),
             ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum), ust: `${t.dovus}. dövüş`, ad: r.ad, ag: this.oda.bag(),
         }, s => {
             sonucla(t, s.kazandi, s.ganimet, s.kalan, s.sure);

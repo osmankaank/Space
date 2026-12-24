@@ -45,7 +45,7 @@ export function parcaResmi(kod: ParcaKod, renk: number, boya: Boya = BOYA.ben): 
     m.kur([mo]);
     m.g.rotation.y = Math.PI;
     const en = Math.max(...h.map(c => c[0])) + 1, boy = Math.max(...h.map(c => c[1])) + 1;
-    u = pisir(m, -mo.mx, -mo.mz, Math.max(en, boy) * HUCRE * 0.5 + 3.5, 112, 0.42);
+    u = pisir(m, -mo.mx, -mo.mz, Math.max(en, boy) * HUCRE * 0.5 + (kod === 'testere' ? 10 : 3.5), 112, 0.42);
     bellek.set(k, u);
     return u;
 }
