@@ -46,7 +46,7 @@ export const GK = {
 
 export type Bolge = 'yol' | 'yabani' | 'kol' | 'cekirdek' | 'bosluk';
 export const BOLGE_ADI: Record<Bolge, string> = {
-    yol: 'Sarmal Yol', yabani: 'Yabani kol', kol: 'Küçük kol', cekirdek: 'Çekirdek', bosluk: 'Kollar arası',
+    yol: 'Sarmal', yabani: 'Yabani kol', kol: 'Küçük kol', cekirdek: 'Çekirdek', bosluk: 'Kollar arası',
 };
 
 export interface Sistem {
@@ -278,6 +278,15 @@ const HAN_ADLARI = [
     'Kadın Han', 'Evdir Han', 'Kırkgöz Han', 'Susuz Han', 'İncir Han', 'Çardak Han', 'Akhan', 'Ertokuş Han',
     'Eğirdir Han', 'Hatun Han', 'Tuzhisar Han', 'Kesikköprü Han', 'Hekim Han', 'Ezinepazar Han', 'Cemel Han', 'Alara Han',
 ];
+/**
+ * İstasyonların ekrandaki adları, aynı sırayla: kaybolmuş kentler, içeri indikçe eskiler. En içteki altısı Sümer'in ilk kentleri.
+ * HAN_ADLARI kod olarak kalır: kayıtlar, hikâye ve ağ onları kullanır.
+ */
+const ISTASYON_ADLARI = [
+    'Otrar', 'Suyab', 'Sarkel', 'Balasagun', 'Urkeş', 'Kaneş', 'Nerik', 'Zalpa',
+    'Arpad', 'Terka', 'Samosat', 'Amida', 'Nisibis', 'Karkamış', 'Ugarit', 'Ekbatan',
+    'Assur', 'Hatra', 'Sippar', 'Larsa', 'Nippur', 'Lagaş', 'Uruk', 'Eridu',
+];
 /** İlk düşmüş hanın sırası. */
 export const DUSMUS_ILK = 18;
 
@@ -312,7 +321,7 @@ const YOL_PARCA = Math.max(...YOL.slice(1).map((p, i) => Math.hypot(p.x - YOL[i]
 const YOL_SAPMA = Math.max(...YOL.map(p => kolUzakligi(KOLLAR[0], Math.hypot(p.x, p.z) / GK.R, Math.atan2(p.z, p.x)) * GK.R)) + YOL_PARCA;
 
 export const HANLAR: Sistem[] = HAN_YERI.map(({ ad, i, x, y, z }) => ({
-    kod: ad, ad, x, y, z, yildiz: i % 2 ? 'turuncu' : 'sari', tohum: karis(9001, i, 78),
+    kod: ad, ad: ISTASYON_ADLARI[i], x, y, z, yildiz: i % 2 ? 'turuncu' : 'sari', tohum: karis(9001, i, 78),
     tehlike: tehlike(x, z, 0), bolge: 'yol', han: { sira: i, dusmus: i >= DUSMUS_ILK },
 }));
 

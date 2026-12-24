@@ -45,7 +45,7 @@ export function panelVerisi(s: Sistem, burada: Sistem | null, pilotlar: readonly
     const k = KIMLIK[s.yildiz], m = sistemMadeni(s), g = sistemUret(s), muhafiz = sistemBossAdi(s.tohum);
     return {
         ad: s.ad, sinif: YILDIZLAR.find(y => y.kind === s.yildiz)!.ad, soz: k.soz,
-        yer: s.han ? `Sarmal Yol, ${s.han.sira + 1}. istasyon${s.han.dusmus ? ", Çöküş'e düştü" : ''}` : BOLGE_ADI[s.bolge],
+        yer: s.han ? `Sarmal, ${s.han.sira + 1}. istasyon${s.han.dusmus ? ", Çöküş'e düştü" : ''}` : BOLGE_ADI[s.bolge],
         tehlike: tehlikeNokta(s), ganimet: ganimetNokta(s), uzak: burada ? uzaklik(s, burada) : 0,
         maden: m.tur, zengin: m.zengin,
         karsilasma: sistemKarsilasmalari(s).map(t => ({ ad: OBJ_ADI[t], bitti: biten.has(`${s.kod}|${t}`) })),

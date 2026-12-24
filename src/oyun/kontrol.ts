@@ -466,7 +466,7 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     const bos: HaritaBilgi = { pilotlar: [['k', 'Kaan', 'YM-00-8', 0, null]], gorev: new Set(), sinyal: () => false, kesif: () => [], yerImi: new Set(), ben: 'Ali' };
     const bul = (m: string) => ara(m, HANLAR[0], bos).map(q => q.s.kod);
     ok(bul('elmas').slice(0, 3).join() === 'YL-25-3,YL-29-6,YL-18-1' && bul('BEYAZ cüce')[0] === 'YL-25-3', 'zengin damar biraz uzakta olsa da öne çıkar');
-    ok(bul('AĞZI')[0] === 'Ağzıkara Han' && bul('yl-18').every(k => k.startsWith('YL-18')) && bul('kaan')[0] === 'YM-00-8', 'han, adres ve arkadaş adıyla bulunur');
+    ok(bul('SUYA')[0] === 'Ağzıkara Han' && bul('yl-18').every(k => k.startsWith('YL-18')) && bul('kaan')[0] === 'YM-00-8', 'han, adres ve arkadaş adıyla bulunur');
     ok(bul('').length === 0 && bul('zzzz').length === 0, 'boş ya da bilinmeyen arama boş döner');
     const f = (s: Parameters<typeof suzgecUyar>[0]) => suzgecUyar(s, { ...bos, kesif: k => (k === 'YM-00-8' ? ['Kaan'] : k === 'YL-18-1' ? ['Ali', 'Kaan'] : []) });
     const [ym, yl, yok] = ['YM-00-8', 'YL-18-1', 'YL-25-3'].map(k => sistemBul(k)!);
@@ -481,7 +481,7 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     ok(y[0] === 20 && y.every((v, i) => !i || v > y[i - 1]) && y[4] <= 130 && y[2] - y[1] >= 6, 'sistem haritası: iç gezegenler üst üste binmez, dış boşluk ekranı yemez');
 }
 
-ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sultanhanı') === 'Sultanhanı', 'karşılaşmanın adı okunur');
+ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') === 'Otrar', 'karşılaşmanın adı okunur');
 
 // ---------------------------------------------------------------- sistem haritası: yer ve tıklama
 {
@@ -626,7 +626,7 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Halka Arenası' && yerAdi('Sulta
 {
     const o = (tur: ObjTur, ek: object = {}) => ({ id: `S/olay_${tur}`, tur, ad: OBJ_ADI[tur], x: 500, z: 0, d: 'b', dg: [], sr: 0, cp: 1, yr: 0, ...ek }) as unknown as ObjPaket, ben = { id: 'a', kr: 2_000, olu: 0 } as const;
     const e1 = etkilesim({ obj: [o('kervan')] }, ben, 0, 0)!;
-    ok(e1.eylemler.map(q => q.ad).join() === 'Koru,Bas' && JSON.stringify(e1.eylemler[0].n) === '{"t":"objEtkilesim","objId":"S/olay_kervan","dugumId":"koru"}', 'kervanın yanında iki düğme');
+    ok(e1.eylemler.map(q => q.ad).join() === 'Koru,Soy' && JSON.stringify(e1.eylemler[0].n) === '{"t":"objEtkilesim","objId":"S/olay_kervan","dugumId":"koru"}', 'kervanın yanında iki düğme');
     ok(etkilesim({ obj: [o('kervan')] }, ben, -1_200, 0) === null, 'uzaktayken çubuk yok');
     ok(etkilesim({ obj: [o('arena', { d: 'p', tn: 2 })] }, ben, 0, 0)!.eylemler.length === 2 && etkilesim({ obj: [o('karaborsa', { kb: [{ ad: 'X', fiyat: 9_999, alindi: false }] })] }, ben, 0, 0)!.eylemler[0].kapali, 'arena iki seçim; yetmeyen Kredi düğmeyi kapatır');
     const gx = { hd: null, yd: 0, dg: -1 } as unknown as Gx, w = { sis: 'S', f: 'savas', ft: 0 } as DurumPaketi['w'], pk = (g: object, b: object = {}) => olaySeridi({ w, gx: { ...gx, ...g }, g: [] } as unknown as DurumPaketi, { ...ben, sj: 0, ...b } as unknown as OyuncuSatiri, k => k);

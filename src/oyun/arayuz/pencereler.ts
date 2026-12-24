@@ -1213,7 +1213,7 @@ export class Pencereler {
             ['suru 20', 'Düşman 20'], ['suru 300', 'Düşman 300'], ['elit', 'Elit'], ['boss', 'Boss'], ['oldur', 'Öldür'],
             ['gec', 'Sistemi temizle'], ['kaybet', 'Gemim düşsün'], ['olumsuz', 'Ölümsüz'],
             ['hiz', 'Hız ×3'], ['sarj', 'Şarj'], ['kredi 15000', '+15.000 Kredi'], ['yakit 170', 'Öz Tam'], ['yakit 0', 'Öz 0'],
-            ['gemi 1', '1:Saka'], ['gemi 2', '2:Gölge'], ['gemi 3', '3:Atmaca'], ['gemi 4', '4:Burç'], ['gemi 5', '5:Turna'],
+            ['gemi 1', '1:Kavis'], ['gemi 2', '2:Gölge'], ['gemi 3', '3:Atmaca'], ['gemi 4', '4:Burç'], ['gemi 5', '5:Turna'],
             ['halka derin', 'H:Derin'], ['halka sessiz', 'H:Sessiz'], ['halka asiri', 'H:Aşırı'], ['sema', 'Tüm Şema'], ['lanetli', 'Kararsız'],
             ['essiz', 'Eşsiz Ver'], ['maden hepsi 50', '+50 Maden'],
             ['parca', 'Rastgele parça'], ['parca coklu 0', 'Çoğaltıcı'], ['parca plaka 0', 'Plaka'], ['sifirla', 'Kaydı sıfırla'],

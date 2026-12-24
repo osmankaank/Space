@@ -22,11 +22,11 @@ export interface Gorev {
 }
 
 export const GOREVLER: readonly Gorev[] = [
-    { kod: 'fener', ad: 'Dilsiz Fener', sistem: 'VM-91-4', adim: 'muhur', is: { tur: 'obj', obj: 'kule' }, hedef: 'Sinyal Kulesi\'ni ayakta tut', odul: { parca: ['kalkan', 1], maden: { elmas: 10 } } },
-    { kod: 'kor', ad: 'Kor Damarı', sistem: 'YL-39-6', adim: 'muhur', is: { tur: 'damar', zincir: 5 }, hedef: 'Kristal zincirini 5\'e çıkar', odul: { parca: ['guclu', 1] } },
-    { kod: 'golge', ad: 'Gölgede Kalan', sistem: 'VN-81-5', adim: 'iz', is: { tur: 'obj', obj: 'kruvazor' }, hedef: 'Kruvazör enkazının çekirdeğini patlat', odul: { plaka: 1 } },
-    { kod: 'kanca', ad: 'Kızıl Kanca', sistem: 'VM-78-3', adim: 'iz', is: { tur: 'muhafiz' }, hedef: 'Bölge muhafızını yen', odul: { maden: { yakut: 20 } } },
-    { kod: 'kapsul', ad: 'Soğuk Kapsül', sistem: 'VP-24-5', adim: 'yuk', is: { tur: 'obj', obj: 'iz_surme' }, hedef: 'Kaydı çalan kaptanı bul ve indir', odul: { parca: ['kopru', 1], maden: { elmas: 15 } } },
+    { kod: 'fener', ad: 'Susan Kule', sistem: 'VM-91-4', adim: 'muhur', is: { tur: 'obj', obj: 'kule' }, hedef: 'Sinyal Kulesi\'ni ayakta tut', odul: { parca: ['kalkan', 1], maden: { elmas: 10 } } },
+    { kod: 'kor', ad: 'Kayıp Madenci', sistem: 'YL-39-6', adim: 'muhur', is: { tur: 'damar', zincir: 5 }, hedef: 'Kristal zincirini 5\'e çıkar', odul: { parca: ['guclu', 1] } },
+    { kod: 'golge', ad: 'Yakıt Gemisi', sistem: 'VN-81-5', adim: 'iz', is: { tur: 'obj', obj: 'kruvazor' }, hedef: 'Kruvazör enkazının çekirdeğini patlat', odul: { plaka: 1 } },
+    { kod: 'kanca', ad: 'Erra\'nın Geçidi', sistem: 'VM-78-3', adim: 'iz', is: { tur: 'muhafiz' }, hedef: 'Bölge muhafızını yen', odul: { maden: { yakut: 20 } } },
+    { kod: 'kapsul', ad: 'Kaydın İkinci Yarısı', sistem: 'VP-24-5', adim: 'yuk', is: { tur: 'obj', obj: 'iz_surme' }, hedef: 'Kaydı çalan kaptanı bul ve indir', odul: { parca: ['kopru', 1], maden: { elmas: 15 } } },
 ];
 
 /** Adımı gelmiş görevleri açar; yeni açılanların telsiz kodları. */

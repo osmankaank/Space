@@ -12,7 +12,7 @@ export const SINYALLER: Record<SinyalTur, { ad: string; soz: string }> = {
     damar: { ad: 'Parlak Damar', soz: 'Kristal başına iki kat maden' },
     goc: { ad: 'Göç', soz: 'Yıldızın çevresinde iki kat sürü' },
     yarik: { ad: 'Yarık Kabarması', soz: 'Çöküş Yarığı ×2 ile açılır' },
-    yardim: { ad: 'Yardım Çağrısı', soz: 'Kuşatılmış kervan bekliyor' },
+    yardim: { ad: 'Yardım Çağrısı', soz: 'Kuşatılmış konvoy bekliyor' },
 };
 const TURLER = Object.keys(SINYALLER) as SinyalTur[];
 export const DILIM_SN = 1800, SINYAL_PAY = 0.015;

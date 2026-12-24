@@ -76,7 +76,7 @@ export const BIYOM_ADI: Record<BiyomTur, string> = {
     korona: 'Korona Patlaması',
     notron: 'Nötron Girdabı',
     gaz: 'Gaz Fırtınası',
-    harabe: 'Kadim Harabe',
+    harabe: 'Eski Harabe',
 };
 
 const PI2 = Math.PI * 2;

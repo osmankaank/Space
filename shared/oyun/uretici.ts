@@ -11,8 +11,8 @@ export const URETICILER: Record<UreticiId, {
     /** Yuvanın her karesinde kazanç, yanlış yuvanın her karesinde kayıp. */
     yuvaAdim: number;
 }> = {
-    demirkor: { ad: 'Demirkor', soz: 'Affeden gövde: her parça her yuvada iş görür.', yuvaAdim: 0.2 },
-    ayaz: { ad: 'Ayaz', soz: 'Kusursuz dizilim ister: doğru yuva çok kazandırır, yanlışı çok kaybettirir.', yuvaAdim: 0.3 },
+    demirkor: { ad: 'Karkas', soz: 'Affeden gövde: her parça her yuvada iş görür.', yuvaAdim: 0.2 },
+    ayaz: { ad: 'Zemheri', soz: 'Kusursuz dizilim ister: doğru yuva çok kazandırır, yanlışı çok kaybettirir.', yuvaAdim: 0.3 },
 };
 
 /** Yol boyunca hanın sırasına göre tersanenin sahibi. */

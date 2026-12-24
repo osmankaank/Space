@@ -1734,7 +1734,7 @@ function kervanKoru(su: SistemOdasi, b: Bolge, o: ObjektifDurum, p: Pilot, lider
     o.sure = 35;
     const l = [0, 1, 2].map(k => objDusmanDogur(b.dunya, k === 0 ? 'kalkanli' : 'avci', o.x + (k - 1) * 260, o.z + 280, p.id));
     if (lider) liderYap(b.dunya, l, lider);
-    mesajSistem(su, lider ? 'Kervan kuşatma altında! Baskıncıları temizle.' : `${p.ad} kervanı koruma altına aldı! Baskıncıları temizle.`);
+    mesajSistem(su, lider ? 'Konvoy kuşatma altında. Saldıranları temizle.' : `${p.ad} konvoyu koruyor. Saldıranları temizle.`);
 }
 
 /** Objektiflerin sunucu tarafı 20 Hz mantığı (tek kesintisiz haritada). */
@@ -1804,7 +1804,7 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                 const oz = 1.6 + su.zar();
                 objGanimetBirak(b.dunya, o.x, o.z, krediBaz * 1.5, 1, false, false, oz);
                 kontratIlerleSistem(su, 'obj', o.tur, 1);
-                mesajSistem(su, `Kervan güvenle ulaştı! Koruma ödülü (+${oz.toFixed(1)} Öz)`);
+                mesajSistem(su, `Konvoy güvende. Koruma ödülü (+${oz.toFixed(1)} Öz)`);
             }
         }
 
@@ -2358,7 +2358,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                         kargo.can = 0; kargo.aktif = false;
                         objGanimetBirak(b.dunya, kargo.x, kargo.z, Math.round(krediBaz * 0.95), 1, false, false, 1.2);
                         objDusmanDogur(b.dunya, 'avci', o.x + 280, o.z - 220, p.id);
-                        mesajSistem(su, `${p.ad} kervanı bastı! ARANAN (15 dk)`);
+                        mesajSistem(su, `${p.ad} konvoyu bastı: 15 dakika aranıyor`);
                         if (o.dugumler.every(d => !d.aktif)) o.durum = 'tamam';
                     }
                 }

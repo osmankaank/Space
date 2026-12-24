@@ -167,9 +167,9 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
             }
             return null;
         case 'sicrama':
-            return { tuslar: ['J'], is: "Sultanhanı'na sıçra", isaret: null, isik: 'hizBari', sira: 12 };
+            return { tuslar: ['J'], is: "Otrar'a sıçra", isaret: null, isik: 'hizBari', sira: 12 };
         case 'isik':
-            return { tuslar: [], is: 'Sultanhanı istasyonuna yanaş', isaret: 'yer', isik: null, sira: 13 };
+            return { tuslar: [], is: 'İstasyona yanaş', isaret: 'yer', isik: null, sira: 13 };
         default:
             return null;
     }
@@ -214,7 +214,7 @@ export class Rehber {
         this.onaySatir = document.createElement('div');
         this.onaySatir.className = 'egitim-atla-onay';
         this.onaySatir.hidden = true;
-        this.onaySatir.innerHTML = '<span>Sultanhanı\'na geç?</span><button type="button" data-evet>Evet</button><button type="button" data-hayir>Hayır</button>';
+        this.onaySatir.innerHTML = '<span>Eğitimi bitir, Otrar\'a geç?</span><button type="button" data-evet>Evet</button><button type="button" data-hayir>Hayır</button>';
         this.atlaBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             this.atlaOnayBitis = performance.now() + 5000;

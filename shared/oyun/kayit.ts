@@ -8,7 +8,7 @@ import { sistemKarsilasmalari } from './yildiz';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { GOREVLER } from './gorev';
 import { ADIMLAR, ESKI_ADIMLAR, ESKI_ADIMLAR_7, ESKI_ADIMLAR_8, ESKI_ADIMLAR_9, adimNo } from './hikaye';
-import type { Kontrat } from './kontrat';
+import { bossKaydi, type Kontrat } from './kontrat';
 import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, PLAKA_MADEN, bosKese, kalibreBedeli, type MadenKesesi, type MadenTur } from './maden';
 import {
     BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, CUBUK_BOYU, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SOK_OZ, SOK_TASMA_KREDI,
@@ -287,6 +287,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
             ? h.kontratlar.filter((c): c is Kontrat => !!c && typeof c.kod === 'string' && typeof c.baslik === 'string' && (c.durum === 'aktif' || c.durum === 'tamam')
                 // Karşılaşması artık o sistemde olmayan eski kayıt hiç bitmezdi
                 && (c.hedefTur !== 'obj' || c.durum === 'tamam' || (!!sistemBul(c.sistem) && (sistemKarsilasmalari(sistemBul(c.sistem)!) as string[]).includes(c.hedefId ?? '')))).slice(0, 3)
+                .map(c => { const s = c.hedefTur === 'boss' ? sistemBul(c.sistem) : null; return s ? { ...c, ...bossKaydi(s.tohum) } : c; })
             : [],
         sonrakiId: sayi(h.sonrakiId, 1, 1, 1e9),
         istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12) },
@@ -482,7 +483,7 @@ export function gemiInsa(k: Kayit, hedefId: number): { tamam: boolean; neden?: s
     const t = GEMILER.find(g => g.id === hedefId);
     if (!t) return { tamam: false, neden: 'Gemi bulunamadı' };
     if (k.acikGemiler.includes(hedefId)) return { tamam: false, neden: 'Bu gemi zaten açık' };
-    if (t.sema && (k.semalar[t.sema] ?? 0) < 1) return { tamam: false, neden: `${t.ad} şeması gerekli (Kadim Kasa / Kruvazör / Ödül Avı)` };
+    if (t.sema && (k.semalar[t.sema] ?? 0) < 1) return { tamam: false, neden: `${t.ad} şeması gerekli (Kruvazör ya da Av verir)` };
     if (k.kredi < t.fiyat) return { tamam: false, neden: `${t.fiyat.toLocaleString('tr-TR')} Kredi gerekli` };
     k.kredi -= t.fiyat;
     if (t.sema) k.semalar[t.sema] = Math.max(0, (k.semalar[t.sema] ?? 1) - 1);

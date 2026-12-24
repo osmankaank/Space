@@ -21,7 +21,7 @@ export interface YildizKimligi {
 }
 
 export const KIMLIK: Record<StarType, YildizKimligi> = {
-    sari: { maden: 'kukurt', soz: 'Kervanların durağı', dusman: ['kalkanli', 'avci'], ek: ['onder', 'patlayan'], egilim: {}, karsilasma: ['arena', 'iz_surme', 'kervan', 'kule'] },
+    sari: { maden: 'kukurt', soz: 'Konvoyların durağı', dusman: ['kalkanli', 'avci'], ek: ['onder', 'patlayan'], egilim: {}, karsilasma: ['arena', 'iz_surme', 'kervan', 'kule'] },
     turuncu: { maden: 'bakir', soz: 'Yuvaların yıldızı', dusman: ['yuva', 'tasiyici'], ek: ['bolunen', 'onder'], egilim: { destek: 1.4 }, karsilasma: ['kervan', 'kule', 'yarik', 'kruvazor'] },
     kizil_dev: { maden: 'yakut', soz: 'Yanan yer, yanan mermi', dusman: ['topcu', 'mayinci'], ek: ['korlu', 'patlayan'], egilim: { silah: 2 }, karsilasma: ['kruvazor', 'yarik', 'iz_surme', 'arena'] },
     beyaz: { maden: 'elmas', soz: 'Sert kabuk, soğuk mermi', dusman: ['kalkanli', 'yansitici'], ek: ['kabuklu', 'donduran'], egilim: { kalkan: 2.5, zirh: 2.5 }, karsilasma: ['kule', 'iz_surme', 'kruvazor', 'kervan'] },

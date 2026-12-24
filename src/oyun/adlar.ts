@@ -8,8 +8,8 @@ import { MADENLER, type MadenTur } from '../../shared/oyun/maden';
 import { OBJ_ADI, olayTuru } from '../../shared/oyun/objektif';
 
 export const DUSMAN_ADI: Record<DusmanTur, string> = {
-    suru: 'Gezgin', avci: 'Avcı', elit: 'Elit', boss: 'Bölge Muhafızı', kalkanli: 'Kalkanlı', topcu: 'Topçu', yuva: 'Yuva', mayinci: 'Mayıncı',
-    baglayici: 'Bağlayıcı', bekci: 'Kadim Bekçi', kapan: 'Kapan', tasiyici: 'Taşıyıcı', yansitici: 'Yansıtıcı', kristal: 'Kristal', pilot: 'Pilot',
+    suru: 'Leşçi', avci: 'Avcı', elit: 'Elit', boss: 'Bölge Muhafızı', kalkanli: 'Kalkanlı', topcu: 'Topçu', yuva: 'Yuva', mayinci: 'Mayıncı',
+    baglayici: 'Bağlayıcı', bekci: 'Bekçi', kapan: 'Kapan', tasiyici: 'Taşıyıcı', yansitici: 'Yansıtıcı', kristal: 'Kristal', pilot: 'Pilot',
 };
 
 /** Kuşağın haritadaki ve uzaydaki adı. */

@@ -15,9 +15,9 @@ export interface HikayeYeri {
 
 /** Hikâye yerleri: kod `SİSTEM/ad`. Yıldız haritasında yalnız sırası gelince görünür. */
 export const HIKAYE_YERLERI: Record<string, HikayeYeri> = {
-    'Sultanhanı/yagma': { sistem: 'Sultanhanı', ad: 'Yağmalanmış kervan', boss: 'Yağmacı' },
+    'Sultanhanı/yagma': { sistem: 'Sultanhanı', ad: 'Vurulan konvoy', boss: 'Namtar' },
     // Ağzıkara ile Alay arasında, yoldan ~2.000 ışık yılı (tehlike 1,7, seviye 5, ganimet ●●).
-    'VN-83-2/kervan': { sistem: 'VN-83-2', ad: 'Sessiz Kervan', boss: 'Özyiyen' },
+    'VN-83-2/kervan': { sistem: 'VN-83-2', ad: 'Karanlık konvoy', boss: 'Nergal' },
 };
 
 /** Telsizde tek satır. */
@@ -66,8 +66,8 @@ export const ADIMLAR: Adim[] = [
     { kod: 'uyanis', perde: 1, baslik: 'Uyanış', hedef: 'Gemiyi hareket ettir', t: 'uzaklas', yer: '', telsiz: 'uyanis' },
     { kod: 'kamera', perde: 1, baslik: 'Görüş', hedef: 'Kamerayı yakınlaştır ve uzaklaştır', t: 'ders', yer: 'kamera' },
     { kod: 'ilk_temas', perde: 1, baslik: 'İlk Temas', hedef: 'Öndeki iki düşmanı yen', t: 'temizle', yer: '', telsiz: 'ilk_temas' },
-    // --- Bölge 2 · Sessiz Kervan (~1.800 br) ---
-    { kod: 'enkaz', perde: 1, baslik: 'Sessiz Kervan', hedef: 'İlerideki gemi enkazına yaklaş', t: 'yaklas', yer: 'kervan', telsiz: 'enkaz', oduller: [['kalkan', 0], ['motor', 1], ['coklu', 1]] },
+    // --- Bölge 2 · Enkaz (~1.800 br) ---
+    { kod: 'enkaz', perde: 1, baslik: 'Enkaz', hedef: 'İlerideki yük gemisi enkazına yaklaş', t: 'yaklas', yer: 'kervan', telsiz: 'enkaz', oduller: [['kalkan', 0], ['motor', 1], ['coklu', 1]] },
     { kod: 'izgara', perde: 1, baslik: 'Gemi ve Parçalar', hedef: 'Yeni parçaları gemi ızgarasına yerleştir', t: 'ders', yer: 'izgara', telsiz: 'izgara' },
     { kod: 'taktik', perde: 1, baslik: 'Çatışma', hedef: 'Gelen iki düşman dalgasını yen', t: 'temizle', yer: 'kervan', telsiz: 'taktik' },
     // --- Bölge 3 · Gezegen Yörüngesi (~32.000 br) ---
@@ -79,75 +79,78 @@ export const ADIMLAR: Adim[] = [
     { kod: 'cekirdek', perde: 1, baslik: 'Kırık Çekirdek', hedef: 'Haritadan Kırık Çekirdek\'i seç ve uç', t: 'yaklas', yer: 'cekirdek', telsiz: 'cekirdek' },
     { kod: 'bekci', perde: 1, baslik: 'Sistem Bekçisi', hedef: 'Sistem Bekçisi\'ni yen ve Yıldırım silahını topla', t: 'temizle', yer: 'cekirdek', telsiz: 'bekci' },
     { kod: 'ikinci_silah', perde: 1, baslik: 'Yeni Silah', hedef: 'Yıldırım silahını gemiye tak ve dene', t: 'ders', yer: 'ikinci_silah', telsiz: 'ikinci_silah' },
-    { kod: 'sicrama', perde: 1, baslik: 'İlk Sıçrama', hedef: 'Sultanhanı sistemine sıçra · J', t: 'varis', yer: 'Sultanhanı', telsiz: 'sicrama' },
-    { kod: 'isik', perde: 1, baslik: 'Sultanhanı', hedef: 'İstasyona uç ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
-    // --- Ortak dünya: 1. Perde "Son Kervan" ---
-    { kod: 'yagma', perde: 1, baslik: 'Yolun Dış Ucu', hedef: 'Yağmalanmış kervana git, Yağmacı\'yı yen · Harita (M)', t: 'yen', yer: 'Sultanhanı/yagma', telsiz: 'yagma' },
-    { kod: 'sonmus', perde: 1, baslik: 'Sönmüş Devreler', hedef: 'Sultanhanı\'na yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus' },
-    { kod: 'muhur', perde: 1, baslik: 'Ağzıkara Mührü', hedef: 'Ağzıkara Han\'a yanaş · Harita (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
-    { kod: 'iz', perde: 1, baslik: 'Kervanbaşının İzi', hedef: 'Sessiz Kervan\'ı bul (VN-83-2), Özyiyen\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
-    { kod: 'yuk', perde: 1, baslik: 'Mühürlü Yük', hedef: 'Kaydı Alay Han\'a götür', t: 'yanas', yer: 'Alay Han', plaka: 1, telsiz: 'yuk' },
+    { kod: 'sicrama', perde: 1, baslik: 'İlk Sıçrama', hedef: 'Otrar sistemine sıçra · J', t: 'varis', yer: 'Sultanhanı', telsiz: 'sicrama' },
+    { kod: 'isik', perde: 1, baslik: 'Otrar', hedef: 'İstasyona uç ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'isik' },
+    // --- Ortak dünya: 1. Perde "Son Konvoy" ---
+    { kod: 'yagma', perde: 1, baslik: 'Vurulan Konvoy', hedef: 'Vurulan konvoya git, Namtar\'ı yen · Harita (M)', t: 'yen', yer: 'Sultanhanı/yagma', telsiz: 'yagma' },
+    { kod: 'sonmus', perde: 1, baslik: 'Boş Reaktörler', hedef: 'Otrar\'a dön ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus' },
+    { kod: 'muhur', perde: 1, baslik: 'Sevkiyat Kaydı', hedef: 'Suyab\'a yanaş · Harita (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
+    { kod: 'iz', perde: 1, baslik: 'Muvatal\'ın Rotası', hedef: 'VN-83-2\'deki konvoyu bul, Nergal\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
+    { kod: 'yuk', perde: 1, baslik: 'Kayıt Dışı Yük', hedef: 'Seyir kaydını Sarkel\'e götür', t: 'yanas', yer: 'Alay Han', plaka: 1, telsiz: 'yuk' },
     { kod: 'sir', perde: 1, baslik: 'Yükün Kaynağı', hedef: 'Gövde Plakası senin: Gemi (G) penceresinde kilitli bir kareye bırak · 2. perde yazılıyor', t: 'son', yer: '', telsiz: 'sir' },
 ];
 
-/** Telsiz metinleri, tek yerde. "Saka" geminin kendi sesidir. */
+/**
+ * Telsiz metinleri, tek yerde. Kavis geminin sesidir, Sencar Otrar'ın komutanı, Menua Suyab'ın kayıt subayı, Argiş Sarkel'in arşivcisi,
+ * Muvatal kayıp konvoyun başı. Yazım kuralı: her söz kim, ne ya da nerede sorusunu cevaplar; bilmece ve ünlem yok.
+ */
 export const TELSIZ: Record<string, Satir[]> = {
-    uyanis: [{ kim: 'Saka', soz: 'Ana güç kapalı. Yedek motorlar devrede — gemi senin.' }],
-    ilk_temas: [{ kim: 'Saka', soz: 'Önde iki başıboş gemi var. Henüz seni fark etmediler.' }],
-    enkaz: [{ kim: 'Saka', soz: 'İleride bir kervan enkazı sinyali var.' }],
+    uyanis: [{ kim: 'Kavis', soz: 'Ana güç kapalı. Yedek motor çalışıyor, kontrol sende.' }],
+    ilk_temas: [{ kim: 'Kavis', soz: 'Önde iki Leşçi var. Seni henüz görmediler.' }],
+    enkaz: [{ kim: 'Kavis', soz: 'İleride bir yük gemisi enkazı var. Kayıt cihazı hâlâ yayında.' }],
     izgara: [
-        { kim: 'Kayıt 114', soz: 'Işıkları kapatın. Işığa geliyorlar. Hepsini kap—', yuz: 'yagma' },
-        { kim: 'Saka', soz: 'Enkazdan üç parça kurtarıldı: Kalkan, yeşil Motor ve Çoğaltıcı.' },
+        { kim: 'Kayıt 114', soz: 'Işıkları kapatın. Işığa geliyorlar. Bütün güverteleri kapa—', yuz: 'yagma' },
+        { kim: 'Kavis', soz: 'Enkazdan üç parça çıktı: Kalkan, yeşil Motor ve Çoğaltıcı.' },
     ],
-    taktik: [{ kim: 'Saka', soz: 'Sinyal yankısı düşmanları çekti. Savunmaya geç.' }],
-    temas_vuruldu: [{ kim: 'Saka', soz: 'Yerdeki kırmızı daire patlamadan dışına çık.' }],
-    hiz_bari: [{ kim: 'Saka', soz: 'Hız göstergesi açıldı. Gezegenden uzaklaşıp ışık hızına çıkabilirsin.' }],
-    harita: [{ kim: 'Saka', soz: 'Kızıl Asteroit Kuşağı haritada işaretli.' }],
-    damar: [{ kim: 'Saka', soz: 'Yakut kristalleri önünde. Parlayan komşuyu kırdıkça daha fazla maden çıkar.' }],
-    cekirdek: [{ kim: 'Saka', soz: 'İleride Kırık Çekirdek sinyali atıyor. Sıçrama halkasını o dolduracak.' }],
-    bekci: [{ kim: 'Saka', soz: 'Sistem Bekçisi uyandı. Yarı canda destek gemileri çağırır.' }],
-    ikinci_silah: [{ kim: 'Saka', soz: 'Bekçiden Sektirici\'li Yıldırım silahı düştü. Gemiye tak ve dene.' }],
+    taktik: [{ kim: 'Kavis', soz: 'Yayın onları buraya çekti. İki dalga geliyor.' }],
+    temas_vuruldu: [{ kim: 'Kavis', soz: 'Yerde kırmızı alan görünce patlamadan çık.' }],
+    hiz_bari: [{ kim: 'Kavis', soz: 'Ana motor açıldı. Gezegenden uzaklaştıkça hızın artar.' }],
+    harita: [{ kim: 'Kavis', soz: 'Kızıl Asteroit Kuşağı haritada işaretli.' }],
+    damar: [{ kim: 'Kavis', soz: 'Yakut kristalleri önünde. Parlayan komşuyu kırdıkça daha çok maden çıkar.' }],
+    cekirdek: [{ kim: 'Kavis', soz: 'Kırık Çekirdek\'te kullanılabilir Öz var. Halkayı orada doldurabiliriz.' }],
+    bekci: [{ kim: 'Kavis', soz: 'Bekçi uyandı. Canı yarıya inince destek çağırır.' }],
+    ikinci_silah: [{ kim: 'Kavis', soz: 'Bekçiden bir Yıldırım silahı çıktı. Tak ve dene.' }],
     sicrama: [
-        { kim: 'Pervin', soz: 'Sultanhanı bandı. Dışarıda tek bir ışık görüyorum.', yuz: 'pervin' },
-        { kim: 'Pervin', soz: 'Sensen J tuşuyla sıçramayı başlat, gel.', yuz: 'pervin' },
+        { kim: 'Sencar', soz: 'Burası Otrar. Sistem sınırında kimliksiz bir gemi görüyorum.', yuz: 'pervin' },
+        { kim: 'Sencar', soz: 'Kimliğin kayıtlarda yok. Yanaş. Silahların kapalı olsun.', yuz: 'pervin' },
     ],
-    isik: [{ kim: 'Pervin', soz: 'Gördüm seni. İstasyon içeride, yanaş.', yuz: 'pervin' }],
+    isik: [{ kim: 'Sencar', soz: 'Seni izliyorum. İstasyon içeride, yavaş gel.', yuz: 'pervin' }],
     yagma: [
-        { kim: 'Pervin', soz: 'Üç aydır içeriden kervan gelmiyor. Biri dün gece kendi sistemimizde vuruldu.', yuz: 'pervin' },
-        { kim: 'Pervin', soz: 'Enkaz haritanda. Git, ne kaldıysa bak, dön anlat.', yuz: 'pervin' },
+        { kim: 'Sencar', soz: 'Üç aydır merkezden konvoy gelmiyor. Dün gece biri bu sistemde vuruldu.', yuz: 'pervin' },
+        { kim: 'Sencar', soz: 'Sen de o yönden geldin. Enkaza git, ne bulursan bana getir.', yuz: 'pervin' },
     ],
-    yuk: [
-        { kim: 'Saka', soz: 'Üç gemi de hasarsız. Depolarındaki Öz sonuna kadar çekilmiş.' },
-        { kim: 'Saka', soz: 'Seyir kaydına göre yük saf Öz, çıkış yeri Ulu Han. Kaydı Alay Han okuyabilir.' },
-    ],
-    sir: [
-        { kim: 'Selime', soz: 'Bütün hanların Öz\'ü Ulu Han\'dan geliyormuş. Bunu bize söyleyen olmadı.', yuz: 'selime' },
-        { kim: 'Selime', soz: 'Ilgaz yükü geri götürüyor. Merkeze, Çöküş\'ün içine.', yuz: 'selime' },
-    ],
-    yagma_1: [{ kim: 'Saka', soz: 'İlk gemi sustu. Gövdesi sağlam, devreleri ölü.' }],
-    yagma_2: [{ kim: 'Kayıt 9', soz: 'Bizi soymadılar. Işığımızı içtiler.', yuz: 'yagma' }],
-    yagma_3: [{ kim: 'Kayıt 9', soz: 'Sandıkları Ağzıkara mühürledi. Bilen biri bulsun.', yuz: 'yagma' }],
-    g_fener: [{ kim: 'Pervin', soz: 'VM-91-4\'te bir fenerimiz vardı. Üç aydır konuşmuyor. Yolunun üstü.', yuz: 'pervin' }],
-    g_fener_son: [{ kim: 'Pervin', soz: 'Fener yandı. Arkanda bir ışık bıraktın.', yuz: 'pervin' }],
-    g_kor: [{ kim: 'Pervin', soz: 'YL-39-6 kızıl bir dev. Madencisi dönmedi, ocağı hâlâ parlıyormuş.', yuz: 'pervin' }],
-    g_kor_son: [{ kim: 'Saka', soz: 'Kristaller sustu. Burada çalışan kaçmış, ölmemiş.' }],
-    g_golge: [{ kim: 'Doğan', soz: 'Ilgaz\'ın bir yük gemisi VN-81-5\'in gölgesinde kaldı. Kasaları ağırdır.', yuz: 'dogan' }],
-    g_golge_son: [{ kim: 'Doğan', soz: 'Kasalarda yük yok, defter var. Ilgaz bizi oyalamış.', yuz: 'dogan' }],
-    g_kanca: [{ kim: 'Doğan', soz: 'Kızıl Kanca VM-78-3\'te bekliyor. Yolcuyu değil, Halkasını ister.', yuz: 'dogan' }],
-    g_kanca_son: [{ kim: 'Doğan', soz: 'Kanca düştü demek. Bu gece iki kervan çıkar.', yuz: 'dogan' }],
-    g_kapsul: [{ kim: 'Ilgaz\'ın kaydı', soz: 'Kapsülü soğuk bir yıldıza bıraktım. VP-24-5. Arayan bulsun.' }],
-    g_kapsul_son: [{ kim: 'Ilgaz\'ın kaydı', soz: 'Öz\'ü geri götürüyorum. Beni durdurma.' }],
-    sonmus: [{ kim: 'Saka', soz: 'Üçünün de devreleri aynı yerden sönmüş. Mühür Ağzıkara\'nın.' }],
+    yagma_1: [{ kim: 'Kavis', soz: 'İlk gemi boş. Gövdesi sağlam, reaktörü çalışmıyor.' }],
+    yagma_2: [{ kim: 'Kayıt 9', soz: 'Yüke dokunmadılar. Reaktördeki Öz\'ü çekip gittiler.', yuz: 'yagma' }],
+    yagma_3: [{ kim: 'Kayıt 9', soz: 'Sandıklar Suyab\'dan yüklendi. Ne taşıdığımızı bize söylemediler.', yuz: 'yagma' }],
+    sonmus: [{ kim: 'Kavis', soz: 'Üç geminin de Öz\'ü çekilmiş. Yükleme kaydında Suyab yazıyor.' }],
     muhur: [
-        { kim: 'Pervin', soz: 'Mühür Ağzıkara\'nın; Doğan bilir.', yuz: 'pervin' },
-        { kim: 'Pervin', soz: 'Yol altı sıçrama. Yakıtını hesapla: öz bedava değil.', yuz: 'pervin' },
+        { kim: 'Sencar', soz: 'Sandıklar Suyab\'dan çıkmış. Sevkiyat kaydı Menua\'da, ona sor.', yuz: 'pervin' },
+        { kim: 'Sencar', soz: 'Yol uzun. Öz\'ünü hesapla, yolda kimse sana bedava vermez.', yuz: 'pervin' },
     ],
     iz: [
-        { kim: 'Doğan', soz: 'Son kervan Ilgaz\'ındı. Yoldan saptı, sinyali VN-83-2\'de kesildi.', yuz: 'dogan' },
-        { kim: 'Doğan', soz: 'Oraya bir depo yetmez.', yuz: 'dogan' },
+        { kim: 'Menua', soz: 'O konvoyun başında Muvatal vardı. Rotadan çıktı, sinyali VN-83-2\'de kesildi.', yuz: 'dogan' },
+        { kim: 'Menua', soz: 'Dönüş için Öz\'ün kalmaz. Yolda doldurmayı planla.', yuz: 'dogan' },
     ],
-    kervan_1: [{ kim: 'Ilgaz\'ın kaydı', soz: 'Yükü içeri götürmüyorum artık.', yuz: 'defter' }],
-    kervan_2: [{ kim: 'Ilgaz\'ın kaydı', soz: 'Bizi izlemiyorlar. Yükü izliyorlar.', yuz: 'defter' }],
+    kervan_1: [{ kim: 'Muvatal\'ın kaydı', soz: 'Yükü merkeze teslim etmiyorum. Emri ben verdim, sorumlusu benim.', yuz: 'defter' }],
+    kervan_2: [{ kim: 'Muvatal\'ın kaydı', soz: 'Bizi değil, yükü izliyorlar. Öz\'ün kokusunu alıyorlar.', yuz: 'defter' }],
+    yuk: [
+        { kim: 'Kavis', soz: 'Üç gemi de hasarsız. Depolarındaki Öz sonuna kadar çekilmiş.' },
+        { kim: 'Kavis', soz: 'Seyir kaydına göre yük saf Öz, çıkış yeri Abzu. Kaydın tamamını Sarkel çözebilir.' },
+    ],
+    sir: [
+        { kim: 'Argiş', soz: 'Bütün istasyonların Öz\'ü tek yerden geliyormuş: Abzu\'dan. Bize yıllarca başka şey söylediler.', yuz: 'selime' },
+        { kim: 'Argiş', soz: 'Muvatal yükü geri götürüyor. Merkeze, Çöküş\'ün içine.', yuz: 'selime' },
+    ],
+    g_fener: [{ kim: 'Sencar', soz: 'VM-91-4\'teki sinyal kulemiz üç aydır yayın yapmıyor. Yolunun üstünde, bir bak.', yuz: 'pervin' }],
+    g_fener_son: [{ kim: 'Sencar', soz: 'Kule yeniden yayında. O hattı artık görebiliyorum.', yuz: 'pervin' }],
+    g_kor: [{ kim: 'Sencar', soz: 'YL-39-6\'da zengin bir yakut damarı var. Oraya giden madenciden haber yok.', yuz: 'pervin' }],
+    g_kor_son: [{ kim: 'Kavis', soz: 'Madencinin gemisi burada değil. Sağ çıkmış, geri dönmemiş.' }],
+    g_golge: [{ kim: 'Menua', soz: 'VN-81-5\'te bir kruvazör enkazı var. Muvatal\'ın yakıt gemisiydi.', yuz: 'dogan' }],
+    g_golge_son: [{ kim: 'Menua', soz: 'Depoları boşmuş. Muvatal Öz\'ü yola çıkmadan aktarmış.', yuz: 'dogan' }],
+    g_kanca: [{ kim: 'Menua', soz: 'VM-78-3\'ü Erra tutuyor. Geçen her geminin Halkasını söküyor.', yuz: 'dogan' }],
+    g_kanca_son: [{ kim: 'Menua', soz: 'Erra düştü. Bu gece iki konvoy yola çıkabilir.', yuz: 'dogan' }],
+    g_kapsul: [{ kim: 'Muvatal\'ın kaydı', soz: 'Kaydın ikinci yarısını VP-24-5\'te bir kaptana bıraktım. Onu benden önce bulmayın.' }],
+    g_kapsul_son: [{ kim: 'Muvatal\'ın kaydı', soz: 'Öz\'ü geri götürüyorum. Bunu benden önce kimse denemedi.' }],
 };
 
 export const hikayeYeri = (kod: string): HikayeYeri | null =>

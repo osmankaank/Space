@@ -688,12 +688,12 @@ class Oyun {
             ? (kart.isaret === 'yer' ? yerHedef : kart.isaret === 'dusman' ? dusman : null)
             : (!bekle && kod === 'bekci' ? canliDusman : null);
         if (isaretYer) {
-            const etiket = kod === 'enkaz' ? 'Sessiz Kervan'
+            const etiket = kod === 'enkaz' ? 'Enkaz'
                 : kod === 'harita' ? 'Kızıl Asteroit Kuşağı'
                 : kod === 'damar' ? 'Yakut Kristali'
                 : kod === 'cekirdek' ? 'Kırık Çekirdek'
                 : kod === 'bekci' ? 'Sistem Bekçisi'
-                : kod === 'isik' ? 'Sultanhanı'
+                : kod === 'isik' ? 'Otrar'
                 : kart?.isaret === 'dusman' ? 'Düşman' : (kart?.is ?? '');
             this.yazilar.isaret = { ad: etiket, x: isaretYer.x, z: isaretYer.z };
         } else {

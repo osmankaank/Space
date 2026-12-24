@@ -26,8 +26,8 @@ export function etkilesim(d: Pick<DurumPaketi, 'obj'>, ben: Pick<OyuncuSatiri, '
     const dugum = (ad: string, dugumId: string): Eylem => ({ ad, n: { t: 'objEtkilesim', objId: o.id, dugumId } });
     let durum = '', eylemler: Eylem[] = [];
     if (o.tur === 'kervan') {
-        if (o.d === 'b') eylemler = [dugum('Koru', 'koru'), dugum('Bas', 'bas')];
-        else if (o.kr) { durum = 'Baskın'; eylemler = [dugum('Kargoyu kır', 'bas')]; }
+        if (o.d === 'b') eylemler = [dugum('Koru', 'koru'), dugum('Soy', 'bas')];
+        else if (o.kr) { durum = 'Soygun'; eylemler = [dugum('Kargoyu kır', 'bas')]; }
         else durum = `Koruma · ${Math.ceil(o.sr)} sn`;
     } else if (o.tur === 'arena') {
         if (o.d === 'p') {

@@ -28,7 +28,7 @@ export interface HalkaTanim {
 export const HALKALAR: Record<HalkaTur, HalkaTanim> = {
     kervan: {
         tur: 'kervan',
-        ad: 'Kervan Halkası',
+        ad: 'Standart Halka',
         kap: 100,
         menzil: 1000,
         scHiz: 1.0,

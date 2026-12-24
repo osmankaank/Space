@@ -258,14 +258,14 @@ export interface EssizTanim {
 
 /** 8 Uzamsal Kural Büken Eşsiz Parça (Faz C): Adlı Boss'lardan düşer. */
 export const ESSIZLER: Record<string, EssizTanim> = {
-    prizma_lazer:  { id: 'prizma_lazer',  ad: 'Atmaca Lazeri',      tur: 'lazer',    boss: 'Obsidyen Muhafız', kural: 'Çapraz dokunan destekler de bağlanır' },
-    ikiz_roket:    { id: 'ikiz_roket',    ad: 'Çifte Kervan',       tur: 'roket',    boss: 'Kızıl Kanca',      kural: 'Motor yuvasında +%25 hasar ve +1 roket' },
-    kale_kalkani:  { id: 'kale_kalkani',  ad: 'Burç Aynası',        tur: 'kalkan',   boss: 'Obsidyen Muhafız', kural: 'Kalkan yuvasında Motor da sayılır (+60 hız)' },
-    yildirim_taci: { id: 'yildirim_taci', ad: 'Fırtına Çekirdeği',  tur: 'yildirim', boss: 'Fırtına Veziri',   kural: 'Her sekmede +%20 artan hasar (+2 sekme)' },
-    kan_mayini:    { id: 'kan_mayini',    ad: 'Kızıl Kanca Mayını', tur: 'mayin',    boss: 'Kızıl Kanca',      kural: 'Patlayınca canın %6\'sını yeniler' },
-    hayalet_motor: { id: 'hayalet_motor', ad: 'Gölge İticisi',      tur: 'motor',    boss: 'Sürgün Kaptan',    kural: 'Dokunduğu Kalkanlar +%25 güçlenir' },
-    altin_kopru:   { id: 'altin_kopru',   ad: 'Ulu Bağlayıcı',      tur: 'kopru',    boss: 'Fırtına Veziri',   kural: 'Çapraz komşuları da birbirine bağlar' },
-    cokus_dronu:   { id: 'cokus_dronu',   ad: 'Sürgün Filosu',      tur: 'dron',     boss: 'Sürgün Kaptan',    kural: 'Dron vuruşları düşmanı %30 yavaşlatır' },
+    prizma_lazer:  { id: 'prizma_lazer',  ad: 'Ninurta Lazeri',      tur: 'lazer',    boss: 'Ninurta', kural: 'Çapraz dokunan destekler de bağlanır' },
+    ikiz_roket:    { id: 'ikiz_roket',    ad: 'İkiz Mızrak',       tur: 'roket',    boss: 'Erra',      kural: 'Motor yuvasında +%25 hasar ve +1 roket' },
+    kale_kalkani:  { id: 'kale_kalkani',  ad: 'Ninurta Aynası',        tur: 'kalkan',   boss: 'Ninurta', kural: 'Kalkan yuvasında Motor da sayılır (+60 hız)' },
+    yildirim_taci: { id: 'yildirim_taci', ad: 'Teşup Çekirdeği',  tur: 'yildirim', boss: 'Teşup',   kural: 'Her sekmede +%20 artan hasar (+2 sekme)' },
+    kan_mayini:    { id: 'kan_mayini',    ad: 'Erra Mayını', tur: 'mayin',    boss: 'Erra',      kural: 'Patlayınca canın %6\'sını yeniler' },
+    hayalet_motor: { id: 'hayalet_motor', ad: 'Enkidu Motoru',      tur: 'motor',    boss: 'Enkidu',    kural: 'Dokunduğu Kalkanlar +%25 güçlenir' },
+    altin_kopru:   { id: 'altin_kopru',   ad: 'Teşup Köprüsü',      tur: 'kopru',    boss: 'Teşup',   kural: 'Çapraz komşuları da birbirine bağlar' },
+    cokus_dronu:   { id: 'cokus_dronu',   ad: 'Enkidu Filosu',      tur: 'dron',     boss: 'Enkidu',    kural: 'Dron vuruşları düşmanı %30 yavaşlatır' },
 };
 
 export const essizVarMi = (id: unknown): id is string =>
@@ -391,7 +391,7 @@ export interface GemiTanim {
 /** 5 Benzersiz Gemi (Faz 3): Saka, Gölge, Kündekâr, Burç, Kervansaray. */
 export const GEMILER: GemiTanim[] = [
     {
-        id: 1, kod: 'saka', ad: 'Saka', rol: 'Dengeli Avcı',
+        id: 1, kod: 'saka', ad: 'Kavis', rol: 'Dengeli Avcı',
         pasifAd: 'Denge', pasifAciklama: 'Farklı silah taktıkça biraz daha hızlı ateş eder ve uçar',
         aktifAd: 'Hız Atağı', aktifAciklama: 'Vuruştan hemen önce bas: hasarı yutar, kalkan verir. Üç saniye hızlı uçar',
         aktifCd: 18, halkaYuvasi: 1, uretici: 'demirkor', ivme: 6, donus: 8, fiyat: 0,

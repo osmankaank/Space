@@ -17,8 +17,8 @@ export type ObjTur =
     | 'kervan' | 'kruvazor' | 'yarik' | 'arena' | 'kule' | 'iz_surme' | 'karaborsa';
 
 export const OBJ_ADI: Record<ObjTur, string> = {
-    kervan: 'Kervan Konvoyu', kruvazor: 'Dev Kruvazör Enkazı', yarik: 'Çöküş Yarığı', arena: 'Halka Arenası', kule: 'Sinyal Kulesi',
-    iz_surme: 'İz Sürme', karaborsa: 'Gizli Kara Borsa',
+    kervan: 'Konvoy', kruvazor: 'Dev Kruvazör Enkazı', yarik: 'Çöküş Yarığı', arena: 'Arena', kule: 'Sinyal Kulesi',
+    iz_surme: 'Av', karaborsa: 'Kara Borsa',
 };
 /** Sıra zarın parçası: yeni tür sona eklenir. */
 export const OBJ_TURLERI = Object.keys(OBJ_ADI) as ObjTur[];
@@ -130,7 +130,7 @@ export const SEMA_LISTESI = ['sema_golge', 'sema_kundekar', 'sema_burc', 'sema_k
 export type SemaKodu = (typeof SEMA_LISTESI)[number];
 
 const PI2 = Math.PI * 2;
-const AV_ADLARI = ['Kızıl Kanca', 'Obsidyen Hayalet', 'Sürgün Kaptan', 'Fırtına Veziri', 'Vektör Avcısı'];
+const AV_ADLARI = ['Arnuva', 'Zidanza', 'Urhi', 'Tarkas', 'Nikmad'];
 
 /** `turler` verilmezse yıldızın sınıfından. Her tür kendi zarını kullanır: listenin içeriği öbürlerinin yerini değiştirmez. */
 export function sistemObjektifleriKur(sys: StarSystem, sis: Sistem, turler: readonly ObjTur[] = sistemKarsilasmalari(sis)): ObjektifDurum[] {
@@ -293,7 +293,7 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
         out.push({
             id: `${sis.kod}/olay_iz_surme`,
             tur: 'iz_surme',
-            ad: `İz Sürme · ${hedefAd}`,
+            ad: `Av: ${hedefAd}`,
             x: Math.round(bas.x + 2200),
             z: Math.round(bas.z - 2200),
             gizli: !erken,

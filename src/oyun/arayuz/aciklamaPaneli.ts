@@ -96,7 +96,7 @@ export function aciklamaIcerigi(adim: string, sema: Sema): AciklamaKarti | null 
             };
         case 'enkaz':
             return {
-                adim, ustBaslik: 'BÖLGE 2 · KEŞİF', baslik: 'Kervan Enkazı',
+                adim, ustBaslik: 'BÖLGE 2 · KEŞİF', baslik: 'Enkaz',
                 ozet: 'Ekrandaki yön işaretini izleyip ilerideki gemi enkazına yaklaş.',
                 maddeler: [
                     { baslik: 'Kurtarma', metin: 'Enkazın yanına varınca gemine takabileceğin 3 yeni parça alacaksın.' },
@@ -180,12 +180,12 @@ export function aciklamaIcerigi(adim: string, sema: Sema): AciklamaKarti | null 
                 ozet: 'Gemindeki Sıçrama Halkası doldu — artık başka bir yıldız sistemine geçebilirsin.',
                 maddeler: [
                     { baslik: 'Öz Yakıtı', metin: 'Yıldızlar arası sıçrama Öz yakıtı harcar; sistem içi ışık hızı ise ücretsizdir.' },
-                    { baslik: 'Sıçrama (J)', metin: 'J tuşuna basınca alttaki Hız Göstergesi dolar ve Sultanhanı sistemine sıçrarsın.' },
+                    { baslik: 'Sıçrama (J)', metin: 'J tuşuna basınca alttaki Hız Göstergesi dolar ve Otrar sistemine sıçrarsın.' },
                 ],
             };
         case 'isik':
             return {
-                adim, ustBaslik: 'SON ADIM · İSTASYON', baslik: 'Sultanhanı İstasyonu',
+                adim, ustBaslik: 'SON ADIM · İSTASYON', baslik: 'Otrar',
                 ozet: 'İstasyona doğru uç; yaklaşınca gemin kendiliğinden yanaşır.',
                 maddeler: [
                     { baslik: 'İstasyonda Neler Var?', metin: 'Yakıt doldurma, parça alma-satma, görevler ve yeni gemi sistemleri burada açılır.' },

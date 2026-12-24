@@ -15,10 +15,10 @@ export interface AdliBossTanim {
 }
 
 export const ADLI_BOSSLAR: readonly AdliBossTanim[] = [
-    { ad: 'Kızıl Kanca', essizler: ['kan_mayini', 'ikiz_roket'] },
-    { ad: 'Obsidyen Muhafız', essizler: ['kale_kalkani', 'prizma_lazer'] },
-    { ad: 'Fırtına Veziri', essizler: ['yildirim_taci', 'altin_kopru'] },
-    { ad: 'Sürgün Kaptan', essizler: ['hayalet_motor', 'cokus_dronu'] },
+    { ad: 'Erra', essizler: ['kan_mayini', 'ikiz_roket'] },
+    { ad: 'Ninurta', essizler: ['kale_kalkani', 'prizma_lazer'] },
+    { ad: 'Teşup', essizler: ['yildirim_taci', 'altin_kopru'] },
+    { ad: 'Enkidu', essizler: ['hayalet_motor', 'cokus_dronu'] },
 ];
 
 export function adliBossBul(ad: string | null | undefined): AdliBossTanim | null {
@@ -29,6 +29,12 @@ export function adliBossBul(ad: string | null | undefined): AdliBossTanim | null
 /** Sistem/bölge tohumundan deterministik bir Adlı Boss seçer. */
 export function sistemBossAdi(tohum: number): string {
     return ADLI_BOSSLAR[Math.abs(tohum | 0) % ADLI_BOSSLAR.length].ad;
+}
+
+/** Bölge muhafızı kaydının adları: tohumdan gelir, eski kayıttaki eski ad da böyle yenilenir. */
+export function bossKaydi(tohum: number): Pick<Kontrat, 'hedefId' | 'baslik' | 'modlar'> {
+    const ad = sistemBossAdi(tohum);
+    return { hedefId: ad, baslik: ad, modlar: adliBossBul(ad)!.essizler.map(q => ESSIZLER[q].ad) };
 }
 
 /** 'obj' ve 'kesim' yalnız eski kayıtlarda. */
@@ -87,6 +93,6 @@ export function istasyonPanosu(han: Sistem, zaman: number, biten: (s: Sistem, ne
         s => { const q = sistemSinyali(s, zaman)!; return { hedefTur: 'sinyal', baslik: SINYALLER[q.tur].ad, hedefAd: SINYALLER[q.tur].soz, modlar: [], odulOz: 20, bitis: Math.floor(zaman + q.kalan) }; }, 420)) damar();
     damar();
     if (!ekle(s => !biten(s, 'muhafiz'),
-        s => { const ad = sistemBossAdi(s.tohum); return { hedefTur: 'boss', hedefId: ad, baslik: ad, hedefAd: 'Bölge muhafızını yen', modlar: adliBossBul(ad)!.essizler.map(q => ESSIZLER[q].ad), odulOz: 28 }; }, 560)) damar();
+        s => ({ ...bossKaydi(s.tohum), hedefTur: 'boss', hedefAd: 'Bölge muhafızını yen', odulOz: 28 }), 560)) damar();
     return out;
 }
