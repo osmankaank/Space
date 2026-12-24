@@ -1,29 +1,68 @@
 // Denge ölçümleri, aynı bot ile: dümdüz vuran ya da tehlikeli alanlardan kaçan oyuncu, 60'ar deneme.
 //   cd server && npx tsx ../tools/denge.mts damar [maden]   yedi madenin damarı × üç gemi
 //   cd server && npx tsx ../tools/denge.mts ek              on ek: mavi lider (seviye 1) ve mor lider (seviye 6)
+//   cd server && npx tsx ../tools/denge.mts hanedan [sv] [demirkor|ayaz|surgun]    aynı parça yığınından her hanedanın en iyi dizilimi, dengi olan yerin muhafızına karşı
 // Kabul, damar: kaçınan 60'ta en çok 2 ölür ve 7-11 maden alır; dümdüz oynayan başlangıç gemisiyle Yakut, Kobalt, İridyum ve Oniks'te en az 25 ölür.
 // Kabul, ek: kaçınan 60'ta en az 50 kazanır; lider, eki görülecek kadar (2 sn) yaşar, 9 sn'yi geçmez. Üçüncü sayı: geminin kalan canı.
+// Kabul, hanedan: süreler birbirinin ±%15'i, yenen can payı en çok %25 farklı. V yetenekleri ölçülmez (evren.ts'te).
 import { damarKur } from '../shared/oyun/damar';
 import { adim, beceri, gemiEkle, kilitle, objDusmanDogur, saldir, sistemKur, type Dunya, type Dusman, type Gemi } from '../shared/oyun/dunya';
 import { EKLER, EK_SIRA, nadirYap, type EkId } from '../shared/oyun/ekler';
-import { acikKareler, parcaEkle, yeniKayit, yerlestir, type Kayit } from '../shared/oyun/kayit';
+import { HANEDANLAR, HANEDAN_SIRA } from '../shared/oyun/hanedan';
+import { acikKareler, kayitDuzelt, parcaEkle, yeniKayit, yerlestir, type Kayit } from '../shared/oyun/kayit';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../shared/oyun/maden';
-import { yapiHesapla, type Nadirlik, type TurId } from '../shared/oyun/parca';
-import type { StarType } from '../shared/oyun/sistem';
+import { acilabilirKareler, saniyelikHasar, sigarMi, yapiHesapla, yerlesimHucreleri, type Nadirlik, type TurId } from '../shared/oyun/parca';
+import { zarci, type StarType } from '../shared/oyun/sistem';
 import { KIMLIK } from '../shared/oyun/yildiz';
 
 type Nokta = { x: number; z: number };
 const dt = 1 / 20, N = 60, uz = (a: Nokta, b: Nokta) => Math.hypot(a.x - b.x, a.z - b.z);
-const gemi = (renk: Nadirlik, destekRenk: Nadirlik, destek: [TurId, number, number][]) => (): Kayit => {
-    const k = yeniKayit();
-    for (const p of k.parcalar) p.n = renk;
-    for (const [tur, x, y] of destek) yerlestir(k, { p: parcaEkle(k, tur, destekRenk).id, x, y, r: 0 });
-    return k;
-};
+/** Ambardaki her şey: üç hanedan aynı yığından seçer. */
+const YIGIN: TurId[] = ['lazer', 'roket', 'yildirim', 'kalkan', 'kalkan', 'kalkan', 'kalkan', 'kalkan', 'motor', 'motor', 'motor', 'zirh', 'zirh', 'zirh', 'zirh', 'zirh', 'zirh',
+    ...(['coklu', 'guclu', 'hizli', 'patlama', 'genis', 'nisangah', 'zincir', 'kanliGuc'] as TurId[]).flatMap(t => [t, t])];
+/** Eski ölçümlerin takımı: iki Kalkan, iki Motor, iki Zırh, iki silah ve bir renk aşağı destekler. */
+const takim = (renk: Nadirlik, destekRenk: Nadirlik, destek: TurId[]) => [...(['lazer', 'roket', 'kalkan', 'kalkan', 'motor', 'motor', 'zirh', 'zirh'] as TurId[]).map(t => [t, renk] as const), ...destek.map(t => [t, destekRenk] as const)];
+/** Yığından en iyi dizilimi arar (tavlama): saniyelik hasar × dayanıklılık, en az 190 hızla. */
+function enIyi(gemi: number, sv: number, yigin: readonly (readonly [TurId, Nadirlik])[], tohum = 1, adim = 12_000): Kayit {
+    const k: Kayit = { ...yeniKayit(), gemi, seviye: sv, parcalar: [], izgara: [], acilan: [] }, zar = zarci(tohum), sec = <T>(l: readonly T[]) => l[Math.floor(zar() * l.length)];
+    for (const [t, n] of yigin) parcaEkle(k, t, n);
+    const puan = () => {
+        const y = yapiHesapla(gemi, k.parcalar, k.izgara, k.acilan), kanli = y.silahlar.reduce((n, s) => n + s.kanliBedel, 0);
+        return Math.log(saniyelikHasar(y) + 1) + 0.8 * Math.log(y.maxCan + y.maxKalkan * Math.max(0, 1 - 4 * kanli)) - Math.max(0, 190 - y.hiz) * 0.05;
+    };
+    let simdi = puan(), en = simdi, enk = JSON.stringify([k.izgara, k.acilan]);
+    for (let i = 0; i < adim; i++) {
+        const izgara = k.izgara, acilan = k.acilan;
+        if (zar() < 0.3 || acilan.length < sv - 1) {
+            // Bir kareyi kapat, başka birini aç: kapanınca kopan kareler de düşer
+            const kalan = acilan.length < sv - 1 ? acilan : acilan.filter(q => q !== sec(acilan)), yeni: string[] = [];
+            for (let n = -1; n !== yeni.length;) { n = yeni.length; for (const q of kalan) if (!yeni.includes(q) && acilabilirKareler(gemi, yeni).includes(q)) yeni.push(q); }
+            while (yeni.length < sv - 1) { const l = acilabilirKareler(gemi, yeni); if (!l.length) break; yeni.push(sec(l)); }
+            k.acilan = yeni;
+            k.izgara = [];
+            for (const y of izgara) if (sigarMi(gemi, k.parcalar, k.izgara, y, yeni)) k.izgara = [...k.izgara, y];
+        } else {
+            const p = sec(k.parcalar), y = { p: p.id, x: Math.floor(zar() * 10), y: Math.floor(zar() * 10), r: Math.floor(zar() * 4) }, h = new Set(yerlesimHucreleri(p, y).map(String));
+            k.izgara = izgara.filter(q => q.p !== p.id && !yerlesimHucreleri(k.parcalar.find(o => o.id === q.p)!, q).some(c => h.has(String(c))));
+            if (zar() < 0.95) { if (!sigarMi(gemi, k.parcalar, k.izgara, y, k.acilan)) { k.izgara = izgara; continue; } k.izgara = [...k.izgara, y]; }
+        }
+        const yeni = puan();
+        if (yeni >= simdi || zar() < Math.exp((yeni - simdi) / (0.12 * (1 - i / adim) + 0.002))) { simdi = yeni; if (yeni > en) { en = yeni; enk = JSON.stringify([k.izgara, k.acilan]); } }
+        else { k.izgara = izgara; k.acilan = acilan; }
+    }
+    [k.izgara, k.acilan] = JSON.parse(enk);
+    return kayitDuzelt({ ...k, hikaye: 99 });
+}
+const bir = (f: () => Kayit) => { let k: Kayit | undefined; return () => k ??= f(); };
 const GEMI: [string, number, () => Kayit][] = [
-    ['başlangıç, seviye 1', 1, gemi(0, 0, [['coklu', 3, 1]])],
-    ['mavi, seviye 6', 6, gemi(2, 1, [['coklu', 3, 1], ['guclu', 4, 1], ['hizli', 1, 1]])],
-    ['mor, seviye 12', 12, gemi(3, 2, [['coklu', 3, 1], ['guclu', 4, 1], ['hizli', 1, 1], ['nisangah', 1, 2]])],
+    // Açılıştan çıkan pilot: verilen Kalkanlar, Zırhlar ve Çoğaltıcı takılı
+    ['başlangıç, seviye 1', 1, bir(() => {
+        const k = yeniKayit();
+        for (const [t, x, y, r] of [['kalkan', 6, 2, 1], ['kalkan', 3, 2, 1], ['zirh', 5, 0, 0], ['zirh', 3, 4, 0], ['coklu', 5, 1, 0]] as [TurId, number, number, number][]) yerlestir(k, { p: parcaEkle(k, t, 0).id, x, y, r });
+        return k;
+    })],
+    ['mavi, seviye 6', 6, bir(() => enIyi(4, 12, takim(2, 1, ['coklu', 'guclu', 'hizli'])))],
+    ['mor, seviye 12', 12, bir(() => enIyi(4, 25, takim(3, 2, ['coklu', 'guclu', 'hizli', 'nisangah'])))],
 ];
 
 function tehlikede(w: Dunya, g: Nokta, pay = 20): boolean {
@@ -110,5 +149,37 @@ function ekler(): void {
     }
 }
 
-const [is, tur] = process.argv.slice(2);
-if (is === 'ek') ekler(); else damarlar(tur ? [tur as MadenTur] : MADEN_TURLERI);
+function hanedanlar(svler: readonly number[], yalniz?: string): void {
+    for (const sv of svler) {
+        const yer = Math.round(1 + (sv - 1) * 13 / 29), renk = (sv < 8 ? 1 : sv < 16 ? 2 : sv < 26 ? 3 : 4) as Nadirlik;
+        console.log(`\n${sv}. seviye, ${yer}. seviye yerin muhafızı`);
+        for (const h of HANEDAN_SIRA) {
+            if (yalniz && h !== yalniz) continue;
+            // İki uzun aramanın iyisi: kısa arama yerel tepede kalıp hanedanları %40 farklı gösteriyordu
+            const dps = (k: Kayit) => { const y = yapiHesapla(k.gemi, k.parcalar, k.izgara, k.acilan, k.cubuk); return Math.log(saniyelikHasar(y)) + 0.8 * Math.log(y.maxCan + y.maxKalkan); };
+            const k = [1, 2].map(t => enIyi(HANEDANLAR[h].gemi, sv, YIGIN.map(q => [q, renk] as const), t, 30_000)).sort((a, b) => dps(b) - dps(a))[0], y = yapiHesapla(k.gemi, k.parcalar, k.izgara, k.acilan, k.cubuk);
+            let sure = 0, yenen = 0;
+            for (let n = 0; n < 6; n++) {
+                const { w, g } = kur(k, 700 + n, yer), d = objDusmanDogur(w, 'boss', g.x + 300, g.z, 'a');
+                d.can = d.maxCan *= 10;   // ilk salvo sonucu belirlemesin: hanedanların sürekli gücü karşılaştırılıyor
+                let t = 0, yan = 1;
+                for (; t < 240 && !d.olu; t += dt) {
+                    g.can = 1e9; g.kalkan = 0;
+                    kilitle(w, g, d.id); if (!g.saldiri) saldir(w, g, true);
+                    for (let i = 1; i < 5; i++) beceri(w, g, i);
+                    if (Math.floor(t * 20) % 24 === 0) yan = -yan;
+                    const u = uz(d, g) || 1;
+                    g.hedef = tehlikede(w, g) ? guvenli(w, g) : u > 300 ? { x: d.x, z: d.z } : { x: g.x + (d.z - g.z) / u * 130 * yan, z: g.z - (d.x - g.x) / u * 130 * yan };
+                    const can = g.can; w.olaylar.length = 0; adim(w, dt); yenen += Math.max(0, can - g.can);
+                }
+                sure += t;
+            }
+            const say = (t: TurId) => k.izgara.filter(q => k.parcalar.find(p => p.id === q.p)!.tur === t).length;
+            console.log(`${HANEDANLAR[h].ad.padEnd(8)} ${(sure / 6).toFixed(1).padStart(5)} sn  saniyede yenen can payı %${(yenen / sure / (y.maxCan + y.maxKalkan) * 100).toFixed(2)}  hasar/sn ${Math.round(saniyelikHasar(y))}  can ${y.maxCan} kalkan ${y.maxKalkan} hız ${y.hiz} dron ${y.kaliciDron}  | ${[...new Set(YIGIN)].filter(say).map(t => `${t}×${say(t)}`).join(' ')}`);
+        }
+    }
+}
+
+const [is, tur, ek] = process.argv.slice(2);
+if (is === 'hanedan') hanedanlar(tur ? [Number(tur)] : [10, 20, 30], ek);
+else if (is === 'ek') ekler(); else damarlar(tur ? [tur as MadenTur] : MADEN_TURLERI);
