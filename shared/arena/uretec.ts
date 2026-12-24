@@ -83,7 +83,7 @@ export function rakipUret(sev: number, zor: number, tohum: number, haric: TemaAd
     const parca = Math.max(2, Math.round(buyukluk(sev) * (1 + zor * 0.17)));
     const plan = gemiUret(sev, parca, tema, r), ad = ADLAR[Math.floor(r() * ADLAR.length)];
     plan.ad = ad;
-    const huy: Huy = { beceri: Math.min(0.95, 0.12 + sev * 0.058 + zor * 0.08), toplar: sev >= 3, mesafe: 1, kokpit: 0.3 + r() * 0.3, ...T.huy };
+    const huy: Huy = { beceri: Math.min(0.95, 0.12 + sev * 0.058 + zor * 0.08), toplar: zor > 0 && sev >= 5, mesafe: 1, kokpit: 0.3 + r() * 0.3, ...T.huy };
     return { ad, tema, plan, huy, tohum, seviye: sev, zor };
 }
 
@@ -92,7 +92,7 @@ const DEV_AD = ['Kıyamet', 'Yutan', 'Demirbaş', 'Karabasan', 'Son Nefes', 'Kö
 export function devUret(sev: number, ozel: ParcaKod, tohum: number): Rakip {
     const r = rastgele(tohum), tema = (Object.keys(TEMA) as TemaAd[]).filter(t => TEMA[t].ilk <= sev && t !== 'acemi' && t !== 'bicici');
     const t = ozel === 'kiskac' ? 'pompaci' : tema[Math.floor(r() * tema.length)], T = TEMA[t];
-    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.92 : 0.6)), t, r, ozel);
+    const plan = gemiUret(sev, Math.round(buyukluk(sev) * (sev > 6 ? 0.76 : 0.6)), t, r, ozel);
     if (tanim(ozel).tur === 'destek') { const s = plan.yerler.filter(y => tanim(y.esya.kod).tur === 'silah').sort((a, b) => b.x - a.x); for (const q of s) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1, q); if (y) { plan.yerler.push(y); break; } } }
     if (!plan.yerler.some(y => y.esya.kod === ozel)) { const y = enIyiYer(plan, yeniEsya(ozel, 2), r, 1); if (y) plan.yerler.push(y); }
     for (let i = 0; i < sev / 4; i++) { const y = enIyiYer(plan, yeniEsya(sev > 6 ? 'agirzirh' : 'zirh', 1), r, 1); if (y) plan.yerler.push(y); }

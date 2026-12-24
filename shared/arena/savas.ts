@@ -40,6 +40,10 @@ export interface SGemi {
     girdi: Girdi;
     oncekiBeceri: number;
     olu: boolean;
+    /** Kokpiti kaç kez fırlayabilir: gemi dağılır, pilot enkazdan yenisini toplar. */
+    kacis: number;
+    /** Bu ana kadar vurulamaz (fırlayan kokpit). */
+    dokunulmaz: number;
     kirli: boolean;
     yaricap: number;
     sonVuran?: number;
@@ -83,13 +87,14 @@ export type Olay =
     | { t: 'mayin'; x: number; z: number }
     | { t: 'delik'; x: number; z: number; ne: 'acildi' | 'kapandi' }
     | { t: 'geri'; g: number; x: number; z: number; guc: number }
+    | { t: 'firladi'; g: number; x: number; z: number; vuran: number }
     | { t: 'oldu'; g: number; x: number; z: number; vuran: number }
     | { t: 'bitti'; kazanan: number };
 
 /** Dövüş ilerledikçe silahlar çoğalır; parçalar da sağlamlaşır ki dövüşün boyu korunsun. İki tarafa eşit. */
 export const seviyeCan = (sev: number): number => 1 + (sev - 1) * 0.5 + (sev - 1) ** 2 * 0.03;
 
-export interface SavasKur { gemiler: { plan: GemiPlani; takim: number; kokpitCan?: number; canCarpan?: number }[]; tohum: number; kayalar?: Kaya[]; arenaR?: number }
+export interface SavasKur { gemiler: { plan: GemiPlani; takim: number; kokpitCan?: number; canCarpan?: number; kacis?: number }[]; tohum: number; kayalar?: Kaya[]; arenaR?: number }
 
 const kis = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const aciFark = (a: number, b: number): number => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -123,7 +128,7 @@ export class Savas {
             const s: SGemi = {
                 id: i, takim: g.takim, ad: g.plan.ad, x: yan, z: yon * 190, vx: 0, vz: 0, a: g.takim === 0 ? Math.PI : 0, va: 0,
                 m, h: hucreHaritasi(m), u: ucus(m), kokpit: m.find(x => x.kod === 'kokpit')!, beceri: [], kalkan: { can: 0, max: 0, son: -9 },
-                yavas: 0, yavasT: 0, atilT: 0, carpT: 0, girdi: { ...BOS_GIRDI }, oncekiBeceri: 0, olu: false, kirli: false, yaricap: 0, isin: [],
+                yavas: 0, yavasT: 0, atilT: 0, carpT: 0, girdi: { ...BOS_GIRDI }, oncekiBeceri: 0, olu: false, kacis: g.kacis ?? 0, dokunulmaz: 0, kirli: false, yaricap: 0, isin: [],
             };
             this.yenile(s);
             s.kalkan.can = s.kalkan.max;
@@ -333,20 +338,42 @@ export class Savas {
     }
 
     vur(g: SGemi, m: Modul, hasar: number, x: number, z: number, tip: string, vuran: number, sessiz = false): void {
-        if (g.olu || m.can <= 0) return;
+        if (g.olu || m.can <= 0 || this.t < g.dokunulmaz) return;
         m.can -= hasar;
         g.kalkan.son = this.t;
         if (vuran >= 0) g.sonVuran = vuran;
         if (!sessiz) this.olay.push({ t: 'isabet', g: g.id, modul: m.id, x, z, hasar, tip, vuran });
         if (m.can > 0) return;
         const [px, pz] = this.modulYeri(g, m);
-        if (m === g.kokpit) { this.oldur(g, vuran); return; }
+        if (m === g.kokpit) { if (g.kacis > 0) this.firlat(g, vuran); else this.oldur(g, vuran); return; }
         g.m = g.m.filter(q => q !== m);
         g.kirli = true;
         this.olay.push({ t: 'parca', g: g.id, modul: m, x: px, z: pz, vuran });
         this.dronlar = this.dronlar.filter(d => d.sahip !== g.id || d.modul !== m.id);
         // Patlayan parça yanındakileri sarsar
         for (const k of komsular(m, g.h)) if (k.can > 0 && k !== g.kokpit) k.can = Math.max(1, k.can - 7);
+    }
+
+    /**
+     * Kokpit fırlar: geminin sağlam kalan parçaları çevreye saçılır, pilot bir kez daha şansını dener.
+     * Parçalar ortada durur; kim önce kaparsa onundur.
+     */
+    private firlat(g: SGemi, vuran: number): void {
+        g.kacis--;
+        const k = g.kokpit, dusman = this.hedefBul(g.takim, g.x, g.z);
+        k.can = k.canMax * 0.6; k.yanik = 0;
+        const parca = g.m.filter(m => m !== k && m.can > 0);
+        for (const m of parca) {
+            if (this.r() < 0.18 && !tanim(m.kod).ozel) { const [x, z] = this.modulYeri(g, m); this.olay.push({ t: 'parca', g: g.id, modul: m, x, z, vuran }); continue; }
+            const e = this.kopar(g, [m], -1), a = Math.atan2(e.x - g.x, e.z - g.z) + (this.r() - 0.5) * 0.8, v = 90 + this.r() * 150;
+            e.vx = Math.sin(a) * v; e.vz = Math.cos(a) * v; e.va = (this.r() - 0.5) * 6;
+        }
+        g.m = [k];
+        const a = dusman ? Math.atan2(g.x - dusman.x, g.z - dusman.z) + (this.r() - 0.5) * 1.2 : g.a;
+        g.vx = Math.sin(a) * 420; g.vz = Math.cos(a) * 420; g.atilT = this.t + 0.3; g.dokunulmaz = this.t + 1.6;
+        g.kalkan.can = 0; g.yavas = 0;
+        this.yenile(g);
+        this.olay.push({ t: 'firladi', g: g.id, x: g.x, z: g.z, vuran });
     }
 
     private oldur(g: SGemi, vuran: number): void {
@@ -735,8 +762,8 @@ export class Savas {
             for (const g of this.gemiler) {
                 if (g.olu || (this.kazanan >= 0 && g.takim !== this.kazanan)) continue;
                 const mik = g.m.reduce((a, m) => a + (m.kod === 'miknatis' ? GUC[m.renk] * (m.yan ? 0.6 : 1) : 0), 0);
-                const d = Math.hypot(e.x - g.x, e.z - g.z), cek = e.cek === g.id ? 900 : this.kazanan >= 0 ? 1200 : mik > 0 ? 90 + 80 * mik : g.toplar === false ? 0 : 34;
-                if (e.t < 0.45 && e.cek !== g.id) continue;
+                const d = Math.hypot(e.x - g.x, e.z - g.z), cek = e.cek === g.id ? 900 : this.kazanan >= 0 ? 1200 : mik > 0 ? 90 + 80 * mik : g.toplar === false ? 0 : this.t < g.dokunulmaz + 5 && g.m.length < 6 ? 80 : 34;
+                if (e.t < (g.m.length === 1 ? 0.7 : 0.45) && e.cek !== g.id) continue;
                 if (d < g.yaricap + e.yaricap + cek) {
                     const h = e.cek === g.id ? 460 : 240, k = 1 - Math.exp(-5 * DT), l = d || 1;
                     e.vx += (((g.x - e.x) / l) * h + g.vx - e.vx) * k; e.vz += (((g.z - e.z) / l) * h + g.vz - e.vz) * k;
@@ -816,10 +843,11 @@ export class Savas {
     }
 
     /** Kazananın ganimeti: rakipten kopup takılan ya da boşlukta kalan sağlam parçalar. */
-    ganimet(takim: number): { kod: ParcaKod; renk: number }[] {
-        const out: { kod: ParcaKod; renk: number }[] = [];
-        for (const g of this.gemiler) if (g.takim === takim) for (const m of g.m) if (m.gecici && m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
-        if (this.kazanan === takim) for (const e of this.enkazlar) for (const m of e.m) if (m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
+    ganimet(takim: number, gemi = -1): { kod: ParcaKod; renk: number }[] {
+        const out: { kod: ParcaKod; renk: number }[] = [], dost = this.gemiler.filter(g => g.takim === takim).map(g => g.id);
+        for (const g of this.gemiler) if (g.takim === takim && (gemi < 0 || g.id === gemi)) for (const m of g.m) if (m.gecici && m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
+        // Boşlukta kalanlar takım arkadaşlarına sırayla
+        if (this.kazanan === takim) for (const [i, e] of this.enkazlar.entries()) if (gemi < 0 || dost[i % dost.length] === gemi) for (const m of e.m) if (m.kaynak !== takim) out.push({ kod: m.kod, renk: m.renk });
         return out;
     }
 }

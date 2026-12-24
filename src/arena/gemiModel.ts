@@ -13,6 +13,7 @@ export const BOYA = {
     ben: { govde: 0xd4d9e2, levha: 0x8d98aa, metal: 0x59616f, koyu: 0x262b35, isik: 0x3fd8ff, cam: 0x1b6fa8 },
     rakip: { govde: 0x8f6a60, levha: 0xa87c6c, metal: 0x5a5458, koyu: 0x261f22, isik: 0xff4a2c, cam: 0xa82a16 },
     dev: { govde: 0x4d4666, levha: 0x6d6290, metal: 0x4a4656, koyu: 0x14121a, isik: 0xb45cff, cam: 0x5b1fa8 },
+    dost: { govde: 0xc9dccf, levha: 0x7fa593, metal: 0x55665f, koyu: 0x222e2a, isik: 0x54f0b0, cam: 0x1b8f6a },
 } satisfies Record<string, Boya>;
 
 const N = 2 * DIS + 1;
@@ -41,15 +42,15 @@ float gn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
             .replace('#include <color_fragment>', `#include <color_fragment>
 vec2 hc = ${govde ? `floor(vYer.xz / ${HUCRE.toFixed(1)} + 0.5)` : 'vHuc'};
 vec4 dr = texture2D(tDurum, (hc + ${(DIS + 0.5).toFixed(1)}) / ${N.toFixed(1)});
-float nz = gn3(vYer * 0.55) * 0.6 + gn3(vYer * 1.7) * 0.4;
+float nz = gn3(vYer * 0.22 + 7.0) * 0.65 + gn3(vYer * 0.62) * 0.35;
 float yara = dr.g, is = smoothstep(0.95 - yara * 0.95, 1.15 - yara * 0.95, nz + 0.22);
 diffuseColor.rgb *= mix(1.0, 0.10, is * step(0.02, yara));`)
             .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float sus = step(0.5, dr.a);
 totalEmissiveRadiance += vColor.rgb * vIsi * (1.0 - yara * 0.55) * mix(1.0, 0.06 + 0.25 * step(0.86, h31(vec3(hc, floor(uT * 14.0)))), sus);
-float catlak = smoothstep(0.10, 0.0, abs(nz - 0.52)) * smoothstep(0.35, 0.9, yara);
+float catlak = smoothstep(0.035, 0.0, abs(nz - 0.5)) * smoothstep(0.3, 0.85, yara);
 totalEmissiveRadiance += vec3(1.0, 0.28, 0.05) * catlak * (1.1 + 0.7 * sin(uT * 7.0 + hc.x * 2.0));
-totalEmissiveRadiance += vec3(1.0, 0.36, 0.06) * dr.b * smoothstep(0.42, 0.75, gn3(vec3(vYer.xz * 0.5, uT * 4.0))) * 2.4;
+totalEmissiveRadiance += vec3(1.0, 0.36, 0.06) * dr.b * smoothstep(0.42, 0.75, gn3(vec3(vYer.xz * 0.28, uT * 3.0))) * 1.9;
 totalEmissiveRadiance += vec3(1.0, 0.92, 0.82) * dr.r * 1.7;`);
     };
     m.customProgramCacheKey = () => (govde ? 'arena-govde' : 'arena-aygit');

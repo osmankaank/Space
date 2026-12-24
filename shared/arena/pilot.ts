@@ -37,7 +37,7 @@ export class Pilot {
     }
 
     karar(s: Savas, b: SGemi): Girdi {
-        b.toplar = this.huy.toplar;
+        b.toplar = this.huy.toplar || b.dokunulmaz > 0;   // kokpiti fırlayan her pilot parça arar
         const h = s.gemiler.filter(q => !q.olu && q.takim !== b.takim).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
         if (!h) { this.g.ates = false; this.g.yx = this.g.yz = 0; this.g.beceri = 0; return this.g; }
         const us = this.huy.beceri;
@@ -73,10 +73,10 @@ export class Pilot {
         }
         for (const q of s.mayinlar) if (q.takim !== b.takim) { const rx = b.x - q.x, rz = b.z - q.z, l = Math.hypot(rx, rz) || 1; if (l < b.yaricap + 60) { x += (rx / l) * 1.4 * us; z += (rz / l) * 1.4 * us; } }
         // Kopan parça yakındaysa almaya gider
-        if (this.huy.toplar) {
+        if (b.toplar) {
             let en = 0, ex = 0, ez = 0;
             for (const e of s.enkazlar) { const q = Math.hypot(e.x - b.x, e.z - b.z), p = e.m.reduce((a, m) => a + parcaDegeri(m), 0) / (40 + q); if (e.t > 0.3 && q < 260 && p > en) { en = p; ex = (e.x - b.x) / q; ez = (e.z - b.z) / q; } }
-            const k = Math.min(1.5, en * 22) * (0.4 + 0.6 * us);
+            const k = Math.min(b.m.length < 5 ? 4 : 1.5, en * (b.m.length < 5 ? 90 : 22)) * (0.4 + 0.6 * us);
             x += ex * k; z += ez * k;
         }
         for (const k of s.kayalar) { const rx = b.x - k.x, rz = b.z - k.z, l = Math.hypot(rx, rz) || 1, a = b.yaricap + k.r + 34; if (l < a) { const g = (1 - l / a) * 3; x += (rx / l) * g + (rz / l) * g * 0.7 * this.yon; z += (rz / l) * g - (rx / l) * g * 0.7 * this.yon; } }

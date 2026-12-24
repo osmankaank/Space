@@ -22,7 +22,7 @@ import { parcaResmi } from './resim';
 
 export interface DovusKur {
     ben: GemiPlani;
-    rakipler: { plan: GemiPlani; huy: Huy; boya?: Boya }[];
+    rakipler: { plan: GemiPlani; huy: Huy; boya?: Boya; kacis?: number }[];
     /** Ekipteki her geminin can payı. */
     ekipCan?: number;
     seviye: number; tohum: number; kayalar: Kaya[];
@@ -33,6 +33,8 @@ export interface DovusKur {
     otomatik?: Huy;
     /** Menünün arkası: yazı ve ses yok. */
     sessiz?: boolean;
+    /** Ortak tur: yanımdaki arkadaşın gemisi. */
+    dost?: { plan: GemiPlani; ad: string };
     /** Çevrimiçi: hangi gemi benim, öbürünün girdisi nereden gelir. */
     ag?: AgBag;
     /** İlk dövüş: ne yapılacağı tek satırla, yapıldıkça ilerler. */
@@ -49,6 +51,7 @@ interface ECiz { g: THREE.Group; m: GemiModel; c: Cerceve; et: HTMLElement | nul
 export class Dovus {
     readonly s: Savas;
     private pilot: (Pilot | null)[] = [];
+    private oto: Pilot | null = null;
     private kok = new THREE.Group();
     private havuz: KivilcimHavuzu;
     private patlama: PatlamaVfx;
@@ -73,6 +76,7 @@ export class Dovus {
     private kamHedef = new THREE.Vector3(); private kamUzak = 460;
     private girisT = 0;
     private elektrik: { x1: number; z1: number; x2: number; z2: number; t: number }[] = [];
+    private halkalar: { x: number; z: number; r: number; renk: number; t: number; omur: number; ice: boolean }[] = [];
     private namlular: { x: number; z: number; a: number; t: number; r: number; renk: number }[] = [];
     private savrulan: { g: THREE.Group; m: GemiModel; vx: number; vy: number; vz: number; w: THREE.Vector3; t: number; omur: number; mo: Modul[] }[] = [];
     private cizgiler: { x1: number; z1: number; x2: number; z2: number; t: number; renk: number }[] = [];
@@ -85,21 +89,27 @@ export class Dovus {
 
     constructor(private kare: Kare, ui: HTMLElement, tuval: HTMLElement, private kur: DovusKur, private bitince: (s: DovusSonuc) => void) {
         const can = seviyeCan(kur.seviye);
-        this.ben = this.bt = kur.ag?.ben ?? 0;
-        const taraf = [{ plan: kur.ben, takim: 0, canCarpan: can }, ...kur.rakipler.map(r => ({ plan: r.plan, takim: 1, canCarpan: can * (kur.ekipCan ?? 1) }))];
+        this.ben = kur.ag?.ben ?? 0;
+        this.bt = kur.dost ? 0 : this.ben;
+        const ortakCan = kur.dost ? 1.55 : 1;
+        const taraf = [{ plan: kur.ben, takim: 0, canCarpan: can, kacis: 1 }, ...kur.rakipler.map(r => ({ plan: r.plan, takim: 1, canCarpan: can * (kur.ekipCan ?? 1) * ortakCan, kacis: r.kacis ?? 0 }))];
         // Çevrimiçinde iki taraf gemileri aynı sırada kurar: 0 odayı kuran, 1 gelen
-        this.s = new Savas({ gemiler: this.ben ? [{ ...taraf[1], takim: 0 }, { ...taraf[0], takim: 1 }] : taraf, tohum: kur.tohum, kayalar: kur.kayalar });
-        this.pilot = [kur.otomatik ? new Pilot(kur.otomatik, kur.tohum + 5) : null, ...kur.rakipler.map((r, i) => new Pilot(r.huy, kur.tohum + 11 + i))];
+        const d = kur.dost && { plan: kur.dost.plan, takim: 0, canCarpan: can, kacis: 1 };
+        this.s = new Savas({ gemiler: d ? [...(this.ben ? [d, taraf[0]] : [taraf[0], d]), ...taraf.slice(1)] : this.ben ? [{ ...taraf[1], takim: 0 }, { ...taraf[0], takim: 1 }] : taraf, tohum: kur.tohum, kayalar: kur.kayalar });
+        this.oto = kur.otomatik ? new Pilot(kur.otomatik, kur.tohum + 5 + this.ben) : null;
+        const ai = kur.rakipler.map((r, i) => new Pilot(r.huy, kur.tohum + 11 + i));
+        this.pilot = kur.dost ? [null, null, ...ai] : [this.oto, ...ai];
         kare.sahne.add(this.kok);
         const sah = this.kok as unknown as THREE.Scene;
         this.alan = new AlanVfx(sah);
         this.havuz = new KivilcimHavuzu(sah);
         this.patlama = new PatlamaVfx(sah, this.havuz);
         this.patlama.onEtki = (x, z, tr, sok) => { const b = this.s.gemiler[this.ben], p = sarsintiPayi(Math.hypot(x - b.x, z - b.z)); kare.sarsinti.ekle(tr * p); if (sok) kare.sok(x, z, sok * p); };
+        this.patlama.dalga = (x, z, r, renk, omur = 0.36, ice = false) => { if (this.halkalar.length < 48) this.halkalar.push({ x, z, r, renk, t: 0, omur, ice }); };
         this.isik = new IsikCiz(sah);
         this.sinir = new SinirCiz(this.kok);
         this.s.gemiler.forEach((g, i) => {
-            const m = new GemiModel(g.takim === this.bt ? BOYA.ben : (kur.ag ? kur.rakipler[0].boya : kur.rakipler[i - 1].boya) ?? BOYA.rakip);
+            const m = new GemiModel(this.boyasi(g));
             m.kur(g.m);
             this.kok.add(m.g);
             this.gem.set(g.id, { m, kabuk: new KabukCiz(m.g, g.takim === this.bt ? 0x5fb8ff : 0xff7a5a), parla: new Map(), itki: 0, olT: 0, yat: 0 });
@@ -118,6 +128,12 @@ export class Dovus {
         const b = this.s.gemiler[this.ben], h = this.s.gemiler[this.ben ? 0 : 1];
         this.kamHedef.set((b.x + h.x) / 2, 0, (b.z + h.z) / 2);
         kare.bak.copy(this.kamHedef); kare.uzak = 760; kare.egim = 0.62; kare.don = 0;
+    }
+
+    private boyasi(g: SGemi): Boya {
+        if (g.takim === this.bt) return g.id === this.ben ? BOYA.ben : BOYA.dost;
+        const r = this.kur.rakipler;
+        return (this.kur.dost ? r[g.id - 2] : this.kur.ag ? r[0] : r[g.id - 1])?.boya ?? BOYA.rakip;
     }
 
     private kaya(k: Kaya): void {
@@ -172,7 +188,7 @@ export class Dovus {
         this.duzeltme = null;
         const simdi = s.gemiler.map(g => g.girdi);
         s.al(q.d);
-        for (let k = q.n; k < this.adimNo; k++) { s.gemiler[this.ben].girdi = this.yerelGirdi[k] ?? { ...BOS_GIRDI }; s.gemiler[1 - this.ben].girdi = ag.uzak(k) ?? { ...BOS_GIRDI }; s.adim(); }
+        for (let k = q.n; k < this.adimNo; k++) { s.gemiler[this.ben].girdi = this.yerelGirdi[k] ?? { ...BOS_GIRDI }; s.gemiler[1 - this.ben].girdi = ag.uzak(k) ?? { ...BOS_GIRDI }; for (let i = 2; i < s.gemiler.length; i++) if (!s.gemiler[i].olu) s.gemiler[i].girdi = { ...this.pilot[i]!.karar(s, s.gemiler[i]) }; s.adim(); }
         s.gemiler.forEach((g, i) => { g.girdi = simdi[i]; this.modelYenile(i); });
     }
     private benimGirdi(): Girdi {
@@ -185,12 +201,13 @@ export class Dovus {
         const s = this.s, ag = this.kur.ag;
         if (ag) {
             // Kilit adım: girdim birkaç adım sonrası için yollanır, iki taraf aynı girdilerle aynı hesabı yapar
-            const g = this.pilot[0] ? { ...this.pilot[0]!.karar(s, s.gemiler[this.ben]) } : this.benimGirdi();
+            const g = this.oto ? { ...this.oto.karar(s, s.gemiler[this.ben]) } : this.benimGirdi();
             g.ax = Math.round(g.ax * 8) / 8; g.az = Math.round(g.az * 8) / 8; g.yx = Math.round(g.yx * 64) / 64; g.yz = Math.round(g.yz * 64) / 64;
             this.yerelGirdi[this.adimNo + ag.gecikme] = g;
             ag.gonder(this.adimNo + ag.gecikme, g);
             s.gemiler[this.ben].girdi = this.yerelGirdi[this.adimNo] ?? { ...BOS_GIRDI };
             s.gemiler[1 - this.ben].girdi = this.adimNo < ag.gecikme ? { ...BOS_GIRDI } : ag.uzak(this.adimNo)!;
+            for (let i = 2; i < s.gemiler.length; i++) if (!s.gemiler[i].olu) s.gemiler[i].girdi = { ...this.pilot[i]!.karar(s, s.gemiler[i]) };
             delete this.yerelGirdi[this.adimNo - 400];
             this.duzelt();
             if (this.adimNo % 30 === 0) ag.imza(this.adimNo, s);
@@ -280,18 +297,19 @@ export class Dovus {
                 this.patlama.olum(o.x, o.z, 'kucuk', b);
                 ses.cal('patlama_kucuk', yer(o.x, o.z), 0.9);
                 this.kare.sarsinti.ekle(o.g === this.ben ? 0.32 : 0.14);
-                if (o.g !== this.ben && o.vuran === this.ben && o.modul.kod !== 'kiris' && o.modul.kod !== 'uzunkiris') this.yazi(o.x, o.z, `${tanim(o.modul.kod).ad} patladı`, 'sonuk');
+                if (s.gemiler[o.g].takim !== this.bt && o.vuran === this.ben && o.modul.kod !== 'kiris' && o.modul.kod !== 'uzunkiris') this.yazi(o.x, o.z, `${tanim(o.modul.kod).ad} patladı`, 'sonuk');
                 break;
             }
             case 'koptu': {
+                const dus = s.gemiler[o.g].takim !== this.bt;
                 this.modelYenile(o.g);
                 const deg = s.enkazlar.find(e => e.id === o.enkaz)?.m.reduce((a, m) => a + parcaDegeri(m), 0) ?? 1, guc = Math.min(1, 0.4 + deg / 14), ad = this.enIyi(o.kodlar);
                 sesEk.kopma(guc);
-                this.patlama.dalga(o.x, o.z, Math.min(70, 34 + deg * 2), o.g === this.ben ? 0xff4d5e : ALTIN, 0.4);
+                this.patlama.dalga(o.x, o.z, Math.min(70, 34 + deg * 2), dus ? ALTIN : 0xff4d5e, 0.4);
                 this.kare.sarsinti.ekle(0.25 + guc * 0.3);
                 this.havuz.sac(26, () => { const a = rast(0, 6.28), v = rast(40, 260); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.25, 0.8), rast(0.6, 1.4), Math.random() < 0.5 ? 0xffd890 : 0xff8a40, 2.2, Math.random() < 0.3 ? 2 : 0); });
-                if (o.g !== this.ben) { if (deg > 2.2 && !this.kur.ag) { this.yavas.push({ t: 0.16 + guc * 0.16, k: 0.16 }); this.kare.sok(o.x, o.z, 0.25 * guc); } this.yazi(o.x, o.z, o.kodlar.length > 1 ? `${ad} +${o.kodlar.length - 1} koptu` : `${ad} koptu`, 'altin'); }
-                else this.yazi(o.x, o.z, `${ad} koptu, geri al`, 'kirmizi');
+                if (dus) { if (deg > 2.2 && !this.kur.ag) { this.yavas.push({ t: 0.16 + guc * 0.16, k: 0.16 }); this.kare.sok(o.x, o.z, 0.25 * guc); } this.yazi(o.x, o.z, o.kodlar.length > 1 ? `${ad} +${o.kodlar.length - 1} koptu` : `${ad} koptu`, 'altin'); }
+                else this.yazi(o.x, o.z, o.g === this.ben ? `${ad} koptu, geri al` : `Arkadaşından ${ad} koptu`, 'kirmizi');
                 break;
             }
             case 'takildi': {
@@ -322,6 +340,17 @@ export class Dovus {
             case 'carpma': ses.cal('patlama_kucuk', yer(o.x, o.z), Math.min(1, o.guc), 0.7); this.kare.sarsinti.ekle(Math.min(0.5, o.guc * 0.5)); this.havuz.sac(18, () => { const a = rast(0, 6.28), v = rast(40, 220); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.2, 0.5), 0.9, 0xffc27a, 2); }); break;
             case 'testere': this.havuz.sac(3, () => { const a = o.a + 1.4 + rast(-0.35, 0.35), v = rast(120, 380); return kiv(o.x, o.z, Math.sin(a) * v, Math.cos(a) * v, rast(0.15, 0.45), rast(0.6, 1.2), 0xffb050, 2.4); }); if (Math.random() < 0.35) sesEk.testere(); break;
             case 'mayin': this.patlama.olum(o.x, o.z, 'agir', 34); ses.cal('alan_patla', yer(o.x, o.z)); this.kare.sarsinti.ekle(0.2); break;
+            case 'firladi': {
+                this.modelYenile(o.g);
+                this.patlama.olum(o.x, o.z, 'agir', 70);
+                ses.cal('patlama_elit', yer(o.x, o.z)); sesEk.kopma(1); sesEk.atilma();
+                this.kare.sok(o.x, o.z, 0.9); this.kare.sarsinti.ekle(0.8);
+                if (!this.kur.ag) this.yavas.push({ t: 0.75, k: 0.14 });
+                if (o.g === this.ben) this.duyur('KOKPİT FIRLADI', 'Parçaları topla, gemini yeniden kur', true);
+                else if (s.gemiler[o.g].takim === this.bt) this.duyur('ARKADAŞIN DAĞILDI', 'Onu koru, gemisini yeniden kursun', true);
+                else this.duyur('PİLOT KAÇTI', 'Parçaları ondan önce kap', false);
+                break;
+            }
             case 'oldu': {
                 const g = s.gemiler[o.g], c = this.gem.get(o.g)!;
                 c.olT = 0.001;
@@ -339,6 +368,9 @@ export class Dovus {
                 this.el.buyuk.className = `buyuk acik ${o.kazanan === this.bt ? 'zafer' : 'yenilgi'}`;
                 break;
         }
+    }
+    private duyur(b: string, a: string, kotu: boolean): void {
+        const e = this.el.haber; e.innerHTML = `<b>${b}</b><span>${a}</span>`; e.className = `haber2${kotu ? ' kotu' : ''}`; void e.offsetWidth; e.classList.add('acik');
     }
     private sacmaMi(o: { g: number; x: number; z: number }): boolean {
         const g = this.s.gemiler[o.g], [lx] = this.s.yerel(g, o.x, o.z);
@@ -366,7 +398,7 @@ export class Dovus {
             c.m.g.rotation.set(0, a, c.yat);
             c.m.dondur(sdt);
             for (const [i, v] of c.parla) { const y = v - dt * 7; if (y <= 0) c.parla.delete(i); else c.parla.set(i, y); }
-            c.m.durumYaz(g.m, m => ({ parla: Math.max(0, c.parla.get(m.id) ?? 0) + (m.dolum > 0 && m.silah ? (1 - m.dolum / m.silah.dolum) * 0.35 : 0), yara: 1 - m.can / m.canMax, yangin: m.yanik > 0 ? 1 : 0, sus: s.t < m.sus }));
+            c.m.durumYaz(g.m, m => ({ parla: Math.max(s.t < g.dokunulmaz ? 0.35 + 0.35 * Math.sin(t * 30) : 0, c.parla.get(m.id) ?? 0) + (m.dolum > 0 && m.silah ? (1 - m.dolum / m.silah.dolum) * 0.35 : 0), yara: 1 - m.can / m.canMax, yangin: m.yanik > 0 ? 1 : 0, sus: s.t < m.sus }));
             c.kabuk.guncelle(dt, t, g.kalkan.max > 0 ? g.kalkan.can / g.kalkan.max : 0, g.yaricap + 5);
             // Motor alevi: gidiş isteği kadar uzun
             const it = Math.hypot(g.girdi.yx, g.girdi.yz) > 0.1 ? 1 : 0.25, atil = s.t < g.atilT ? 2.4 : 1;
@@ -390,6 +422,8 @@ export class Dovus {
         for (const q of this.namlular) { const k = q.t / 0.07; this.isik.ekle(ISIK.top, q.x + Math.sin(q.a) * 3, Y + 6, q.z + Math.cos(q.a) * 3, q.a, q.r * (1.2 - 0.5 * k), q.r * (1.5 - 0.4 * k), q.renk, 2.6 * k, q.x % 5); }
         this.namlular = this.namlular.filter(q => (q.t -= sdt) > 0);
         this.savrulanCiz(sdt);
+        for (const h of this.halkalar) { const k = h.t / h.omur, q = h.ice ? 1 - k : 1 - (1 - k) ** 2.4, g = (1 - k) ** 1.4; this.isik.ekle(ISIK.halka, h.x, Y + 1, h.z, 0, h.r * q + 2, h.r * q + 2, h.renk, 1.5 * g); this.isik.ekle(ISIK.top, h.x, Y, h.z, 0, h.r * q * 0.8 + 1, h.r * q * 0.8 + 1, h.renk, 0.16 * g * g, h.x % 3); }
+        this.halkalar = this.halkalar.filter(h => (h.t += sdt) < h.omur);
         for (const e of this.elektrik) this.simsek(e.x1, e.z1, e.x2, e.z2, e.t / 0.12);
         this.elektrik = this.elektrik.filter(e => (e.t -= sdt) > 0);
         for (const e of this.cizgiler) this.isik.arasi(ISIK.ip, e.x1, e.z1, e.x2, e.z2, Y + 5, 2, e.renk, 1.4 * Math.min(1, e.t * 6));
@@ -431,7 +465,7 @@ export class Dovus {
     private savur(g: SGemi): void {
         const l = [...g.m].filter(m => m !== g.kokpit).sort(() => Math.random() - 0.5).slice(0, 16);
         for (const m of l) {
-            const [x, z] = this.s.modulYeri(g, m), dx = x - g.x, dz = z - g.z, u = Math.hypot(dx, dz) || 1, v = rast(60, 190), gr = new THREE.Group(), md = new GemiModel(g.takim === this.bt ? BOYA.ben : this.kur.rakipler[this.kur.ag ? 0 : g.id - 1]?.boya ?? BOYA.rakip);
+            const [x, z] = this.s.modulYeri(g, m), dx = x - g.x, dz = z - g.z, u = Math.hypot(dx, dz) || 1, v = rast(60, 190), gr = new THREE.Group(), md = new GemiModel(this.boyasi(g));
             md.kur([m]); md.g.position.set(-m.mx, 0, -m.mz); gr.add(md.g); gr.position.set(x, Y, z); gr.rotation.y = g.a; gr.visible = false;
             this.kok.add(gr);
             this.savrulan.push({ g: gr, m: md, vx: (dx / u) * v + g.vx, vy: rast(-20, 50), vz: (dz / u) * v + g.vz, w: new THREE.Vector3(rast(-4, 4), rast(-4, 4), rast(-4, 4)), t: -0.33, omur: rast(1.6, 3), mo: [m] });
@@ -520,11 +554,11 @@ export class Dovus {
     }
 
     private kameraAdim(dt: number): void {
-        const s = this.s, k = this.kare, b = s.gemiler[this.ben], h = s.gemiler.filter(g => g.takim !== this.bt && !g.olu);
+        const s = this.s, k = this.kare, ben = s.gemiler[this.ben], b = ben.olu ? s.gemiler.find(g => g.takim === this.bt && !g.olu) ?? ben : ben, h = s.gemiler.filter(g => g.takim !== this.bt && !g.olu);
         let hx = b.x, hz = b.z, ay = 120, r = b.yaricap;
         if (h.length) { const cx = h.reduce((a, g) => a + g.x, 0) / h.length, cz = h.reduce((a, g) => a + g.z, 0) / h.length; hx = b.x + (cx - b.x) * 0.44; hz = b.z + (cz - b.z) * 0.44; for (const g of h) { ay = Math.max(ay, Math.hypot(g.x - b.x, (g.z - b.z) * 1.5)); r = Math.max(r, g.yaricap); } }
         else if (s.kazanan === this.bt) { ay = 60; }
-        if (!this.pilot[0] && s.kazanan < 0) { hx += Math.max(-90, Math.min(90, this.nisan.x - b.x)) * 0.12; hz += Math.max(-90, Math.min(90, this.nisan.z - b.z)) * 0.12; }
+        if (!this.oto && s.kazanan < 0) { hx += Math.max(-90, Math.min(90, this.nisan.x - b.x)) * 0.12; hz += Math.max(-90, Math.min(90, this.nisan.z - b.z)) * 0.12; }
         const uz = Math.min(640, Math.max(300, 175 + ay * 0.86 + r * 1.5));
         const e = 1 - Math.exp(-dt * (s.kazanan >= 0 ? 1.4 : 4.2));
         this.kamHedef.x += (hx - this.kamHedef.x) * e; this.kamHedef.z += (hz - this.kamHedef.z) * e;
@@ -538,11 +572,11 @@ export class Dovus {
 
     private get ad(): string { return this.kur.ad ?? this.kur.rakipler.map(q => q.plan.ad).join(' ve '); }
     private hudKur(): void {
-        this.hud.innerHTML = `<div class="ust"><span class="ust-sol">${this.kur.ust}</span><div class="rakip"><b>${this.ad}</b><div class="cubuk kirmizi"><i></i></div></div></div>
+        this.hud.innerHTML = `<div class="ust"><span class="ust-sol">${this.kur.ust}</span>${this.kur.dost ? `<div class="dost"><b>${this.kur.dost.ad}</b><div class="cubuk yesil2"><i></i></div></div>` : ''}<div class="rakip"><b>${this.ad}</b><div class="cubuk kirmizi"><i></i></div></div></div>
             <div class="buyuk"></div><div class="ipucu"></div><div class="yazilar"></div>
-            <div class="alt"><div class="can"><div class="cubuk mavi"><i></i></div><div class="cubuk yesil"><i></i></div><small>Kokpit</small></div><div class="kutular"></div></div><div class="kizar"></div><div class="ogret"></div><div class="baglanti">Arkadaşının bağlantısı bekleniyor</div><div class="nisan"></div>`;
+            <div class="alt"><div class="can"><div class="cubuk mavi"><i></i></div><div class="cubuk yesil"><i></i></div><small>Kokpit</small></div><div class="kutular"></div></div><div class="haber2"></div><div class="kizar"></div><div class="ogret"></div><div class="baglanti">Arkadaşının bağlantısı bekleniyor</div><div class="nisan"></div>`;
         const q = (s: string) => this.hud.querySelector<HTMLElement>(s)!;
-        this.el = { rakip: q('.kirmizi i'), can: q('.yesil i'), kalkan: q('.mavi'), kalkanI: q('.mavi i'), kutular: q('.kutular'), ipucu: q('.ipucu'), yazilar: q('.yazilar'), buyuk: q('.buyuk'), kizar: q('.kizar'), nisan: q('.nisan'), ogret: q('.ogret'), baglanti: q('.baglanti') };
+        this.el = { rakip: q('.kirmizi i'), can: q('.yesil i'), kalkan: q('.mavi'), kalkanI: q('.mavi i'), kutular: q('.kutular'), ipucu: q('.ipucu'), yazilar: q('.yazilar'), buyuk: q('.buyuk'), kizar: q('.kizar'), nisan: q('.nisan'), haber: q('.haber2'), ogret: q('.ogret'), baglanti: q('.baglanti') };
         if (this.kur.sessiz) this.hud.style.display = 'none';
         this.el.buyuk.textContent = this.ad; this.el.buyuk.className = 'buyuk acik giris';
         setTimeout(() => { if (this.s.kazanan < 0) this.el.buyuk.className = 'buyuk'; }, 1250);
@@ -552,6 +586,7 @@ export class Dovus {
         const s = this.s, b = s.gemiler[this.ben], h = s.gemiler.filter(g => g.takim !== this.bt), y = (e: HTMLElement, v: number) => { e.style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; };
         y(this.el.can, b.olu ? 0 : b.kokpit.can / b.kokpit.canMax);
         y(this.el.rakip, h.reduce((a, g) => a + (g.olu ? 0 : g.kokpit.can), 0) / h.reduce((a, g) => a + g.kokpit.canMax, 0));
+        if (this.kur.dost) { const d = s.gemiler[1 - this.ben]; y(this.hud.querySelector<HTMLElement>('.yesil2 i')!, d.olu ? 0 : d.kokpit.can / d.kokpit.canMax); }
         this.el.kalkan.style.opacity = b.kalkan.max > 0 ? '1' : '0';
         y(this.el.kalkanI, b.kalkan.max ? b.kalkan.can / b.kalkan.max : 0);
         this.el.baglanti.style.opacity = this.bekleme > 0.5 ? '1' : '0';
@@ -581,7 +616,7 @@ export class Dovus {
 
     private bitir(): void {
         this.bitti = true;
-        const s = this.s, k = s.kazanan === this.bt, g = s.ganimet(this.bt);
+        const s = this.s, k = s.kazanan === this.bt, g = s.ganimet(this.bt, this.kur.dost ? this.ben : -1);
         this.bitince({ kazandi: k, ganimet: g, kalan: s.gemiler.filter(q => q.takim !== this.bt).flatMap(q => q.m.filter(m => m.kaynak !== this.bt)).map(m => ({ kod: m.kod, renk: m.renk })), sure: s.t, parcalandi: g.length });
     }
 

@@ -1,7 +1,7 @@
 // KOPUŞ: menü → hangar (gemi + av) → dövüş → hangar … on av, üç can. Tur tarayıcının içinde koşar, sunucu gerekmez.
 
 import { rakipUret, yerUret, type Rakip } from '../../shared/arena/uretec';
-import { DOVUS_SAYISI, sonucla, turOku, turTohum, yeniTur, type Tur } from '../../shared/arena/tur';
+import { DOVUS_SAYISI, avlar, sonucla, turOku, turTohum, yeniTur, type Tur } from '../../shared/arena/tur';
 import { modullereCevir } from '../../shared/arena/izgara';
 import type { Huy } from '../../shared/arena/pilot';
 import { ses } from '../oyun/ses';
@@ -94,12 +94,16 @@ class Oyun {
         m.className = 'menu';
         m.innerHTML = `<h1>KOPUŞ</h1><p>Dükkân yok. Beğendiğin silahı rakibin gemisinden koparırsın.</p>
             <label>Geminin adı<input maxlength="16" spellcheck="false" value=""></label>
-            <div class="sec">${t ? `<button class="ana devam">Devam et<small>${t.dovus}. dövüş, ${t.can} can</small></button><button class="yan yeni">Baştan başla</button>` : '<button class="ana yeni">Başla</button>'}<button class="yan karsi">Arkadaşınla dövüş</button></div>${this.haber ? `<p class="haber">${this.haber}</p>` : ''}
+            <div class="sec">${t ? `<button class="ana devam">Devam et<small>${t.dovus}. dövüş, ${t.can} can</small></button><button class="yan yeni">Baştan başla</button>` : '<button class="ana yeni">Başla</button>'}<button class="yan karsi">Arkadaşınla oyna</button></div>${this.haber ? `<p class="haber">${this.haber}</p>` : ''}
             <footer>${r.tur ? `${r.tur} tur · en uzak ${r.enUzak}. dövüş · ${r.sampiyon ? `${r.sampiyon} kez sonuna kadar · ` : ''}${r.koparilan} parça koparıldı` : 'WASD uç, fareyle nişan al, sol tık ateş'}</footer>`;
         const ad = m.querySelector('input')!;
         ad.value = oku(AD) ?? 'Anka';
         const adAl = () => { const a = ad.value.trim() || 'Anka'; yaz(AD, a); return a; };
-        m.querySelector<HTMLElement>('.yeni')!.onclick = () => { this.tur = yeniTur(adAl(), Date.now() % 1_000_000_007, konuklar()); this.hangarAc(); };
+        m.querySelector<HTMLElement>('.yeni')!.onclick = () => {
+            this.tur = yeniTur(adAl(), Date.now() % 1_000_000_007, konuklar());
+            // Hiç oynamamış biri menüden doğrudan dövüşe girer; hangarı ilk parçasıyla görür
+            if (r.tur === 0 && !t) this.dovuseGir(avlar(this.tur)[1]); else this.hangarAc();
+        };
         m.querySelector<HTMLElement>('.karsi')!.onclick = () => { adAl(); this.odaSor(); };
         const d = m.querySelector<HTMLElement>('.devam');
         if (d) d.onclick = () => { this.tur = t; t!.gemi.ad = adAl(); this.hangarAc(); };
@@ -133,7 +137,7 @@ class Oyun {
         this.kare.hava(HAVA[(t.dovus + r.zor + 1) % HAVA.length], r.tohum % 9973);
         document.body.classList.add('dovuste');
         this.dovus = new Dovus(this.kare, this.ui, this.tuval, {
-            ben: t.gemi, rakipler: [r.plan, ...(r.ekip ?? [])].map(plan => ({ plan, huy: r.huy, boya: r.dev ? BOYA.dev : undefined })), ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1,
+            ben: t.gemi, rakipler: [r.plan, ...(r.ekip ?? [])].map(plan => ({ plan, huy: r.huy, boya: r.dev ? BOYA.dev : undefined, kacis: r.dev || r.konuk ? 1 : 0 })), ekipCan: r.ekip ? (r.ekip.length > 2 ? 0.45 : 0.62) : 1,
             otomatik: this.oto ? { beceri: 0.75, toplar: true, mesafe: 0.9, kokpit: 0.15 } : undefined, ad: r.ad, seviye: Math.min(10, t.dovus), tohum: r.tohum, kayalar: yerUret(t.dovus, r.tohum),
             ust: `${t.dovus}. dövüş`, ogret: t.dovus === 1,
         }, s => {
@@ -171,13 +175,14 @@ class Oyun {
     private odaSor(): void {
         const d = document.createElement('div');
         d.className = 'bekle';
-        d.innerHTML = '<h2>Arkadaşınla dövüş</h2><p>İkiniz de aynı parçalarla başlarsınız. Üç raunt alan kazanır.</p><button class="ana">Oda kur</button><form><input maxlength="4" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off"><button class="yan">Gir</button></form><button class="yan geri">Geri</button>';
-        d.querySelector<HTMLElement>('.ana')!.onclick = () => this.karsiAc();
+        d.innerHTML = '<h2>Arkadaşınla oyna</h2><div class="ikili"><button class="ana ortak">Aynı takımda<small>On dövüş, avı birlikte seçersiniz. Kapan alır.</small></button><button class="ana duello">Karşı karşıya<small>Aynı parçalarla başlarsınız. Üç raunt alan kazanır.</small></button></div><form><input maxlength="4" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off"><button class="yan">Odaya gir</button></form><button class="yan geri">Geri</button>';
+        d.querySelector<HTMLElement>('.ortak')!.onclick = () => this.karsiAc(undefined, true);
+        d.querySelector<HTMLElement>('.duello')!.onclick = () => this.karsiAc();
         d.querySelector('form')!.onsubmit = e => { e.preventDefault(); const k = d.querySelector('input')!.value.trim(); if (k.length === 4) this.karsiAc(k); };
         d.querySelector<HTMLElement>('.geri')!.onclick = () => d.remove();
         this.ui.append(d);
     }
-    private karsiAc(kod?: string): void {
+    private karsiAc(kod?: string, ortak = false): void {
         this.karsi?.kapat();
         const bekle = (yazi: string, k?: string, dugme = 'Vazgeç'): void => {
             this.ui.querySelectorAll('.bekle').forEach(e => e.remove());
@@ -205,7 +210,15 @@ class Oyun {
                 m.querySelector<HTMLElement>('.don')!.onclick = () => this.menuAc();
                 this.ui.append(m); this.menu = m;
             },
-        });
+            turSon: (t, r) => {
+                this.temizle(); this.vitrinDovus();
+                const m = document.createElement('div'), son = t.bitti === 'sampiyon';
+                m.className = 'menu son';
+                m.innerHTML = `<h1 class="${son ? 'zafer' : ''}">${son ? 'Hepsini parçaladınız' : `${t.dovus}. dövüşte düştünüz`}</h1><p>${r} ile ${t.galibiyet} gemi indirdiniz. Sen ${t.koparilan} parça kaptın.</p><div class="sec"><button class="yan don">Menü</button></div>`;
+                m.querySelector<HTMLElement>('.don')!.onclick = () => this.menuAc();
+                this.ui.append(m); this.menu = m;
+            },
+        }, ortak);
         void this.karsi.ac(kod);
     }
 
