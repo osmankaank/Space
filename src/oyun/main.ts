@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
 import { DUSMAN_BAYRAK } from '../../shared/oyun/ag';
-import { PERDELER, acilista, adimBak, adimBul, adimNo, isiklar } from '../../shared/oyun/hikaye';
+import { PERDELER, acilista, adimBak, adimYeri, adimBul, adimNo, isiklar } from '../../shared/oyun/hikaye';
 import { kapanisAc } from './arayuz/kapanis';
 import { SERI_KADEME, seriKati } from '../../shared/oyun/seviye';
 import { bolumEngeli } from '../../shared/oyun/bolum';
@@ -217,7 +217,7 @@ class Oyun {
             }
             this.sonSeviye = b.kayit.seviye;
             this.tahmin.halka(ucusCarpani(b.kayit));
-            this.yazilar.gorevYeri = adimBak(b.kayit).yer || null;
+            this.yazilar.gorevYeri = adimYeri(adimBak(b.kayit)) || null;
             this.sahne.yananIstasyon = new Set(isiklar(b.kayit));
             this.sahne.sonukIstasyon = new Set(b.kayit.hikaye > adimNo('kararan') && b.kayit.hikaye < adimNo('karne') ? ['Zazadin Han'] : []);
             this.sinema.adim(adimBul(b.kayit.hikaye).kod);

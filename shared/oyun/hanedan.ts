@@ -21,7 +21,7 @@ export interface Hanedan {
 export const HANEDANLAR: Record<HanedanId, Hanedan> = {
     demirkor: {
         ad: 'Karkas', soz: 'Madenciler. Dış kolu borçla yönetirler.', gemi: 4, yuvaAdim: 0.2, renk: 0xff8a3a,
-        kural: 'Birbirine değen Zırh ve Kalkan tek blok olur, blok büyüdükçe her parçası güçlenir.',
+        kural: 'Birbirine değen Zırh ve Kalkan tek blok olur, blok büyüdükçe her parçası güçlenir. Yaratıkların vuruşu %25 az işler.',
     },
     ayaz: {
         ad: 'Zemheri', soz: 'Mühendisler. Kapıları bilir, bildiklerini satmazlar.', gemi: 2, yuvaAdim: 0.3, renk: 0x8fd6ff,

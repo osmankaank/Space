@@ -123,6 +123,8 @@ function seyrekSuruYerlestir(w: Dunya, noktalar: readonly (readonly [number, num
 /** Açılıştan çıkan geminin (4. seviye, Roket Top'ta) gücüne göre: kaçan bot Namtar'ı 14 sn'de yener, Nergal'i 40 denemede 0-17 kez. Eski gemide 13 sn ve 4 kezdi. */
 const HIKAYE_BOSS_KAT = 1.2;
 
+/** Labarna'nın vuruşu, yerinin 21. seviyesine göre: dengi pilot kabaca iki denemede bir yener. */
+export const LABARNA_VURUS = 0.8;
 /** Yuvasında uyuyan hikâye muhafızları ve can katları (tools/muhafiz.mts ile ölçülü). */
 const YUVA_CAN: Record<string, number> = { 'RS-99-8/rakip': 2.6, 'NU-40-1/anzu': 5, 'KL-90-5/labarna': 9 };
 
@@ -160,6 +162,7 @@ export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
     if (YUVA_CAN[ad]) {
         const boss = Object.assign(objDusmanDogur(w, 'boss', w.merkezX, w.merkezZ), { uyuyor: true, saldirgan: false });
         boss.can = boss.maxCan *= YUVA_CAN[ad];
+        if (ad === 'KL-90-5/labarna') boss.hasar *= LABARNA_VURUS;
     }
     return { ad, asama: 0, t: 0, dekor, soylenen: [], bekciIds };
 }

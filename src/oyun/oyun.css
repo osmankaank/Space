@@ -1124,7 +1124,7 @@ body.haritada .telsiz { top: auto; bottom: 84px; }
 .gr-yazi { flex: 1; min-width: 0; }
 .gr-yazi[data-hikaye] { cursor: pointer; }
 .gr b { display: block; font-weight: 600; font-size: 13px; }
-.gr small { display: block; color: var(--soluk); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr small { display: block; color: var(--soluk); font-size: 11.5px; line-height: 1.25; }
 .gr.biten b { color: var(--iyi, #5ef0a5); }
 
 /* ---------------------------------------------------------------- kompakt eylem paneli ve hız barı */

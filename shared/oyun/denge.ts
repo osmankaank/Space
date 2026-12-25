@@ -181,6 +181,8 @@ export const D = {
 
     // --- Öz damlaları (kesilen düşmanlardan çok yavaş dolum) ve yıldız korona ısısı ---
     FTL_ESIK: 520,
+    /** Karkas gövdesine işleyen yaratık hasarı (hanedan.ts'teki kuralda %25 yazar). */
+    KARKAS_DAYANIM: 0.75,
     /** Motorla çıkılan en yüksek hız; ışık hızı eşiğinin altında kalmalı, üstünde ateş edilmez ve yanaşılmaz. */
     HIZ_TAVAN: 500,
     OZ_GEZGIN: 0.08,

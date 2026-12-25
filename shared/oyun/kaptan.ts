@@ -186,18 +186,26 @@ export function hedefSec(b: KaptanBeyni, c: KaptanCevre, menzil: number): Dusman
 /** Hedefin çevresinde menzilin içinden döner, işaretli alandan çıkar, dolan silahı ateşler, V'yi yerinde kullanır. */
 export function dovus(b: KaptanBeyni, c: KaptanCevre, d: Dusman): void {
     const { g, w } = c, silahlar = g.yapi.silahlar, menzil = Math.min(...silahlar.map(s => s.menzil), 620), R = Math.max(150, menzil * (b.t.huy === 'korkusuz' ? 0.55 : 0.75)) + d.yaricap;
-    const aci = Math.atan2(g.x - d.x, g.z - d.z);
-    let h: Nokta = { x: d.x + Math.sin(aci + b.don * 0.6) * R, z: d.z + Math.cos(aci + b.don * 0.6) * R };
-    if (tehlikede(w!, g) || tehlikede(w!, h)) {
-        // Sekiz yönün en yakın güvenlisi; hiçbiri değilse alanın dışına dümdüz
-        let en = Infinity;
-        for (let i = 0; i < 8; i++) {
-            const a = i * Math.PI / 4 + aci, q = { x: g.x + Math.sin(a) * 260, z: g.z + Math.cos(a) * 260 };
-            if (tehlikede(w!, q, 40)) continue;
-            const p = Math.abs(uz(q, d) - R) + (i === 0 ? 0 : 20);
-            if (p < en) { en = p; h = q; }
+    // Yakın noktaya giderken gemi erken yavaşlar: ağır gövde yönünü uzağa verir, yolda tam hızda kalır
+    const aci = Math.atan2(g.x - d.x, g.z - d.z), yol = g.yapi.hiz / ((g.yapi.ivme ?? 6) * 0.25), on = Math.max(0.6, Math.min(1.3, yol / R));
+    let h: Nokta = { x: d.x + Math.sin(aci + b.don * on) * R, z: d.z + Math.cos(aci + b.don * on) * R };
+    let capa = false;
+    if (w!.alanlar.length) {
+        // Alan patladığı an nerede olacağına bakar: gemi savrulur, bulunduğu yer güvenli diye duramaz
+        const V = g.yapi.hiz, iv = g.yapi.ivme ?? 6;
+        const sonra = (a: number, t: number): Nokta => { const x = Math.sin(a) * V, z = Math.cos(a) * V, s = (1 - Math.exp(-iv * t)) / iv; return { x: g.x + x * t + (g.vx - x) * s, z: g.z + z * t + (g.vz - z) * s }; };
+        const vurulan = (a: number): number => w!.alanlar.reduce((n, q) => n + (tehlikede({ alanlar: [q] }, sonra(a, Math.max(0.05, q.kalan)), 34) ? 1 : 0), 0);
+        const duz = Math.atan2(h.x - g.x, h.z - g.z), ilk = vurulan(duz);
+        if (ilk) {
+            let en = ilk * 1_000 + Math.abs(uz(sonra(duz, 0.8), d) - R);
+            for (let i = 1; i < 16; i++) {
+                const a = duz + i * Math.PI / 8, p = vurulan(a) * 1_000 + Math.abs(uz(sonra(a, 0.8), d) - R);
+                if (p < en) { en = p; h = { x: g.x + Math.sin(a) * yol, z: g.z + Math.cos(a) * yol }; }
+            }
+            if (en >= 1_000 && g.vCd <= 0 && g.gemiId === 2) c.niyet({ t: 'gemiV' });
+            // Kaçamayan Karkas vuruştan hemen önce çapa atar: kubbe hasarın çoğunu emer
+            capa = en >= 1_000 && w!.alanlar.some(q => q.kalan < 0.45 && tehlikede({ alanlar: [q] }, g, 34));
         }
-        if (tehlikede(w!, g) && g.vCd <= 0 && g.gemiId === 2) c.niyet({ t: 'gemiV' });
     }
     c.niyet({ t: 'git', x: h.x, z: h.z });
     if (g.kilit !== d.id) c.niyet({ t: 'kilit', id: d.id });
@@ -208,8 +216,8 @@ export function dovus(b: KaptanBeyni, c: KaptanCevre, d: Dusman): void {
         if (s && (g.cd[s.pid] ?? 0) <= 0 && u <= s.menzil + d.yaricap) c.niyet({ t: 'beceri', i });
     }
     // Karkas sıkışınca çapa atar, Zemheri uzaklaşana atılır, Sürgün kavga başında dron salar
-    if (g.vCd <= 0 && !g.vAktif && ((g.gemiId === 4 && kalanOran(g) < 0.55 && u < 500) || (g.gemiId === 2 && u > menzil * 1.2) || (g.gemiId === 5 && g.vDurus !== 0))) c.niyet({ t: 'gemiV' });
-    else if (g.gemiId === 4 && g.vAktif && (u > 700 || kalanOran(g) > 0.85)) c.niyet({ t: 'gemiV' });
+    if (g.vCd <= 0 && !g.vAktif && ((g.gemiId === 4 && capa) || (g.gemiId === 2 && u > menzil * 1.2) || (g.gemiId === 5 && g.vDurus !== 0))) c.niyet({ t: 'gemiV' });
+    else if (g.gemiId === 4 && g.vAktif && !w!.alanlar.some(q => q.kalan < 0.45 && tehlikede({ alanlar: [q] }, g, 34))) c.niyet({ t: 'gemiV' });
 }
 
 const hedefBirak = (c: KaptanCevre): void => {

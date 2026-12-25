@@ -38,6 +38,9 @@
 | 29 | C | Görevler | On beş ara görev açıkken pencere mini haritanın üstüne biniyor | Liste sınırsızdı | düzeldi |
 | 30 | A | Hız | Dört iyi Motor takan gemi 520'yi geçiyor, ışık hızında sayılıyor: ateş edemiyor, yanaşamıyor | Motorun tavanı yoktu | düzeldi: en çok 500 |
 | 31 | B | Hikâye | Emirdeki konvoy ölürse iş yarım saate kadar yeniden kurulmuyor | Kural yalnız ara görevlerdeydi | düzeldi |
+| 32 | B | Labarna | Dengi pilot hiçbir gemiyle yenemiyor, Karkas bütün muhafızlarda geride | Ölçüm gemiyi ataletsiz uçuruyordu, "kaçan yener" sonucu yanlıştı | düzeldi: ölçüm oyunun fiziğiyle; Labarna'nın vuruşu −%20, Karkas'a yaratık hasarı −%25 |
+| 33 | B | Yol oku | Karşılaşma isteyen hikâye adımında ok karşılaşmayı değil yıldızı gösteriyor | Adımın yeri yalnız yıldız koduydu | düzeldi |
+| 34 | B | Son perde | Üç Işık ile Labarna bota 2–5 saat sürüyor; süre sınırındaki üç koşunun ikisi Üç Işık'ta, biri Labarna'da kaldı | Botun donanımı dengi gemiden zayıf; tempo mu bot mu ayrılmadı | açık |
 
 ## Bakılan yerler
 

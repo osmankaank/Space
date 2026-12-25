@@ -1112,7 +1112,8 @@ export function gemiyeHasar(w: Dunya, hedef: string, miktar: number, kaynak: num
     }
 
     // Gemi 4 Burç Siper Çapası (Bastion): 220 br içindeki kendin ve dost gemilerin hasarının %60'ını kubbe emer!
-    let kalanMiktar = miktar;
+    // Karkas ağırdır, geç kaçar: yaratıkların vuruşu ona az işler (pilotlarınki değil)
+    let kalanMiktar = !pilot && g.gemiId === 4 ? miktar * D.KARKAS_DAYANIM : miktar;
     for (const burc of Object.values(w.gemiler)) {
         if (burc.olu || burc.gemiId !== 4 || !burc.vAktif) continue;
         if (hipot(burc.x - g.x, burc.z - g.z) <= 220) {

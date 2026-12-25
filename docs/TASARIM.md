@@ -64,7 +64,8 @@ Ganimet oranı değişmez.
 5. **Yuva:** Kalkan ve Motor kendi yuvasındaki her karede güçlenir, başka yuvada zayıflar (Karkas %20, Zemheri %30).
 6. Parça ızgaranın üstünde tutulurken bırakılırsa hasar, can, kalkan ve hızın ne kadar değişeceği yazar. Bırakılınca o karelerdeki eski
    parçaların hepsi ambara iner.
-7. **Takılı silah gemide görünür** (`silah3d.ts`): ızgarada durduğu adanın gemideki yerine oturur, ışığı parçanın renginde yanar, atış onun
+7. **Karkas ağırdır, geç kaçar:** karşılığında yaratıkların vuruşu ona %25 az işler (pilotlarınki değil).
+8. **Takılı silah gemide görünür** (`silah3d.ts`): ızgarada durduğu adanın gemideki yerine oturur, ışığı parçanın renginde yanar, atış onun
    namlusundan çıkar. Top'taki tek silah büyük durur.
 
 **Silahlar** (gri, `parca.ts` `SILAH`)
@@ -164,7 +165,8 @@ daha sert vurur; aynı dövüşte alınan toplam hasar eskisiyle aynıdır (öl�
 - Uzman düşman yerin ortamından ve yıldızın sınıfından gelir.
 - **Ekli lider:** grubun lideri bazen bir (mavi) ya da iki (mor) ek taşır (`ekler.ts`, on ek). Ek dövüşü değiştirir.
 - **Bölge Muhafızı** haritada uyur; yaklaşınca ya da vurunca uyanır, adı ve nasıl yenildiği tek cümleyle yazar. Her birinin kendi dövüşü var
-  (`muhafiz.ts`), canı yerin seviyesiyle büyür. Dengi gemiyle ölçüldü (`tools/muhafiz.mts`): kaçan yener, yerinde duran yenilir.
+  (`muhafiz.ts`), canı yerin seviyesiyle büyür. Dengi gemiyle ölçüldü (`tools/muhafiz.mts`: oyunun kendi uçuş fiziği,
+  üç hanedan, çok sayıda dizilim): kaçan yener, yerinde duran yenilir.
 
 | Muhafız | Ne yapar | Nasıl yenilir | Süre |
 |---|---|---|---|
@@ -174,7 +176,7 @@ daha sert vurur; aynı dövüşte alınan toplam hasar eskisiyle aynıdır (öl�
 | Enkidu, Adapa | Üç Avcı çağırır, onlar yaşarken %70 az hasar alır | Önce sürüyü kır | 30–51 sn |
 | Namtar | Yalnız daire ve şerit | Kırmızı alandan çık | 11 sn |
 | Nergal, Anzu | Kendine çeker, sonra çevresini yakar | Uzağa kaç ya da dibinde kal | 14–40 sn |
-| Labarna | Canı azaldıkça üç hanedanın gövdesinden geçer | Üçü birden | 130 sn |
+| Labarna | Canı azaldıkça üç hanedanın gövdesinden geçer | Üçü birden | 90–130 sn; 30. seviyede kaçan pilot iki denemede bir yener |
 
 - **Kalabalık** (tek oyuncu): 1. seviyede 6 grup, 1–2'şer; 10'da 11 grup, 3–6'şar; 20'de 16 grup, 5–10'ar.
 - **Yerdeki eşya:** parçanın adı bir etikettir; şekli türü, rengi nadirliği söyler. **Tıklayınca** alınır, uzaktaysan gemi gider.
@@ -242,7 +244,7 @@ kaldırmak · istasyonda takas · düello (kimse bir şey kaybetmez) · **Açık
 seçilir ama içeriği yalnız gidilende yazar; Sarmal bir sonraki istasyona kadar uzanır.
 
 **Kaptanlar** (`kaptan.ts`, `kaptanYonetim.ts`): 63 yapay pilot. Adı, hanedanı, huyu ve işi (tüccar, devriye, avcı, korsan) vardır; senin geminle aynı
-parçalardan kurulur, aynı kurallarla uçar. İstasyona yanaşır, maden taşır, tehlikeli alandan kaçar, kaybedeceği kavgadan döner. Yanında kimse yokken yalnız
+parçalardan kurulur, aynı kurallarla uçar. İstasyona yanaşır, maden taşır, tehlikeli alan patladığı an nerede olacağını hesaplayıp kaçar, kaybedeceği kavgadan döner. Yanında kimse yokken yalnız
 yolu hesaplanır. Yakındaki avcı ya da devriye Krediyle yirmi dakika eşlik eder.
 
 **Karne** (4. perdeden sonra): Terka'dan içerideki istasyonlar yarım saatte bir en çok 60 Öz verir. **Yemin:** 2. perdede seçilen hanedanın istasyonunda yakıt
@@ -307,7 +309,7 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
   seviye doldurur.
 - **Birleştirme:** 120, 350, 1.000, 2.600 Kredi (griden mora).
 - **Gelir** (`tools/gelir.mts gelir`): yalnız avlanan pilot 10 dakikada 3. seviyede 200, 10'da 590, 16'da 1.090 Kredi; bir karşılaşma bunun birkaç katını verir.
-- **Oyunun boyu** (`tools/oyna.mts ayaz son 11`, hilesiz bot, oyun saati): 5 sa 41 dk, 41 düşme, 30. seviyede biter. Perdeler: 26 dk, 11 dk, 5 dk, 59 dk, 3 sa 59 dk.
+- **Oyunun boyu** (`tools/oyna.mts ayaz son 11`, hilesiz bot, oyun saati; beş yeni adımdan ve son denge değişikliğinden önce): 5 sa 41 dk, 41 düşme, 30. seviyede biter. Perdeler: 26 dk, 11 dk, 5 dk, 59 dk, 3 sa 59 dk.
   Bot hiç okumaz ve pencere açmaz; insan daha uzun oynar. 2. ve 3. perde kısa, 5. perde uzundur.
 - **Hanedan dengesi** (`tools/denge.mts hanedan`): aynı parça yığınından en iyi dizilim, 10. ve 20. seviyede birbirinin ±%15'i sürede yener; 30'da hasarları
   %14 içinde. Karkas öbürlerinden %37 dayanıklı, yavaş döner.

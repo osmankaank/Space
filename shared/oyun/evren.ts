@@ -840,14 +840,12 @@ export function sistemdenCik(e: Evren, su: SistemOdasi, p: Pilot): void {
 /** Pilotu bir yıldız sistemine koy (han varsa hanında, yoksa yıldızın önünde; açılıştaysa özel başlangıç odasında). */
 export function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, yon?: number): void {
     // Abzu'ya yalnız Eridu'daki Kapı'dan girilir: oradan düşen ya da ayrılan yeniden Kapı'ya gider
-    const abzudan = sisKod !== 'KL-90-5' && ['labarna', 'kopus'].includes(ADIMLAR[p.kayit.hikaye].kod);
-    if (abzudan) p.kayit.hikaye = adimNo('abzu');
+    if (sisKod !== 'KL-90-5' && ['labarna', 'kopus'].includes(ADIMLAR[p.kayit.hikaye].kod)) p.kayit.hikaye = adimNo('abzu');
     const adim = ADIMLAR[p.kayit.hikaye].kod;
     const ozel = acilista(p.kayit.hikaye) && adim !== ACILIS_SON;
     const isik = acilista(p.kayit.hikaye) && adim === ACILIS_SON;
     const sis = ozel ? sistemBul(BASLANGIC)! : isik ? sistemBul(HANLAR[0].kod)! : (sistemBul(sisKod) ?? sistemBul('Sultanhanı')!);
     const su = sistemAc(e, sis, ozel ? `${sis.kod}@${p.id}` : sis.kod);
-    if (abzudan) su.olaylar.push(['t', 'labarna_dustu', p.id]);
     su.katilimcilar[p.id] = p;
     p.sistem = sis.kod;
     p.oda = su.oda;

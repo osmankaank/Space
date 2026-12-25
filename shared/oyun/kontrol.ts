@@ -6,11 +6,11 @@ import { adTemizle, DUSMAN_BAYRAK, dusmanBayragi, suruCoz, suruKodla, sistemDuru
 import { biyomKur, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from './biyom';
 import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri, type HalkaTur } from './halka';
-import { ADIMLAR, DUSMUS_ISTASYON, ESKI_ADIMLAR_12, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimNo, hikayeYeri, isiklar, type Tetik } from './hikaye';
+import { ADIMLAR, DUSMUS_ISTASYON, ESKI_ADIMLAR_12, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimYeri, adimNo, hikayeYeri, isiklar, type Tetik } from './hikaye';
 import { KARNE_OZ, karsilasmaBitti, tarafKati, type Pilot } from './evren';
 import { YAPI_KAYIT, YAPI_MADEN, sistemYapisi } from './yapi';
 import { SERI_SN, seriKati } from './seviye';
-import { YER_ISI, yerAdim, type SahneDurum } from './sahneler';
+import { LABARNA_VURUS, YER_ISI, yerAdim, type SahneDurum } from './sahneler';
 import { BASLANGIC, DUSMUS_ILK, GERCEK_PAY, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sonukYildizlar, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, pusuVar, seferBedeli, bedelAl, cekmeBedeli, darbe, karsilasmaAcik, ozelMi, pilotPoiListesi, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { ALAN_KODU, adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, dusmanaHasar, enCokYara, gemiEkle, gemiHareket, gemiOlustur, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type DusmanTur, type Gemi } from './dunya';
@@ -480,10 +480,18 @@ const dt = 1 / D.TICK_HZ;
 // ---------------------------------------------------------------- muhafızlar: her birinin kendi dövüşü
 {
     for (const ad of ['Ninurta', 'Erra', 'Teşup', 'Enkidu']) {
-        const kacan = [1, 2, 3, 4].map(i => dovusturet(ad, 3, 6, true, 40 + i)), duran = [1, 2, 3, 4].map(i => dovusturet(ad, 3, 6, false, 40 + i));
-        const sure = kacan.reduce((n, q) => n + q.sure, 0) / 4;
-        ok(kacan.filter(q => q.kazandi).length >= 3 && duran.filter(q => q.kazandi).length <= 1, `${ad}: kaçan yener, yerinde duran yenilir`);
+        // Üç gövde, her birinden dört ayrı dizilim
+        const hepsi = (kacar: boolean) => [4, 2, 5].flatMap(g => [1, 2, 3, 4].map(i => dovusturet(ad, 3, 6, kacar, 40 + i, 1, g))), kacan = hepsi(true), duran = hepsi(false);
+        const sure = kacan.reduce((n, q) => n + q.sure, 0) / 12;
+        ok(kacan.filter(q => q.kazandi).length >= 8 && duran.filter(q => q.kazandi).length <= 2, `${ad}: kaçan yener, yerinde duran yenilir`);
         ok(sure > 9 && sure < 70, `${ad}: dövüş ${sure.toFixed(0)} sn sürer`);
+    }
+    {   // Labarna: dengi pilot kabaca iki denemede bir yener, zayıfı yenemez; ağır Karkas da geride kalmaz
+        const lab = (sv: number, g: number) => Array.from({ length: 10 }, (_, i) => dovusturet('Labarna', 21, sv, true, 100 + i, 9, g, LABARNA_VURUS)).filter(q => q.kazandi).length;
+        const guclu = [4, 2, 5].map(g => lab(30, g)), zayif = lab(22, 4) + lab(22, 5);
+        ok(guclu.every(n => n >= 2) && zayif <= 4, `Labarna: 30. seviyede ${guclu.join(', ')} / 10, 22'de ${zayif} / 20`);
+        const w = sistemKur({ tohum: 3, seviye: 3, tur: 'savas', bos: true, zar: 3, yariCap: 3_200, muhafiz: false } as never), yara = (gemi: number, pilot?: string) => { const g = gemiEkle(w, `y${gemi}${pilot}`, 'A', yapiOf(kaptanKaydi(KAPTANLAR[0], 20))); g.gemiId = gemi; const k = g.kalkan + g.can; gemiyeHasar(w, g.id, 1_000, -1, pilot); return Math.round(k - g.kalkan - g.can); };
+        ok(yara(4) === 750 && yara(2) === 1_000 && yara(4, 'x') === 1_000, `yaratık vuruşu Karkas'a %25 az işler, pilotunki değil (${yara(4)}, ${yara(4, 'x')})`);
     }
     const w = sistemKur({ tohum: 3, seviye: 3, tur: 'savas', boss: 'Ninurta', bos: true, zar: 3, yariCap: 3_200, muhafiz: false } as never), g = gemiEkle(w, 'a', 'A', yapiOf(kaptanKaydi(KAPTANLAR[0], 6))), d = objDusmanDogur(w, 'boss', 500, 0, 'a');
     const vur = (x: number, z: number) => { Object.assign(g, { x, z }); d.yon = Math.PI / 2; d.x = 500; d.z = 0; const c = d.can; dusmanaHasar(w, d, 1_000, g, null); return c - d.can; };
@@ -516,7 +524,8 @@ const dt = 1 / D.TICK_HZ;
         o.durum = 'basarisiz'; kos(0.2); Object.assign(g(), { x: o.x + 25_000, z: o.z + 25_000 }); kos(0.3);
         const o2 = su().objektifler.find(q => q.tur === adimBak(p.kayit).obj)!;
         if (!o2 || o2.durum === 'basarisiz') ok(false, `${taraf}: başaramayan pilot uzaklaşınca iş yeniden kurulur`);
-        const bitir = (yildiz: string, tur: string) => { git(yildiz); const q = su().objektifler.find(r => r.tur === adimBak(p.kayit).obj)!; if (q?.tur !== tur) ok(false, `${yildiz}: ${tur} beklenirken ${q?.tur}`); Object.assign(g(), { x: q.x + 400, z: q.z }); kos(0.1); karsilasmaBitti(su(), q); };
+        const okGoster = () => { if (!pilotPoiListesi(su(), p).some(r => r.kod === adimYeri(adimBak(p.kayit)))) ok(false, `yol oku ${adimYeri(adimBak(p.kayit))} yerini bulamaz`); };
+        const bitir = (yildiz: string, tur: string) => { git(yildiz); const q = su().objektifler.find(r => r.tur === adimBak(p.kayit).obj)!; if (q?.tur !== tur) ok(false, `${yildiz}: ${tur} beklenirken ${q?.tur}`); okGoster(); Object.assign(g(), { x: q.x + 400, z: q.z }); kos(0.1); karsilasmaBitti(su(), q); };
         Object.assign(g(), { x: o2.x + 400, z: o2.z }); kos(0.1); karsilasmaBitti(su(), o2); bek('emir2');
         bitir('TS-52-7', { demirkor: 'iz_surme', ayaz: 'kruvazor', surgun: 'kervan' }[taraf]!); bek('kapi');
         git('TS-61-7'); yer('TS-61-7/kapi'); kos(30); bek('kapi', '30 sn yetmez'); kos(31); bek('rakip');
@@ -530,7 +539,7 @@ const dt = 1 / D.TICK_HZ;
         Object.assign(g(), { x: q.x + 3_400, z: q.z }); kos(0.2); bek('kurtulan');
         yanas('Kadın Han'); bek('yarik'); bitir('NU-31-2', 'yarik'); bek('anzu'); git('NU-40-1'); yer('NU-40-1/anzu'); yen(); bek('rapor');
         yanas('Evdir Han'); bek('karne'); yanas('Kırkgöz Han'); bek('kendi');
-        git('KT-41-1'); const kusak = pilotPoiListesi(su(), p).find(r => r.tur === 'kusak')!; yer(kusak.kod);
+        git('KT-41-1'); okGoster(); const kusak = pilotPoiListesi(su(), p).find(r => r.tur === 'kusak')!; yer(kusak.kod);
         if (yuk === 'muvatal') w().damarlar[0].zincir = 5; else for (const id of w().damarlar[0].kristal) { const d = w().dusmanlar.find(q => q.id === id); if (d) dusmanaHasar(w(), d, 1e9, null, null); } kos(0.1); bek('multeci');
         yanas('Susuz Han'); n({ t: 'god', k: 'yakit', a: ['80'] }); const kr = p.kayit.kredi; n({ t: 'sec', kod: multeci }); bek('muvatal');
         if (multeci === 'ver' ? p.kayit.yakit > 41 : p.kayit.kredi <= kr) ok(false, 'mülteci kararının bedeli o an');
@@ -549,7 +558,7 @@ const dt = 1 / D.TICK_HZ;
         n({ t: 'sec', kod: 'gec' }); bek('labarna'); kos(SICRAMA_YOLU + 0.3);
         if (p.sistem !== 'KL-90-5') ok(false, 'Kapı Abzu\'ya götürür');
         yer('KL-90-5/labarna'); const lb = () => w().dusmanlar.find(d => d.tur === 'boss')!; lb().can /= 2;
-        n({ t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.3); bek('abzu', 'Abzu\'da düşen Kapı\'ya döner');
+        n({ t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.3); bek('abzu', 'Abzu\'da düşen Kapı\'ya döner'); if (adimBak(p.kayit).telsiz !== 'labarna_dustu') ok(false, 'yenilen pilota ne yapacağı söylenir');
         const tec = () => `${p.kayit.seviye}/${Math.round(p.kayit.tecrube)}`, once = tec();
         git('Alara Han'); yer('Alara Han/arsiv'); n({ t: 'sec', kod: 'gec' }); kos(SICRAMA_YOLU + 0.3);
         if (tec() !== once) ok(false, `Kapı'dan yeniden geçmek tecrübe vermez: ${once} → ${tec()}`);

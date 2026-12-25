@@ -9,7 +9,7 @@ import { HANLAR, acikHan, komsular, rota, sistemBul, tehlikeSeviyesi, uzaklik, y
 import { HALKALAR, halkaOzellikleri } from '../shared/oyun/halka';
 import type { HanedanId } from '../shared/oyun/hanedan';
 import { ADIMLAR, adimBak, adimNo, isiklar } from '../shared/oyun/hikaye';
-import { KAPTANLAR, kaptanKaydi, beyinKur, dovus, kalanOran, tehlikede, type KaptanCevre } from '../shared/oyun/kaptan';
+import { KAPTANLAR, kaptanKaydi, beyinKur, dovus, kalanOran, type KaptanCevre } from '../shared/oyun/kaptan';
 import { acikKareler, halkaEkle, halkaTak, yenidenDiz, yeniKayit, type Kayit } from '../shared/oyun/kayit';
 import { BEDEL, MADEN_TURLERI } from '../shared/oyun/maden';
 import { TURLER, saniyelikHasar, yapiHesapla, yerlesimHucreleri } from '../shared/oyun/parca';
@@ -79,27 +79,8 @@ function vur(d: Dusman): void {
     if ((beyin.donT -= 0.2) <= 0) { beyin.donT = 2 + zar() * 3; beyin.don = beyin.don === 1 ? -1 : 1; }
     // Avcı çağıran muhafızda önce sürü
     const suru = d.mh?.suru?.map(id => dun.dusmanlar.find(x => x.id === id && !x.olu)).find(x => x);
-    if (['bekci', 'boss', 'elit'].includes((suru ?? d).tur)) { cember(suru ?? d, q, dun); return; }
     dovus(beyin, { g: q, w: dun, zar, niyet: n } as unknown as KaptanCevre, suru ?? d);
     if (q.gemiId === 1 && q.vCd <= 0 && kalanOran(q) < 0.6) n({ t: 'gemiV' });
-}
-/** Büyük düşmanın çevresinde döner; işaretli alana girmez, girdiyse en yakın çıkışa kaçar. */
-function cember(d: Dusman, q: Gemi, dun: Dunya): void {
-    const s = q.yapi.silahlar, ana = s.find(x => x.pid === q.yapi.cubuk[0]), R = Math.max(170, (ana?.menzil ?? 400) * 0.9) + d.yaricap * 0.5, u = uz(q, d) || 1, ex = (q.x - d.x) / u, ez = (q.z - d.z) / u;
-    if (q.kilit !== d.id) n({ t: 'kilit', id: d.id });
-    if (!q.saldiri) n({ t: 'saldir', ac: true });
-    for (let i = 1; i < 5; i++) { const pid = q.yapi.cubuk[i], x = pid ? s.find(y => y.pid === pid) : undefined; if (x && (q.cd[x.pid] ?? 0) <= 0 && u <= x.menzil + d.yaricap) n({ t: 'beceri', i }); }
-    const hiz = Math.max(150, q.yapi.hiz), aday = (a: number, r: number): Nokta => ({ x: d.x + (ex * Math.cos(a) + ez * Math.sin(a)) * r, z: d.z + (ez * Math.cos(a) - ex * Math.sin(a)) * r });
-    let en: Nokta | null = null, puan = Infinity;
-    // Önce dönüş yönünde, sonra geniş, dar ve ters: yolun yarısı da güvenli olmalı
-    for (const [a, r] of [[0.75, R], [0.75, R * 1.35], [0.5, R * 0.6], [-0.75, R], [1.4, R], [0, R * 1.6], [-1.4, R], [0, R * 0.45], [Math.PI, R]] as const) {
-        const y = aday(a * beyin.don, r), yari = { x: (q.x + y.x) / 2, z: (q.z + y.z) / 2 };
-        const p1 = (tehlikede(dun, y, 45) ? 1_000 : 0) + (tehlikede(dun, yari, 25) ? 400 : 0) + (uz(q, y) < 110 ? 300 : uz(q, y) / hiz * 10) + Math.abs(r - R) * 0.05;
-        if (p1 < puan) { puan = p1; en = y; }
-    }
-    if (en) n({ t: 'git', x: en.x, z: en.z });
-    if (q.vCd <= 0 && !q.vAktif && ((q.gemiId === 1 && kalanOran(q) < 0.8) || (q.gemiId === 2 && tehlikede(dun, q)) || (q.gemiId === 4 && kalanOran(q) < 0.4 && tehlikede(dun, q)))) n({ t: 'gemiV' });
-    else if (q.gemiId === 4 && q.vAktif && !tehlikede(dun, q)) n({ t: 'gemiV' });
 }
 function topla(): boolean {
     const q = g(), d = w();

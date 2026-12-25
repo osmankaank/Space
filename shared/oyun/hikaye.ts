@@ -411,11 +411,15 @@ export const adimBul = (i: number): Adim => ADIMLAR[Math.max(0, Math.min(ADIMLAR
 export function adimBak(k: { hikaye: number; karar?: Record<string, string> }): Adim {
     const a = adimBul(k.hikaye), s = a.karar ? k.karar?.[a.karar] : undefined, isik = isiklar(k);
     if (a.t === 'yak') return { ...a, hedef: `${a.hedef} · ${isik.length}/${ISIK_GEREK}`, yer: DUSMUS_ISTASYON.find(q => !isik.includes(q)) ?? a.yer };
+    if (a.kod === 'abzu' && k.karar?.abzu) return { ...a, telsiz: 'labarna_dustu' };   // Kapı'dan geçmiş, Labarna'ya yenilmiş
     if (!a.karar) return a;
     const varsayilan = Object.keys(a.kararla ?? {})[0] ?? Object.keys(TELSIZ).find(q => q.startsWith(`${a.telsiz}_`))!.slice(a.telsiz!.length + 1);
     const son = s && TELSIZ[`${a.telsiz}_${s}`] ? s : varsayilan;
     return { ...a, ...a.kararla?.[son], telsiz: `${a.telsiz}_${son}` };
 }
+
+/** Adımın haritadaki yer kodu: karşılaşma isteyen adım yıldızı değil karşılaşmayı, kazı adımı kuşağı gösterir. */
+export const adimYeri = (a: Pick<Adim, 't' | 'yer' | 'obj' | 'zincir'>): string => (a.t !== 'obj' ? a.yer : a.zincir ? `${a.yer}/b1` : `${a.yer}/olay_${a.obj}`);
 
 /** Pilotun yeniden yaktığı düşmüş istasyonlar. */
 export const isiklar = (k: { karar?: Record<string, string> }): string[] => (k.karar?.isiklar ?? '').split(',').filter(Boolean);

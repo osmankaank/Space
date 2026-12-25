@@ -6,7 +6,7 @@ import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePa
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, seferBedeli, type Niyet } from '../../../shared/oyun/evren';
 import { GK, HANLAR, acikHan, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
-import { ADIMLAR, ESKI_ADIMLAR, adimBak, adimBul, adimNo, isiklar } from '../../../shared/oyun/hikaye';
+import { ADIMLAR, ESKI_ADIMLAR, adimBak, adimBul, adimNo, adimYeri, isiklar } from '../../../shared/oyun/hikaye';
 import { HANEDAN_DEGISIM, ucluler, type Uclu } from '../../../shared/oyun/kayit';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
@@ -394,7 +394,7 @@ export class Pencereler {
         this.hizBari.guncelle({
             ...this.b.tavan(),
             hiz: loc?.hiz ?? me?.v ?? 0,
-            hedef: q ? { ikon: poiIkonu(q, { gorevYeri: ben ? adimBak(ben.kayit).yer || null : null, damarVar: k => this.b.bag.damarVar(k) }) ?? 'gezegen', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
+            hedef: q ? { ikon: poiIkonu(q, { gorevYeri: ben ? adimYeri(adimBak(ben.kayit)) || null : null, damarVar: k => this.b.bag.damarVar(k) }) ?? 'gezegen', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
             sicrama: yol.length ? { ad: yol[yol.length - 1].ad, kalan: yol.length } : null,
             yolculuk,
         });
@@ -772,7 +772,7 @@ export class Pencereler {
     /** Hikâye adımının hedefi (hana yanaş ya da hikâye yeri); bitti ise null. */
     private hikayeHedefi(): string | null {
         const a = this.b.bag.ben ? adimBak(this.b.bag.ben.kayit) : null;
-        return hikayeHedefCoz(a?.yer, sistemKodu(this.b.bag.yerKodu ?? ''), this.b.bag.d?.poi);
+        return hikayeHedefCoz(a ? adimYeri(a) : undefined, sistemKodu(this.b.bag.yerKodu ?? ''), this.b.bag.d?.poi);
     }
 
     /** Yeni adım (bu tarayıcıda görülmemiş): telsizden akar. K yeniden söyletir. */
