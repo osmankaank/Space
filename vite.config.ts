@@ -9,6 +9,7 @@ export default defineConfig({
     build: {
         target: 'esnext',
         sourcemap: false,
+        chunkSizeWarningLimit: 2000,
         rollupOptions: {
             input: { cokus: resolve(__dirname, 'cokus.html') },
         },

@@ -30,7 +30,7 @@ if (!sunucu) {
 } else {
     let metin = '', yazildi = false;
     tunel = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--url', SAYFA], { stdio: ['ignore', 'ignore', 'pipe'] });
-    tunel.on('error', () => console.log('  cloudflared bulunamadı: arkadaşların yalnız yukarıdaki ağ adreslerinden gelebilir.\n'));
+    tunel.on('error', () => console.log('  cloudflared bulunamadı: arkadaşların yalnız aynı ağdan, yukarıdaki adresle gelebilir.\n'));
     tunel.on('exit', () => console.log('  Cloudflare bağlantısı kapandı. Yeni adres için bu pencereyi kapatıp yeniden aç.\n'));
     tunel.stderr.on('data', b => {
         if (yazildi) return;
@@ -39,6 +39,6 @@ if (!sunucu) {
         if (!adres || !metin.includes('Registered tunnel connection')) return;
         yazildi = true;
         spawnSync('clip', { input: adres, shell: true });
-        console.log(`\n  ==============================================================\n   ARKADAŞLARINA YOLLA (panoya kopyalandı, yapıştırman yeter):\n\n   ${adres}\n  ==============================================================\n\n   Sen: oyun.bat ya da ${SAYFA}\n   Bu pencere açık kaldıkça çalışır. Adres her açılışta değişir.\n`);
+        console.log(`\n  ==============================================================\n   ARKADAŞLARINA YOLLA (panoya kopyalandı, yapıştırman yeter):\n\n   ${adres}\n  ==============================================================\n\n   Sen kendi bilgisayarında: ${SAYFA}\n   Bu pencere açık kaldıkça çalışır. Adres her açılışta değişir.\n`);
     });
 }

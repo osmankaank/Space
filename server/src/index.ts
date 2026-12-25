@@ -14,7 +14,7 @@ const oyun = new OyunServer({
 oyun.start().then(() => {
     if (!arkadas) return;
     const l = oyun.davet();
-    console.log(l.length ? '  Arkadaşına şu adreslerden birini yolla:' : '  Bu bilgisayar bir ağa bağlı değil: arkadaşın gelemez.');
+    console.log(l.length ? '  Aynı ağdakiler için:' : '  Bu bilgisayar bir ağa bağlı değil.');
     for (const d of l) console.log(`    ${d.url}   (${d.ad})`);
     console.log('');
 });
