@@ -41,11 +41,11 @@ export const tehlikeNokta = (s: Sistem) => Math.max(1, Math.min(5, Math.round(s.
 /** Ganimet noktaları 1-3: yoldan uzaklaştıkça artar (G3). */
 export const ganimetNokta = (s: Sistem) => 1 + Math.round(2 * zenginlik(s));
 
-export function panelVerisi(s: Sistem, burada: Sistem | null, pilotlar: readonly PilotSatiri[], biten: ReadonlySet<string>): PanelVerisi {
+export function panelVerisi(s: Sistem, burada: Sistem | null, pilotlar: readonly PilotSatiri[], biten: ReadonlySet<string>, yanan: readonly string[] = []): PanelVerisi {
     const k = KIMLIK[s.yildiz], m = sistemMadeni(s), g = sistemUret(s), muhafiz = sistemBossAdi(s.tohum);
     return {
         ad: s.ad, sinif: YILDIZLAR.find(y => y.kind === s.yildiz)!.ad, soz: k.soz,
-        yer: s.han ? `Sarmal, ${s.han.sira + 1}. istasyon${s.han.dusmus ? ", Çöküş'e düştü" : ''}` : BOLGE_ADI[s.bolge],
+        yer: s.han ? `Sarmal, ${s.han.sira + 1}. istasyon${!s.han.dusmus ? '' : yanan.includes(s.kod) ? ', ışıklarını sen yaktın' : ", Çöküş'e düştü"}` : BOLGE_ADI[s.bolge],
         tehlike: tehlikeNokta(s), ganimet: ganimetNokta(s), uzak: burada ? uzaklik(s, burada) : 0,
         maden: m.tur, zengin: m.zengin,
         karsilasma: sistemKarsilasmalari(s).map(t => ({ ad: OBJ_ADI[t], bitti: biten.has(`${s.kod}|${t}`) })),

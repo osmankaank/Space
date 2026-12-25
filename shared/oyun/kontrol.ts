@@ -497,7 +497,7 @@ const dt = 1 / D.TICK_HZ;
 {
     ok(DUSMUS_ISTASYON.join() === HANLAR.slice(DUSMUS_ILK).map(h => h.kod).join(), 'düşmüş istasyon listesi galaksiyle aynı');
     ok(['TS-32-9', 'TS-61-7', 'RS-99-8', 'PT-25-1', 'NU-40-1', 'KT-41-1', 'JS-28-6', 'KL-90-5'].every(q => sistemBul(q)) && [1, 2, 3, 4, 5].every(n => PERDELER[n] && ADIMLAR.some(a => a.perde === n)), 'perdelerin yıldızları galakside');
-    const oyna = (taraf: string, multeci: string, yuk: string): { p: Pilot; dolum: number } => {
+    const oyna = (taraf: string, multeci: string, yuk: string): { p: Pilot; dolum: number; evim: number } => {
         const e = evrenKur(77), id = 'h', p = giris(e, id, 'H', () => Object.assign(deneyimli('H'), { hikaye: adimNo('sir'), seviye: 10 }));
         const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) { for (const su of Object.values(e.sistemler)) for (const b of su.bolgeler.values()) b.dunya.olaylar.length = 0; const g = e.sistemler[p.oda]?.gemiler[id]; if (g) g.olumsuz = true; evrenAdim(e, dt); } };
         const su = () => e.sistemler[p.oda], g = () => su().gemiler[id], w = () => aktifBolge(su(), p)!.dunya, n = (q: Niyet) => evrenNiyet(e, id, q);
@@ -531,20 +531,49 @@ const dt = 1 / D.TICK_HZ;
         if (multeci === 'ver' ? p.kayit.yakit > 41 : p.kayit.kredi <= kr) ok(false, 'mülteci kararının bedeli o an');
         git('JS-28-6'); yer('JS-28-6/muvatal'); const mv = aktifBolge(su(), p)!.sahne!.dekor[0]; Object.assign(g(), { x: mv.x + 200, z: mv.z, hiz: 0 }); kos(0.2); bek('yuk_kimin');
         n({ t: 'sec', kod: yuk }); bek('ekbatan'); yanas('Ertokuş Han'); bek('hatra'); yanas('Hatun Han'); bek('isiklar');
-        let dolum = 0;
-        for (const h of DUSMUS_ISTASYON.slice(0, 3)) { git(h); yer(h); n({ t: 'god', k: 'yakit', a: ['5'] }); yen(); if (p.kayit.yakit > 60) dolum++; }
-        bek('arsiv'); git('Alara Han'); yer('Alara Han/arsiv'); Object.assign(g(), { x: g().x - 500, hiz: 0 }); kos(0.2); bek('abzu');
+        let dolum = 0, evim = 0;
+        for (const h of DUSMUS_ISTASYON.slice(0, 3)) {
+            git(h); yanas(h); if (p.hanIcinde) ok(false, 'sönük istasyona yanaşılmaz');
+            yer(h); n({ t: 'god', k: 'yakit', a: ['5'] }); yen(); if (p.kayit.yakit > 60) dolum++;
+            // Işığı yanan istasyon açılır: yanaşılır, düşen orada uyanır
+            yanas(h); n({ t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.3); if (p.sistem === h && p.hanIcinde && !p.kayit.karar.isiklar.includes('x')) evim++;
+        }
+        bek('arsiv'); p.kayit.kredi += 50_000; n({ t: 'sefer', kod: 'Alara Han' }); kos(SICRAMA_YOLU + 0.3);
+        if (p.sistem !== 'Alara Han' || !p.hanIcinde) ok(false, 'üçüncü ışıkta Eridu uyanır, sefer oraya kalkar');
+        git('Alara Han'); yer('Alara Han/arsiv'); Object.assign(g(), { x: g().x - 500, hiz: 0 }); kos(0.2); bek('abzu');
         n({ t: 'sec', kod: 'gec' }); bek('labarna'); kos(SICRAMA_YOLU + 0.3);
         if (p.sistem !== 'KL-90-5') ok(false, 'Kapı Abzu\'ya götürür');
+        yer('KL-90-5/labarna'); const lb = () => w().dusmanlar.find(d => d.tur === 'boss')!; lb().can /= 2;
         n({ t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.3); bek('abzu', 'Abzu\'da düşen Kapı\'ya döner');
         git('Alara Han'); yer('Alara Han/arsiv'); n({ t: 'sec', kod: 'gec' }); kos(SICRAMA_YOLU + 0.3);
-        yer('KL-90-5/labarna'); yen(); bek('kopus'); kos(YER_ISI.KAC_SN.kopus + 0.3); bek('son'); kos(SICRAMA_YOLU + 0.3);
+        yer('KL-90-5/labarna'); if (lb().can < lb().maxCan) ok(false, 'düşüp dönen muhafızı yaralı bulmaz');
+        yen(); bek('kopus'); kos(YER_ISI.KAC_SN.kopus + 0.3); bek('son'); kos(SICRAMA_YOLU + 0.3);
         if (p.sistem !== 'Hatun Han' || !p.hanIcinde) ok(false, 'fırlatılan Hatra\'da uyanır');
-        return { p, dolum };
+        return { p, dolum, evim };
     };
     const l = [oyna('demirkor', 'ver', 'muvatal'), oyna('ayaz', 'al', 'hanedan'), oyna('surgun', 'ver', 'hanedan'), oyna('demirkor', 'al', 'muvatal')];
     ok(l.every(q => ADIMLAR[q.p.kayit.hikaye].kod === 'son'), 'hikâye üç hanedanla ve kararların dört birleşimiyle de biter');
-    ok(l.every(q => q.dolum === 3 && isiklar(q.p.kayit).length === 3), 'yakılan her istasyon depoyu doldurur');
+    ok(l.every(q => q.dolum === 3 && isiklar(q.p.kayit).join() === [...DUSMUS_ISTASYON.slice(0, 3), 'Alara Han'].join()), 'yakılan her istasyon depoyu doldurur, üçüncüde Eridu da yanar');
+    ok(l.every(q => q.evim === 3), 'ışığını yaktığın istasyona yanaşılır, düşen orada uyanır');
+    {   // Yol: Hatra'dan üçüncü ışığa her durak Derin Halka'nın deposuna sığar
+        const yol = ['Hatun Han', ...DUSMUS_ISTASYON.slice(0, 3)].map(q => sistemBul(q)!), bedel = yol.slice(1).map((s, i) => { const r = rota(yol[i], s, HALKALAR.derin.menzil)!; return r.slice(1).reduce((t, q, j) => t + yakitBedeli(uzaklik(r[j], q)), 0); });
+        ok(bedel.every(b => b <= HALKALAR.derin.kap), `ışıktan ışığa bir depo yeter: ${bedel.join(', ')}`);
+        // Kayıt yakılan istasyonu doğuş yeri olarak korur; yakmayanınki Otrar'a düşer
+        const k = l[0].p.kayit, oku = (karar: Record<string, string>) => kayitDuzelt(JSON.parse(JSON.stringify({ ...k, han: 'Hekim Han', karar }))).han;
+        ok(oku(k.karar) === 'Hekim Han' && oku({}) === HANLAR[0].kod, 'yakılan istasyon kayıtta doğuş yeri kalır');
+    }
+    {   // İki pilot: yakan açık bulur; yakmayan tek başına gelince muhafız yerindedir, yakanla gelirse yanaşır ve onun da ışığı yanar
+        const e = evrenKur(79), kur = (id: string, isik: string) => giris(e, id, id, () => Object.assign(deneyimli(id), { hikaye: adimNo('isiklar'), seviye: 26, han: 'Hatun Han', karar: isik ? { isiklar: isik } : {} }));
+        const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) { for (const p of Object.values(e.pilotlar)) { const g = e.sistemler[p.oda]?.gemiler[p.id]; if (g) g.olumsuz = true; } evrenAdim(e, 1 / D.TICK_HZ); } };
+        const git = (p: Pilot, x = 0) => { evrenNiyet(e, p.id, { t: 'god', k: 'git', a: ['Tuzhisar Han'] }); kos(SICRAMA_YOLU + 0.3); const su = e.sistemler[p.oda]; Object.assign(su.gemiler[p.id], { x: su.sys.hanPos!.x + x, z: su.sys.hanPos!.z + 500, hiz: 0, vx: 0, vz: 0 }); kos(0.3); return su; };
+        const b = kur('b', ''), s1 = git(b);
+        ok(!b.hanIcinde && s1.bolgeler.get('Tuzhisar Han')!.dunya.dusmanlar.some(d => d.tur === 'boss'), 'yakmayan için istasyon karanlık, muhafız yerinde');
+        const a = kur('a', 'Tuzhisar Han'); git(a, 200);
+        ok(!a.hanIcinde && !b.hanIcinde, 'arkadaşın savaşı sürerken istasyon kapalıdır');
+        evrenNiyet(e, 'b', { t: 'god', k: 'git', a: ['Hatun Han'] }); evrenNiyet(e, 'a', { t: 'god', k: 'git', a: ['Hatun Han'] }); kos(YER_OMRU + SICRAMA_YOLU + 2);
+        git(a); ok(a.hanIcinde, 'yakan için istasyon açık');
+        git(b, 200); ok(b.hanIcinde && isiklar(b.kayit).join() === 'Tuzhisar Han', 'yakanla yanaşanın da ışığı yanar');
+    }
     const geri = kayitDuzelt(JSON.parse(JSON.stringify(l[0].p.kayit)));
     ok(geri.hikaye === adimNo('son') && geri.karar.taraf === 'demirkor' && geri.karar.yuk_kimin === 'muvatal', 'kararlar kayıtta durur');
     ok(kayitDuzelt({ surum: 12, ad: 'x', hikaye: adimNo('sir'), gemi: 4 }).karar.taraf === undefined, 'kararı olmayan eski kayıt açılır');
@@ -620,7 +649,7 @@ const dt = 1 / D.TICK_HZ;
     kos(0.2); n('hepsi'); kos(0.2);
     const k = p.kayit;
     ok(k.serbest === 1 && k.harita === 1 && k.hikaye === adimNo('yagma') && p.sistem === 'Sultanhanı' && k.bolumler.length === 3 && k.seviye === 30 && k.gemi !== 1, 'her şeyi aç: açılış geçilir, gemi tam');
-    ok((Object.keys(TURLER) as TurId[]).every(t => k.parcalar.some(q => q.tur === t)) && Object.keys(ESSIZLER).every(q => k.parcalar.some(r => r.essiz === q)) && (Object.keys(HALKALAR) as HalkaTur[]).every(h => k.halkalar.some(q => q.tur === h)) && HANLAR.filter(acikHan).every(h => k.istasyonlar?.[h.kod]), 'her parça, Eşsiz, Halka ve istasyon');
+    ok((Object.keys(TURLER) as TurId[]).every(t => k.parcalar.some(q => q.tur === t)) && Object.keys(ESSIZLER).every(q => k.parcalar.some(r => r.essiz === q)) && (Object.keys(HALKALAR) as HalkaTur[]).every(h => k.halkalar.some(q => q.tur === h)) && HANLAR.filter(h => acikHan(h)).every(h => k.istasyonlar?.[h.kod]), 'her parça, Eşsiz, Halka ve istasyon');
     const say = k.parcalar.length; n('hepsi'); ok(k.parcalar.length === say, 'ikinci basış eşyayı çoğaltmaz');
     ok(kayitDuzelt(JSON.parse(JSON.stringify(k))).harita === 1 && kayitDuzelt(JSON.parse(JSON.stringify(k))).parcalar.length === say, 'açılanlar kayıtta kalır');
     n('git', 'TS-61-7'); kos(SICRAMA_YOLU + 0.3); ok(p.sistem === 'TS-61-7', 'istenen yıldıza gidilir');
@@ -2796,7 +2825,7 @@ const Z0 = 1_797_000_000;
 
 // ---------------------------------------------------------------- istasyon panosu: yakındaki gerçek fırsatlar
 {
-    for (const h of HANLAR.filter(acikHan)) { const p = istasyonPanosu(h, Z0, () => 0); ok(p.length === 3 && new Set(p.map(q => q.sistem)).size === 3 && p.every(q => q.sistem !== h.kod && (rota(h, sistemBul(q.sistem)!)?.length ?? 99) <= 5), `${h.kod}: üç ayrı sistem, en çok 4 sıçrama`); }
+    for (const h of HANLAR.filter(h => acikHan(h))) { const p = istasyonPanosu(h, Z0, () => 0); ok(p.length === 3 && new Set(p.map(q => q.sistem)).size === 3 && p.every(q => q.sistem !== h.kod && (rota(h, sistemBul(q.sistem)!)?.length ?? 99) <= 5), `${h.kod}: üç ayrı sistem, en çok 4 sıçrama`); }
     const p0 = istasyonPanosu(HANLAR[0], Z0, () => 0);
     ok(p0.map(q => q.hedefTur).join() === 'sinyal,damar,boss' && p0[0].bitis! > Z0 && p0[0].bitis! <= Z0 + DILIM_SN, 'biri sinyal (söneceği saatle), biri damar, biri muhafız');
     for (let q = 0; q < 48; q++) ok(istasyonPanosu(HANLAR[13], Z0 + q * DILIM_SN, () => 0).length === 3, 'yakında sinyal yokken de üç kayıt');

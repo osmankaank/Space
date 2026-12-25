@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { DUSMUS_ILK, GK, HANLAR, YOL, YOL_ADIM, YOL_DUSMUS, bukulme, komsular, sistemBul, sistemKodu, type Sistem } from '../../../shared/oyun/galaksi';
+import { DUSMUS_ILK, GK, HANLAR, acikHan, YOL, YOL_ADIM, YOL_DUSMUS, bukulme, komsular, sistemBul, sistemKodu, type Sistem } from '../../../shared/oyun/galaksi';
 import { MADENLER } from '../../../shared/oyun/maden';
 import { sistemMadeni } from '../../../shared/oyun/yildiz';
 import type { HaritaBilgi } from './ara';
@@ -309,12 +309,13 @@ export class GalaksiGorunum {
                 const uz = Math.hypot(s.x * OLCEK - k.x, s.y * OLCEK - k.y, s.z * OLCEK - k.z);
                 const oncelik = (er.has(s.kod) ? 0 : 1.2) + uz * 0.6 - (s.han ? 3 : 0) - (sn ? 6 : 0) - (m.zengin - 1) * 0.5;
                 if (sn) yazi(s.kod, s, 'sinyal', `${sn.ad} <em>${sn.dk} dk</em>`, sn.ad.length + 6, oncelik);
-                else yazi(s.kod, s, s.han ? (s.han.dusmus ? 'dusmus' : 'han') : er.has(s.kod) ? 'yakin' : '', s.ad + tas, s.ad.length + (tas ? 1 + m.zengin * 1.4 : 1), oncelik);
+                else yazi(s.kod, s, s.han ? (acikHan(s, bilgi.yanan) ? 'han' : 'dusmus') : er.has(s.kod) ? 'yakin' : '', s.ad + tas, s.ad.length + (tas ? 1 + m.zengin * 1.4 : 1), oncelik);
             }
         } else HANLAR.forEach((s, i) => {
-            if (i > this.enIleri + 1) return;   // yolun ötesi karanlık
-            isaret(`h${i}`, s, s.han!.dusmus ? 'hd' : 'h');
-            if (s !== burada && (uzak < 80 || i === 0)) yazi(`h${i}-y`, s, s.han!.dusmus ? 'dusmus' : 'han', s.ad, s.ad.length, i);
+            const ac = acikHan(s, bilgi.yanan);
+            if (i > this.enIleri + 1 && !ac) return;   // yolun ötesi karanlık
+            isaret(`h${i}`, s, ac ? 'h' : 'hd');
+            if (s !== burada && (uzak < 80 || i === 0)) yazi(`h${i}-y`, s, ac ? 'han' : 'dusmus', s.ad, s.ad.length, i);
         });
         if (uzak > 30) l.push({ id: 'cokus', sinif: 'hr-im cokus', html: 'ÇÖKÜŞ', x: 0, y: 0, z: 0, en: 0, oncelik: 0, isaret: true });
         this.yazi.yerlestir(l, this.izdus, this.kutular(), uzak < 13 ? 52 : 40);

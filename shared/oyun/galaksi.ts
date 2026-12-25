@@ -357,7 +357,7 @@ export function sistemBul(kod: string): Sistem | null {
 }
 
 /** Açık (çalışan) han: yanaşılır, ölünce burada doğulur. */
-export const acikHan = (s: Sistem | null): boolean => !!s?.han && !s.han.dusmus;
+export const acikHan = (s: Sistem | null, yanan: readonly string[] = []): boolean => !!s?.han && (!s.han.dusmus || yanan.includes(s.kod));
 
 // ---------------------------------------------------------------- sıçrama ve rota (G2)
 

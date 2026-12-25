@@ -7,6 +7,7 @@ import { ACILIS_KARE, SINEMA_SURE_MS } from './acilisSinema';
 import { hikayeCubugu } from './arayuz/baglam';
 import { kapanisSatirlari, kararSonlari, sureYaz } from './arayuz/kapanis';
 import { muhafizGovdesi } from './dusmanCizim';
+import { GOREVLER } from '../../shared/oyun/gorev';
 import { ADIMLAR, TELSIZ } from '../../shared/oyun/hikaye';
 import { EG_BAYRAK } from '../../shared/oyun/egitim';
 import { yeniKayit } from '../../shared/oyun/kayit';
@@ -54,6 +55,7 @@ import { etiketYerlestir, isabet } from './harita/etiket';
 import { panelVerisi } from './harita/panelVerisi';
 import { RotaDurumu } from './harita/rotaDurumu';
 import { haritaYeri, kiyisinda, yaricapHarita } from './harita/sistemYerlesim';
+import { silahYeri } from './silah3d';
 import { yerImiDegistir, yerImiOku } from './harita/yerImi';
 import { uzayPaleti } from './uzayArka';
 import { BECERI, BECERI_SIRA, Itki, KISAYOL, KlavyeSurus, tusListesi } from './kontroller';
@@ -411,6 +413,8 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].every(t => BUYUK[t] && BUYUK[t].model in MODEL), 'her büyük düşman türünün gövdesi var');
     const g0 = (ofkeli: boolean, can: number) => { let en = 9, cok = 0; for (let t = 0; t < 20; t += 0.05) { const v = catlakGucu(ofkeli, can, t, 3, false); en = Math.min(en, v); cok = Math.max(cok, v); } return [en, cok]; };
     ok(g0(false, 1)[1] < g0(true, 1)[0] && g0(true, 1)[0] === g0(true, 1)[1] && g0(true, 0.1)[0] < 0.6 && g0(true, 0.1)[1] > 1, 'öfkeli parlar; canı azalan titrer, sağlam olan titremez');
+    // Takılı silah gemide ızgaradaki yerinin karşılığına oturur
+    ok(([[1, 2, 'bicak'], [8.5, 2, 'top'], [1, 8, 'kanat_sol'], [8.3, 8, 'kanat_sag'], [4, 8, 'govde'], [5, 1, 'cekirdek']] as const).every(([x, y, p]) => silahYeri(x, y).parca === p), 'silah ızgaradaki yerinin gövdesinde görünür');
     ok((Object.keys(MODEL) as ModelAd[]).length === new Set(Object.values(MODEL).map(m => m.yol)).size, 'her model ayrı dosya');
 }
 
@@ -670,6 +674,8 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
         ok(Math.abs(y.x - 760) < 1e-9 && y.z === 0 && yaklasmaNoktasi({ x: 0, z: 0 }, { x: 250, z: 0 }, 300) === null && yaklasmaNoktasi({ x: 0, z: 0 }, null, 300) === null, 'saldırı emri menzile kadar yaklaştırır, menzilde durur');
     }
     ok(gorevSatirlari({ ...yeniKayit(), hikaye: adimNo('muhur'), gorev: { fener: 1 } }, 'Sultanhanı').map(q => q.tur).join() === 'gorev,ara', 'görevler: önce hikâye, sonra ara görev');
+    const cok = gorevSatirlari({ ...yeniKayit(), hikaye: adimNo('muhur'), gorev: Object.fromEntries(GOREVLER.map(g => [g.kod, 1 as const])) }, 'Sultanhanı');
+    ok(cok.length === 6 && cok[5].baslik === `${GOREVLER.length - 4} görev daha` && cok[1].alt !== cok[5].alt, 'görev penceresi en yakın dört ara görevi gösterir, gerisi haritada');
 }
 
 // ---------------------------------------------------------------- mini harita ve Tab haritası: iki sabit çerçeve

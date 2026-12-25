@@ -8,6 +8,7 @@ import type { DurumPaketi, OyuncuSatiri } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
 import { type Niyet } from '../../../shared/oyun/evren';
 import { GOREVLER } from '../../../shared/oyun/gorev';
+import { sistemBul, uzaklik } from '../../../shared/oyun/galaksi';
 import { adimBak, type Adim } from '../../../shared/oyun/hikaye';
 import { YER_ISI } from '../../../shared/oyun/sahneler';
 import type { Kayit } from '../../../shared/oyun/kayit';
@@ -117,8 +118,11 @@ export interface GorevSatiri { tur: 'gorev' | 'ara' | 'olay'; baslik: string; al
 /** Görevler penceresi: önce hikâye adımı, sonra açık ara görevler, sonra Sinyal Kayıtları. */
 export function gorevSatirlari(k: Kayit, sis: string): GorevSatiri[] {
     const a = adimBak(k), l: GorevSatiri[] = [];
-    if (a.t !== 'son') l.push({ tur: 'gorev', baslik: a.baslik, alt: a.hedef.split(' · ')[0], yer: a.yer || null, biten: false });
-    for (const g of GOREVLER) if (k.gorev[g.kod] === 1) l.push({ tur: 'ara', baslik: g.ad, alt: g.sistem === sis ? g.hedef : g.sistem, yer: g.is.tur === 'obj' ? `${g.sistem}/olay_${g.is.obj}` : g.sistem, biten: false });
+    if (a.t !== 'son') l.push({ tur: 'gorev', baslik: a.baslik, alt: a.t === 'yak' ? `${a.hedef.split(' · ')[1]} yandı · sıradaki ${sistemBul(a.yer)!.ad}` : a.hedef.split(' · ')[0], yer: a.yer || null, biten: false });
+    // En yakın dört ara görev; pencere uzayıp öbürlerinin üstüne binmesin
+    const b = sistemBul(sis), ara = GOREVLER.filter(g => k.gorev[g.kod] === 1).sort((x, y) => (b ? uzaklik(b, sistemBul(x.sistem)!) - uzaklik(b, sistemBul(y.sistem)!) : 0));
+    for (const g of ara.slice(0, 4)) l.push({ tur: 'ara', baslik: g.ad, alt: g.sistem === sis ? g.hedef : g.sistem, yer: g.is.tur === 'obj' ? `${g.sistem}/olay_${g.is.obj}` : g.sistem, biten: false });
+    if (ara.length > 4) l.push({ tur: 'ara', baslik: `${ara.length - 4} görev daha`, alt: 'Yerleri haritada işaretli', yer: null, biten: false });
     for (const c of k.kontratlar ?? []) l.push({ tur: 'olay', baslik: c.baslik, alt: `${c.ilerleme}/${c.gerek}${c.durum === 'tamam' ? ' · istasyonda teslim et' : ''}`, yer: c.sistem, biten: c.durum === 'tamam' });
     return l;
 }

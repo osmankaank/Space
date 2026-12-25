@@ -17,6 +17,8 @@ export interface HaritaBilgi {
     yerImi: ReadonlySet<string>;
     /** Benim adım. */
     ben: string;
+    /** Işığını yaktığım istasyonlar. */
+    yanan?: readonly string[];
 }
 
 export type Suzgec = { tur: 'maden'; maden: MadenTur } | { tur: 'sinyal' | 'gorev' | 'arkadas' | 'yerimi' };

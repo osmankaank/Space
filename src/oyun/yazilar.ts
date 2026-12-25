@@ -360,7 +360,7 @@ export class Yazilar {
 
         if (this.ipucu) {
             const { tus, is, yer } = this.ipucu, html = `<kbd>${tus}</kbd> ${is}`;
-            if (yer) yerlestir('ipucu', 'ipucu', html, yer.x, yer.z, 64);
+            if (yer) yerlestir('ipucu', 'ipucu', html, yer.x, yer.z, 90);
             else this.etiketKoy('ipucu', 'ipucu', html, innerWidth / 2, innerHeight - 150);
         }
 

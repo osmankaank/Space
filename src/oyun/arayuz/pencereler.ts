@@ -6,7 +6,7 @@ import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePa
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, seferBedeli, type Niyet } from '../../../shared/oyun/evren';
 import { GK, HANLAR, acikHan, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
-import { ADIMLAR, ESKI_ADIMLAR, adimBak, adimBul, adimNo } from '../../../shared/oyun/hikaye';
+import { ADIMLAR, ESKI_ADIMLAR, adimBak, adimBul, adimNo, isiklar } from '../../../shared/oyun/hikaye';
 import { HANEDAN_DEGISIM, ucluler, type Uclu } from '../../../shared/oyun/kayit';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
@@ -201,7 +201,7 @@ export class Pencereler {
             kesif: kod => b.bag.kesif.get(kod) ?? [], hepsiBilinir: () => !!b.bag.ben?.kayit.harita, gezdigim: () => [...b.bag.kesif].filter(([, l]) => l.includes(b.bag.ad)).map(([k]) => k), eksik: () => this.lab.eksik(), sinyal: s => { const q = b.bag.biten.has(`${s.kod}|sinyal`) ? null : sistemSinyali(s, b.bag.saat()); return q && { ...SINYALLER[q.tur], dk: Math.ceil(q.kalan / 60) }; },
             gorevler: () => { const h = this.hikayeHedefi(); return [...(h ? [sistemKodu(h)] : []), ...this.acikGorevler().map(q => q.sistem)]; },
             gorev: kod => this.acikGorevler().find(q => q.sistem === kod) ?? null,
-            atlas: () => b.bag.ben?.kayit.atlas ?? [],
+            atlas: () => b.bag.ben?.kayit.atlas ?? [], yanan: () => (b.bag.ben ? isiklar(b.bag.ben.kayit) : []),
             isaretim: () => b.bag.pilotlar.find(r => r[0] === b.bag.id)?.[5] ?? null,
             isaretle: kod => b.niyet({ t: 'isaret', kod }),
             sicra: (kod, yol) => b.niyet({ t: 'sicra', kod, yol }),
@@ -760,7 +760,7 @@ export class Pencereler {
     /** İstasyondayken, daha önce yanaşılmış çalışan istasyona sefer kaç Kredi; gidilemiyorsa null. */
     private seferBedeli(s: Sistem): number | null {
         const gx = this.b.bag.gx, k = this.b.bag.ben?.kayit, b = sistemBul(sistemKodu(this.b.bag.yerKodu ?? ''));
-        return gx?.hn === 1 && !gx.ar && k && b && s.kod !== b.kod && acikHan(b) && acikHan(s) && k.istasyonlar?.[s.kod] ? seferBedeli(b, s) : null;
+        return gx?.hn === 1 && !gx.ar && k && b && s.kod !== b.kod && acikHan(s, isiklar(k)) && k.istasyonlar?.[s.kod] ? seferBedeli(b, s) : null;
     }
 
     /** Açık ara görevler, yakındaki önce. */

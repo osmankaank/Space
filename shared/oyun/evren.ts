@@ -388,11 +388,16 @@ export function sistemAc(e: Evren, sis: Sistem, oda = sis.kod): SistemOdasi {
     return su;
 }
 
+/** İstasyon çalışıyor mu: hiç düşmemiş ya da odadaki bir pilot ışığını yakmış. Muhafızıyla savaş sürüyorsa kapalıdır. */
+function istasyonAcik(su: SistemOdasi): boolean {
+    return su.bolgeler.get(su.sistem.kod)?.han ?? acikHan(su.sistem, Object.values(su.katilimcilar).flatMap(p => isiklar(p.kayit)));
+}
+
 function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false): Bolge {
     const mevcut = su.bolgeler.get(poi.kod);
     if (mevcut) return mevcut;
     const h = hikayeYeri(poi.kod);
-    const han = poi.tur === 'han' && acikHan(su.sistem);
+    const han = poi.tur === 'han' && istasyonAcik(su);
     const seviye = tehlikeSeviyesi(su.sistem.tehlike);
     const tur = han ? 'istasyon' : 'savas';
     const tanim: YerTanim = {
@@ -420,7 +425,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         merkezZ: poi.z,
         yariCap: Math.max(3200, poi.localR),
         biyom,
-        muhafiz: !ozelGok && !bitenMi(e, su.sistem, `muhafiz/${poi.kod}`),
+        muhafiz: !ozelGok && (poi.tur === 'han' || !bitenMi(e, su.sistem, `muhafiz/${poi.kod}`)),   // düşmüş istasyonunki, ışığı yakmamış pilotu hep bekler
         bos: bos || !!h || ozelGok || !!su.kuyu,   // hikâye yeri veya özel açılış gezegeni: kendi basit düşmanları eklenir
     });
     if (ozelGok) {
@@ -467,7 +472,7 @@ const HAN_AV_R = 4_200;
  */
 export function hanAvPoi(su: SistemOdasi): ScPoi | null {
     const h = su.sys.hanPos;
-    if (!h || !acikHan(su.sistem)) return null;
+    if (!h || !istasyonAcik(su)) return null;
     // Hanın bağlı olduğu gezegenden dışa doğru: av sahası gezegenin üstüne binmesin
     const ana = su.sys.planets.find(q => q.id === su.sys.hanOrbit?.parent)?.pos ?? su.sys.star.pos;
     const dx = h.x - ana.x, dz = h.z - ana.z, d = Math.hypot(dx, dz) || 1;
@@ -695,7 +700,7 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
     w.kazanc.maden = {};
     if (w.kazanc.bossYenildi) {
         if (!hikayeYeri(b.kod)) { bitenYaz(e, su.sistem, `muhafiz/${b.kod}`); bitenYaz(e, su.sistem, 'muhafiz'); }
-        if (su.sistem.han?.dusmus && b.tanim.tur === 'han') isikYak(su, w);
+        if (su.sistem.han?.dusmus && b.tanim.tur === 'han') { b.han = true; isikYak(su, w); }
         kontratIlerleSistem(su, 'boss', w.kazanc.bossYenildi, 1);
         if (su.zar() < 0.25) {
             for (const id of Object.keys(w.gemiler)) {
@@ -755,6 +760,7 @@ export function tarafKati(p: Pick<Pilot, 'kayit'>, s: Sistem): number {
 function yanas(e: Evren, su: SistemOdasi, p: Pilot): void {
     p.kayit.han = su.kod;
     p.hanIcinde = true;
+    if (su.sistem.han?.dusmus) isikYaz(p, su.kod);   // yakan arkadaşıyla gelen
     // Açılış ilk yanaşmada biter; atlayıp doğrudan uçan da takılmaz
     if (acilista(p.kayit.hikaye)) {
         acilisOdulleriTamamla(p.kayit);
@@ -864,7 +870,7 @@ export function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: n
             }
         } else if (isik) {
             ({ x: gx, z: gz, yon: gyon } = varisNoktasi(su.sys, i));
-        } else if (acikHan(sis) && su.sys.hanPos) {
+        } else if (istasyonAcik(su) && su.sys.hanPos) {
             gx = su.sys.hanPos.x + [0, -200, 200, -400][Object.values(su.katilimcilar).filter(q => !q.bot && q !== p && q.hanIcinde).length % 4];   // ilk gelen kelepçeye
             gz = su.sys.hanPos.z + 520;
             gyon = Math.PI;
@@ -1127,7 +1133,7 @@ export const seferBedeli = (a: Sistem, b: Sistem): number =>
 /** Sefer: yalnız yanaşılmış, çalışan istasyonlar arasında; Öz yakmaz, ganimet ve pusu yok. */
 function seferYap(e: Evren, p: Pilot, kod: string): void {
     const su = e.sistemler[p.oda], hs = sistemBul(kod);
-    if (!su || !p.hanIcinde || !acikHan(su.sistem) || !hs || !acikHan(hs) || hs.kod === su.kod || p.sicrama) return;
+    if (!su || !p.hanIcinde || !hs || !acikHan(hs, isiklar(p.kayit)) || hs.kod === su.kod || p.sicrama) return;
     if (!Object.prototype.hasOwnProperty.call(p.kayit.istasyonlar ?? {}, hs.kod)) { mesajSistem(su, `${p.ad}: ${hs.ad} istasyonuna daha önce yanaşmadın`); return; }
     if (p.aranan > 0) { mesajSistem(su, `${p.ad}: aranırken sefere alınmazsın`); return; }
     const bedel = seferBedeli(su.sistem, hs);
@@ -1246,6 +1252,8 @@ function handaDog(e: Evren, p: Pilot, ucretli = true): void {
         sistemdenCik(e, su, p);
         const adim = ADIMLAR[p.kayit.hikaye].kod;
         if (ozelMi(su) && adim === 'taktik') su.bolgeler.delete(`${su.kod}/acilis`);
+        // Muhafız onunla savaşan kalmayınca toparlanır: yarası, düşüp dönene kalmaz
+        if (!ozelMi(su)) for (const [kod, b] of su.bolgeler) if (!Object.keys(b.dunya.gemiler).length && b.dunya.dusmanlar.some(d => d.tur === 'boss' && !d.olu && d.can < d.maxCan)) su.bolgeler.delete(kod);
         if (ozelMi(su) && adim === 'bekci') bekciDinlensin(su.bolgeler.get(`${su.kod}/cekirdek`)?.dunya);
         if (ozelMi(su) && (adim === 'damar' || adim === 'ekli' || adim === 'ikinci_silah')) su.bolgeler.delete(`${su.kod}/kusak`);
     }
@@ -1565,7 +1573,7 @@ export function evrenAdim(e: Evren, dt: number): void {
         }
 
         // Her pilotun kesintisiz uçuş, Öz, han yanaşma, korona ve balon bağlamasını güncelle
-        const hanAcik = acikHan(su.sistem) && !!su.sys.hanPos;
+        const hanAcik = istasyonAcik(su) && !!su.sys.hanPos;
         for (const p of aktifPilotlar) {
             const g = su.gemiler[p.id];
             if (!g) continue;
@@ -1891,16 +1899,23 @@ function kararVer(e: Evren, su: SistemOdasi, p: Pilot, kod: string): void {
     if (a.kod === 'abzu') tasi(e, su, p, 'KL-90-5');
 }
 
+/** İstasyon bu pilota açıldı: yanaşılır, düşen orada uyanır, sefer uğrar. Üçüncüde Eridu da uyanır; oraya bir depo yetmez, seferle gidilir. */
+function isikYaz(p: Pilot, kod: string): void {
+    const l = [...new Set([...isiklar(p.kayit), kod])];
+    if (l.length >= ISIK_GEREK && !l.includes('Alara Han')) l.push('Alara Han');
+    p.kayit.karar.isiklar = l.join(',');
+    for (const q of l) istasyonKaydiAl(p.kayit, q);
+    const a = ADIMLAR[p.kayit.hikaye];
+    if (a.t === 'yak' && l.length >= ISIK_GEREK) hikayeIlerle(p, 'yak', a.yer);
+}
+
 /** Düşmüş istasyonun muhafızı yenildi: ışıklar yanar, oradaki herkesin deposu dolar. */
 function isikYak(su: SistemOdasi, w: Dunya): void {
     for (const id of Object.keys(w.gemiler)) {
         const p = su.katilimcilar[id];
         if (!p || p.bot) continue;
         yakitDegistir(p.kayit, 1_000);
-        const l = isiklar(p.kayit);
-        if (!l.includes(su.kod)) p.kayit.karar.isiklar = [...l, su.kod].join(',');
-        const a = ADIMLAR[p.kayit.hikaye];
-        if (a.t === 'yak' && isiklar(p.kayit).length >= ISIK_GEREK) hikayeIlerle(p, 'yak', a.yer);
+        isikYaz(p, su.kod);
         p.degisti = p.kaydet = true;
     }
     w.olaylar.push(['t', 'isik_yandi']);

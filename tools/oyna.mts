@@ -4,14 +4,14 @@
 import { DUGUM_YAKIN } from '../shared/oyun/objektif';
 import { BOLUMLER, BOLUM_SIRA, bolumEngeli } from '../shared/oyun/bolum';
 import type { Dunya, Dusman, Gemi } from '../shared/oyun/dunya';
-import { aktifBolge, evrenAdim, evrenKur, evrenNiyet, giris, pilotPoiListesi, type Niyet, type Pilot, type SistemOdasi } from '../shared/oyun/evren';
+import { aktifBolge, evrenAdim, evrenKur, evrenNiyet, giris, pilotPoiListesi, type Niyet, type Pilot, type SistemOdasi, seferBedeli } from '../shared/oyun/evren';
 import { HANLAR, acikHan, komsular, rota, sistemBul, tehlikeSeviyesi, uzaklik, yakitBedeli, type Sistem } from '../shared/oyun/galaksi';
 import { HALKALAR, halkaOzellikleri } from '../shared/oyun/halka';
 import type { HanedanId } from '../shared/oyun/hanedan';
 import { ADIMLAR, adimBak, adimNo, isiklar } from '../shared/oyun/hikaye';
 import { KAPTANLAR, kaptanKaydi, beyinKur, dovus, kalanOran, tehlikede, type KaptanCevre } from '../shared/oyun/kaptan';
 import { acikKareler, halkaEkle, halkaTak, yenidenDiz, yeniKayit, type Kayit } from '../shared/oyun/kayit';
-import { MADEN_TURLERI } from '../shared/oyun/maden';
+import { BEDEL, MADEN_TURLERI } from '../shared/oyun/maden';
 import { TURLER, saniyelikHasar, yapiHesapla, yerlesimHucreleri } from '../shared/oyun/parca';
 import { YER_ISI } from '../shared/oyun/sahneler';
 import { zarci } from '../shared/oyun/sistem';
@@ -150,7 +150,7 @@ const ucNokta = (y: () => Nokta | null, yakin: number, sure = 120, savas = true)
 
 function yanas(): boolean {
     const s = su();
-    if (!s || !acikHan(s.sistem)) return false;
+    if (!s || !acik(s.sistem)) return false;
     if (p.hanIcinde) return true;
     for (let i = 0; i < 6 && !p.hanIcinde; i++) {
         uc(s.kod, 300);
@@ -194,6 +194,17 @@ function dukkan(): void {
         if (k().bolumler.includes(b)) degisti = true;
         break;
     }
+    // Mavi ve mor üçlüler, sonra Laboratuvar'da Yakutla renk yükseltme: silahtan başlar, en düşük renkten
+    for (const q of [...k().parcalar]) if (q.n >= 2 && q.n < 4 && k().parcalar.filter(x => x.tur === q.tur && x.n === q.n).length >= 3 && k().kredi > 4_000) { n({ t: 'birlestir', p: q.id }); degisti = true; }
+    if (k().bolumler.length === 3) for (let i = 0; i < 6 && k().kredi > 5_000; i++) {
+        const l = k().izgara.map(z => k().parcalar.find(q => q.id === z.p)!).filter(q => q.n < 4 && !TURLER[q.tur].lanetli).sort((a, c) => a.n - c.n || (TURLER[a.tur].sinif === 'silah' ? 0 : 1) - (TURLER[c.tur].sinif === 'silah' ? 0 : 1)), q = l[0];
+        if (!q) break;
+        const eksik = BEDEL.yukselt[q.n] - k().maden.yakut, once = q.n;
+        if (eksik > 0) n({ t: 'borsa', m: 'yakut', adet: eksik });
+        n({ t: 'lab', is: 'yukselt', p: q.id });
+        if (k().parcalar.find(x => x.id === q.id)!.n === once) break;
+        degisti = true;
+    }
     // Yol 100'lük depoya sığmıyorsa önce Halka
     if (halkaLazim && !k().halkalar.some(h => h.tur === 'derin') && k().kredi >= HALKALAR.derin.fiyat) n({ t: 'halkaTakas', tur: 'derin' });
     const siradaki = BOLUM_SIRA.find(b => !k().bolumler.includes(b)), ayir = siradaki ? BOLUMLER[siradaki].kredi : 0;
@@ -214,11 +225,12 @@ function yol(a: Sistem, b: Sistem): { bedel: number; yol: string[] } | null {
     }
     return bedelBellek.get(ad)!;
 }
-const ACIK = HANLAR.filter(h => acikHan(h));
+/** Çalışan ya da ışığını yaktığı istasyon. */
+function acik(s: Sistem): boolean { return acikHan(s, isiklar(k())); }
 /** İstasyondan istasyona, deposu yeten en ucuz yol; ilk durak. Yol yoksa null. */
 function ilkDurak(hedef: Sistem, donus: boolean): string | null {
     const kap = depo().kap, bas = su()!.sistem, uzak = new Map<string, number>([[bas.kod, 0]]), once = new Map<string, string>(), kuyruk = [bas], bitti = new Set<string>();
-    const geri = donus && !acikHan(hedef) ? Math.min(...ACIK.map(h => (uzaklik(h, hedef) < 9_000 ? yol(hedef, h)?.bedel ?? 1e9 : 1e9))) : 0;
+    const geri = donus && !acik(hedef) ? Math.min(...HANLAR.filter(acik).map(h => (uzaklik(h, hedef) < 9_000 ? yol(hedef, h)?.bedel ?? 1e9 : 1e9))) : 0;
     while (kuyruk.length) {
         kuyruk.sort((a, b) => uzak.get(a.kod)! - uzak.get(b.kod)!);
         const s = kuyruk.shift()!;
@@ -226,7 +238,7 @@ function ilkDurak(hedef: Sistem, donus: boolean): string | null {
         bitti.add(s.kod);
         if (s.kod === hedef.kod) break;
         const elde = s === bas ? k().yakit : kap;
-        for (const h of [...ACIK, hedef]) {
+        for (const h of [...HANLAR.filter(acik), hedef]) {
             if (bitti.has(h.kod) || uzaklik(s, h) > 13_000) continue;
             const y = yol(s, h);
             if (!y || y.bedel + (h.kod === hedef.kod ? geri : 0) > elde) continue;
@@ -255,8 +267,10 @@ function sistemeGit(kod: string): boolean {
         if (!canli()) { yasa(100, canli); continue; }
         const h = sistemBul(kod)!, d = ilkDurak(h, true) ?? ilkDurak(h, false);
         if (d) { if (sicra(d) && d !== kod && yanas()) dukkan(); continue; }
+        // Depo yetmez ama sefer kalkıyor (ışıkları yanan Eridu)
+        if (acik(h) && k().istasyonlar?.[kod] && acik(su()!.sistem) && yanas() && k().kredi >= seferBedeli(su()!.sistem, h)) { n({ t: 'sefer', kod }); for (let j = 0; j < 20 * 30 && p.yolda > 0; j++) tik(); yasa(2, () => false); continue; }
         // Öz yetmiyor: buradaki istasyonda doldur, yoksa çekici çağır (son istasyonda uyanır)
-        if (acikHan(su()!.sistem)) {
+        if (acik(su()!.sistem)) {
             const once = k().yakit;
             if (p.hanIcinde) { uc(pilotPoiListesi(su()!, p).find(q => q.tur === 'gezegen')?.kod ?? '', 3_000); }
             if (yanas()) dukkan();
@@ -291,7 +305,7 @@ function avlan(sure: number): void {
             if (d) vur(d);
         });
         const q = g();
-        if (q && !q.olu && kalanOran(q) < 0.45 && acikHan(s.sistem)) { if (yanas()) dukkan(); }
+        if (q && !q.olu && kalanOran(q) < 0.45 && acik(s.sistem)) { if (yanas()) dukkan(); }
     }
 }
 function kaz(sure: number, zincir: number): boolean {
@@ -338,11 +352,11 @@ function guclen(): void {
     const s0 = k().seviye, son = sn + 2_400;
     while (k().seviye === s0 && sn < son) {
         if (!canli()) { yasa(100, canli); continue; }
-        if (!acikHan(su()!.sistem)) sistemeGit(k().han);
+        if (!acik(su()!.sistem)) sistemeGit(k().han);
         if (yanas()) dukkan();
         avlan(600);
     }
-    if (canli() && acikHan(su()!.sistem) && yanas()) dukkan();
+    if (canli() && acik(su()!.sistem) && yanas()) dukkan();
 }
 
 // ---------------------------------------------------------------- hikâye
@@ -387,7 +401,15 @@ function dene(): void {
     const a = adimBak(k()), kod = a.kod, sis = a.yer.split('/')[0], gecti = () => adimKod() !== kod;
     if (acilisYap[kod]) { acilisYap[kod](); return; }
     if (a.t === 'son') return;
-    if (a.t === 'yak') { const h = [...HANLAR].slice(18).find(q => !isiklar(k()).includes(q.kod))!; if (sistemeGit(h.kod)) { uc(h.kod, 700); yasa(500, () => gecti() || isiklar(k()).includes(h.kod), () => { const q = g()!, d = w()?.dusmanlar.filter(x => !x.olu && !x.gemi && x.tur !== 'kristal').sort((x, y) => (x.tur === 'boss' ? 1 : 0) - (y.tur === 'boss' ? 1 : 0) || uz(x, q) - uz(y, q))[0]; if (d) vur(d); }); yasa(15, () => false); } return; }
+    if (process.env.IZ && a.t === 'yak') { const h = [...HANLAR].slice(18).find(q => !isiklar(k()).includes(q.kod))!, r = yol(su()!.sistem, h), y = p.yapi; console.log(`  IŞIK ${isiklar(k()).length}/3 → ${h.ad} yer ${tehlikeSeviyesi(h.tehlike)} | yol ${r?.bedel.toFixed(0)}/${depo().kap} Öz | sv ${k().seviye} can ${y.maxCan} kalkan ${y.maxKalkan} hız ${y.hiz} hasar/sn ${Math.round(saniyelikHasar(y))} | ${k().izgara.map(z => { const x = k().parcalar.find(o => o.id === z.p)!; return x.tur + x.n; }).join(' ')}`); }
+    if (a.t === 'yak') { const h = [...HANLAR].slice(18).find(q => !isiklar(k()).includes(q.kod))!; if (sistemeGit(h.kod)) { uc(h.kod, 700); let kacar = false; yasa(500, () => gecti() || isiklar(k()).includes(h.kod), () => {
+        const q = g()!, m = su()!.sys.hanPos!, ic = aktifBolge(su()!, p)?.kod === h.kod, u = uz(q, m) || 1;
+        // Canı azalınca bölgenin dışına çekilir, kalkan dolunca döner
+        kacar = kacar ? kalanOran(q) < 0.95 : kalanOran(q) < 0.4;
+        if (kacar) { if (tikNo % 6 === 0) n({ t: 'git', x: m.x + (q.x - m.x) / u * 6_500, z: m.z + (q.z - m.z) / u * 6_500 }); return; }
+        const d = ic ? w()?.dusmanlar.filter(x => !x.olu && !x.gemi && x.tur !== 'kristal').sort((x, y) => (x.tur === 'boss' ? 0 : 1) - (y.tur === 'boss' ? 0 : 1) || uz(x, q) - uz(y, q))[0] : undefined;   // sürü yenilenir: doğrudan muhafıza
+        if (d && uz(d, q) < 3_000) vur(d); else if (tikNo % 6 === 0) n({ t: 'git', x: m.x, z: m.z });
+    }, false); yasa(15, () => false); } return; }
     if (!sistemeGit(sis)) return;
     if (a.t === 'yanas' || (a.t === 'sec' && !a.yer.includes('/'))) { if (yanas()) { if (a.t === 'sec') n({ t: 'sec', kod: kod === 'taraf' ? TARAF : a.secenek![0].kod }); dukkan(); } return; }
     if (a.t === 'obj') { if (a.zincir) { const b = pilotPoiListesi(su()!, p).filter(q => q.tur === 'kusak'); if (b[0] && uc(b[0].kod, 700)) kaz(240, a.zincir); } else karsilasma(a.obj!); yasa(3, gecti); return; }

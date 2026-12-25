@@ -33,6 +33,8 @@ export interface HaritaBag {
     kesif(kod: string): readonly string[];
     /** GOD: gezilmemiş yıldızlar da bilinir. */
     hepsiBilinir(): boolean;
+    /** Işığını yaktığım istasyonlar. */
+    yanan(): string[];
     /** Gezdiğim sistemlerin kodları. */
     gezdigim(): string[];
     /** Görevi olan sistemler. */
@@ -194,7 +196,7 @@ export class Harita {
     private bilgiTazele(): void {
         this.bilgi = {
             pilotlar: this.bag.pilotlar(), gorev: new Set(this.bag.gorevler()), sinyal: s => !!this.bag.sinyal(s), kesif: k => (this.bag.hepsiBilinir() ? [this.bag.ad()] : this.bag.kesif(k)),
-            yerImi: new Set(yerImiOku(localStorage, this.bag.ad())), ben: this.bag.ad(),
+            yerImi: new Set(yerImiOku(localStorage, this.bag.ad())), ben: this.bag.ad(), yanan: this.bag.yanan(),
         };
     }
 
@@ -474,7 +476,7 @@ export class Harita {
         if (suzAcik) {
             this.yaz(this.el.suz, `<span><b>${this.suzler.length}</b> süzgeç · ${this.suzEslesen.toLocaleString('tr-TR')} sistem</span><button data-is="suz-temizle" title="Süzgeçleri temizle">×</button>`);
         }
-        if (s) this.yaz(this.el.panel, panelHtml(s, panelVerisi(s, b, bilgi.pilotlar, this.bag.biten()), {
+        if (s) this.yaz(this.el.panel, panelHtml(s, panelVerisi(s, b, bilgi.pilotlar, this.bag.biten(), bilgi.yanan), {
             bilinir: this.bilinir(s), buradami: s.kod === b?.kod, yerImi: bilgi.yerImi.has(s.kod), ilkGoren: this.bag.kesif(s.kod)[0] ?? null, sinyal: this.bag.sinyal(s), gorev: this.bag.gorev(s.kod), atlas: this.bag.atlas().includes(s.yildiz), isaretli: this.bag.isaretim() === s.kod, duzey: this.duzey, galaksiVar: galVar,
             sefer: this.bag.sefer(s), rotaYazi: hedef?.kod === s.kod && r ? `Rota çizili · ${r.length - 1} durak` : 'Rota çiz',
         }));

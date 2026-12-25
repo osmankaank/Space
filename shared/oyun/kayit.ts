@@ -8,7 +8,7 @@ import { sistemKarsilasmalari } from './yildiz';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { GOREVLER } from './gorev';
 import { HANEDANLAR, type HanedanId } from './hanedan';
-import { ADIMLAR, ESKI_ADIMLAR, ESKI_ADIMLAR_7, ESKI_ADIMLAR_8, ESKI_ADIMLAR_9, acilista, adimNo } from './hikaye';
+import { ADIMLAR, ESKI_ADIMLAR, ESKI_ADIMLAR_7, ESKI_ADIMLAR_8, ESKI_ADIMLAR_9, acilista, adimNo, isiklar } from './hikaye';
 import { bossKaydi, type Kontrat } from './kontrat';
 import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, bosKese, kalibreBedeli, type MadenKesesi, type MadenTur } from './maden';
 import {
@@ -314,7 +314,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         cubuk: [],
         halkalar: [],
         takiliHalkalar: [],
-        han: typeof h.han === 'string' && acikHan(HANLAR.find(x => x.kod === h.han) ?? null) ? h.han : HANLAR[0].kod,
+        han: typeof h.han === 'string' && acikHan(HANLAR.find(x => x.kod === h.han) ?? null, typeof h.karar?.isiklar === 'string' ? isiklar(h) : []) ? h.han : HANLAR[0].kod,
         yakit: ondalikSayi(h.yakit, GK.DEPO, 0, 200),
         aranan: sayi(h.aranan, 0, 0, 3600),
         hikaye,

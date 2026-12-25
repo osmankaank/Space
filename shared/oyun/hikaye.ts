@@ -307,11 +307,11 @@ export const TELSIZ: Record<string, Satir[]> = {
     ],
     isiklar: [
         { kim: 'Hatra komutanı', soz: 'Bundan sonrası karanlık. İçerideki altı istasyonu yaratıklar tutuyor.' },
-        { kim: 'Hatra komutanı', soz: 'Muhafızını yendiğin istasyonun ışıkları yanar ve deponu doldurur. Üçünü yakarsan Eridu\'ya varırsın.' },
+        { kim: 'Hatra komutanı', soz: 'Muhafızını yendiğin istasyon yeniden açılır: yanaş, depoyu doldur, düşersen orada uyan. Üçü yanarsa Eridu\'ya sefer kalkar.' },
         { kim: 'Hatra komutanı', soz: 'Araları uzun, yüz Öz\'lük depo yetmez. Yola çıkmadan Derin Keşif Halkası tak.' },
     ],
-    isik_yandi: [{ kim: 'Kavis', soz: 'Işıklar yandı. İstasyonun yedek Öz\'ünü depoya aldım.' }],
-    arsiv: [{ kim: 'Kavis', soz: 'Üç istasyon yanıyor. Eridu\'daki Kapı da uyandı, içinden bir yayın geliyor.' }],
+    isik_yandi: [{ kim: 'Kavis', soz: 'Işıklar yandı, depo doldu. Yanaş ki düşersen burada uyanasın.' }],
+    arsiv: [{ kim: 'Kavis', soz: 'Üç istasyon yanıyor. Eridu\'daki Kapı da uyandı, içinden bir yayın geliyor.' }, { kim: 'Kavis', soz: 'Eridu\'ya depo yetmez. Işığını yaktığın bir istasyona yanaş, haritadan sefere bin.' }],
     abzu: [
         { kim: 'Labarna\'nın kaydı', soz: 'Ben Labarna, Abzu\'nun bekçisiyim. Kalp kırk yıldır kuruyor. Size söylemedim, çünkü çaresi yoktu.' },
         { kim: 'Kavis', soz: 'Kapı açık. Öbür ucu Abzu. Hazır olunca geç.' },
