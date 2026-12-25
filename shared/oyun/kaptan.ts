@@ -24,9 +24,9 @@ export const HUY_ADI: Record<Huy, string> = { korkusuz: 'korkusuz', temkinli: 't
 /** Canı ve kalkanı bu payın altına inince çekilir. */
 const CEKILME: Record<Huy, number> = { korkusuz: 0.12, temkinli: 0.5, kurnaz: 0.35, yardimsever: 0.28, kinci: 0.2 };
 
-const ADLAR = `Tudhal İdrim Kubaba Rimuş Puduh Naram Zimri Hantil Telipin Argişt Enmer Rusa Sardur İşpuin Şarkal Maniş Tarhun Arnuva Mursil Huzzi
+const ADLAR = `Tudhal Astat Kubaba Rimuş Tavana Naram Kilamu Hantil Telipin Erimen Enmer Rusa Sardur İşpuin Şarkal Maniş Tarhun Arnuva Mursil Huzzi
 Zidan Ammun Alluva Samsu Burna Kadaş Tukul Eriba Asar Belşar Kandal Gungun Varad Urnam Şulgi Amarsin Gudea Akurgal Entem Lumma Puzur İrkab İgriş Yarim
-Niqma Abban Şarra Lugal Ekur Nintur Sabium Kaştil Meli Agum Ulam Harba Kurti Asinu Tiglat Arik Enlila Ninsun Hattuş Labarn Kurunta`.split(/\s+/);
+Niqma Abban Şarra Lugal Ekur Nintur Sabium Kaştil Meli Agum Ulam Harba Kurti Asinu Tiglat Arik Enlila Ninsun Hattuş Hantaş Kurunta`.split(/\s+/);
 const HUYLAR: readonly Huy[] = ['korkusuz', 'temkinli', 'kurnaz', 'yardimsever', 'kinci'];
 
 /** Her istasyonda bir avcı, bir tüccar, bir devriye; ikinci istasyondan sonra birer de korsan (iki istasyonda bir). */
