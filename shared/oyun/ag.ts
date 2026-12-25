@@ -327,7 +327,7 @@ export function sistemDurumPaketi(
     const myG = su.gemiler[p.id];
     const ox = myG?.x ?? 0, oz = myG?.z ?? 0;
     const obj = !karsilasmaAcik(p, su) ? [] : su.objektifler
-        .filter(o => !o.gizli && o.durum !== 'tamam' && o.durum !== 'basarisiz')
+        .filter(o => !o.gizli && (o.tur === 'yapi' || (o.durum !== 'tamam' && o.durum !== 'basarisiz')))
         .map(o => objPaketle(o, ox, oz));
     const pkt: DurumPaketi = {
         t: 'd',

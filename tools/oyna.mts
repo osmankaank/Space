@@ -439,6 +439,7 @@ while (adimKod() !== SON && adimKod() !== 'son') {
     const once = k().hikaye, d0 = say.dusme;
     dene();
     if (!canli()) yasa(100, canli);
+    if (k().hikaye < once) { deneme++; guclen(); continue; }   // Labarna'ya yenildi, Kapı'ya döndü
     if (k().hikaye !== once) {
         const a = ADIMLAR[basAdim], yerSv = a.yer ? tehlikeSeviyesi(sistemBul(a.yer.split('/')[0])?.tehlike ?? 0) : 1;
         perde[a.perde] = (perde[a.perde] ?? 0) + sn - bas;

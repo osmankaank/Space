@@ -44,7 +44,7 @@ export function hikayeCubugu(d: Pick<DurumPaketi, 'hk' | 'w' | 'gx' | 'poi'>, a:
 /** Yakındaki karşılaşma: başlık, durum ve en çok üç düğme. Yoksa ya da söyleyecek bir şey yoksa null. */
 export function etkilesim(d: Pick<DurumPaketi, 'obj'> & Partial<Pick<DurumPaketi, 'g'>>, ben: Pick<OyuncuSatiri, 'id' | 'kr' | 'olu'>, x: number, z: number): Etkilesim | null {
     if (ben.olu) return null;
-    const o = d.obj?.find(q => Math.hypot(q.x - x, q.z - z) < YAKIN);
+    const o = d.obj?.find(q => q.d !== 't' && Math.hypot(q.x - x, q.z - z) < YAKIN);
     if (!o) return kaptanla(d.g ?? [], ben, x, z);
     const dugum = (ad: string, dugumId: string): Eylem => ({ ad, n: { t: 'objEtkilesim', objId: o.id, dugumId } });
     let durum = '', eylemler: Eylem[] = [];

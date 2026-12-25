@@ -29,6 +29,13 @@
 | 20 | B | Parti penceresi | Gelen takas ve düello isteği, üyenin satırına tıklanmadan görünmüyor | Kabul düğmesi kapalı menünün içinde | düzeldi |
 | 21 | B | Uçuş | Fare hareketi gelmeden basılan tık (dokunmatik, pencereye dönüş) gemiyi başka yere yolluyor | Basış konumu son hareketten okunuyordu | düzeldi |
 | 22 | B | Muhafızlar | Baştan sona mavi, en iyi dizilimli 10. seviye gemi dengi muhafızı 2–3 sn'de bitiriyor | Muhafız canı donanımla büyümüyor; eski gemide de böyleydi | düzeldi: 17–38 sn |
+| 23 | A | Son perde | İkinci ışığa giderken düşen Hatra'da uyanıyor, yol 210 Öz, en büyük depo 170: oyun kilitleniyor | Yakılan istasyon yalnız o an depo dolduruyordu | düzeldi: yakılan istasyon açılır |
+| 24 | A | Eridu | "Üçünü yakarsan Eridu'ya varırsın" deniyor, yol 276 Öz; Labarna'ya her yenilişte 468 Öz | Sefer düşmüş istasyona gitmiyordu | düzeldi: üçüncü ışıkta Eridu uyanır |
+| 25 | A | Tecrübe | Labarna'ya yenilip Kapı'dan her geçişte seviyenin %40'ı geliyor; bot ölerek 549. seviyeye çıktı | Geri alınan adım yeniden ödüyordu | düzeldi |
+| 26 | B | Yapılar | Kaydı okunan gözlemevi ekrandan siliniyor | Biten karşılaşma çizilmiyordu | düzeldi |
+| 27 | B | Kendi Öz'ün | Kuşağın kayaları bitince adım yarım saat bekletiyor | Yalnız zincir sayılıyordu | düzeldi |
+| 28 | B | Bekçi | Açılışta düşenin karşısına canı dolu çıkıyor; yerinde duran yeni oyuncu geçemiyor | Yara silinmiyordu, kart dönmeyi söylemiyordu | düzeldi |
+| 29 | C | Görevler | On beş ara görev açıkken pencere mini haritanın üstüne biniyor | Liste sınırsızdı | düzeldi |
 
 ## Bakılan yerler
 
@@ -44,7 +51,9 @@ sona (muhafızlar, iki jeneratör, çekirdek, geri sayım, kaçış; başlangı�
 Aynı gün yeni gemiyle: eğitim baştan sona (Uyanış'tan Otrar'a, gövde ve ilk kare dersi dahil), vurulan konvoy ve Namtar, sayfayı
 yenileyip aynı adımda sürme, iki pilotla parti, gemi inceleme, takas (iki kayıtta da doğrulandı) ve düello.
 
+Botun bulduklarından sonra: üç ışık, Eridu seferi, iki pilotla ortak ışık, üç yapı türü, Kayıp Elçi görevi, takılı silahların gemideki yeri.
+
 ## Bakılmadı
 
-VN-83-2'deki konvoy ve Nergal (C5'te değişecek) · Kara Borsa'nın ekranı · yolda pusu (yalnız denetimde) · iki ayrı bilgisayardan
+Kara Borsa'nın ekranı · yolda pusu (yalnız denetimde) · iki ayrı bilgisayardan
 bağlantı · uzun oturumda bellek.

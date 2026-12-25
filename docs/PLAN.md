@@ -388,7 +388,7 @@ class KameraSahnesi { oynat(kod: string, kareler: readonly Kare[]): void; gec():
 **Karar:** Yapı, `kırık uç` modüllü küçük bir dizilimdir (boy 1). İşi bir tane: sürüsünü temizle, enkazın kaydını al. Kayıt tek cümledir (40 cümlelik havuz, dünya hakkında), yanında o yıldızın madeninden 4 verir. Yarım saat geri gelmez.
 
 - [ ] **Step 1: Denetimler:** `yıldızların %23–27'sinde yapı var` · `aynı yıldızda hep aynı` · `kayıt bir kez alınır` · `maden geliri damarın yarısını geçmez`.
-- [ ] **Step 2:** Uygula, canlı bakış, commit: `feat(kesif): terk edilmis yapilar`
+- [x] **Step 2:** Uygula, canlı bakış, commit: `feat(kesif): terk edilmis yapilar`
 
 ### Task D3: DarkOrbit'ten kalan 14 model
 

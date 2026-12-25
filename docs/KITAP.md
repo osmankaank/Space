@@ -88,7 +88,7 @@ Muhafızlar: Namtar ve Nergal (1. perde), Anzu (3. perde), Labarna (5. perde). B
 | Adım | Yer | Ne olur |
 |---|---|---|
 | Son Açık İstasyon | Hatra | Merkeze depo yetmez; Derin Keşif Halkası gerekir |
-| Üç Işık | Sippar–Eridu | Üç düşmüş istasyonun muhafızını yen; yanan istasyon depoyu doldurur |
+| Üç Işık | Sippar–Eridu | Üç düşmüş istasyonun muhafızını yen; yanan istasyon yeniden açılır, düşersen orada uyanırsın. Üçüncüde Eridu'ya sefer kalkar |
 | Eridu Kapısı | Eridu | Labarna'nın kaydı ve Kapı |
 | Labarna | Abzu | Canı azaldıkça üç hanedanın gövdesinden geçer |
 | Kopuş | Abzu | Merkez çöker, 30 saniye sonra herkes fırlatılır |

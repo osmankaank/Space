@@ -545,7 +545,9 @@ const dt = 1 / D.TICK_HZ;
         if (p.sistem !== 'KL-90-5') ok(false, 'Kapı Abzu\'ya götürür');
         yer('KL-90-5/labarna'); const lb = () => w().dusmanlar.find(d => d.tur === 'boss')!; lb().can /= 2;
         n({ t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.3); bek('abzu', 'Abzu\'da düşen Kapı\'ya döner');
+        const tec = () => `${p.kayit.seviye}/${Math.round(p.kayit.tecrube)}`, once = tec();
         git('Alara Han'); yer('Alara Han/arsiv'); n({ t: 'sec', kod: 'gec' }); kos(SICRAMA_YOLU + 0.3);
+        if (tec() !== once) ok(false, `Kapı'dan yeniden geçmek tecrübe vermez: ${once} → ${tec()}`);
         yer('KL-90-5/labarna'); if (lb().can < lb().maxCan) ok(false, 'düşüp dönen muhafızı yaralı bulmaz');
         yen(); bek('kopus'); kos(YER_ISI.KAC_SN.kopus + 0.3); bek('son'); kos(SICRAMA_YOLU + 0.3);
         if (p.sistem !== 'Hatun Han' || !p.hanIcinde) ok(false, 'fırlatılan Hatra\'da uyanır');
@@ -641,6 +643,11 @@ const dt = 1 / D.TICK_HZ;
     hepsiniOldur(aktifBolge(su, p)!.dunya); su.olaylar.length = 0; kos(3.3);
     ok(o.durum === 'tamam' && p.kayit.maden[m] === once + YAPI_MADEN && su.olaylar.some(q => q[0] === 'kayit' && q[1] === 'y' && q[3].length > 20), 'temizlenince kaydı çalar, madeni verir');
     kos(0.2); ok(bitenler(e).includes(`${s.kod}|yapi`), 'yarım saat geri gelmez');
+    const gor = () => sistemDurumPaketi(e.sistemler[p.oda], sistemGemileri(e.sistemler[p.oda]), p, galaksiDurumu(e, p), false).obj?.find(q => q.tur === 'yapi')?.d;
+    ok(gor() === 't', 'kaydı okunan yapı yerinde durur');
+    evrenNiyet(e, 'y', { t: 'god', k: 'git', a: [HANLAR[0].kod] }); kos(YER_OMRU + SICRAMA_YOLU + 2); evrenNiyet(e, 'y', { t: 'god', k: 'git', a: [s.kod] }); kos(SICRAMA_YOLU + 0.3);
+    const o2 = e.sistemler[p.oda].objektifler.find(q => q.tur === 'yapi')!; Object.assign(e.sistemler[p.oda].gemiler.y, { x: o2.x + 300, z: o2.z, hiz: 0 }); kos(4);
+    ok(o2 !== o && gor() === 't' && p.kayit.maden[m] === once + YAPI_MADEN, 'yarım saat içinde dönen yapıyı görür, kaydı yeniden ödemez');
 }
 
 // ---------------------------------------------------------------- GOD

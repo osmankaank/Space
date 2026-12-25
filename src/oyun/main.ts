@@ -781,7 +781,7 @@ class Oyun {
 
         this.yazilar.benEtiketi = kod !== 'uyanis' && kod !== 'kamera';
         // Yanaşınca istasyon kendiliğinden açılmaz: tek tuş istasyonun yanında
-        this.yazilar.ipucu = d.gx.hn === 1 && d.w.ist && !this.pen.istasyonAcik() ? { tus: 'F', is: 'İstasyon', yer: Math.hypot(d.w.ist.x - this.sahne.ox, d.w.ist.z - this.sahne.oz) < 900 ? d.w.ist : { x: this.sahne.ox, z: this.sahne.oz } } : null;
+        this.yazilar.ipucu = d.gx.hn === 1 && d.w.ist && !this.pen.istasyonAcik() ? { tus: 'F', is: 'İstasyon', yer: { x: this.sahne.ox, z: this.sahne.oz } } : null;
 
         const gemi = { x: this.sahne.ox, z: this.sahne.oz }, uzak = (p: { x: number; z: number }) => Math.hypot(p.x - gemi.x, p.z - gemi.z);
         const kilit = me && me.k !== null ? this.sahne.konum(me.k, d, this.bag.id) : null;

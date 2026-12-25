@@ -62,7 +62,10 @@ Ganimet oranı değişmez.
    tam vurur, ek atışlar %35 (yeşilde %50).
 4. **Gövde parçası sayı ekler.** Motor yoksa gemi gitmez, Kalkan yoksa kalkan sıfırdır.
 5. **Yuva:** Kalkan ve Motor kendi yuvasındaki her karede güçlenir, başka yuvada zayıflar (Karkas %20, Zemheri %30).
-6. Parça ızgaranın üstünde tutulurken bırakılırsa hasar, can, kalkan ve hızın ne kadar değişeceği yazar.
+6. Parça ızgaranın üstünde tutulurken bırakılırsa hasar, can, kalkan ve hızın ne kadar değişeceği yazar. Bırakılınca o karelerdeki eski
+   parçaların hepsi ambara iner.
+7. **Takılı silah gemide görünür** (`silah3d.ts`): ızgarada durduğu adanın gemideki yerine oturur, ışığı parçanın renginde yanar, atış onun
+   namlusundan çıkar. Top'taki tek silah büyük durur.
 
 **Silahlar** (gri, `parca.ts` `SILAH`)
 
@@ -181,6 +184,9 @@ daha sert vurur; aynı dövüşte alınan toplam hasar eskisiyle aynıdır (öl�
 Dev Kruvazör (jeneratörleri vur, patlamadan kaç) · Çöküş Yarığı (kestikçe büyür ve daha çok öder) · Arena (al ve çık ya da ikiye katla).
 Kara Borsa seyrek bir dükkândır. Savaşı durdurup bilmece oynatan karşılaşma eklenmez.
 
+**Terk edilmiş yapılar** (`yapi.ts`): istasyonsuz yıldızların dörtte birinde istasyon, rafineri ya da gözlemevi. Yaklaşınca sürüsü uyanır; temizleyip yanında üç
+saniye duran, orada yaşayanın son kaydını dinler ve yıldızın madeninden 4 alır. Kırk kayıt var. Yapı kaydı okunduktan sonra da yerinde durur.
+
 ## 5. Galaksi
 
 - **Tek, ortak galaksi.** Sistemler saklanmaz, adresinden hesaplanır. 31.733 sistem.
@@ -224,7 +230,7 @@ Peşinde düşman varken hızlı uçuş çalışmaz.
 
 - **Rota kaç durak olursa olsun tek yolculuktur:** bir J, bir hazırlık (5 sn), bir tünel. Depo yetmezse yettiği durakta biter. Öz bedeli
   durak durak gitmekle aynıdır. Yol kesilirse o durakta kavgaya düşersin, kavga sürerken yeniden sıçranmaz.
-- Düşmüş istasyonlara sefer yok; merkeze inen yol hep uçularak geçilir.
+- Işığını yakmadığın düşmüş istasyona sefer yok; merkeze inen yol uçularak açılır.
 
 **Öz** şuralardan dolar: istasyon (Kredi'yle) · yıldızdan yavaş çekim (yaratıklar sezer) · Ayrıştır · maden zinciri · kesilen düşmandan küçük damla.
 **Bedeli ve düşme oranları gevşetilmez.**
@@ -240,7 +246,12 @@ parçalardan kurulur, aynı kurallarla uçar. İstasyona yanaşır, maden taşı
 yolu hesaplanır. Yakındaki avcı ya da devriye Krediyle yirmi dakika eşlik eder.
 
 **Karne** (4. perdeden sonra): Terka'dan içerideki istasyonlar yarım saatte bir en çok 60 Öz verir. **Yemin:** 2. perdede seçilen hanedanın istasyonunda yakıt
-%10 ucuz, rakibinkinde %10 pahalı. **Düşmüş istasyon:** muhafızı yenilince ışıkları yanar ve depo dolar.
+%10 ucuz, rakibinkinde %10 pahalı. 
+
+**Düşmüş istasyon** (`evren.ts` `istasyonAcik`, `isikYaz`): muhafızı yenilince ışıkları yanar, depo dolar ve istasyon **o pilota açılır:** yanaşılır, düşen orada
+uyanır, sefer uğrar. Yakan arkadaşıyla yanaşanın da ışığı yanar; muhafızla savaş sürerken kimseye açık değildir. Borsası yoktur. Üçüncü ışıkta Eridu da uyanır.
+Işıktan ışığa yol 62, 147 ve 42 Öz: Derin Halka'nın deposu (170) yeter. Üçüncü ışıktan Eridu'ya 276 Öz tutar, oraya seferle gidilir. Işıklar olmadan düşen pilot
+Hatra'da uyanıp 210 Öz'lük yola çıkamıyordu; bunu oyunu oynayan bot buldu.
 
 ## 6. Co-op
 
@@ -304,9 +315,10 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
 - **Omurga:** yol merkezi kuruttu; Sarmal boyunca içeri inersin, 5. perdenin sonunda merkez patlar ve galaksinin öbür ucuna fırlatılırsın.
   Oyun 1.0'da orada biter. Öbür kol sonraya kalır (`SONRA.md`).
 - **Bugün oynanan:** açılış (14 sn giriş, sonra Uyanış'tan Otrar'a; atlanabilir) ve beş perde: Son Konvoy, Üç Hanedan, Sönen Yıldız, Kıtlık, Abzu.
-  Yol üstünde beş ara görev (`gorev.ts`). Adım tablosu `KITAP.md`'de.
+  Yol üstünde on beş ara görev (`gorev.ts`); Görevler penceresi en yakın dördünü gösterir, gerisi haritada işaretlidir. Adım tablosu `KITAP.md`'de.
 - **Adım türleri** (`hikaye.ts` `Tetik`): yanaş, yen, seç, karşılaşmayı bitir, dayan, topla, kaç, düşmüş istasyonu yak. Üç karar kayıtta durur ve kapanışta yazılır.
-- **Abzu'ya yalnız Eridu'daki Kapı'dan girilir**; orada düşen Kapı'ya döner. Eridu'ya varmak Derin Keşif Halkası ister (en uzun adım 146 Öz).
+- **Abzu'ya yalnız Eridu'daki Kapı'dan girilir**; orada düşen Kapı'ya döner, uyandığı yer Eridu'dur. Muhafız, onunla savaşan kalmayınca toparlanır;
+  yarası dönene kalmaz. Kapı'dan geçmek tecrübe vermez, yoksa ölerek seviye atlanırdı.
 - Metin telsizden gelir (`hikaye.ts` `TELSIZ`); perde başında adı ve bir kayıt satırı yazar. Hikâyeden bağımsız her yere gidilir. Adım pilot başınadır, yerler ortaktır.
 
 ## 12. Görünüş ve ses
@@ -317,7 +329,7 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
 - **Çöküş Yarığı** kendi gölgelendiricisidir; hazır model değildir.
 - **Kim kimdir:** hanedan gemileri düz yüzeyli ve simetrik; Çöküş yaratıkları kırık kabuk, mor çatlak, zümrüt çekirdek. Rol siluetten okunur.
 - **Oyuncu gemisi:** onaylı çizimin (`docs/taslak/gemi-2.png`) beş parçası, `tools/gemi_pisir.py` yerine oturtur. Açılmamış parça çizilmez; bütün gemi 150 br.
-- **Modeller:** `public/assets/model/`; gemi `tools/gemi_pisir.py`, yapılar `tools/yapi_pisir.py`, denetim `tools/model_denetle.mjs`. DarkOrbit varlığı kalmadı.
+- **Modeller:** `public/assets/model/`; gemi `tools/gemi_pisir.py`, takılan altı silah `tools/silah_pisir.py`, yapılar `tools/yapi_pisir.py`, denetim `tools/model_denetle.mjs`. DarkOrbit varlığı kalmadı.
 - **Yapılar** (`yapilar.ts`): istasyon, arena ve kara borsa aynı dört modülden, yıldızın tohumundan dizilir. Düşmüş istasyon aynı modüllerin kırılmışıdır; Kapı da
   aynı kollardan bir halkadır.
 - **Ses** (`src/ses/`): yankı yok, her şey kokpitin içinden duyulur. Yeni ses `tools/ses_hazirla.py` ile girer.
@@ -331,8 +343,8 @@ Her faz bir soruyla biter; cevap "hayır"sa sonrakine geçilmez.
 | Faz 0–1, A | Kurtarma, hata turu, adlar, galaksi, savaş kuralları, fiziksel ganimet, maden kayası | bitti |
 | B | Beş parçalı gemi, hanedanlar, seviye, kayıt göçü | bitti, oynanacak. Modeli (B6) D'nin başında |
 | C | Açılış, kısa eğitim, ayrışan muhafızlar, 1. perde | bitti |
-| D | Dizilen istasyonlar, gemi ve öbür modeller | bitti; terk edilmiş yapılar (D2) yapılmadı |
-| E | 2–5. perdeler, final | bitti; baştan sona elle oynanmadı |
+| D | Dizilen istasyonlar, gemi ve öbür modeller | bitti |
+| E | 2–5. perdeler, final | bitti; baştan sona yalnız bot oynadı (`tools/oyna.mts`), elle oynanmadı |
 | Gece | Kaptanlar, Borsa ve Pazar, Kör Kuyu, karanlık harita, GOD (`GECE.md`) | bitti |
 
 **1.0'a kadar yok:** yeni maden, yeni para, yeni Halka, yeni mod.

@@ -378,8 +378,9 @@ export function sistemAc(e: Evren, sis: Sistem, oda = sis.kod): SistemOdasi {
     };
     if (oda === sis.kod) {
         const q = bitenMi(e, sis, 'sinyal') ? null : sistemSinyali(sis, e.zaman), sinyalObj = q?.tur === 'yarik' ? 'yarik' : q?.tur === 'yardim' ? 'kervan' : null;
-        const turler = sistemKarsilasmalari(sis).filter(t => t !== sinyalObj && !bitenMi(e, sis, t));
+        const turler = sistemKarsilasmalari(sis).filter(t => t !== sinyalObj && (t === 'yapi' || !bitenMi(e, sis, t)));
         su.objektifler = sistemObjektifleriKur(sys, sis, sinyalObj ? [...turler, sinyalObj] : turler);
+        for (const x of su.objektifler) if (x.tur === 'yapi' && bitenMi(e, sis, 'yapi')) { x.durum = 'tamam'; x.yazildi = true; }   // kaydı okunan yapı yerinde durur
         const o = su.objektifler.find(x => x.tur === sinyalObj);
         if (o) { o.sinyal = true; o.gizli = false; }
         if (q && (o || !sinyalObj)) su.sinyal = { tur: q.tur, dilim: sistemDilimi(sis, e.zaman), kesim: 0 };
@@ -1020,7 +1021,8 @@ function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
     if (!a || p.bot || a.t !== t || a.yer !== yer) return;
     p.kayit.hikaye++;
     for (const [tur, n] of a.oduller ?? []) parcaEkle(p.kayit, tur, n);
-    tecrubeVer(p, hikayePuani(a.kod === ACILIS_SON || acilista(p.kayit.hikaye), p.kayit.seviye));
+    // Labarna'ya yenilen Kapı'dan yeniden geçer: o adım tecrübe verseydi ölerek seviye atlanırdı
+    if (a.kod !== 'abzu') tecrubeVer(p, hikayePuani(a.kod === ACILIS_SON || acilista(p.kayit.hikaye), p.kayit.seviye));
     if (a.kod === 'bekci') {
         if (!p.kayit.parcalar.some(q => q.tur === 'yildirim')) parcaEkle(p.kayit, 'yildirim', 1, { taslar: ['zincir'] });
         const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
