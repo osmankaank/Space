@@ -70,9 +70,14 @@ function denetleTek(yol, moduler) {
 
     // Ters/negatif aynalama ölçeği kontrolü
     kotu((j.nodes ?? []).some(q => (q.scale ?? [1, 1, 1]).some(s => s < 0)), 'negatif scale (aynalama uygulanmamış)');
-    kotu(!j.materials.some(m => m.name === 'govde') || j.materials.length > 2 || j.materials.some(m => !['govde', 'isik'].includes(m.name)), `malzemeler: ${j.materials.map(m => m.name)}`);
+    // Altı silah tek dosyada, dokusuz; her biri kendi tabanından ölçülür (silah_pisir.py)
+    const silah = ad === 'silah';
+    kotu(!silah && (!j.materials.some(m => m.name === 'govde') || j.materials.length > 2 || j.materials.some(m => !['govde', 'isik'].includes(m.name))), `malzemeler: ${j.materials.map(m => m.name)}`);
 
-    if (moduler) {
+    if (silah) {
+        for (const g of ['lazer', 'roket', 'mayin', 'yildirim', 'sok', 'dron']) kotu(!dugumAdlari.has(g), `eksik silah: ${g}`);
+        kotu(ucgen > 12_000 || b.length > 0.5 * 1048576, `${ucgen} üçgen, ${(b.length / 1048576).toFixed(2)} MB; sınır 12.000 ve 0,5`);
+    } else if (moduler) {
         const [ucgenS, gerekli] = MODUL_SOZLESME[ad] ?? [6_500, []];
         for (const g of gerekli) kotu(!dugumAdlari.has(g), `eksik düğüm: ${g}`);
         if (ad === 'ayaz_halka') kotu(!j.materials.some(m => m.name === 'isik'), 'ayaz_halka isik malzemesi taşımalı');
