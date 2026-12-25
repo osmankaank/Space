@@ -831,10 +831,7 @@ class Oyun {
                 : kart?.isaret === 'dusman' ? 'Düşman' : (kart?.is ?? '');
             this.yazilar.isaret = { ad: etiket, x: isaretYer.x, z: isaretYer.z };
         } else {
-            // Okunmamış en yakın ölü gemi (açılış sonrası hikâye adımlarında)
-            const olu = (d.dk ?? []).filter(q => q[1] === 'kervan' && !q[5] && (kod === 'yagma' || kod === 'iz'))
-                .map(q => ({ ad: 'Yankı', x: q[2], z: q[3] })).sort((a, b) => uzak(a) - uzak(b));
-            this.yazilar.isaret = olu[0] ?? null;
+            this.yazilar.isaret = null;   // hikâye yerinin içini yazilar.ts gösterir
         }
     }
 

@@ -349,6 +349,8 @@ body {
   pointer-events: none; opacity: 0; transition: opacity 0.5s, transform 0.5s;
 }
 .varis-karti.acik { opacity: 1; transform: translateX(-50%); }
+body:has(.etk:not([hidden])) .varis-karti { bottom: 176px; }
+body:has(.etk.karar:not([hidden])) .varis-karti { display: none; }
 .varis-karti > i { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, #fff 12%, var(--c) 45%, transparent 72%); box-shadow: 0 0 26px var(--c); }
 .varis-karti h2 { margin: 0; font-size: 21px; line-height: 1.15; }
 .varis-satir { margin-top: 3px; font-size: 13.5px; color: #ffe2a8; }

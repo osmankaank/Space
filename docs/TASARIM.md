@@ -1,11 +1,11 @@
 # ÇÖKÜŞ: Tasarım
 
-> 24 Aralık 2026'da kodla karşılaştırılıp baştan yazıldı. Oyunun bugünkü hâlini ve alınmış kararları anlatır.
+> 25 Aralık 2026'da kodla karşılaştırılıp güncellendi. Oyunun bugünkü hâlini ve alınmış kararları anlatır.
 > Sayıların sahibi koddur; burada yalnız bir kararı anlatan sayılar durur. Koddaki `§` atıfları bu belgenin
 > bölümleridir, numaralar değişmez.
 >
-> Yaşayan öbür belgeler: `KITAP.md` (hikâye; C bölümünde yeniden yazılacak, bugün eski adları taşır) · `HATALAR.md` (hata
-> turu) · `SONRA.md` (1.0'a kadar yapılmayacaklar).
+> Yaşayan öbür belgeler: `KITAP.md` (hikâye) · `HATALAR.md` (hata turu) · `GECE.md` (25 Aralık gecesinin kararları) · `SONRA.md`
+> (1.0'a kadar yapılmayacaklar).
 
 **Çalıştırma**
 - `npm --prefix server run dev` (oyun sunucusu, :3003) ve `npm run dev`, sonra `http://localhost:3000/cokus.html`.
@@ -45,7 +45,11 @@ ilerle, av bul, gemini kur, yoldan uzaklaştıkça zenginleş, merkeze in.
 - Galaksi tek ve ortaktır; aynı yerdeki herkes aynı dünyadadır.
 
 **Savaşın değişmeyen çekirdeği:** tıkla ve seç; **Boşluk** lazerle saldırır, tekrar Boşluk ateşi keser; hedef ölünce ateş durur,
-başka düşmana kendiliğinden kilitlenmez. Kendiliğinden ateşleyen silah yok (tetikleyiciler hariç).
+başka düşmana kendiliğinden kilitlenmez. Hedef seçili değilken Boşluk en yakın düşmanı seçer; seçili düşmana ikinci tık da saldırır.
+**Saldırı emri verince gemi menzile kendi girer,** sen yön verdiğin an kontrol sende kalır. Kendiliğinden ateşleyen silah yok (tetikleyiciler hariç).
+
+**Kesim serisi** (`seviye.ts` `SERI_KADEME`): 5 sn içinde gelen her kesim seriyi büyütür; 10, 25, 50 ve 100'de tecrübe %10, 20, 30 ve 50 artar.
+Ganimet oranı değişmez.
 
 **Zevkler:** avını seçmek · yapı kurmak · yol ve yakıt hesabı · güç birikimi · "bir yer daha" kumarı · kırmızı alandan çıkmak.
 
@@ -87,13 +91,17 @@ ucundaki kareler birbirine dokunuyor sayılır.
 
 | Parça | Kare | İşi |
 |---|---|---|
-| Çekirdek | 20, baştan açık | iki Kalkan yuvası, dört karelik Motor sırası, silahlara 12 düz kare |
+| Çekirdek | 20 | iki Kalkan yuvası, dört karelik Motor sırası, silahlara 12 düz kare |
 | Gövde | 10 | hanedandan alınır; ızgara kuralını ve V yeteneğini verir |
 | Kanat ×2 | 4'er | birbirinin aynası: üç karelik silah ve bir destek |
 | Bıçak | 6 | hepsi Kalkan yuvası |
 | Top | 6 | içinde tek silah varsa o silah %40 sert vurur; iki silah varsa hiçbiri |
 
-**Üç hanedan** (`hanedan.ts`). Gövde Otrar'ın Tersanesi'nde seçilir, ilki bedava, değiştirmek 20.000 Kredi. Değişince hiçbir parça ve açılmış kare oynamaz.
+**Bölümler Tersane'de yaptırılır** (`bolum.ts`): gövde (ilki bedava) → Kanatlar (1.200 Kredi, 15 kükürt, 15 bakır) → Bıçak (5.000, 30 elmas, 20 kobalt)
+→ Top (8.000, 40 yakut, 10 iridyum). Her biri bütün kareleriyle gelir ve gözünün önünde takılır (`montaj.ts`). Gemi motor ağırlıklı kütle
+merkezinde döner, kameranın en uzağı gemiyle büyür (450–580).
+
+**Üç hanedan** (`hanedan.ts`). Gövde Otrar'ın Tersanesi'nde seçilir, ilki bedava, değiştirmek 20.000 Kredi. Değişince hiçbir parça ve bölüm oynamaz.
 
 | Hanedan | Kural | V |
 |---|---|---|
@@ -101,9 +109,8 @@ ucundaki kareler birbirine dokunuyor sayılır.
 | Zemheri | İki kanadın aynı karesinde aynı destek varsa ikisi de yarı kat güçlenir | Ani Atılma: ileri atılır, tam o an gelen vuruşu yutar |
 | Sürgün | Kararsız Güç, Aşırı İvme ve Çöküş Kırığı yarı bedelle; iki dronu hep yanında | Filo Emri: saldır, onar, topla |
 
-**Seviye** (`seviye.ts`): 1'den 30'a, her seviye bir kare açtırır, hangisi olduğunu pilot seçer. 29 hak, 30 kilitli kare: bir kare hep kapalı kalır. Kapı
-ve gizli güç yoktur. Tecrübe avdan (vuran alır), karşılaşmadan (25 + 5 × yerin seviyesi) ve hikâye adımından gelir. Denginden bir seviyeden fazla
-zayıf düşman, her seviye için %30 az verir.
+**Seviye** (`seviye.ts`): tavanı yok. Her seviye bir **ikmal kapsülü** verir: üç parçadan biri seçilir. Kapı ve gizli güç yoktur. Tecrübe avdan (vuran
+alır), karşılaşmadan (25 + 5 × yerin seviyesi) ve hikâye adımından gelir. Denginden bir seviyeden fazla zayıf düşman, her seviye için %30 az verir.
 
 **Halka** Öz'ü taşır, depoyu ve sıçrama menzilini belirler (`halka.ts`):
 
@@ -122,7 +129,10 @@ zayıf düşman, her seviye için %30 az verir.
 | Laboratuvar | madenle yedi iş, Ayrıştır (Öz verir) |
 | Birleştir | hazır üçlüler listesi: solda üç parça, sağda çıkacak olan, tek tık. Ambar yetmezse takılı parça da girer, **TAKILI** yazar ve çıkan parça gemide aynı yere oturur. Gri ve yeşiller tek düğmeyle birleşir, takılılara dokunmaz |
 | Sinyal | dört sıçrama içindeki üç gerçek fırsat, ödülüyle |
-| Tersane | üç hanedanın gövdesi. Halka, Gemi penceresinde takas edilir |
+| Tersane | gövde ve bölümler. Halka, Gemi penceresinde takas edilir |
+| Borsa | yedi madenin fiyatı. Stok azalınca yükselir, alınca pahalanır; kaptanlar ucuz yerden pahalıya taşır (`piyasa.ts`) |
+| Pazar | parçalar madenle satılır ve alınır, kendi ilanın da burada (`pazar.ts`) |
+| Kör Kuyu | üç hanedanın savaş alanı (§6) |
 
 ## 4. Bir yerde ne olur: av
 
@@ -150,8 +160,19 @@ daha sert vurur; aynı dövüşte alınan toplam hasar eskisiyle aynıdır (öl�
 
 - Uzman düşman yerin ortamından ve yıldızın sınıfından gelir.
 - **Ekli lider:** grubun lideri bazen bir (mavi) ya da iki (mor) ek taşır (`ekler.ts`, on ek). Ek dövüşü değiştirir.
-- **Bölge Muhafızı** haritada uyur; yaklaşınca ya da vurunca uyanır. Dört saldırısı var: ayağının altına daire, çevresine halka, bir
-  oyuncuya şerit, yardım çağrısı. *Bugün bütün muhafızlar aynı; C bölümünde ayrışacak.*
+- **Bölge Muhafızı** haritada uyur; yaklaşınca ya da vurunca uyanır, adı ve nasıl yenildiği tek cümleyle yazar. Her birinin kendi dövüşü var
+  (`muhafiz.ts`), canı yerin seviyesiyle büyür. Dengi gemiyle ölçüldü (`tools/muhafiz.mts`): kaçan yener, yerinde duran yenilir.
+
+| Muhafız | Ne yapar | Nasıl yenilir | Süre |
+|---|---|---|---|
+| Ninurta | Önündeki kalkan hasarın %85'ini yutar | Arkasına dolan ya da sersemlet | 24–32 sn |
+| Erra | Şeritten atılır, geçtiği yeri yakar; yarı canda iki kez | Yana çekil | 17–28 sn |
+| Teşup | Üç yıldırım peşine düşer, sonra her yer yanar, yalnız dibi güvenli | Durma, sonunda dibine gir | 17–28 sn |
+| Enkidu, Adapa | Üç Avcı çağırır, onlar yaşarken %70 az hasar alır | Önce sürüyü kır | 30–51 sn |
+| Namtar | Yalnız daire ve şerit | Kırmızı alandan çık | 11 sn |
+| Nergal, Anzu | Kendine çeker, sonra çevresini yakar | Uzağa kaç ya da dibinde kal | 14–40 sn |
+| Labarna | Canı azaldıkça üç hanedanın gövdesinden geçer | Üçü birden | 130 sn |
+
 - **Kalabalık** (tek oyuncu): 1. seviyede 6 grup, 1–2'şer; 10'da 11 grup, 3–6'şar; 20'de 16 grup, 5–10'ar.
 - **Yerdeki eşya:** parçanın adı bir etikettir; şekli türü, rengi nadirliği söyler. **Tıklayınca** alınır, uzaktaysan gemi gider.
   Alt tuşu adları gizler. Efekt nadirlikle büyür. Kredi ve maden kendiliğinden toplanır.
@@ -211,8 +232,15 @@ Peşinde düşman varken hızlı uçuş çalışmaz.
 **Arkadaşla:** parti en çok 5 kişi, lider sıçrarken aynı sistemdekiler birlikte gider · haritada ortak işaret · düşeni 3,5 sn yanında durarak
 kaldırmak · istasyonda takas · düello (kimse bir şey kaybetmez) · **Açık uçuş:** yalnız kara delikte, yalnız isteyenler arasında.
 
-**Harita** (H galaksi, M sistem, Tab uçarken): ilk açılışta yalnız istasyon, görev, arkadaş ve rota görünür. Madenler tek düğmenin altındadır; seçim
-hatırlanır.
+**Harita** (H galaksi, M sistem, Tab uçarken): **başta karanlıktır.** Gittiğin yıldız parlak, komşuları yarı parlaktır, gerisi sönük toz. Her yıldız
+seçilir ama içeriği yalnız gidilende yazar; Sarmal bir sonraki istasyona kadar uzanır.
+
+**Kaptanlar** (`kaptan.ts`, `kaptanYonetim.ts`): 63 yapay pilot. Adı, hanedanı, huyu ve işi (tüccar, devriye, avcı, korsan) vardır; senin geminle aynı
+parçalardan kurulur, aynı kurallarla uçar. İstasyona yanaşır, maden taşır, tehlikeli alandan kaçar, kaybedeceği kavgadan döner. Yanında kimse yokken yalnız
+yolu hesaplanır. Yakındaki avcı ya da devriye Krediyle yirmi dakika eşlik eder.
+
+**Karne** (4. perdeden sonra): Terka'dan içerideki istasyonlar yarım saatte bir en çok 60 Öz verir. **Yemin:** 2. perdede seçilen hanedanın istasyonunda yakıt
+%10 ucuz, rakibinkinde %10 pahalı. **Düşmüş istasyon:** muhafızı yenilince ışıkları yanar ve depo dolar.
 
 ## 6. Co-op
 
@@ -220,6 +248,9 @@ hatırlanır.
 - Her ek oyuncu düşman canını %40 artırır, haritaya bir grup ekler. Oyun tek başına da tamdır.
 - `npm run arkadas` oyunu derleyip tek sunucudan verir; davet adresi Parti penceresindedir. GOD orada kapalıdır.
 - Pilot, tarayıcının gizli anahtarına bağlıdır; başka tarayıcıda Ayarlar'daki kodla açılır.
+
+**Kör Kuyu** (`kuyu.ts`): dörder kişilik üç hanedan, ortada Öz külçeleri. Al, kapına götür; en çok üç taşınır, taşıyan yavaşlar. 24 külçe kazanır.
+Boş yerleri kaptanlar doldurur, düşen yalnız taşıdığını bırakır. Maç 4–5 dakika sürer (ölçüldü, `tools/gelir.mts kuyu`).
 
 ## 7. Ağ ve performans
 
@@ -233,7 +264,7 @@ hatırlanır.
 **Ekrandaki ad kuralı:** günlük dilde kullanılmayan, kısa, sert adlar. Yerler kaybolmuş kentlerin, kişiler eski kralların adlarıdır; içeri
 indikçe kentler eskir. Kod kimlikleri (`Sultanhanı`, `demirkor`, `ayaz`…) kayıtlar bozulmasın diye değişmez, yalnız görünen `ad` değişir.
 
-- **Kişiler:** Sencar · Menua (Suyab'ın komutanı) · Argiş · Muvatal · Labarna. **Muhafızlar:** Ninurta, Erra, Teşup, Enkidu; Nergal.
+- **Kişiler:** `KITAP.md`'de. **Muhafızlar:** §4'teki tabloda.
 - **Taraflar:** Karkas (madenci hanedanı, dış kolu borçla yönetir) · Zemheri (mühendisler, bildiğini satmaz) · Sürgün (hanedanı olmayanlar).
 - **Terimler:** istasyon, komutan, konvoy, Sarmal, Eksen, Kapı, Öz, Halka, Çöküş, durak, rota, sefer.
 
@@ -246,8 +277,9 @@ indikçe kentler eskir. Kod kimlikleri (`Sultanhanı`, `demirkor`, `ayaz`…) ka
 - Üstte açılan pencereler (Gemi, İstasyon, Ayarlar) arkasını göstermez; köşedekiler hafif saydamdır.
 - **Esc her basışta tek iş yapar:** üst katman, harita, en son açılan pencere, seçili hedef.
 - **Kademeli açılış** (`arayuz/kademe.ts`): yeni pilot boş ekranla başlar, sistemler hikâye adımlarıyla açılır.
-- **Eğitim** (`arayuz/rehber.ts`): ders yalnız yeni bir şey öğretirken görünür, aradaki sessizlikte hiçbir kutu açılmaz, istenen an atlanır.
-  Ekrandaki sarı nokta yalnız eğitimdedir.
+- **Eğitim** (`arayuz/rehber.ts`): adım bitene kadar üstte tek cümle ne yapılacağını söyler, telsiz konuşurken yeni ders açılmaz, istenen an atlanır.
+  Sağdaki panel yalnız "neden"i anlatır ve yalnız beş derste açılır. Aradaki beklemeler toplam 26 sn.
+- **GOD** (F2, `arayuz/god.ts`): "Oyundaki her şeyi aç", düşman ve muhafız çağırma, yıldıza ve göreve gitme, eşya, seviye, hikâye adımı.
 - Tuşların tek listesi `kontroller.ts`. Klavye ya da fare düzeni girişte seçilir.
 - Stil: koyu cam, ince kenar, dört köşe yuvarlak, tek vurgu rengi. Kırmızı yalnız tehlike, nadirlik rengi yalnız nadirliktir.
 
@@ -263,7 +295,7 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
 - **Parça düşme şansı:** Leşçi ve Avcı %0,075 · uzman düşman %1 · Elit %2,5 · Bekçi %4 · Muhafız %6,25. Seyrektir ve öyle kalır; aradaki boşluğu
   seviye doldurur.
 - **Birleştirme:** 120, 350, 1.000, 2.600 Kredi (griden mora).
-- **Muhafız dövüşü** (ölçüldü, kaçan bot): açılışın Bekçi'si 41 sn, 4. seviyede Namtar 14 sn. Nergal'i açılış takımıyla 40 denemede 0–17 kez yener.
+- **Gelir** (`tools/gelir.mts gelir`): yalnız avlanan pilot 10 dakikada 3. seviyede 200, 10'da 590, 16'da 1.090 Kredi; bir karşılaşma bunun birkaç katını verir.
 - **Hanedan dengesi** (`tools/denge.mts hanedan`): aynı parça yığınından en iyi dizilim, 10. ve 20. seviyede birbirinin ±%15'i sürede yener; 30'da hasarları
   %14 içinde. Karkas öbürlerinden %37 dayanıklı, yavaş döner.
 
@@ -271,10 +303,11 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
 
 - **Omurga:** yol merkezi kuruttu; Sarmal boyunca içeri inersin, 5. perdenin sonunda merkez patlar ve galaksinin öbür ucuna fırlatılırsın.
   Oyun 1.0'da orada biter. Öbür kol sonraya kalır (`SONRA.md`).
-- **Bugün oynanan:** açılış (Uyanış'tan Otrar'a, atlanabilir) ve 1. perde (Vurulan Konvoy, Boş Reaktörler, Sevkiyat Kaydı, Muvatal'ın Rotası,
-  Kayıt Dışı Yük, Yükün Kaynağı), yol üstünde beş ara görev (`gorev.ts`).
-- Metin telsizden gelir (`hikaye.ts` `TELSIZ`). Tam ekran görsel yok; büyük anlar C bölümünde oyun içi kamera sahnesi olacak.
-- Hikâyeden bağımsız her yere gidilir; hikâye anları yine sırayla yaşanır. Adım pilot başınadır, yerler ortaktır.
+- **Bugün oynanan:** açılış (14 sn giriş, sonra Uyanış'tan Otrar'a; atlanabilir) ve beş perde: Son Konvoy, Üç Hanedan, Sönen Yıldız, Kıtlık, Abzu.
+  Yol üstünde beş ara görev (`gorev.ts`). Adım tablosu `KITAP.md`'de.
+- **Adım türleri** (`hikaye.ts` `Tetik`): yanaş, yen, seç, karşılaşmayı bitir, dayan, topla, kaç, düşmüş istasyonu yak. Üç karar kayıtta durur ve kapanışta yazılır.
+- **Abzu'ya yalnız Eridu'daki Kapı'dan girilir**; orada düşen Kapı'ya döner. Eridu'ya varmak Derin Keşif Halkası ister (en uzun adım 146 Öz).
+- Metin telsizden gelir (`hikaye.ts` `TELSIZ`); perde başında adı ve bir kayıt satırı yazar. Hikâyeden bağımsız her yere gidilir. Adım pilot başınadır, yerler ortaktır.
 
 ## 12. Görünüş ve ses
 
@@ -284,8 +317,9 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
 - **Çöküş Yarığı** kendi gölgelendiricisidir; hazır model değildir.
 - **Kim kimdir:** hanedan gemileri düz yüzeyli ve simetrik; Çöküş yaratıkları kırık kabuk, mor çatlak, zümrüt çekirdek. Rol siluetten okunur.
 - **Oyuncu gemisi:** onaylı çizimin (`docs/taslak/gemi-2.png`) beş parçası, `tools/gemi_pisir.py` yerine oturtur. Açılmamış parça çizilmez; bütün gemi 150 br.
-- **Modeller:** `public/assets/model/`, `tools/model_hazirla.py` hazırlar, `tools/model_denetle.mjs` denetler. DarkOrbit varlıkları yalnız
-  yerelde durur, git'e girmez. **Karar:** hepsi kalkacak (D bölümü); beş modeli kullanıcı bulur, gerisini Blender ve kod yapar.
+- **Modeller:** `public/assets/model/`; gemi `tools/gemi_pisir.py`, yapılar `tools/yapi_pisir.py`, denetim `tools/model_denetle.mjs`. DarkOrbit varlığı kalmadı.
+- **Yapılar** (`yapilar.ts`): istasyon, arena ve kara borsa aynı dört modülden, yıldızın tohumundan dizilir. Düşmüş istasyon aynı modüllerin kırılmışıdır; Kapı da
+  aynı kollardan bir halkadır.
 - **Ses** (`src/ses/`): yankı yok, her şey kokpitin içinden duyulur. Yeni ses `tools/ses_hazirla.py` ile girer.
 
 ## 13. Yapım sırası
@@ -296,11 +330,12 @@ Her faz bir soruyla biter; cevap "hayır"sa sonrakine geçilmez.
 |---|---|---|
 | Faz 0–1, A | Kurtarma, hata turu, adlar, galaksi, savaş kuralları, fiziksel ganimet, maden kayası | bitti |
 | B | Beş parçalı gemi, hanedanlar, seviye, kayıt göçü | bitti, oynanacak. Modeli (B6) D'nin başında |
-| C | Kamera sahneleri, açılış, olaya bağlı eğitim, ayrışan muhafızlar, 1. perde | sırada |
-| D | Dizilen istasyonlar, gemi ve öbür modeller | önce görseller |
-| E | 2–5. perdeler, final, sürüm | |
+| C | Açılış, kısa eğitim, ayrışan muhafızlar, 1. perde | bitti |
+| D | Dizilen istasyonlar, gemi ve öbür modeller | bitti; terk edilmiş yapılar (D2) yapılmadı |
+| E | 2–5. perdeler, final | bitti; baştan sona elle oynanmadı |
+| Gece | Kaptanlar, Borsa ve Pazar, Kör Kuyu, karanlık harita, GOD (`GECE.md`) | bitti |
 
-**1.0'a kadar yok:** yeni maden, yeni para, yeni Halka, yeni PvP, yeni mod.
+**1.0'a kadar yok:** yeni maden, yeni para, yeni Halka, yeni mod.
 
 ## 14. Eğlenceli olmazsa: kollar
 

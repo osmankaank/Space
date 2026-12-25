@@ -22,14 +22,14 @@ kaptanlar gezer, aynı madenlerle ticaret eder, seninle ya da sana karşı sava�
 10. **Hikâye:** `PLAN.md` C ve E bölümleri: kısa açılış, olaya bağlı eğitim, ayrışan muhafızlar, beş perde.
 
 ## Sıra
-- [ ] G1 Parça yaptırma, sıralama, montaj sahnesi, ikmal kapsülü, kayıt sürümü 12
-- [ ] G2 Kamera, dönüş merkezi, yön işareti, sıçrama çubuğu
-- [ ] G3 Karanlık harita
-- [ ] G4 DarkOrbit'in silinmesi
-- [ ] G5 Zemheri ve Sürgün gövdeleri
-- [ ] G6 Kaptanlar
-- [ ] G7 Borsa ve Pazar
-- [ ] G8 Kör Kuyu
-- [ ] G9 Açılış, eğitim, muhafızlar
-- [ ] G10 2–5. perdeler
-- [ ] G11 His, god mode, tutarlılık, son tur
+- [x] G1 Parça yaptırma, sıralama, montaj sahnesi, ikmal kapsülü, kayıt sürümü 12
+- [x] G2 Kamera, dönüş merkezi, yön işareti, sıçrama çubuğu
+- [x] G3 Karanlık harita
+- [x] G4 DarkOrbit'in silinmesi
+- [x] G5 Zemheri ve Sürgün gövdeleri
+- [x] G6 Kaptanlar
+- [x] G7 Borsa ve Pazar
+- [x] G8 Kör Kuyu
+- [x] G9 Açılış, eğitim, muhafızlar
+- [x] G10 2–5. perdeler
+- [x] G11 His, god mode, tutarlılık, son tur
