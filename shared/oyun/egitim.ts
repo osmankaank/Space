@@ -8,8 +8,8 @@ export type EgitimDurumTuru = 'aktif' | 'bekle';
 
 /** Alt hedef bitleri (ağda tek tam sayı: DurumPaketi.eg[1]). */
 export const EG_BAYRAK = {
-    kalkan: 1 << 0,       // Step 5: Kalkan R ile döndürülüp mavi K yuvasına takıldı
-    motor: 1 << 1,        // Step 5: Yeşil Motor yeşil M yuvasına takıldı
+    kalkan: 1 << 0,       // Step 5: Kalkan takıldı
+    motor: 1 << 1,        // Step 5: Yeşil Motor takıldı
     bagla: 1 << 2,        // Step 5: Yeşil Çoğaltıcı Lazer ile Roket arasına bağlandı
     roket: 1 << 3,        // Step 6 Dalga 1: Q (Roket) kullanıldı
     kacti: 1 << 4,        // Step 6 Dalga 1: Topçu plazma alanından çıkıldı

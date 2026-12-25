@@ -60,8 +60,9 @@ Ganimet oranı değişmez.
 2. **Destek kenarıyla dokunduğu silahı değiştirir.** Bağ gerçekten işliyorsa ortak kenarda ışık yanar.
 3. **Aynı destek bir parçaya bir kez sayılır,** en güçlüsü geçer. Sayılmayanın ışığı yanmaz. Çoğaltıcı'da ana hedefe giden ilk atış
    tam vurur, ek atışlar %35 (yeşilde %50).
-4. **Gövde parçası sayı ekler.** Motor yoksa gemi gitmez, hız en çok 500'dür (520'den sonrası ışık hızı sayılır, orada ateş edilmez); Kalkan yoksa kalkan sıfırdır.
-5. **Yuva:** Kalkan ve Motor kendi yuvasındaki her karede güçlenir, başka yuvada zayıflar (Karkas %20, Zemheri %30).
+4. **Gövde parçası sayı ekler.** Motor yoksa gemi gitmez, varsa geminin kendi 48 hızı da eklenir, hız en çok 500'dür (520'den sonrası ışık hızı sayılır, orada ateş edilmez); Kalkan yoksa kalkan sıfırdır.
+5. **Yuva:** Kalkan ve Motor kendi yuvasındaki her karede güçlenir, başka yuvada zayıflar (Karkas %20, Zemheri %30). Çekirdekte yuva yoktur,
+   bütün kareleri düzdür; yuva yalnız sonradan takılan Gövde ve Bıçak'tadır.
 6. Parça ızgaranın üstünde tutulurken bırakılırsa hasar, can, kalkan ve hızın ne kadar değişeceği yazar. Bırakılınca o karelerdeki eski
    parçaların hepsi ambara iner.
 7. **Karkas ağırdır, geç kaçar:** karşılığında yaratıkların vuruşu ona %25 az işler (pilotlarınki değil).
@@ -95,7 +96,7 @@ ucundaki kareler birbirine dokunuyor sayılır.
 
 | Parça | Kare | İşi |
 |---|---|---|
-| Çekirdek | 20 | iki Kalkan yuvası, dört karelik Motor sırası, silahlara 12 düz kare |
+| Çekirdek | 20 | hepsi düz kare, her parça her yere olur |
 | Gövde | 10 | hanedandan alınır; ızgara kuralını ve V yeteneğini verir |
 | Kanat ×2 | 4'er | birbirinin aynası: üç karelik silah ve bir destek |
 | Bıçak | 6 | hepsi Kalkan yuvası |

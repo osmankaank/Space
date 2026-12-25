@@ -9,6 +9,7 @@
 //   gidemez, Kalkan yoksa kalkan 0; can yenilemeyi Zırh verir.
 //   5. Yuvalar: Kalkan ve Motor kendi yuvasının her karesinde +%20 (Ayaz gemilerinde %30); herhangi bir
 //   parça başka bir yuvanın her karesinde o kadar eksi. Silahların yuvası yok; destekler etkilenmez.
+//   Çekirdeğin kareleri düzdür: yuva yalnız sonradan takılan parçalarda (Gövde, Bıçak) olur.
 //
 // Her şey veri: yeni destek çoğunlukla bu dosyaya bir satırdır.
 
@@ -135,8 +136,8 @@ export const SILAH: Record<SilahTur, SilahTemel> = {
 };
 
 /**
- * Gövde parçalarının Gri değeri. Geminin kendi hızı ve kalkanı yok: iki Gri
- * Motor yuvasında ~170 hız, iki Gri Kalkan yuvasında 1.400 kalkan (başlangıç).
+ * Gövde parçalarının Gri değeri. Geminin kendi kalkanı yok, hızı da Motor takılınca işler:
+ * iki Gri Motor ile 168 hız (başlangıç).
  */
 export const GOVDE: Record<GovdeTur, { deger: number; birim: 'kalkan' | 'hiz' | 'can' }> = {
     kalkan: { deger: 500, birim: 'kalkan' },
@@ -153,8 +154,8 @@ const HIZ_RENK = [1, 1.1, 1.2, 1.4, 1.6];
 /** Gövde parçasının renk çarpanı (Motor'da yumuşak). */
 export const govdeRengi = (tur: TurId, n: number) => (tur === 'motor' ? HIZ_RENK : NADIRLIK.map(x => x.carpan))[Math.max(0, Math.min(4, n))];
 
-/** Geminin kendi canı, parçasız. Hız ve kalkan yalnızca Motor ve Kalkan'dan gelir. */
-export const GEMI_TEMEL = { can: 3000 };
+/** Geminin kendi canı ve hızı. Hız en az bir Motor takılıysa eklenir: motorsuz gemi gidemez. Kalkan yalnız parçadan gelir. */
+export const GEMI_TEMEL = { can: 3000, hiz: 48 };
 
 /** Kritik vuruş (§3): her silahın taban şansı ve çarpanı. */
 export const KRITIK_SANS = 0.05, KRITIK_CARPAN = 2;
@@ -384,7 +385,7 @@ export interface GemiTanim {
 
 // Tek gemi, beş parça: 1 Çekirdek (3-6. sütun, hep açık) · 4 Bıçak (0-1) · 5 Top (8-9) · 2 Gövde (alt orta) · 3 kanatlar (aynalı).
 // Üst yarı herkeste aynıdır; hanedan yalnız Gövde'nin yuvalarını değiştirir. Parçalar hiçbir seçimde yerinden oynamaz.
-const UST = ['....XX....', 'kk..XX..xx', 'kk.KXXK.xx', 'kk.KXXK.xx', '...XXXX...', '...MMMM...'];
+const UST = ['....XX....', 'kk..XX..xx', 'kk.XXXX.xx', 'kk.XXXX.xx', '...XXXX...', '...XXXX...'];
 const govdeli = (a: string, b: string, c: string): string[] => [...UST, '..........', a, b, c];
 
 /** Birbirine kenetlenen kareler: aralarında boşluk olsa da dokunuyor sayılırlar. */
@@ -405,7 +406,7 @@ export const ADALAR: Record<Ada, { ad: string; is: string }> = {
     govde: { ad: 'Gövde', is: 'Üç motorlu arka. Geminin kuralını ve V yeteneğini belirler' },
     solKanat: { ad: 'Kanat', is: 'Roket ya da Mayın ile bir destek sığar. İki kanat birbirinin aynasıdır' },
     sagKanat: { ad: 'Kanat', is: 'Roket ya da Mayın ile bir destek sığar. İki kanat birbirinin aynasıdır' },
-    bicak: { ad: 'Bıçak', is: 'Kalkan yuvası: üç Kalkan burada tam güçle çalışır' },
+    bicak: { ad: 'Bıçak', is: 'Kalkan yuvası: üç Kalkan sığar, burada daha güçlü çalışırlar' },
     top: { ad: 'Top', is: 'Buraya takılan tek silah %40 sert vurur' },
 };
 /** Top'taki tek silahın hasar çarpanı. */
@@ -835,7 +836,7 @@ export function yapiHesapla(
         silahlar.push(s);
     }
 
-    // 5) Gövde: hız ve kalkan yalnızca parçalardan (Motor yoksa 0), can yenileme Zırh'tan.
+    // 5) Gövde: kalkan yalnızca parçalardan, hız Motor yoksa 0, can yenileme Zırh'tan.
     let can = GEMI_TEMEL.can;
     let kalkan = 0, hiz = 0, yenileme = 0;
     const govde: Record<string, number> = {};
@@ -853,6 +854,7 @@ export function yapiHesapla(
         }
         else hiz += g.deger * m;
     }
+    if (hiz > 0) hiz += GEMI_TEMEL.hiz;
 
     // Sürgün'ün hep açık dronları: 2 taban + her dron silahı için (2 + coklu).
     const kaliciDron = gemi === 5

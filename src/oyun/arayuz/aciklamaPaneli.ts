@@ -64,7 +64,7 @@ export function hizBariSemasiHtml(): string {
 /** Dersin nedeni; ne yapılacağını üstteki kart söyler. Nedeni kendiliğinden anlaşılan adımda panel açılmaz. */
 const NEDEN: Record<string, Omit<AciklamaKarti, 'adim'>> = {
     izgara: {
-        ustBaslik: 'NEDEN', baslik: 'Parçanın yeri önemli', ozet: 'Mavi kare Kalkanı, yeşil kare Motoru sever. Parça kendi rengindeki karede güçlenir.',
+        ustBaslik: 'NEDEN', baslik: 'Destekler dokununca çalışır', ozet: 'Kalkan ve Motor boş olan her kareye takılır. Destek parçası yalnız dokunduğu silahı güçlendirir.',
         maddeler: [{ baslik: 'Çoğaltıcı', metin: 'Dokunduğu silaha bir atış daha ekler.' }],
     },
     taktik: {

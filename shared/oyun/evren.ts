@@ -524,9 +524,8 @@ function egitimIzgaraKontrol(p: Pilot, yukleme = false): void {
         for (const z of p.kayit.izgara) {
             const pr = byId.get(z.p);
             if (!pr) continue;
-            const yuv = p.yapi.yuva[z.p] ?? 1;
-            if (pr.tur === 'kalkan' && yuv > 1) eg.bayrak |= EG_BAYRAK.kalkan;
-            if (pr.tur === 'motor' && pr.n >= 1 && yuv > 1) eg.bayrak |= EG_BAYRAK.motor;
+            if (pr.tur === 'kalkan') eg.bayrak |= EG_BAYRAK.kalkan;
+            if (pr.tur === 'motor' && pr.n >= 1) eg.bayrak |= EG_BAYRAK.motor;
             if (pr.tur === 'coklu') {
                 const bagSayi = p.yapi.baglar.filter(([d]) => d === z.p).length;
                 if (bagSayi >= 2 || (bagSayi >= 1 && p.yapi.silahlar.length <= 1)) eg.bayrak |= EG_BAYRAK.bagla;

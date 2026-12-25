@@ -111,11 +111,11 @@ const dt = 1 / D.TICK_HZ;
     const y = yapiOf(k);
     ok(k.izgara.length === 8, 'donanımlı çekirdekte 8 parça takılı');
     ok(y.silahlar.length === 2, 'iki silah');
-    ok(y.maxCan === 3360 && y.maxKalkan === 1400 && y.hiz === 168 && y.yenileme === 30, `gövde toplamları ${y.maxCan}/${y.maxKalkan}/${y.hiz}/${y.yenileme}`);
+    ok(y.maxCan === 3360 && y.maxKalkan === 1000 && y.hiz === 168 && y.yenileme === 30, `gövde toplamları ${y.maxCan}/${y.maxKalkan}/${y.hiz}/${y.yenileme}`);
     ok(y.baglar.length === 0, 'destek yokken ışık yok');
     const lazerId = k.parcalar.find(p => p.tur === 'lazer')!.id, roketId = k.parcalar.find(p => p.tur === 'roket')!.id;
     ok(y.cubuk[0] === lazerId && y.cubuk[1] === roketId && y.cubuk[2] === null, 'Boşluk Lazer, Q Roket');
-    ok(y.yuva[k.parcalar.find(p => p.tur === 'kalkan')!.id] === 1.4 && Object.keys(y.yuva).length === 4, 'iki Kalkan ve iki Motor kendi yuvasında ▲ (2 kare: +%40)');
+    ok(Object.keys(y.yuva).length === 0, 'çekirdekte hiçbir parça yuva yüzünden güçlenmez ya da zayıflamaz');
 
     const c = parcaEkle(k, 'coklu', 0);
     ok(yerlestir(k, { p: c.id, x: 4, y: 0, r: 0 }), 'Çoğaltıcı (4,0)a sığar');
@@ -149,14 +149,14 @@ const dt = 1 / D.TICK_HZ;
     ok(!k.izgara.some(q => q.p === eskiZirh) && k.izgara.some(q => q.p === z2.id), 'eski parça ambarda, yenisi takılı');
 
     // Silah bir yuvaya değerse zayıflar (silahın yuvası yok).
-    const k3 = yeniKayit();
+    const bicakli = (): Kayit => ({ ...yeniKayit(), gemi: 4, bolumler: ['kanat', 'bicak'] });
+    const k3 = bicakli();
     const roket3 = k3.parcalar.find(p => p.tur === 'roket')!, kal3 = parcaEkle(k3, 'kalkan', 0);
     ok(yerlestir(k3, { p: kal3.id, x: 5, y: 0, r: 1 }) && yapiOf(k3).maxKalkan === 500, 'yuvasız Kalkan tam değer');
-    ok(yerlestir(k3, { p: roket3.id, x: 3, y: 2, r: 1 }), 'Roket Kalkan yuvasına konabilir');
-    ok(Math.round(yapiOf(k3).silahlar.find(s => s.tur === 'roket')!.hasar) === 900, 'Roket yuvanın 2 karesinde ×0,6');
-    // Kare başına (v6): tek kendi karesi +%20.
-    const k6 = yeniKayit(), kal6 = parcaEkle(k6, 'kalkan', 0);
-    ok(yerlestir(k6, { p: kal6.id, x: 3, y: 3, r: 1 }) && yapiOf(k6).yuva[kal6.id] === 1.2 && yapiOf(k6).maxKalkan === 600, 'tek yuva karesi +%20');
+    ok(yerlestir(k3, { p: roket3.id, x: 0, y: 1, r: 1 }), 'Roket Kalkan yuvasına konabilir');
+    ok(Math.round(yapiOf(k3).silahlar.find(s => s.tur === 'roket')!.hasar) === 600, 'Roket yuvanın 3 karesinde ×0,4');
+    const k6 = bicakli(), kal6 = parcaEkle(k6, 'kalkan', 0);
+    ok(yerlestir(k6, { p: kal6.id, x: 0, y: 1, r: 1 }) && yapiOf(k6).yuva[kal6.id] === 1.4 && yapiOf(k6).maxKalkan === 700, 'Bıçak\'taki Kalkan iki yuva karesinde +%40');
 
     // Motor, Kalkan, Zırh yoksa: hız, kalkan, can yenileme 0; Motorsuz gemi gidemez.
     const k7 = donanimli();
@@ -702,7 +702,7 @@ for (const gemi of [2, 4, 5]) {
     ok(eski.cubuk[0] === 'p2' && eski.cubuk[1] === 'p3', 'eski kayıtta çubuk kuruldu');
     const v2 = kayitDuzelt({ surum: 2, ad: 'x', sonrakiId: 5, parcalar: [{ id: 'p1', tur: 'kalkan', n: 0 }, { id: 'p2', tur: 'lazer', n: 0 }],
         izgara: [{ p: 'p1', x: 4, y: 3, r: 0 }, { p: 'p2', x: 2, y: 0, r: 0 }], cubuk: ['p2'] });
-    ok(v2.parcalar.filter(p => p.tur === 'kalkan').length === 2 && v2.izgara.length === 3 && yapiOf(v2).maxKalkan === 1400, 'surum 2: eksik ikinci Kalkan verildi, ikisi de yuvasında');
+    ok(v2.parcalar.filter(p => p.tur === 'kalkan').length === 2 && v2.izgara.length === 3 && yapiOf(v2).maxKalkan === 1000, 'surum 2: eksik ikinci Kalkan verildi, ikisi de takılı');
 
     // Surum 10: iki gemi, iki şema, iki plaka, iki Halka
     const p10 = [['lazer', 2], ['lazer', 0], ['roket', 1], ['kalkan', 0], ['kalkan', 1], ['motor', 0], ['motor', 1], ['zirh', 0], ['zirh', 2], ['coklu', 1], ['guclu', 0], ['plaka', 0], ['plaka', 0]].map(([tur, n], i) => ({ id: `p${i + 1}`, tur, n }));
@@ -803,7 +803,7 @@ for (const gemi of [2, 4, 5]) {
     ok(yapiOf(k).silahlar.find(s => s.tur === 'lazer')!.hasar === Math.round(h100 * 0.85), 'zar 85: hasar %85');
     lazer.zar = 100;
     k.parcalar.find(p => p.tur === 'kalkan')!.zar = 85;
-    ok(yapiOf(k).maxKalkan === Math.round(700 * 0.85 + 700), `Kalkan zarı 85: ${yapiOf(k).maxKalkan}`);
+    ok(yapiOf(k).maxKalkan === Math.round(500 * 0.85 + 500), `Kalkan zarı 85: ${yapiOf(k).maxKalkan}`);
 
     // Gömülü taş: ızgarasız çalışır, ışık yakmaz; renk bir aşağı.
     const kt = yeniKayit();
@@ -1888,10 +1888,10 @@ function don(w: Dunya, sn: number, her?: () => void): void {
 
     // ikiz_roket: Motor (M) yuvasında ceza almaz, +%25 hasar ve +1 roket kazanır
     {
-        const k = yeniKayit('Ikiz');
+        const k: Kayit = { ...yeniKayit('Ikiz'), gemi: 4 };
         for (const q of [...k.izgara]) kaldir(k, q.p);
-        const ir = parcaEkle(k, 'roket', 4, { essiz: 'ikiz_roket' }); // (3,5)..(5,5) M yuvası
-        ok(yerlestir(k, { p: ir.id, x: 3, y: 5, r: 0 }), 'ikiz_roket M yuvasına kondu');
+        const ir = parcaEkle(k, 'roket', 4, { essiz: 'ikiz_roket' }); // Gövde'nin M yuvası
+        ok(yerlestir(k, { p: ir.id, x: 3, y: 8, r: 0 }), 'ikiz_roket M yuvasına kondu');
         const yM = yapiOf(k);
         const sM = yM.silahlar.find(x => x.pid === ir.id)!;
         ok(yM.yuva[ir.id] === undefined && sM.coklu >= 1, 'ikiz_roket M yuvasında ceza almaz ve +1 roket verir');
@@ -1904,10 +1904,10 @@ function don(w: Dunya, sn: number, her?: () => void): void {
 
     // kale_kalkani: Kalkan (K) yuvasında kalkanın yanında hız da verir
     {
-        const k = yeniKayit('Kale');
+        const k: Kayit = { ...yeniKayit('Kale'), gemi: 4, bolumler: ['kanat', 'bicak'] };
         for (const q of [...k.izgara]) kaldir(k, q.p);
-        const kk = parcaEkle(k, 'kalkan', 4, { essiz: 'kale_kalkani' }); // (3,2)-(3,3) K yuvası
-        ok(yerlestir(k, { p: kk.id, x: 3, y: 2, r: 1 }), 'kale_kalkani K yuvasına kondu');
+        const kk = parcaEkle(k, 'kalkan', 4, { essiz: 'kale_kalkani' }); // Bıçak'ın K yuvası
+        ok(yerlestir(k, { p: kk.id, x: 0, y: 1, r: 1 }), 'kale_kalkani K yuvasına kondu');
         const y = yapiOf(k);
         ok(y.maxKalkan > 1500 && y.hiz > 50, `kale_kalkani K yuvasında hız verir (hız ${y.hiz})`);
     }
@@ -3422,8 +3422,9 @@ const Z0 = 1_797_000_000;
     n({ t: 'yerlestir', p: yeniKalkan.id, x: 6, y: 2, r: 1 }); kos(0.1);
     n({ t: 'yerlestir', p: yesilMotor.id, x: 3, y: 5, r: 0 }); kos(0.1);
     n({ t: 'yerlestir', p: yesilCoklu.id, x: 5, y: 1, r: 0 }); kos(0.1);
-    ok(p.yapi.maxKalkan === 700 && p.yapi.hiz > hizOnce && p.yapi.baglar.filter(([d]) => d === yesilCoklu.id).length >= 2,
-        `K/M yuva bonusu ve çift silah bağı (${p.yapi.maxKalkan} kalkan, ${hizOnce}→${p.yapi.hiz} hız)`);
+    ok(p.yapi.maxKalkan === 500 && p.yapi.hiz > hizOnce && p.yapi.baglar.filter(([d]) => d === yesilCoklu.id).length >= 2,
+        `Kalkan, Motor ve çift silah bağı (${p.yapi.maxKalkan} kalkan, ${hizOnce}→${p.yapi.hiz} hız)`);
+    ok(((egPkt()?.[1] ?? 0) & 7) === 7, 'düz kareye takılan Kalkan ve Motor da dersi ilerletir');
     gec('izgara', 'G penceresi kapanmadan ızgara dersi bitmez');
     n({ t: 'ders', ne: 'gemiKapat' }); kos(0.1);
     gec('taktik', 'G kapatılınca taktik savaşa geçer');
@@ -3708,6 +3709,11 @@ const Z0 = 1_797_000_000;
 }
 
 // ---------------------------------------------------------------- yuva: doğru kare güçlendirir, yanlış kare zayıflatır
+for (const g of GEMILER) {
+    const yuvali = new Set<string>();
+    g.maske.forEach((s, y) => [...s].forEach((_, x) => { if (kareYuvasi(g.id, x, y)) yuvali.add(adaOf(x, y)); }));
+    ok([...yuvali].sort().join() === (g.hanedan ? 'bicak,govde' : 'bicak'), `${g.ad}: özel yuva yalnız sonradan takılan parçalarda (${[...yuvali]})`);
+}
 {
     const cp = (g: number, t: 'kalkan' | 'motor', kare: [number, number][]) => yuvaCarpani(g, t, kare);
     ok(cp(4, 'kalkan', [[0, 1], [1, 1]]) === 1.4 && cp(4, 'motor', [[3, 8]]) === 1.2 && cp(4, 'kalkan', [[3, 8]]) === 0.8, 'Karkas affedici: her kare %20');

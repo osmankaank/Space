@@ -25,7 +25,7 @@ export const BOLUMLER: Record<Bolum, BolumTanim> = {
         kredi: 1_200, maden: { kukurt: 15, bakir: 15 }, ada: ['solKanat', 'sagKanat'],
     },
     bicak: {
-        ad: 'Bıçak', is: 'Altı Kalkan yuvası. Kalkanlar burada tam güçle çalışır.', once: 'kanat', kare: 6,
+        ad: 'Bıçak', is: 'Altı Kalkan yuvası. Kalkanlar burada daha güçlü çalışır.', once: 'kanat', kare: 6,
         kredi: 5_000, maden: { elmas: 30, kobalt: 20 }, ada: ['bicak'],
     },
     top: {

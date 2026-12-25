@@ -79,6 +79,9 @@ const simge = (ad: string, cx: number, cy: number, boy: number, col: string) =>
 const altigen = (cx: number, cy: number, r: number) =>
     [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 3 * i; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
 
+/** Geminin maskesinde (kilitli de olsa) bu parçanın kendi yuvası var mı. */
+const yuvasiVar = (gemi: number, tur: TurId): boolean => gemiTanim(gemi).maske.some((s, y) => [...s].some((_, x) => !!kendiYuvasi(tur) && kareYuvasi(gemi, x, y) === kendiYuvasi(tur)));
+
 /** Yuva çarpanının açıklaması (kare başına üreticinin yuva adımı). */
 function yuvaYazisi(tur: TurId, c: number): string {
     const kendi = kendiYuvasi(tur);
@@ -151,7 +154,7 @@ export function parcaKarti(p: Partial<Parca> & Pick<Parca, 'tur' | 'n'>, yapi: Y
     }
     if (p.muhurlu) ek += `<div class="kucuk muhur-etiket">✦ Aşırı Yüklü · kilitli</div>`;
     if (yuva !== 1) ek += `<div>${yuvaYazisi(p.tur, yuva)}</div>`;
-    else if (kendiYuvasi(p.tur)) ek += `<div class="soluk">${YUVA_AD[kendiYuvasi(p.tur)!]} yuvasının her karesinde %${Math.round(yuvaAdim(yapi?.gemiId ?? 1) * 100)} güçlenir</div>`;
+    else if (yuvasiVar(yapi?.gemiId ?? 1, p.tur)) ek += `<div class="soluk">${YUVA_AD[kendiYuvasi(p.tur)!]} yuvasının her karesinde %${Math.round(yuvaAdim(yapi?.gemiId ?? 1) * 100)} güçlenir</div>`;
     if (n !== p.n) ek += `<div class="vurgu">Yükseltici ile ${n - p.n === 1 ? 'bir' : 'iki'} renk yukarı</div>`;
     if (p.id && yapi && adlar) {
         const ilgili = yapi.baglar.filter(([d, h]) => d === p.id || h === p.id).map(([d, h]) => (d === p.id ? h : d));
