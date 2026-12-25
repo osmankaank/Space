@@ -1609,3 +1609,41 @@ body.montaj #arayuz, body.montaj :is(.rehber, .rehber-isik, #sahne-yazi) { opaci
 .gemi-etiket.kaptan { color: #cfe0f5; }
 .gemi-etiket.kaptan.devriye small { color: #ffc98a; }
 .gemi-etiket.kaptan.korsan, .gemi-etiket.kaptan.korsan small { color: #ff7a6b; }
+
+/* ---------------------------------------------------------------- Borsa ve Pazar */
+.bs-haber { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 12px; color: #b9c7da; }
+.bs-haber span { padding: 4px 10px; border-left: 2px solid rgba(150, 180, 220, 0.4); background: rgba(12, 18, 30, 0.6); border-radius: 0 6px 6px 0; }
+.bs-haber .burasi { border-color: #ffd36b; color: #ffe6ad; }
+.bs-liste { display: flex; flex-direction: column; gap: 4px; }
+.bs-satir { display: grid; grid-template-columns: 24px 1fr 96px 62px 8px auto auto; align-items: center; gap: 11px; padding: 6px 10px; border-radius: 9px; background: rgba(12, 18, 30, 0.7); border: 1px solid rgba(150, 180, 220, 0.14); }
+.bs-ad { display: flex; flex-direction: column; min-width: 0; }
+.bs-ad b { font-size: 14px; font-weight: 600; }
+.bs-ad small { color: var(--soluk); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bs-fiyat { text-align: right; font-variant-numeric: tabular-nums; }
+.bs-fiyat b { display: block; font-size: 15px; }
+.bs-fiyat small { font-size: 10.5px; color: var(--soluk); }
+.bs-fiyat .artti { color: #ffb46b; }
+.bs-fiyat .dustu { color: #7fd6ff; }
+.bs-stok { position: relative; width: 5px; height: 28px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.bs-stok i { position: absolute; left: 0; right: 0; bottom: 0; background: #7f93ad; }
+.bs-tus { display: flex; align-items: center; gap: 3px; }
+.bs-tus > span { font-size: 11px; color: var(--soluk); margin-right: 3px; }
+.bs-d, .pz-al, .pz-adet button, .pz-madenler button { min-width: 28px; height: 26px; padding: 0 7px; border-radius: 7px; border: 1px solid rgba(120, 200, 255, 0.3); background: rgba(79, 214, 255, 0.08); color: var(--yazi); font: inherit; font-size: 12px; cursor: pointer; }
+.bs-d:hover:not(:disabled), .pz-al:hover:not(:disabled), .pz-adet button:hover { background: rgba(79, 214, 255, 0.22); }
+.bs-d:disabled, .pz-al:disabled { opacity: 0.32; cursor: default; }
+.pz-liste { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 5px 0 10px; }
+.pz-kart { padding: 7px 9px; border-radius: 9px; background: rgba(12, 18, 30, 0.72); border: 1px solid color-mix(in srgb, currentColor 34%, transparent); }
+.pz-ust { display: flex; align-items: center; gap: 9px; }
+.pz-ust > span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.pz-ust b { color: var(--yazi); font-size: 13.5px; font-weight: 600; }
+.pz-al { display: flex; align-items: center; gap: 5px; height: 30px; }
+.pz-ambar { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.pz-ambar .gp-tas { font: inherit; background: rgba(10, 16, 28, 0.7); }
+.pz-ver { display: grid; grid-template-columns: 1fr 260px; gap: 12px; margin-top: 6px; }
+.pz-ver-kart { padding: 9px 11px; border-radius: 9px; background: rgba(8, 13, 22, 0.85); border: 1px solid rgba(150, 180, 220, 0.24); font-size: 12px; }
+.pz-ver-sag { display: flex; flex-direction: column; gap: 8px; }
+.pz-madenler { display: flex; gap: 4px; }
+.pz-madenler button { padding: 0 4px; height: 30px; }
+.pz-madenler .a { border-color: #ffd36b; background: rgba(255, 211, 107, 0.16); }
+.pz-adet { display: flex; align-items: center; gap: 5px; }
+.pz-adet strong { flex: 1; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 17px; font-weight: 600; }

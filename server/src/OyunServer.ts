@@ -7,6 +7,7 @@
 // ================================================
 
 import { kaptanlariHazirla } from '../../shared/oyun/kaptan';
+import { piyasaOku } from '../../shared/oyun/piyasa';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -80,6 +81,7 @@ export class OyunServer {
     private kayitlar: string;
     private kesifDosya: string;
     private kesifKirli = false;
+    private piyasaDosya: string;
     private statik?: string;
 
     constructor(a: SunucuAyari = {}) {
@@ -87,12 +89,14 @@ export class OyunServer {
         this.kayitlar = a.kayitlar ?? KLASOR;
         this.kesifDosya = a.galaksi ?? join(this.kayitlar, '..', 'galaksi', 'kesif.json');
         this.statik = a.statik;
+        this.piyasaDosya = join(dirname(this.kesifDosya), 'piyasa.json');
         kaptanlariHazirla();
         this.evren = evrenKur(Date.now() >>> 0, a.god ?? process.env.OYUN_GOD !== '0', Date.now() / 1000);
         try {
             const l: unknown = JSON.parse(readFileSync(this.kesifDosya, 'utf8'));
             if (Array.isArray(l)) for (const [k, adlar] of l) if (typeof k === 'string' && Array.isArray(adlar)) this.evren.kesif.set(k, adlar.filter(q => typeof q === 'string'));
         } catch { /* ilk açılış ya da bozuk dosya: keşif boş başlar */ }
+        try { this.evren.piyasa = piyasaOku(JSON.parse(readFileSync(this.piyasaDosya, 'utf8')), this.evren.zar); } catch { /* ilk açılış: olağan fiyatlar */ }
     }
 
     /** Kapı açılınca çözülür. */
@@ -132,6 +136,7 @@ export class OyunServer {
         for (const k of Object.values(this.evren.pilotlar)) if (k.kaydet) this.kaydet(k);
         this.kesifKirli ||= this.evren.yeniKesif.length > 0;
         this.kesifYaz();
+        this.piyasaYaz();
         this.wss?.close();
         this.http?.close();
     }
@@ -286,6 +291,8 @@ export class OyunServer {
         if (this.kesifKirli) this.kesifKirli = !this.dosyaYaz(this.kesifDosya, JSON.stringify([...this.evren.kesif]));
     }
 
+    private piyasaYaz(): void { this.dosyaYaz(this.piyasaDosya, JSON.stringify(this.evren.piyasa)); }
+
     private cikanlariYaz(): void {
         for (const k of this.evren.cikanlar) if (k.kaydet) this.kaydet(k);
         this.evren.cikanlar.length = 0;
@@ -321,7 +328,7 @@ export class OyunServer {
             for (const p of Object.values(su.katilimcilar)) {
                 const b = this.aktif.get(p.id);
                 if (!b || !p.cevrimici || p.yolda > 0 || b.ws.bufferedAmount > TAMPON_SINIRI) continue;
-                if (p.degisti) { this.gonder(b, benPaketi(p)); p.degisti = false; }
+                if (p.degisti) { this.gonder(b, benPaketi(p, this.evren.piyasa)); p.degisti = false; }
                 if (p.incele) { this.gonder(b, p.incele); p.incele = null; }
                 if (p.takasPaketi) { this.gonder(b, p.takasPaketi); p.takasPaketi = null; }
                 const bolge = aktifBolge(su, p);
@@ -348,7 +355,7 @@ export class OyunServer {
             if (!p.cevrimici || p.yolda <= 0) continue;
             const b = this.aktif.get(p.id);
             if (!b || b.ws.bufferedAmount > TAMPON_SINIRI) continue;
-            if (p.degisti) { this.gonder(b, benPaketi(p)); p.degisti = false; }
+            if (p.degisti) { this.gonder(b, benPaketi(p, this.evren.piyasa)); p.degisti = false; }
             const pkt: DurumPaketi = {
                 t: 'd',
                 w: {
@@ -366,7 +373,7 @@ export class OyunServer {
             const yeni = e.yeniKesif.length ? JSON.stringify({ t: 'kesif', k: e.yeniKesif.map(([k, ad]) => [k, [ad]]) } satisfies SunucuMesaji) : null;
             for (const b of this.aktif.values()) { this.gonder(b, pl); if (yeni) this.gonder(b, yeni); }
             if (yeni) { e.yeniKesif.length = 0; this.kesifKirli = true; }
-            if (this.tickNo % (30 * D.TICK_HZ) === 0) this.kesifYaz();
+            if (this.tickNo % (30 * D.TICK_HZ) === 0) { this.kesifYaz(); this.piyasaYaz(); }
         }
     }
 }

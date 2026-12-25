@@ -32,6 +32,8 @@ import {
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { HANEDANLAR, HANEDAN_SIRA, hanHanedani, type HanedanId } from './hanedan';
 import { KAPTANLAR, eslikBedeli, kaptanKaydi, kaptanSeviyesi, kaptanlariHazirla, tehlikede } from './kaptan';
+import { ilanlarSatilir } from './pazar';
+import { TABAN, bedel, borsaVar, fiyat, islem, parcaDegeri, piyasaAdim, piyasaKur, piyasaOku, satilmaSansi } from './piyasa';
 import { BOLUMLER, BOLUM_SIRA, beklenenBolumler, bolumEngeli, bolumKareleri, bolumYap } from './bolum';
 import { KAPSUL_TAVAN, avPuani, ihtiyac, kapsulIcerigi, karsilasmaPuani, tecrubeEkle } from './seviye';
 import { SC, mesafeYaz, sistemPoiListesi } from './supercruise';
@@ -353,6 +355,61 @@ const dt = 1 / D.TICK_HZ;
     delete e.pilotlar.a; delete e.pilotlar.b; for (const s of Object.values(e.sistemler)) { delete s.katilimcilar.a; delete s.katilimcilar.b; }
     for (let i = 0; i < 25; i++) evrenAdim(e, dt);
     ok(!Object.values(e.pilotlar).some(q => q.bot), 'oyuncu kalmayınca kaptanlar da kalmaz');
+}
+
+// ---------------------------------------------------------------- Borsa ve Pazar
+{
+    const zar = zarci(11), p = piyasaKur(zar), acik = HANLAR.filter(h => !h.han!.dusmus), o = acik[0].kod;
+    ok(acik.every(h => borsaVar(h.kod) && MADEN_TURLERI.every(m => p.ist[h.kod].gecmis[m].length > 5)) && !borsaVar('YM-00-8'), 'her açık istasyonun borsası ve fiyat geçmişi var');
+    const ort = (m: MadenTur) => acik.reduce((n, h) => n + fiyat(p, h.kod, m), 0) / acik.length;
+    ok(ort('bakir') < ort('elmas') && ort('elmas') < ort('kobalt') && ort('kobalt') < ort('iridyum') && ort('iridyum') < ort('oniks'), `yıldızı az olan maden pahalıdır (${MADEN_TURLERI.map(m => `${m} ${ort(m).toFixed(0)}`).join(', ')})`);
+    ok(MADEN_TURLERI.every(m => { const l = acik.map(h => fiyat(p, h.kod, m)); return Math.max(...l) / Math.min(...l) > 1.15 && Math.max(...l) / Math.min(...l) < 9; }), 'istasyondan istasyona fiyat farkı var, uçuk değil');
+    // Fiyat stokla oynar; aynı istasyonda alıp satmak zarar, büyük alış kendi fiyatını yükseltir
+    for (const m of MADEN_TURLERI) {
+        const f0 = fiyat(p, o, m), n = 5, al = bedel(p, o, m, n)!;
+        islem(p, o, m, n);
+        ok(fiyat(p, o, m) > f0 && bedel(p, o, m, -n)! < al, `${m}: alış fiyatı yükseltir, hemen geri satan zarar eder`);
+        islem(p, o, m, -n);
+        ok(Math.abs(fiyat(p, o, m) - f0) < 1e-6, `${m}: geri satılınca fiyat yerine döner`);
+    }
+    ok(bedel(p, o, 'kukurt', 60)! > bedel(p, o, 'kukurt', 6)! * 10 && bedel(p, o, 'oniks', 500) === null, 'çok alan pahalıya alır, stoktan fazlası alınmaz');
+    // Bir saat kendi hâline: çökmez, patlamaz
+    for (let i = 0; i < 360; i++) piyasaAdim(p, 10, 1_000 + i * 10, zar);
+    ok(acik.every(h => MADEN_TURLERI.every(m => { const f = fiyat(p, h.kod, m) / TABAN[m].fiyat; return Number.isFinite(f) && f > 0.15 && f < 14; })) && Object.values(p.ist).some(q => q.haber), 'bir saat sonra fiyatlar ayakta, en az bir istasyondan haber var');
+    ok(JSON.stringify(piyasaOku(JSON.parse(JSON.stringify(p)), zarci(3)).ist[o].stok) === JSON.stringify(p.ist[o].stok) && fiyat(piyasaOku({ ist: { [o]: { stok: { kukurt: 'x', bakir: -4 } } } }, zarci(3)), o, 'kukurt') > 0 && !!piyasaOku(null, zarci(3)).ist[o], 'piyasa diskten geri gelir; bozuk dosya oyunu düşürmez');
+
+    // Pilot: Borsa, ilan alma, ilan verme, geri çekme, satılma
+    const e = evrenKur(5), q = giris(e, 'b', 'B', () => Object.assign(deneyimli('B'), { hikaye: adimNo('sir') })), kod = q.sistem;
+    q.kayit.kredi = 1_000; q.kayit.maden.kukurt = 20;
+    evrenNiyet(e, 'b', { t: 'borsa', m: 'kukurt', adet: -20 });
+    const satis = q.kayit.kredi - 1_000;
+    ok(q.kayit.maden.kukurt === 0 && satis > 20 * 3 && satis < 20 * 15, `20 Kükürt ${satis} Kredi eder`);
+    evrenNiyet(e, 'b', { t: 'borsa', m: 'kukurt', adet: -1 }); evrenNiyet(e, 'b', { t: 'borsa', m: 'yok' as MadenTur, adet: 1 }); evrenNiyet(e, 'b', { t: 'borsa', m: 'kukurt', adet: 1.5 }); evrenNiyet(e, 'b', { t: 'borsa', m: 'kukurt', adet: NaN });
+    ok(q.kayit.maden.kukurt === 0 && q.kayit.kredi === 1_000 + satis, 'olmayanı satmak ve bozuk istek işlemez');
+    const ilan = e.piyasa.ist[kod].ilan;
+    ok(ilan.length === 7 && ilan.every(i => i.adet >= 1 && !!i.satici), 'yanaşınca Pazar dolu');
+    const i0 = ilan[0], n0 = q.kayit.parcalar.length;
+    q.kayit.maden[i0.maden] = i0.adet - 1; evrenNiyet(e, 'b', { t: 'ilanAl', id: i0.id });
+    ok(q.kayit.parcalar.length === n0, 'madeni yetmeyen ilanı alamaz');
+    q.kayit.maden[i0.maden] = i0.adet; evrenNiyet(e, 'b', { t: 'ilanAl', id: i0.id }); evrenNiyet(e, 'b', { t: 'ilanAl', id: i0.id });
+    ok(q.kayit.parcalar.length === n0 + 1 && q.kayit.maden[i0.maden] === 0 && !ilan.includes(i0) && new Set(q.kayit.parcalar.map(x => x.id)).size === n0 + 1, 'ilan bir kez alınır, parça kendi kimliğiyle ambara iner');
+    const yeni = q.kayit.parcalar[n0], takili = q.kayit.izgara[0].p;
+    evrenNiyet(e, 'b', { t: 'ilanVer', p: takili, m: 'elmas', adet: 5 });
+    ok(!q.kayit.ilanlar?.length, 'takılı parça ilana konmaz');
+    evrenNiyet(e, 'b', { t: 'ilanVer', p: yeni.id, m: 'elmas', adet: 5 });
+    ok(q.kayit.ilanlar?.length === 1 && !q.kayit.parcalar.includes(yeni) && kayitDuzelt(JSON.parse(JSON.stringify(q.kayit))).ilanlar?.length === 1, 'ilana konan parça ambardan çıkar, kayıtta durur');
+    evrenNiyet(e, 'b', { t: 'ilanGeri', i: 0 });
+    ok(!q.kayit.ilanlar?.length && q.kayit.parcalar.includes(yeni), 'ilan geri çekilir');
+    const deger = parcaDegeri(yeni), birim = fiyat(e.piyasa, kod, 'elmas');
+    ok(satilmaSansi(deger * 2, deger) === 0 && satilmaSansi(deger * 0.6, deger) > satilmaSansi(deger, deger) && satilmaSansi(deger, deger) > satilmaSansi(deger * 1.5, deger), 'ucuz ilan çabuk satılır, iki katını kimse vermez');
+    q.kayit.ilanlar = [{ parca: yeni, maden: 'elmas', adet: Math.max(1, Math.round(deger * 0.7 / birim)), han: kod }, { parca: { ...yeni, id: 'p999' }, maden: 'elmas', adet: Math.ceil(deger * 4 / birim), han: kod }];
+    q.kayit.parcalar = q.kayit.parcalar.filter(x => x !== yeni);
+    const once = q.kayit.maden.elmas, adet = q.kayit.ilanlar[0].adet, soz = ilanlarSatilir(e.piyasa, q.kayit, 720, zarci(4));
+    ok(soz.length === 1 && q.kayit.maden.elmas === once + adet && q.kayit.ilanlar.length === 1, 'sen yokken uygun ilan satılır, uçuk olan durur');
+    // Yola çıkan alışveriş yapamaz
+    Object.assign(e.sistemler[q.oda].gemiler.b, { x: e.sistemler[q.oda].gemiler.b.x + 9_000 }); evrenAdim(e, dt); evrenAdim(e, dt);
+    const kr = q.kayit.kredi; evrenNiyet(e, 'b', { t: 'borsa', m: 'bakir', adet: 5 });
+    ok(!q.hanIcinde && q.kayit.kredi === kr, 'uzaydayken borsa kapalı');
 }
 
 // ---------------------------------------------------------------- kayıt surum 12: eski gemiler çekirdeğe taşınır, kareler bölüm olur

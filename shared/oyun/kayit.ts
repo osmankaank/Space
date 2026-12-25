@@ -17,6 +17,7 @@ import {
     sekilGecerliMi, sekilKucult, sekilTasinmis, sigarMi, turVarMi, yapiHesapla, yerlesimHucreleri, yuvaCarpani,
     type DestekTur, type Hucre, type Nadirlik, type Parca, type SilahTur, type TurId, type Yerlesim,
 } from './parca';
+import type { PilotIlani } from './pazar';
 import { bolumKareleri, bolumVarMi, type Bolum } from './bolum';
 import { KAPSUL_TAVAN, kapsulIcerigi } from './seviye';
 
@@ -44,6 +45,9 @@ export interface Kayit {
     bolumler: Bolum[];
     /** Açılmayı bekleyen ikmal kapsüllerinin seviyeleri. */
     kapsul: number[];
+    /** Pazar'da duran ilanları ve en son satılma zarının atıldığı an (sunucu saati). */
+    ilanlar?: PilotIlani[];
+    ilanT?: number;
     /** 1: eski gemiden taşındı; Gemi ya da Tersane'de ilk değişikliğe kadar girişte bir satırla söylenir. */
     tasindi?: 1;
     parcalar: Parca[];
@@ -391,6 +395,9 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         cubukDuzelt(k);
     }
     k.sicramaSayaci = sayi(h.sicramaSayaci, 0, 0, 1e7);
+    const ilan = (Array.isArray(h.ilanlar) ? h.ilanlar : []).filter(q => q && q.parca && turVarMi(q.parca.tur) && yeniMi(q.parca.id) && MADEN_TURLERI.includes(q.maden) && typeof q.han === 'string').slice(0, 4);
+    if (ilan.length) k.ilanlar = ilan.map(q => ({ parca: parcaTemizle(q.parca), maden: q.maden, adet: sayi(q.adet, 1, 1, 9_999), han: q.han }));
+    if (h.ilanT) k.ilanT = ondalikSayi(h.ilanT, 0, 0, 1e12);
     if (h.istasyonlar && typeof h.istasyonlar === 'object') {
         const ist: Record<string, IstasyonKaydi> = {};
         for (const [kod, v] of Object.entries(h.istasyonlar as Record<string, unknown>)) {

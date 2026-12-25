@@ -7,6 +7,8 @@ import {
 } from './evren';
 import { HANLAR, acikHan, uzaklik } from './galaksi';
 import { adimNo } from './hikaye';
+import { tuccarTakasi } from './pazar';
+import { borsaVar } from './piyasa';
 import { SC, sistemPoiListesi } from './supercruise';
 import { KAPTANLAR, IS_ADI, beyinKur, eslikBedeli, kaptanDusun, kaptanId, kaptanKaydi, kaptanSeviyesi, sozSec, type KaptanIsi, type KaptanTanim } from './kaptan';
 import { sistemMadeni } from './yildiz';
@@ -98,13 +100,17 @@ export function kaptanAdim(e: Evren, su: SistemOdasi, p: Pilot, g: Gemi, yerler:
     const adim = 0.2;
     b.dusun += adim;
     const han = acikHan(su.sistem) ? su.sys.hanPos : null, kin = e.kaptan.kin.get(p.id), av = b.av;
-    const kalir = kaptanDusun(b, {
+    const hal = b.hal, kalir = kaptanDusun(b, {
         g, w: yakin ? aktifBolge(su, p)?.dunya ?? null : null, han, yerler, zar: e.zar,
         oyuncular: l.filter(q => su.gemiler[q.id]).map(q => ({ g: su.gemiler[q.id], uygun: avlanir(e, su, q) && su.gemiler[q.id].hiz <= SC.FTL_ESIK && !su.gemiler[q.id].olu, aranan: q.aranan > 0, kin: !!kin?.has(q.id), yanasik: q.hanIcinde })),
         kaptanlar: Object.values(su.katilimcilar).filter(q => q.bot && q !== p && su.gemiler[q.id]).map(q => ({ g: su.gemiler[q.id], is: q.bot!.t.is })),
         niyet: n => evrenNiyet(e, p.id, n), soyle: tur => { su.olaylar.push(['w', p.id, sozSec(tur, e.zar)]); },
     }, adim);
     if (b.av && b.av !== av && b.t.is === 'korsan') e.kaptan.korsan.set(b.av, e.zaman + KORSAN_ARA);
+    if (b.t.is === 'tuccar' && b.hal === 'dur' && hal !== 'dur' && borsaVar(su.kod)) {
+        su.olaylar.push(['w', p.id, tuccarTakasi(e, su, p)]);
+        for (const q of l) if (q.hanIcinde) q.degisti = true;
+    }
     // Eşlik ettiği pilot hızlı uçuşla uzaklaştıysa Halkasıyla yetişir
     const s = b.sahip ? su.gemiler[b.sahip] : undefined;
     if (s && !s.olu && s.hiz <= SC.FTL_ESIK && uz(s, g) > 5_000) {

@@ -52,6 +52,8 @@ import { SINYALLER, sistemDilimi, sistemSinyali, type SinyalTur } from './sinyal
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { HANEDANLAR, hanedanVarMi, type HanedanId } from './hanedan';
 import type { KaptanBeyni } from './kaptan';
+import { borsaVar, ilanlariTazele, piyasaAdim, piyasaKur, type Piyasa } from './piyasa';
+import { borsaIslemi, ilanAl, ilanGeri, ilanVer, ilanlarSatilir } from './pazar';
 import { eslikIste, kaptanAdim, kaptanDurumuKur, kaptanOldu, kaptanlarSaniye, type KaptanDurumu } from './kaptanYonetim';
 import { BOLUMLER, BOLUM_SIRA, bolumVarMi, bolumYap, type Bolum } from './bolum';
 import { avPuani, hikayePuani, ihtiyac, karsilasmaPuani, tecrubeEkle } from './seviye';
@@ -119,6 +121,11 @@ export type Niyet =
     | { t: 'god'; k: string; a?: string[] }
     /** Yıldızlar arası Hyperspace sıçrama (sistem kodu); null hazırlığı keser. */
     | { t: 'sicra'; kod: string | null; yol?: string[] }
+    /** Borsa: `adet` > 0 alış, < 0 satış. Pazar: ilan al, ver, geri çek. Yalnız istasyondayken. */
+    | { t: 'borsa'; m: MadenTur; adet: number }
+    | { t: 'ilanAl'; id: number }
+    | { t: 'ilanVer'; p: string; m: MadenTur; adet: number }
+    | { t: 'ilanGeri'; i: number }
     /** Yakındaki kaptanı yirmi dakikalığına tutar. */
     | { t: 'eslik'; id: string }
     /** Yanaşılmış istasyonlar arasında Krediyle yolculuk; yalnız istasyondayken. */
@@ -277,6 +284,7 @@ export interface Evren {
     /** Takası ya da Halka aktarımı biten pilotlar: sunucu kayıtlarını aynı adımda diske yazar. */
     hemenYaz: Pilot[];
     kaptan: KaptanDurumu;
+    piyasa: Piyasa;
 }
 
 // ---------------------------------------------------------------- yardımcılar
@@ -291,7 +299,8 @@ export function aktifHikayeKodu(p: Pilot): string | null {
 }
 
 export function evrenKur(tohum = Date.now() >>> 0, god = true, zaman = 0): Evren {
-    return { sistemler: {}, pilotlar: {}, sonrakiSistem: 1, tohum, god, zar: zarci(tohum ^ 0x41c64e6d), cikanlar: [], zaman, biten: new Map(), kesif: new Map(), yeniKesif: [], takaslar: [], partiler: [], kaptan: kaptanDurumuKur(), hemenYaz: [] };
+    const zar = zarci(tohum ^ 0x41c64e6d);
+    return { piyasa: piyasaKur(zar), sistemler: {}, pilotlar: {}, sonrakiSistem: 1, tohum, god, zar, cikanlar: [], zaman, biten: new Map(), kesif: new Map(), yeniKesif: [], takaslar: [], partiler: [], kaptan: kaptanDurumuKur(), hemenYaz: [] };
 }
 
 /** Bu yarım saatte bitti mi (0: hayır; damarda kırılan kristallerin maskesi). */
@@ -574,6 +583,14 @@ function gorevKur(e: Evren, su: SistemOdasi, p: Pilot): void {
 function saniyede(e: Evren, p: Pilot): void {
     const su = e.sistemler[p.oda];
     if (su && !acilista(p.kayit.hikaye)) gorevleriAc(su, p);
+    const k = p.kayit, dakika = Math.min(720, Math.floor((e.zaman - (k.ilanT ?? e.zaman)) / 60));
+    k.ilanT ??= e.zaman;
+    if (dakika > 0) {
+        for (const s of ilanlarSatilir(e.piyasa, k, dakika, e.zar)) { if (su) mesajSistem(su, `${p.ad}: ${s}`); p.degisti = p.kaydet = true; }
+        k.ilanT = e.zaman;
+    }
+    // Yanaşmışken fiyatlar canlı akar
+    if (su && p.hanIcinde && borsaVar(su.kod) && Math.floor(e.zaman) % 10 === 0) { ilanlariTazele(e.piyasa, su.kod, tehlikeSeviyesi(su.sistem.tehlike), e.zaman, e.zar); p.degisti = true; }
     const l = p.kayit.kontratlar;
     if (!l?.some(c => c.bitis && c.bitis < e.zaman)) return;
     p.kayit.kontratlar = l.filter(c => {
@@ -756,6 +773,7 @@ function yanas(e: Evren, su: SistemOdasi, p: Pilot): void {
         st.satilan = [];
     }
     p.tuccar = istasyonStogu(su.sistem.tohum, sv, st);
+    if (borsaVar(su.kod)) ilanlariTazele(e.piyasa, su.kod, sv, e.zaman, e.zar);
     // Karşılaşmalar kapalıyken (ilk görev) pano da boş
     p.pano = karsilasmaAcik(p, su) ? istasyonPanosu(su.sistem, e.zaman, (s, ne) => bitenMi(e, s, ne)) : [];
 }
@@ -1410,6 +1428,7 @@ function takasNiyeti(e: Evren, p: Pilot, n: Extract<Niyet, { t: 'takas' }>): voi
 export function evrenAdim(e: Evren, dt: number): void {
     const saniye = Math.floor(e.zaman);
     e.zaman += dt;
+    piyasaAdim(e.piyasa, dt, e.zaman, e.zar);
     if (Math.floor(e.zaman) !== saniye) {
         partiSaniye(e.partiler, e.zaman);
         partiEsitle(e);
@@ -2571,6 +2590,14 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         case 'kaldir':
             if (metin(n.p) && kaldir(p.kayit, n.p)) yapiYenile(e, p);
             return;
+        case 'borsa': case 'ilanAl': case 'ilanVer': case 'ilanGeri': {
+            if (!su || !p.hanIcinde || p.aranan > 0 || !borsaVar(su.kod)) return;
+            const s = n.t === 'borsa' ? borsaIslemi(e, su.kod, p.kayit, n.m, n.adet) : n.t === 'ilanAl' ? ilanAl(e, su.kod, p.kayit, n.id)
+                : n.t === 'ilanVer' ? ilanVer(su.kod, p.kayit, n.p, n.m, n.adet) : ilanGeri(p.kayit, n.i);
+            if (s) mesajSistem(su, `${p.ad}: ${s}`);
+            p.degisti = p.kaydet = true;
+            return;
+        }
         case 'eslik': {
             if (!su || !g || g.olu || !metin(n.id)) return;
             const neden = eslikIste(e, su, p, n.id);

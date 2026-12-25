@@ -10,6 +10,8 @@ import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type Iste
 import { ekMaskesi } from './ekler';
 import type { HalkaTur } from './halka';
 import type { KaptanIsi } from './kaptan';
+import { piyasaPaketi, type PiyasaPaketi } from './pazar';
+import { borsaVar, type Piyasa } from './piyasa';
 import type { Kayit, PilotOzeti } from './kayit';
 import type { Kontrat } from './kontrat';
 import { MADEN_TURLERI } from './maden';
@@ -190,6 +192,8 @@ export interface BenPaketi {
     tuccar: TuccarSatiri[] | null;
     satilan?: Parca[] | null;
     kontratlar?: Kontrat[] | null;
+    /** Yanaşılmış istasyonun Borsa'sı ve Pazar'ı. */
+    piyasa?: PiyasaPaketi;
 }
 
 export interface IncelePaketi {
@@ -354,9 +358,9 @@ export function sistemDurumPaketi(
     return pkt;
 }
 
-export function benPaketi(p: Pilot): BenPaketi {
+export function benPaketi(p: Pilot, piyasa?: Piyasa): BenPaketi {
     const satilan = p.hanIcinde ? (p.kayit.istasyonlar?.[p.sistem]?.satilan ?? []) : null;
-    return { t: 'ben', kayit: { ...p.kayit, anahtar: undefined }, yapi: p.yapi, tuccar: p.tuccar, satilan, kontratlar: p.pano };
+    return { t: 'ben', kayit: { ...p.kayit, anahtar: undefined }, yapi: p.yapi, tuccar: p.tuccar, satilan, kontratlar: p.pano, piyasa: piyasa && p.hanIcinde && borsaVar(p.sistem) ? piyasaPaketi(piyasa, p.sistem, p.kayit) : undefined };
 }
 
 // ---------------------------------------------------------------- göreli ikili küçük düşman karesi
