@@ -307,6 +307,8 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
   seviye doldurur.
 - **Birleştirme:** 120, 350, 1.000, 2.600 Kredi (griden mora).
 - **Gelir** (`tools/gelir.mts gelir`): yalnız avlanan pilot 10 dakikada 3. seviyede 200, 10'da 590, 16'da 1.090 Kredi; bir karşılaşma bunun birkaç katını verir.
+- **Oyunun boyu** (`tools/oyna.mts ayaz son 11`, hilesiz bot, oyun saati): 5 sa 41 dk, 41 düşme, 30. seviyede biter. Perdeler: 26 dk, 11 dk, 5 dk, 59 dk, 3 sa 59 dk.
+  Bot hiç okumaz ve pencere açmaz; insan daha uzun oynar. 2. ve 3. perde kısa, 5. perde uzundur.
 - **Hanedan dengesi** (`tools/denge.mts hanedan`): aynı parça yığınından en iyi dizilim, 10. ve 20. seviyede birbirinin ±%15'i sürede yener; 30'da hasarları
   %14 içinde. Karkas öbürlerinden %37 dayanıklı, yavaş döner.
 
