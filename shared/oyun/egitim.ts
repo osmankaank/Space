@@ -23,21 +23,9 @@ export const EG_BAYRAK = {
     dalga2: 1 << 13,      // Bölge 2: Dalga 2 (Kalkanlı + 2 Gezgin) sahnede
 } as const;
 
-/** Adım tamamlanınca başlayan zorunlu sessiz süreler (sn). */
+/** Adım bitince ganimet toplamaya ve nefes almaya yeten kısa ara (sn). Toplamı yarım dakikayı geçmez. */
 export const EGITIM_BEKLE: Readonly<Record<string, number>> = {
-    uyanis: 8,         // 8 sn sessiz uçuş
-    kamera: 6,         // 6 sn sessiz
-    ilk_temas: 10,     // 10 sn sessiz (Kredi toplama)
-    enkaz: 0,          // Bölge 2 enkazına varış → 3 parça düşer, Gemi dersi açılır
-    izgara: 8,         // G penceresi kapanınca 8 sn sessiz
-    taktik: 12,        // Taktik savaş bitince 12 sn sessiz nefes alma
-    hiz_bari: 8,       // 1c geçip yavaşlayınca 8 sn sessiz
-    harita: 10,        // Kızıl Asteroit Kuşağı'na varınca 10 sn sessiz
-    damar: 10,         // 3'lü kristal zinciri bitince 10 sn sessiz (serbest madencilik)
-    cekirdek: 6,       // Kırık Çekirdek'e varınca 6 sn sessiz yaklaşım
-    bekci: 2,          // Sektirici'li Yıldırım toplanınca kısa nefes, sonra takma adımı
-    ikinci_silah: 6,   // Yıldırım denenince 6 sn sessiz, sonra Pervin ulaşır
-    sicrama: 0,
+    uyanis: 2, kamera: 1, ilk_temas: 4, enkaz: 0, izgara: 2, taktik: 5, hiz_bari: 2, harita: 2, damar: 4, cekirdek: 1, bekci: 1, ikinci_silah: 2, sicrama: 0,
 };
 
 export interface EgitimDurum {

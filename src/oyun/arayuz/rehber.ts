@@ -24,6 +24,8 @@ export interface RehberDurum {
     hedefSecili: boolean;
     ikinciTus: string;
     uzak: number;
+    /** En yakın düşman (br); yoksa 0. */
+    dusmanUzak: number;
     /** Açılıştan sonraki gemi dersi: gövde alınmadı ya da kanatların bedeli tamam. */
     govde?: 'yok' | 'kanat';
     istasyon?: 'yanasik' | 'acik';
@@ -82,19 +84,18 @@ export function rehberHedefKareler(isik: RehberIsik): readonly Hucre[] | null {
     return null;
 }
 
-/** Sakin, tekrar etmeyen açılış rehberi; beklemede, öğrenilen tuşlarda veya açılıştan sonra null. */
+/** Açılış rehberi: adım bitene kadar ne yapılacağı hep yazar, öğrenilen tuş yeniden öğretilmez. Arada ve açılıştan sonra null. */
 export function rehberSec(d: RehberDurum): RehberKarti | null {
     if (d.bekle) return null;
     const b = d.bayrak;
     switch (d.adim) {
         // --- Bölge 1 · Dış Enkaz ---
         case 'uyanis':
-            if (ogrendi(d, 'hareket')) return null;
-            return { tuslar: HAREKET(d.sema), is: 'Gemiyi hareket ettir', isaret: null, isik: null, sira: 0 };
+            return { tuslar: HAREKET(d.sema), is: d.sema === 'fare' ? 'Gitmek istediğin yere tıkla' : 'Gemiyi hareket ettir', isaret: null, isik: null, sira: 0 };
         case 'kamera':
-            if (ogrendi(d, 'kamera')) return null;
             return { tuslar: ['Fare Tekeri'], is: 'Yakınlaş ve uzaklaş', isaret: null, isik: null, sira: 1 };
         case 'ilk_temas':
+            if (!d.kilit && d.dusmanUzak > 430) return { tuslar: HAREKET(d.sema), is: 'Sarı oku izle, düşmana yaklaş', isaret: 'dusman', isik: null, sira: 2 };
             // Bir kez hedef seçmeyi, bir kez ateş etmeyi öğret — sonra ASLA Sol Tık ↔ Boşluk titremesi yapma!
             if (!ogrendi(d, 'hedef_sec') && !d.kilit) {
                 return { tuslar: ['Sol Tık'], is: 'Öndeki düşmana tıkla', isaret: 'dusman', isik: null, sira: 2 };
@@ -102,7 +103,7 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
             if (!ogrendi(d, 'ates')) {
                 return { tuslar: ['Boşluk'], is: 'Ateş et', isaret: 'dusman', isik: null, sira: 2 };
             }
-            return null;
+            return { tuslar: [], is: 'Öndeki iki düşmanı yen', isaret: 'dusman', isik: null, sira: 2 };
 
         // --- Bölge 2 · Sessiz Kervan ---
         case 'enkaz':
@@ -110,34 +111,34 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
         case 'izgara': {
             if (!d.gemiAcik) return { tuslar: ['G'], is: 'Gemi penceresini aç', alt: 'Ambarında 3 yeni parça var', isaret: null, isik: 'gemiSimge', sira: 4 };
             if (!varMi(b, EG_BAYRAK.kalkan)) {
-                return { tuslar: [], is: 'Kalkanı sarı ile işaretli alana yerleştir', alt: 'İstersen R veya Sağ Tık ile döndür', isaret: null, isik: 'kalkanParca', sira: 4 };
+                return { tuslar: [], is: 'Kalkanı sarı kareye sürükle', alt: 'R döndürür', isaret: null, isik: 'kalkanParca', sira: 4 };
             }
             if (!varMi(b, EG_BAYRAK.motor)) {
-                return { tuslar: [], is: 'Yeşil Motoru sarı ile işaretli alana yerleştir', isaret: null, isik: 'motorParca', sira: 4 };
+                return { tuslar: [], is: 'Yeşil Motoru sarı kareye sürükle', isaret: null, isik: 'motorParca', sira: 4 };
             }
             if (!varMi(b, EG_BAYRAK.bagla)) {
-                return { tuslar: [], is: "Çoğaltıcı'yı sarı kareye koy", alt: 'Lazer ile Roket arasına temas etsin', isaret: null, isik: 'cokluParca', sira: 4 };
+                return { tuslar: [], is: "Çoğaltıcı'yı sarı kareye sürükle", alt: 'Hem Lazere hem Rokete dokunur', isaret: null, isik: 'cokluParca', sira: 4 };
             }
             return { tuslar: ['G'], is: 'Gemi penceresini kapat', isaret: null, isik: null, sira: 4 };
         }
         case 'taktik':
             // Roket (Q) bir kez gösterilir; V / arkadan zorunlu değil, sağ panelde sabit anlatılır
             if (!ogrendi(d, 'roket') && !varMi(b, EG_BAYRAK.roket)) {
-                return { tuslar: ['Q'], is: 'Roket fırlatabilirsin', isaret: 'dusman', isik: null, sira: 5 };
+                return { tuslar: ['Q'], is: 'Seçili düşmana roket at', isaret: 'dusman', isik: null, sira: 5 };
             }
-            return null;
+            return { tuslar: [], is: varMi(b, EG_BAYRAK.dalga2) ? 'İkinci dalgayı yen' : 'Gelen iki dalgayı yen', isaret: 'dusman', isik: null, sira: 5 };
 
         // --- Bölge 3 · Gezegen Yörüngesi ---
         case 'hiz_bari':
             return {
                 tuslar: ['Shift'],
-                is: varMi(b, EG_BAYRAK.ftlGecti) ? 'Shift\'i bırak ve yavaşla' : 'Shift\'e basılı tut, ışık hızı çizgisini geç',
+                is: varMi(b, EG_BAYRAK.ftlGecti) ? 'Shift\'i bırak ve yavaşla' : 'Basılı tut, sarı çizgiyi geç',
                 isaret: null,
                 isik: 'hizBari',
                 sira: 6,
             };
         case 'harita':
-            if (d.hedefSecili) return { tuslar: ['Shift'], is: 'Basılı tut — Kızıl Kuşak\'a otomatik uç', isaret: 'yer', isik: null, sira: 7 };
+            if (d.hedefSecili) return { tuslar: ['Shift'], is: 'Basılı tut, gemi Kızıl Kuşak\'a kendi uçar', isaret: 'yer', isik: null, sira: 7 };
             return {
                 tuslar: ogrendi(d, 'harita') ? [] : ['Tab'],
                 is: 'Haritadan Kızıl Kuşak\'ı seç',
@@ -159,16 +160,13 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
             if (varMi(b, EG_BAYRAK.bekciGanimet)) {
                 return { tuslar: [], is: 'Yerdeki Yıldırım\'ın adına tıkla', isaret: null, isik: null, sira: 10 };
             }
-            return null;
+            return { tuslar: [], is: 'Sistem Bekçisi\'ni yen', isaret: 'dusman', isik: null, sira: 10 };
         case 'ikinci_silah':
             if (!varMi(b, EG_BAYRAK.silahTakti)) {
                 if (!d.gemiAcik) return { tuslar: ogrendi(d, 'gemi') ? [] : ['G'], is: 'Gemi penceresinde Yıldırım\'ı tak', isaret: null, isik: 'gemiSimge', sira: 11 };
-                return { tuslar: [], is: 'Yıldırım\'ı sarı şekle yerleştir', alt: 'Yer dar: Kalkan yuvasına taşan silah zayıf vurur. Gövden olunca taşırsın', isaret: null, isik: 'silahParca', sira: 11 };
+                return { tuslar: [], is: 'Yıldırım\'ı sarı şekle sürükle', alt: 'Yer dar, şimdilik zayıf vurur. Gövden olunca taşırsın', isaret: null, isik: 'silahParca', sira: 11 };
             }
-            if (!ogrendi(d, 'silah2')) {
-                return { tuslar: [d.ikinciTus], is: 'Yeni Yıldırım silahını dene', isaret: 'dusman', isik: null, sira: 11 };
-            }
-            return null;
+            return { tuslar: [d.ikinciTus], is: 'Yeni Yıldırım silahını dene', isaret: 'dusman', isik: null, sira: 11 };
         case 'sicrama':
             return { tuslar: ['J'], is: "Otrar'a sıçra", isaret: null, isik: 'hizBari', sira: 12 };
         case 'isik':

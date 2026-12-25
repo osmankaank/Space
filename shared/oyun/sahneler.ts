@@ -72,6 +72,8 @@ const DEKOR: Record<string, { gemiler: readonly DekorSatiri[]; cevre: readonly D
     acilis: {
         gemiler: [['kervan', KERVAN_UZAK, 0, 2.3]],
         cevre: [
+            // Uyandığın yer: aynı konvoydan kopanlar geminin çevresinde
+            ['parca', 210, -330, 2.2], ['parca', -340, 160, 0.8], ['kargo', -180, -420, 1.7], ['parca', 430, 260, 4.9],
             ['kargo', KERVAN_UZAK - 140, 150, 0.6], ['kargo', KERVAN_UZAK + 120, -190, 4.1],
             ['parca', KERVAN_UZAK - 60, -120, 1.2], ['parca', KERVAN_UZAK + 70, 130, 3.3], ['parca', KERVAN_UZAK + 170, 40, 5.2],
         ],
@@ -263,17 +265,18 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, 
     const yon = Math.atan2(enkaz.x - w.merkezX, enkaz.z - w.merkezZ);
     if (adimKod === 'uyanis') {
         const bx = eg?.basX ?? w.merkezX, bz = eg?.basZ ?? w.merkezZ;
-        return hipot(g.x - bx, g.z - bz) >= 450 ? 'uzaklas' : null;
+        return hipot(g.x - bx, g.z - bz) >= 220 ? 'uzaklas' : null;
     }
     if (!aktif) return null;
     if (adimKod === 'ilk_temas') {
         if (!s.ilkDogdu) {
-            const p1 = { x: Math.round(g.x + Math.sin(yon) * 700 + Math.cos(yon) * 85), z: Math.round(g.z + Math.cos(yon) * 700 - Math.sin(yon) * 85) };
-            const p2 = { x: Math.round(g.x + Math.sin(yon) * 700 - Math.cos(yon) * 85), z: Math.round(g.z + Math.cos(yon) * 700 + Math.sin(yon) * 85) };
+            const p1 = { x: Math.round(g.x + Math.sin(yon) * 580 + Math.cos(yon) * 85), z: Math.round(g.z + Math.cos(yon) * 580 - Math.sin(yon) * 85) };
+            const p2 = { x: Math.round(g.x + Math.sin(yon) * 580 - Math.cos(yon) * 85), z: Math.round(g.z + Math.cos(yon) * 580 + Math.sin(yon) * 85) };
             s.ilkIds = [];
             for (const q of [p1, p2]) {
                 const d = objDusmanDogur(w, 'suru', q.x, q.z);
                 d.saldirgan = false; d.ofke = null;
+                d.can = d.maxCan = 520;   // ilk düşman birkaç salvoda düşer
                 s.ilkIds.push(d.id);
             }
             s.ilkDogdu = true;

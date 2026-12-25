@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { BOLGE_ADI, HANLAR, sistemBul, sistemUret, uzaklik, yildizKodu, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
+import { ACILIS_KARE, SINEMA_SURE_MS } from './acilisSinema';
 import { hikayeCubugu } from './arayuz/baglam';
 import { kapanisSatirlari, kararSonlari, sureYaz } from './arayuz/kapanis';
 import { muhafizGovdesi } from './dusmanCizim';
@@ -58,7 +59,7 @@ import { uzayPaleti } from './uzayArka';
 import { BECERI, BECERI_SIRA, Itki, KISAYOL, KlavyeSurus, tusListesi } from './kontroller';
 import { barDurumu, type BarGirdi } from './arayuz/hizBari';
 import { VARSAYILAN, escSirasi, komsudanKac, ustSinir, yerHesapla } from './arayuz/pencere';
-import { Tahmin } from './tahmin';
+import { Tahmin, yaklasmaNoktasi } from './tahmin';
 import { sistemDurumPaketi, sistemGemileri } from '../../shared/oyun/ag';
 import { evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, type Niyet } from '../../shared/oyun/evren';
 import type { DurumPaketi, Gx, OyuncuSatiri } from '../../shared/oyun/ag';
@@ -240,15 +241,13 @@ function ok(kosul: unknown, mesaj: string): void {
     const rd: RehberDurum = {
         adim: 'uyanis', bekle: false, bayrak: 0, sema: 'wasd', kilit: false, menzilde: false,
         alanda: false, gemiAcik: false, dondurdu: false, tutuyor: false, hedefSecili: false,
-        ikinciTus: 'E', uzak: 900,
+        ikinciTus: 'E', uzak: 900, dusmanUzak: 0,
     };
     const rk = (o: Partial<RehberDurum>) => rehberSec({ ...rd, ...o });
     const ADIM14 = ['uyanis', 'kamera', 'ilk_temas', 'enkaz', 'izgara', 'taktik', 'hiz_bari', 'harita', 'damar', 'cekirdek', 'bekci', 'ikinci_silah', 'sicrama', 'isik'];
-    ok(ADIM14.every(adim => (['wasd', 'fare'] as const).every(sema => {
-        const ac = aciklamaIcerigi(adim, sema);
-        return !!ac && ac.baslik.length > 0 && ac.ozet.length > 0;
-    })), '14 eğitim adımının tamamı için sağ açıklama paneli içeriği var (ekli kaldırıldı)');
-    ok(aciklamaIcerigi('ekli', 'wasd') === null && rk({ adim: 'ekli' }) === null, 'kaldırılan ekli (Mavi/Mor) adımı için rehber ve açıklama yok');
+    const nedenler = ADIM14.map(a => aciklamaIcerigi(a)).filter(a => a !== null);
+    ok(nedenler.map(a => a.adim).join() === 'izgara,taktik,hiz_bari,damar,sicrama' && nedenler.every(a => a.ozet.length < 110 && a.maddeler.length < 3), 'neden paneli yalnız gereken derste açılır ve kısadır');
+    ok(aciklamaIcerigi('ekli') === null && rk({ adim: 'ekli' }) === null, 'kaldırılan ekli (Mavi/Mor) adımı için rehber ve açıklama yok');
     // Açılıştan sonra: gövdesi olmayan yanaşınca Tersane'ye yollanır, bedeli hazır olunca kanatlar hatırlatılır
     ok(rk({ adim: 'yagma' }) === null && rk({ adim: 'yagma', govde: 'yok' }) === null && rk({ adim: 'yagma', govde: 'yok', istasyon: 'yanasik' })!.tuslar[0] === 'F'
         && rk({ adim: 'sir', govde: 'yok', istasyon: 'acik' })!.is === 'Tersane sekmesinden bir gövde seç', 'gövde dersi yalnız istasyonda');
@@ -257,10 +256,11 @@ function ok(kosul: unknown, mesaj: string): void {
     ok(rk({})!.tuslar.join('') === 'WASD' && rk({ sema: 'fare' })!.tuslar[0] === 'Sol tık', 'kart seçili şemayı söyler');
 
     // T1: Öğrenilen kontroller bir daha tekrar gösterilmez (Sol Tık ↔ Boşluk titremesi yok)
-    ok(rk({ adim: 'uyanis', ogrenilen: new Set(['hareket']) }) === null, 'hareket öğrenilince WASD kartı tekrar çıkmaz');
+    ok(ADIM14.every(adim => rk({ adim, ogrenilen: new Set(['hareket', 'kamera', 'hedef_sec', 'ates', 'roket', 'harita', 'gemi', 'silah2']) }) !== null), 'adım bitene kadar ne yapılacağı hep yazar');
+    ok(rk({ adim: 'ilk_temas', dusmanUzak: 600 })!.is.includes('oku izle') && rk({ adim: 'ilk_temas', dusmanUzak: 600, kilit: true })!.is === 'Ateş et', 'ekranda olmayan düşmana tıkla denmez');
     ok(rk({ adim: 'ilk_temas' })!.tuslar[0] === 'Sol Tık'
         && rk({ adim: 'ilk_temas', ogrenilen: new Set(['hedef_sec']) })!.tuslar[0] === 'Boşluk'
-        && rk({ adim: 'ilk_temas', ogrenilen: new Set(['hedef_sec', 'ates']) }) === null,
+        && rk({ adim: 'ilk_temas', ogrenilen: new Set(['hedef_sec', 'ates']) })!.tuslar.length === 0,
         'Sol Tık ve Boşluk birer kez öğretilir, bir daha tekrarlanmaz');
     const ogrMap = new Map<string, string>();
     const ogrDepo = { getItem: (k: string) => ogrMap.get(k) ?? null, setItem: (k: string, v: string) => { ogrMap.set(k, v); } };
@@ -282,10 +282,10 @@ function ok(kosul: unknown, mesaj: string): void {
         'ekipman ve yeni skill hedefleri tam şekil hücreleriyle parlar');
 
     // T6: Taktik adımında V/arkadan zorunlu değil, yalnız Roket Q bir kez gösterilir
-    ok(rk({ adim: 'taktik' })!.tuslar[0] === 'Q' && rk({ adim: 'taktik', ogrenilen: new Set(['roket']) }) === null, 'taktik adımında zorunlu V/arkadan kartı yok; Q bir kez gösterilir');
+    ok(rk({ adim: 'taktik' })!.tuslar[0] === 'Q' && rk({ adim: 'taktik', ogrenilen: new Set(['roket']) })!.tuslar.length === 0, 'taktik adımında zorunlu V/arkadan kartı yok; Q bir kez gösterilir');
 
     // T8: Hız barı açıklaması görsel şemalı (gökcismi solda kapalı / sağda açık)
-    const hbAc = aciklamaIcerigi('hiz_bari', 'wasd')!;
+    const hbAc = aciklamaIcerigi('hiz_bari')!;
     const hbSema = hizBariSemasiHtml();
     ok(rk({ adim: 'hiz_bari' })!.isik === 'hizBari' && hbAc.hizSemasi === true
         && hbSema.includes('SOLDA') && hbSema.includes('SAĞDA') && hbSema.includes('IŞIK HIZI') && hbSema.includes('Gökcismi')
@@ -656,6 +656,7 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
     ok(komsudanKac(h, dr, true, 720)[1] + h.h + 8 === dr.y && komsudanKac(gn, gr, false, 900)[1] === 592, 'Hedef Durum\'un üstüne, Ganimet Görevler\'in altına itilir');
     ok(komsudanKac(gn, gr, false, 640)[0] + gn.w + 8 === gr.x, 'altta yer yoksa Ganimet Görevler\'in soluna geçer');
     {
+        ok(ACILIS_KARE.every(([sn, bas], n) => !n || (sn === ACILIS_KARE[n - 1][0] + ACILIS_KARE[n - 1][3] && bas === ACILIS_KARE[n - 1][2])) && ACILIS_KARE[ACILIS_KARE.length - 1][0] + ACILIS_KARE[ACILIS_KARE.length - 1][3] === SINEMA_SURE_MS / 1000 && ACILIS_KARE[ACILIS_KARE.length - 1][2] === 450, 'açılışın kamerası kopmadan oyun uzaklığına varır');
         const a = (kod: string) => ADIMLAR[adimNo(kod)], du = (o: object) => ({ w: { yer: 'x', sis: 'y' }, gx: { hn: 0 }, poi: [], ...o }) as unknown as Parameters<typeof hikayeCubugu>[0];
         const t = hikayeCubugu(du({ w: { yer: 'Sarı Han', sis: 'Sarı Han' }, gx: { hn: 1 } }), a('taraf'), 0, 0)!;
         ok(t.karar && t.eylemler.length === 3 && t.eylemler.every(q => (q.not ?? '').length > 20) && hikayeCubugu(du({}), a('taraf'), 0, 0) === null, 'karar yalnız yerinde sorulur, her seçenek sonucunu söyler');
@@ -663,6 +664,10 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
         ok(kac.durum.startsWith('32 sn') && !kac.eylemler.length, 'kaçışta kalan süre yazar');
         ok(kararSonlari({ karar: { taraf: 'ayaz', multeci: 'ver', yuk_kimin: 'muvatal' } }).length === 3 && kararSonlari({ karar: {} }).length === 0 && sureYaz(45_600) === '12 sa 40 dk' && sureYaz(5) === '1 dk', 'kapanış kararları ve süreyi yazar');
         ok(kapanisSatirlari({ ...yeniKayit(), gemi: 4 }).length === 5 && [1, 0.5, 0.1].map(o => muhafizGovdesi('Labarna', o)).join() === '4,2,5' && muhafizGovdesi('Erra', 1) === 0, 'Labarna üç hanedanın gövdesinden geçer');
+    }
+    {
+        const y = yaklasmaNoktasi({ x: 0, z: 0 }, { x: 1_000, z: 0 }, 300)!;
+        ok(Math.abs(y.x - 760) < 1e-9 && y.z === 0 && yaklasmaNoktasi({ x: 0, z: 0 }, { x: 250, z: 0 }, 300) === null && yaklasmaNoktasi({ x: 0, z: 0 }, null, 300) === null, 'saldırı emri menzile kadar yaklaştırır, menzilde durur');
     }
     ok(gorevSatirlari({ ...yeniKayit(), hikaye: adimNo('muhur'), gorev: { fener: 1 } }, 'Sultanhanı').map(q => q.tur).join() === 'gorev,ara', 'görevler: önce hikâye, sonra ara görev');
 }

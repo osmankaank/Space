@@ -39,7 +39,7 @@ import { motorSesi } from '../ses/tablo';
 import { SICRAMA_HAZIRLIK } from '../../shared/oyun/evren';
 import { D } from '../../shared/oyun/denge';
 import { Sicrama } from './sicrama';
-import { Tahmin } from './tahmin';
+import { Tahmin, yaklasmaNoktasi } from './tahmin';
 import { Yazilar } from './yazilar';
 import './oyun.css';
 
@@ -50,6 +50,9 @@ const BECERI_TEKRAR = 150;
 const SIFIR = new THREE.Vector3(0, 0, 0);
 const YON_A = new THREE.Vector3();
 const YON_B = new THREE.Vector3();
+
+/** Hedefsiz Boşluk bu kadar yakındaki düşmanı seçer (br). */
+const OTO_HEDEF = 700;
 
 class Oyun {
     private bag = new Baglanti();
@@ -337,9 +340,26 @@ class Oyun {
     private git(x: number, z: number, isaret: boolean): void {
         if (!Number.isFinite(x) || !Number.isFinite(z)) return;
         if (this.motorYok()) return;
+        this.kovala = false;
         this.tahmin.git(x, z);
         if (isaret && this.tahmin.hiz <= SC.FTL_ESIK) this.sahne.isaret(x, z);
         this.bekleyenGit = { x, z };
+        this.gitGonder(performance.now());
+    }
+
+    /** Saldırı emri verildi ve oyuncu o andan beri yön vermedi: gemi menzile kendi girer. */
+    private kovala = false;
+    private kovalaT = 0;
+    private kovalaAdim(dt: number): void {
+        const me = this.bag.d?.g.find(x => x.id === this.bag.id), ben = this.bag.ben;
+        if (!this.kovala || !me || !ben) return;
+        if (me.olu || me.k === null || me.v > SC.FTL_ESIK || me.gaz > 0) { this.kovala = false; return; }
+        if ((this.kovalaT -= dt) > 0) return;
+        this.kovalaT = 0.35;
+        const y = yaklasmaNoktasi(this.tahmin.durum() ?? me, this.sahne.konum(me.k, this.bag.d!, this.bag.id), ben.yapi.silahlar.find(s => s.pid === ben.yapi.cubuk[0])?.menzil ?? 0);
+        if (!y || this.motorYok()) return;
+        this.tahmin.git(y.x, y.z);
+        this.bekleyenGit = y;
         this.gitGonder(performance.now());
     }
 
@@ -356,6 +376,8 @@ class Oyun {
     }
 
     private sonFaz = '';
+    private dersKod = '';
+    private dersAn = 0;
     private cokusT = 0;
     /** Yeni perde açıldı ya da hikâye bitti (Pencereler haber verir). */
     perdeAc(perde: number, son: boolean): void {
@@ -427,6 +449,8 @@ class Oyun {
                 if (dusman !== null) {
                     this.secimTiki = true;
                     this.ogrendiIsaretle('hedef_sec');
+                    // Seçili düşmana ikinci tık saldırıyı başlatır
+                    if (me?.k === dusman && !e.ctrlKey) { if (!me.s) this.bosluk(); else this.kovala = true; return; }
                     this.niyet({ t: 'kilit', id: dusman });
                     ses.cal('kilit');
                     if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
@@ -491,9 +515,18 @@ class Oyun {
         const me = this.bag.d?.g.find(x => x.id === this.bag.id);
         if (!me || me.olu) return;
         if (me.v > SC.FTL_ESIK || me.gaz > 0) { this.yazilar.mesaj('Hızlanırken ateş edilmez'); return; }
-        if (me.k === null) { this.yazilar.mesaj('Önce bir düşman seç: üstüne tıkla'); return; }
-        if (!me.s) this.ogrendiIsaretle('ates');
-        this.niyet({ t: 'saldir', ac: !me.s });
+        if (me.k === null) {
+            // Hedef yoksa ekrandaki en yakın düşman seçilir
+            const uzak = (q: { x: number; z: number }) => Math.hypot(q.x - this.sahne.ox, q.z - this.sahne.oz);
+            const yakin = [...this.ist.suru.values(), ...this.bag.d!.e.filter(e => e[1] !== 12).map(e => ({ id: e[0], x: e[2], z: e[3] }))].filter(q => uzak(q) < OTO_HEDEF).sort((a, b) => uzak(a) - uzak(b))[0]?.id;
+            if (yakin === undefined) { this.yazilar.mesaj('Yakında düşman yok'); return; }
+            this.niyet({ t: 'kilit', id: yakin });
+            ses.cal('kilit');
+        }
+        const ac = me.k === null || !me.s;
+        if (ac) this.ogrendiIsaretle('ates');
+        this.kovala = ac;
+        this.niyet({ t: 'saldir', ac });
     }
 
     /** J: yalnız yıldızlar arası Witchspace Hyperspace (sistemin her yerinden açılır). */
@@ -560,7 +593,7 @@ class Oyun {
                 const n = this.surus.adim(k => inputManager.isKeyDown(k), sema() === 'wasd' && !yolda && !this.pen.harita.acik && !!me && !me.olu && !this.kilitli,
                     s && { x: s.x, z: s.z, vx: s.vx, vz: s.vz, hiz: s.hiz, ivme: gemiTanim(me?.gid ?? 1).ivme ?? 6, itki: s.gaz > 0 });
                 if (n?.t === 'git') this.git(n.x, n.z, false);
-                else if (n && !((n.x || n.z) && this.motorYok())) { this.tahmin.yon(n.x || n.z ? n : null); this.niyet(n); }
+                else if (n && !((n.x || n.z) && this.motorYok())) { if (n.x || n.z) this.kovala = false; this.tahmin.yon(n.x || n.z ? n : null); this.niyet(n); }
             }
 
             this.ist.ilerlet(dt);
@@ -593,6 +626,7 @@ class Oyun {
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
             this.montaj.guncelle();
             this.pen.kare(dt);
+            this.kovalaAdim(dt);
             const kac = d.hk?.[0] === 'kac' && !d.gx.yd;
             document.body.classList.toggle('cokuyor', kac);
             if (kac && (this.cokusT -= dt) <= 0) { this.cokusT = 0.5; sceneManager.sarsinti.ekle(0.22 + 0.3 * (1 - Math.min(1, d.hk![1] / 40))); }
@@ -693,7 +727,10 @@ class Oyun {
             document.body.classList.toggle('acilista', egitimde);
             return;
         }
-        const bekle = d.eg?.[0] === 'bekle';
+        // Telsiz yeni adımın ilk sözünü söylerken ders kartı bekler (en çok 5 sn)
+        const ara = d.eg?.[0] === 'bekle';
+        if (ara || kod !== this.dersKod) { this.dersKod = kod; this.dersAn = performance.now(); }
+        const bekle = ara || (egitimde && this.pen.telsiz.dolu && performance.now() - this.dersAn < 5_000);
         const bayrak = d.eg?.[1] ?? 0;
         const gemiAcik = this.pen.gemiAcik();
         if (gemiAcik) this.ogrendiIsaretle('gemi');
@@ -733,6 +770,7 @@ class Oyun {
             alanda, gemiAcik, dondurdu: this.pen.gemi.yuvaDonduMu(),
             tutuyor: this.pen.gemi.tutuyor(), hedefSecili, ikinciTus,
             uzak: yerHedef ? uzak(yerHedef) : 0,
+            dusmanUzak: canliDusman ? Math.max(Math.abs(canliDusman.x - gemi.x), Math.abs(canliDusman.z - gemi.z) * 1.8) : 0,   // ekran enine geniş
             // Telsiz konuşurken (ikisi aynı yerde durur) ve kavgada ders açılmaz
             govde: !k || egitimde || k.hikaye < adimNo('yagma') || this.pen.telsiz.dolu || me?.kv || d.gx.du ? undefined : k.gemi === 1 ? 'yok' : bolumEngeli(k, 'kanat') === '' ? 'kanat' : undefined,
             istasyon: d.gx.hn !== 1 ? undefined : this.pen.istasyonAcik() ? 'acik' : 'yanasik',
@@ -749,7 +787,7 @@ class Oyun {
         }
         this.rehber.guncelle(kart, egitimde, parcaId, !!me?.olu, (d.gx.yd ?? 0) > 0);
         this.pen.gemi.rehberAyarla(egitimde && gemiAcik && kart ? rehberHedefKareler(kart.isik) : null, egitimde && gemiAcik ? parcaId : null);
-        this.aciklama.guncelle(egitimde && !bekle ? aciklamaIcerigi(kod, sema()) : null, egitimde && !bekle && !me?.olu && (d.gx.yd ?? 0) === 0 && !this.pen.harita.acik);
+        this.aciklama.guncelle(egitimde && !bekle ? aciklamaIcerigi(kod) : null, egitimde && !bekle && !me?.olu && (d.gx.yd ?? 0) === 0 && !this.pen.harita.acik);
         document.body.classList.toggle('acilista', egitimde);
         document.body.classList.toggle('mini-acik', this.pen.miniAcik());
 

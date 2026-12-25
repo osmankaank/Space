@@ -717,7 +717,12 @@ tspan.kotu { fill: var(--tehlike); }
 @keyframes belir { from { opacity: 0; } }
 
 /* Açılış sineması: siyahtan açılış, üst ve alt şerit; pencereler gelince çekilir */
-.acilis-perde { position: fixed; inset: 0; z-index: 900; background: #000; pointer-events: none; animation: perde 2.5s .2s ease-in both; }
+.acilis-perde { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; background: #000; color: #dbe5f3; pointer-events: none; animation: perde 3s 5s ease-in both; }
+.acilis-perde div { width: min(640px, 84vw); text-align: center; animation: acilis-soz 5.4s ease-in-out both; }
+.acilis-perde p { font-size: 22px; line-height: 1.6; text-wrap: balance; }
+.acilis-perde span { display: block; margin-top: 14px; color: #8ea0ba; font-size: 15px; }
+.acilis-perde small { position: absolute; bottom: 28px; left: 0; right: 0; text-align: center; color: #5d6b82; font-size: 13px; }
+@keyframes acilis-soz { 0% { opacity: 0; } 22%, 82% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes perde { to { opacity: 0; } }
 body::before, body::after {
   content: '';
@@ -734,6 +739,7 @@ body::before { top: 0; transform: translateY(-101%); }
 body::after { bottom: 0; transform: translateY(101%); }
 body.sinema::before, body.sinema::after { transform: none; }
 .rihtim { transition: opacity .6s; }
+body.sinema .gemi-etiket { display: none; }
 body.sinema .rihtim { opacity: 0; pointer-events: none; }
 body.sinema .telsiz { top: calc(9vh + 18px); }
 body.acilista .telsiz { top: auto; bottom: 124px; }

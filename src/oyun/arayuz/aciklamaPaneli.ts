@@ -2,8 +2,6 @@
 // Tıklamada ya da hareket ederken asla değişmez; yalnız eğitim adımı değiştiğinde güncellenir.
 // Tüm oyun terimleri burada sade ve anlaşılır Türkçeyle (ve Hız Barı için görsel şemayla) açıklanır.
 
-import type { Sema } from '../kontroller';
-
 export interface AciklamaMaddesi {
     baslik?: string;
     metin: string;
@@ -23,7 +21,7 @@ export interface AciklamaKarti {
 export function hizBariSemasiHtml(): string {
     return `<div class="ap-sema" aria-label="Hız göstergesi açıklaması">
         <div class="ap-sema-satir kapali">
-            <div class="ap-sema-etiket"><span class="ap-rozet kirmizi">SOLDA · KAPALI</span><span>Gökcismi çizginin solunda</span></div>
+            <div class="ap-sema-etiket"><span class="ap-rozet kirmizi">SOLDA · KAPALI</span><span>Gezegene yakınsın</span></div>
             <svg viewBox="0 0 264 34" width="264" height="34" aria-hidden="true">
                 <defs>
                     <linearGradient id="ap-mavi-1" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#2f9ee0"/><stop offset="100%" stop-color="#7fe0ff"/></linearGradient>
@@ -37,10 +35,10 @@ export function hizBariSemasiHtml(): string {
                 <circle cx="90" cy="15" r="2.2" fill="rgba(255,255,255,0.55)"/>
                 <text x="92" y="33" text-anchor="middle" fill="#ffb87a" font-size="7.5">Gökcismi</text>
             </svg>
-            <div class="ap-sema-not">Gezegene yakınsın. Çizgili alan hızını kısıtlar, ışık hızına çıkamazsın — önce biraz uzaklaş.</div>
+            <div class="ap-sema-not">Gökcismi çizginin solunda: ışık hızı kapalı.</div>
         </div>
         <div class="ap-sema-satir acik">
-            <div class="ap-sema-etiket"><span class="ap-rozet yesil">SAĞDA · AÇIK</span><span>Gökcismi çizginin sağında</span></div>
+            <div class="ap-sema-etiket"><span class="ap-rozet yesil">SAĞDA · AÇIK</span><span>Yeterince uzaksın</span></div>
             <svg viewBox="0 0 264 34" width="264" height="34" aria-hidden="true">
                 <defs>
                     <linearGradient id="ap-isik-2" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#2f9ee0"/><stop offset="60%" stop-color="#7fe0ff"/><stop offset="100%" stop-color="#ffe89e"/></linearGradient>
@@ -53,148 +51,40 @@ export function hizBariSemasiHtml(): string {
                 <circle cx="220" cy="15" r="2.2" fill="rgba(255,255,255,0.55)"/>
                 <text x="222" y="33" text-anchor="middle" fill="#9cf2b6" font-size="7.5">Gökcismi</text>
             </svg>
-            <div class="ap-sema-not">Yeterince uzaksın! <b>Shift</b>'e basılı tut, sarı çizgiyi geçince ışık hızı yolculuğu başlar.</div>
+            <div class="ap-sema-not"><b>Shift</b>'e basılı tut, sarı çizgiyi geç.</div>
         </div>
         <div class="ap-sema-anahtar">
             <span><i class="sw mavi"></i>Anlık hız</span>
-            <span><i class="sw sari"></i>Işık hızı çizgisi (1c)</span>
+            <span><i class="sw sari"></i>Işık hızı</span>
             <span><i class="sw top"></i>Gökcismi</span>
         </div>
     </div>`;
 }
 
-/** Her eğitim adımı için sakin, sade Türkçe açıklama içeriği (saf, DOM'suz). */
-export function aciklamaIcerigi(adim: string, sema: Sema): AciklamaKarti | null {
-    const hareket = sema === 'wasd' ? 'W, A, S, D tuşlarıyla' : 'Sol tıkla';
-    switch (adim) {
-        case 'uyanis':
-            return {
-                adim, ustBaslik: 'BÖLGE 1 · UÇUŞ', baslik: 'Gemiyi Yönetme',
-                ozet: `${hareket} gemiyi hareket ettir ve çevreyi tanı.`,
-                maddeler: [
-                    { baslik: 'Hareket', metin: sema === 'wasd' ? 'W, A, S, D ile istediğin yöne uçabilirsin.' : 'Gitmek istediğin yere sol tıkla veya basılı tut.' },
-                    { baslik: 'Sakin Uzay', metin: 'Çevredeki başıboş gemiler sen vurmadıkça saldırmaz.' },
-                ],
-            };
-        case 'kamera':
-            return {
-                adim, ustBaslik: 'BÖLGE 1 · GÖRÜŞ', baslik: 'Kamera Mesafesi',
-                ozet: 'Fare tekerleğini ileri-geri çevirerek görüş açını ayarla.',
-                maddeler: [
-                    { baslik: 'Yakın / Uzak', metin: 'Çatışmada çevreyi görmek için uzaklaşabilir, gemiyi yakından inceleyebilirsin.' },
-                ],
-            };
-        case 'ilk_temas':
-            return {
-                adim, ustBaslik: 'BÖLGE 1 · SAVAŞ', baslik: 'Hedef Seçme ve Ateş',
-                ozet: 'Öndeki iki düşmanı yenerek ilerle.',
-                maddeler: [
-                    { baslik: 'Hedef Seç', metin: 'Bir düşmanın üstüne Sol Tık yap.' },
-                    { baslik: 'Ateş Et', metin: 'Boşluk tuşuna basınca lazerlerin sürekli ateş eder.' },
-                    { baslik: 'Kaçınma', metin: 'Düşman mermilerinden yana kayarak hasar almadan kurtulabilirsin.' },
-                ],
-            };
-        case 'enkaz':
-            return {
-                adim, ustBaslik: 'BÖLGE 2 · KEŞİF', baslik: 'Enkaz',
-                ozet: 'Ekrandaki yön işaretini izleyip ilerideki gemi enkazına yaklaş.',
-                maddeler: [
-                    { baslik: 'Kurtarma', metin: 'Enkazın yanına varınca gemine takabileceğin 3 yeni parça alacaksın.' },
-                ],
-            };
-        case 'izgara':
-            return {
-                adim, ustBaslik: 'BÖLGE 2 · EKİPMAN', baslik: 'Gemi Izgarası ve Yuvalar',
-                ozet: 'G tuşuyla Gemi penceresini aç ve sarı ile parlayan yerlere yeni parçaları sürükle.',
-                maddeler: [
-                    { baslik: 'Renkli Yuvalar', metin: 'Mavi kareler Kalkan, yeşil kareler Motor içindir. Parça doğru yuvada her kare için %20 güçlenir, yanlış yuvada %20 zayıflar.' },
-                    { baslik: 'Destek Parçası', metin: 'Çoğaltıcı gibi tek karelik destekler, kenarıyla dokunduğu silahlara ekstra atış veya güç ekler.' },
-                    { baslik: 'Döndürme', metin: 'Bir parçayı sürüklerken R tuşu veya Sağ Tık ile döndürebilirsin.' },
-                ],
-            };
-        case 'taktik':
-            return {
-                adim, ustBaslik: 'BÖLGE 2 · ÇATIŞMA', baslik: 'Savaş İpuçları',
-                ozet: 'İki düşman dalgasını istediğin gibi yen. Aşağıdaki teknikler işini çok kolaylaştırır:',
-                maddeler: [
-                    { baslik: 'Roket (Q)', metin: 'Seçili düşmana güçlü ve alan hasarlı roket fırlatır.' },
-                    { baslik: 'Kırmızı Alanlar', metin: 'Yerde beliren kırmızı daire patlamadan dışına çık.' },
-                    { baslik: 'Savunma Yeteneği (V)', metin: 'Kısa süreli hız verir; tam darbe alırken basarsan saldırıyı karşılar ve kalkan yeniler.' },
-                    { baslik: 'Arkadan Vuruş', metin: 'Büyük ve ağır düşmanların arkasına geçip vurursan %35 ek hasar verirsin.' },
-                ],
-            };
-        case 'hiz_bari':
-            return {
-                adim, ustBaslik: 'BÖLGE 3 · YOLCULUK', baslik: 'Hız Göstergesi ve Işık Hızı',
-                ozet: 'Alttaki Hız Göstergesi ne kadar hızlı gidebileceğini ve ışık hızına çıkıp çıkamayacağını gösterir.',
-                maddeler: [],
-                hizSemasi: true,
-            };
-        case 'harita':
-            return {
-                adim, ustBaslik: 'BÖLGE 3 · HARİTA', baslik: 'Sistem Haritası ve Otomatik Uçuş',
-                ozet: 'Uzak noktalara tek tek yön vermeden otomatik uçabilirsin.',
-                maddeler: [
-                    { baslik: 'Haritayı Aç (Tab)', metin: 'Tab ile sistem haritasını aç, fare tekerleğiyle yakınlaş ve Kızıl Asteroit Kuşağı\'na tıkla.' },
-                    { baslik: 'Otomatik Uçuş (Shift)', metin: 'Hedef seçiliyken yön tuşuna basmadan Shift\'e basılı tut: gemin hedefe uçar ve yaklaşınca kendiliğinden yavaşlar.' },
-                ],
-            };
-        case 'damar':
-            return {
-                adim, ustBaslik: 'BÖLGE 4 · MADENCİLİK', baslik: 'Maden Damarı ve Zincir',
-                ozet: 'Asteroit kuşağındaki yakut damarlı kayaları kırarak maden topla.',
-                maddeler: [
-                    { baslik: 'Parlayan Komşu', metin: 'Bir kayayı kırdığında yakındaki komşu kaya parlar.' },
-                    { baslik: 'Zincir Bonusu', metin: 'Parlayan kayaları sönmeden art arda kırarsan zincir büyür ve daha fazla Yakut düşer.' },
-                ],
-            };
-        case 'cekirdek':
-            return {
-                adim, ustBaslik: 'BÖLGE 5 · FİNAL', baslik: 'Kırık Çekirdek\'e Yolculuk',
-                ozet: 'Sistemin çıkış kapısını açacak enerji çekirdeğine doğru uç.',
-                maddeler: [
-                    { baslik: 'Rota', metin: 'Tab ile haritayı açıp Kırık Çekirdek\'i seç, sonra Shift\'e basılı tutarak oraya uç.' },
-                ],
-            };
-        case 'bekci':
-            return {
-                adim, ustBaslik: 'BÖLGE 5 · BAŞ DÜŞMAN', baslik: 'Sistem Bekçisi',
-                ozet: 'Sistem Bekçisi\'ni yen ve düşürdüğü yeni silahı topla.',
-                maddeler: [
-                    { baslik: 'İkinci Aşama', metin: 'Canı yarıya indiğinde yardımcı gemiler çağırır.' },
-                    { baslik: 'Garantili Ödül', metin: 'Yenildiğinde yere Sektirici özellikli Yıldırım silahı düşer; adına tıkla, gemi gidip alır.' },
-                ],
-            };
-        case 'ikinci_silah':
-            return {
-                adim, ustBaslik: 'BÖLGE 5 · YENİ SİLAH', baslik: 'Yıldırım ve Sektirici',
-                ozet: 'Kazandığın Yıldırım silahını gemiye tak ve hedef üzerinde dene.',
-                maddeler: [
-                    { baslik: 'Gömülü Sektirici', metin: 'Bu silahın içinde Sektirici yerleşik gelir: şimşek vurduğu düşmandan yakındakilere seker.' },
-                    { baslik: 'Yerleştirme', metin: 'G ile Gemi penceresini açıp Yıldırım\'ı sarı ile işaretli 4 karelik şekle bırak.' },
-                ],
-            };
-        case 'sicrama':
-            return {
-                adim, ustBaslik: 'YILDIZLAR ARASI', baslik: 'İlk Yıldız Sıçraması',
-                ozet: 'Gemindeki Sıçrama Halkası doldu — artık başka bir yıldız sistemine geçebilirsin.',
-                maddeler: [
-                    { baslik: 'Öz Yakıtı', metin: 'Yıldızlar arası sıçrama Öz yakıtı harcar; sistem içi ışık hızı ise ücretsizdir.' },
-                    { baslik: 'Sıçrama (J)', metin: 'J tuşuna basınca alttaki Hız Göstergesi dolar ve Otrar sistemine sıçrarsın.' },
-                ],
-            };
-        case 'isik':
-            return {
-                adim, ustBaslik: 'SON ADIM · İSTASYON', baslik: 'Otrar',
-                ozet: 'İstasyona doğru uç; yaklaşınca gemin kendiliğinden yanaşır.',
-                maddeler: [
-                    { baslik: 'İstasyonda Neler Var?', metin: 'Öz doldurursun, parça alıp satarsın. Tersanede kokpitine bir gövde takarsın.' },
-                ],
-            };
-        default:
-            return null;
-    }
-}
+/** Dersin nedeni; ne yapılacağını üstteki kart söyler. Nedeni kendiliğinden anlaşılan adımda panel açılmaz. */
+const NEDEN: Record<string, Omit<AciklamaKarti, 'adim'>> = {
+    izgara: {
+        ustBaslik: 'NEDEN', baslik: 'Parçanın yeri önemli', ozet: 'Mavi kare Kalkanı, yeşil kare Motoru sever. Parça kendi rengindeki karede güçlenir.',
+        maddeler: [{ baslik: 'Çoğaltıcı', metin: 'Dokunduğu silaha bir atış daha ekler.' }],
+    },
+    taktik: {
+        ustBaslik: 'NEDEN', baslik: 'Ayakta kalmak', ozet: 'Kırmızı daire, patlayacak yeri gösterir. Dışına çık.',
+        maddeler: [
+            { baslik: 'V', metin: 'Seni kısa süre hızlandırır. Tam vurulurken basarsan darbeyi karşılar.' },
+            { baslik: 'Arkadan vur', metin: 'Ağır düşman arkasından %35 fazla hasar alır.' },
+        ],
+    },
+    hiz_bari: { ustBaslik: 'NEDEN', baslik: 'Işık hızı', ozet: 'Gezegenin yanında ışık hızına çıkılmaz. Önce uzaklaş.', maddeler: [], hizSemasi: true },
+    damar: {
+        ustBaslik: 'NEDEN', baslik: 'Zincir', ozet: 'Kırdığın kayanın komşusu parlar. Sönmeden onu kırarsan daha çok maden düşer.', maddeler: [],
+    },
+    sicrama: {
+        ustBaslik: 'NEDEN', baslik: 'Öz ne işe yarar', ozet: 'Yıldızdan yıldıza geçmek Öz harcar. Depon şu an dolu. Sistemin içinde uçmak bedava.', maddeler: [],
+    },
+};
+
+/** Adımın "neden" kartı (saf, DOM'suz); yoksa null. */
+export const aciklamaIcerigi = (adim: string): AciklamaKarti | null => (Object.prototype.hasOwnProperty.call(NEDEN, adim) ? { adim, ...NEDEN[adim] } : null);
 
 export class AciklamaPaneli {
     readonly el: HTMLElement;

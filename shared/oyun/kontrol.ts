@@ -3226,12 +3226,12 @@ const Z0 = 1_797_000_000;
     const eg = egitimKur(100, 200);
     ok(eg.durum === 'aktif' && eg.bekle === 0 && eg.bayrak === 0 && eg.basX === 100 && eg.basZ === 200, 'eğitim aktif başlar');
     egitimBitir(eg, EGITIM_BEKLE.uyanis);
-    ok(eg.durum === 'bekle' && eg.bekle === 8 && egitimPaketle(eg)[0] === 'bekle', 'adım bitince zorunlu 8 sn bekleme başlar');
-    egitimAdim(eg, 4);
-    ok(eg.durum === 'bekle' && eg.bekle === 4, 'bekleme bitmeden aktif olmaz');
-    egitimAdim(eg, 4.1);
+    ok(eg.durum === 'bekle' && eg.bekle === 2 && egitimPaketle(eg)[0] === 'bekle', 'adım bitince kısa bir ara başlar');
+    egitimAdim(eg, 1);
+    ok(eg.durum === 'bekle' && eg.bekle === 1, 'ara bitmeden aktif olmaz');
+    egitimAdim(eg, 1.1);
     ok(eg.durum === 'aktif' && eg.bekle === 0 && egitimPaketle(eg)[0] === 'aktif', 'bekleme dolunca sonraki adım aktif olur');
-    ok(EGITIM_BEKLE.uyanis >= 8 && EGITIM_BEKLE.ilk_temas >= 10 && EGITIM_BEKLE.taktik >= 12 && EGITIM_BEKLE.damar >= 10 && EGITIM_BEKLE.ikinci_silah >= 6, 'tüm zorunlu sessiz süreler yerli yerinde');
+    ok(Object.values(EGITIM_BEKLE).reduce((a, b) => a + b, 0) <= 30 && EGITIM_BEKLE.taktik >= 4 && EGITIM_BEKLE.ilk_temas >= 3, 'eğitimdeki aralar toplam yarım dakikayı geçmez, savaştan sonra ganimet toplanır');
 
     // 5 fiziksel bölge mesafeleri: 1.800 / 32.000 / 55.000 / 60.000 br
     const yls = sistemUret(sistemBul(BASLANGIC)!);
@@ -3262,16 +3262,16 @@ const Z0 = 1_797_000_000;
     ok(egPkt()?.[0] === 'aktif', 'uyanis aktif başlar');
     n({ t: 'sicra', kod: 'Sultanhanı' }); ok(!p.sicrama, 'eğitim bitmeden sıçranmaz');
     g().olumsuz = true;
-    const a0 = g().yon; n({ t: 'yon', x: Math.sin(a0), z: Math.cos(a0) }); kos(3.5); n({ t: 'yon', x: 0, z: 0 });
-    gec('kamera', '450 br yol alınca');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 6, '1. adım sonrası 8 sn zorunlu sessiz bekleme');
+    const a0 = g().yon; n({ t: 'yon', x: Math.sin(a0), z: Math.cos(a0) }); for (let i = 0; i < 70 && p.kayit.hikaye === adimNo('uyanis'); i++) kos(0.05); n({ t: 'yon', x: 0, z: 0 });
+    gec('kamera', 'biraz yol alınca');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 0, 'ilk adımdan sonra kısa ara');
     n({ t: 'ders', ne: 'kamera' });
     gec('kamera', 'bekleme bitmeden kamera dersi geçmez');
     kos(8.2);
-    ok(egPkt()?.[0] === 'aktif', '8 sn sonra kamera dersi açılır');
+    ok(egPkt()?.[0] === 'aktif', 'aradan sonra kamera dersi açılır');
     n({ t: 'ders', ne: 'kamera' });
     gec('ilk_temas', 'teker in+out sonrası ilk temas');
-    ok(egPkt()?.[0] === 'bekle' && !sahne().ilkDogdu, '6 sn beklemede henüz ilk temas düşmanları doğmaz');
+    ok(egPkt()?.[0] === 'bekle' && !sahne().ilkDogdu, 'arada ilk temas düşmanları doğmaz');
     // Dış çeperde seyrek, pasif basit düşmanlar zaten vardır (T2)
     ok(w().dusmanlar.filter(d => !d.olu && d.tur === 'suru' && !d.saldirgan).length >= 3, 'ilk sistem dış çeperinde seyrek pasif basit düşmanlar var');
     kos(6.2);
@@ -3280,7 +3280,7 @@ const Z0 = 1_797_000_000;
     for (const d of ilkler()) d.olu = true;
     kos(0.15);
     gec('enkaz', '2 Gezgin bitince (dış çeperdekiler kalsa bile!) enkaz adımı');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 8, 'ilk temas sonrası 10 sn sessiz bekleme');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > EGITIM_BEKLE.ilk_temas - 0.5, 'ilk temastan sonra ganimet arası');
     kos(10.2);
 
     // Bölge 2 · Sessiz Kervan (1.800 br ileri)
@@ -3300,7 +3300,7 @@ const Z0 = 1_797_000_000;
     gec('izgara', 'G penceresi kapanmadan ızgara dersi bitmez');
     n({ t: 'ders', ne: 'gemiKapat' }); kos(0.1);
     gec('taktik', 'G kapatılınca taktik savaşa geçer');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 6, 'izgara sonrası 8 sn bekleme');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > EGITIM_BEKLE.izgara - 0.5, 'ızgaradan sonra kısa ara');
     kos(8.2);
     const takCanli = () => w().dusmanlar.filter(d => !d.olu && (sahne().taktikIds ?? []).includes(d.id)).map(d => d.tur).sort().join();
     ok(takCanli() === 'avci,avci,topcu', `Dalga 1: 2 Avcı + 1 Topçu (${takCanli()})`);
@@ -3311,7 +3311,7 @@ const Z0 = 1_797_000_000;
     for (const d of w().dusmanlar) if ((sahne().taktikIds ?? []).includes(d.id)) d.olu = true;
     kos(1.4);
     gec('hiz_bari', 'taktik savaş V/arkadan zorunlu olmadan 2 dalgayla tamam');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 10, 'savaş sonrası 12 sn sessiz nefes');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > EGITIM_BEKLE.taktik - 0.5, 'savaştan sonra nefes');
     kos(12.2);
 
     // Bölge 3 · Gezegen Yörüngesi (gezegen çekiminden çık, Shift ile 1c geç + yavaşla)
@@ -3322,7 +3322,7 @@ const Z0 = 1_797_000_000;
     n({ t: 'gaz', itki: false });
     for (let i = 0; i < 120 && kod() === 'hiz_bari'; i++) evrenAdim(e, dt);
     gec('harita', '1c geçip yavaşlayınca hız barı dersi biter');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 7, 'hız barı sonrası 8 sn bekleme');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > EGITIM_BEKLE.hiz_bari - 0.5, 'hız barından sonra kısa ara');
     kos(8.2);
     ok(pilotPoiListesi(su(), p).some(q => q.kod === `${BASLANGIC}/kusak`), 'Kızıl Asteroit Kuşağı haritada görünür');
     n({ t: 'ders', ne: 'tabAc' });
@@ -3331,7 +3331,7 @@ const Z0 = 1_797_000_000;
     for (let i = 0; i < 900 && kod() === 'harita'; i++) evrenAdim(e, dt);
     n({ t: 'gaz', itki: false });
     gec('damar', 'Shift otopilotla Kızıl Asteroit Kuşağı\'na varır');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 9, 'kuşağa varınca 10 sn sessiz bekleme');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > EGITIM_BEKLE.harita - 0.5, 'kuşağa varınca kısa ara');
     kos(10.2);
 
     // Bölge 4 · Kızıl Asteroit Kuşağı (7 kristal → ekli kaldırıldığı için doğrudan Kırık Çekirdek!)
@@ -3347,7 +3347,7 @@ const Z0 = 1_797_000_000;
     }
     kos(0.2);
     gec('cekirdek', '3\'lü kristal zinciri tamam → mavi/mor ekli dersi olmadan doğrudan Kırık Çekirdek');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 8, 'damar sonrası 10 sn serbest madencilik beklemesi');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > EGITIM_BEKLE.damar - 0.5, 'damardan sonra maden toplama arası');
     temizle();
     kos(10.2);
 
@@ -3358,7 +3358,7 @@ const Z0 = 1_797_000_000;
     for (let i = 0; i < 900 && kod() === 'cekirdek'; i++) evrenAdim(e, dt);
     n({ t: 'gaz', itki: false });
     gec('bekci', 'Shift otopilotla Kırık Çekirdek\'e varır');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 4, 'varışta 6 sn sessiz yaklaşım');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 0, 'varışta kısa ara');
     kos(6.2);
     const bk = w().dusmanlar.find(d => d.tur === 'bekci')!;
     ok(bk.maxCan === D.BEKCI.can * 6, `Bekçi mini-boss canı (${bk.maxCan})`);
@@ -3381,7 +3381,7 @@ const Z0 = 1_797_000_000;
     g().x = hedefY.x - 160; g().z = hedefY.z;
     n({ t: 'kilit', id: hedefY.id }); n({ t: 'beceri', i: ySlot }); kos(0.2);
     gec('sicrama', 'Yıldırım ateşlenince sıçrama adımı');
-    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 4, 'Yıldırım sonrası 6 sn sessiz bekleme');
+    ok(egPkt()?.[0] === 'bekle' && (egPkt()?.[2] ?? 0) > 0, 'Yıldırım denenince kısa ara');
     kos(6.2);
     n({ t: 'sicra', kod: 'Sultanhanı' }); kos(SICRAMA_HAZIRLIK + SICRAMA_YOLU + 1);
     gec('isik', 'Sultanhanı\'na varış');

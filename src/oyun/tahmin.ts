@@ -184,3 +184,12 @@ export class Tahmin {
         return this.g?.hiz ?? 0;
     }
 }
+
+/** Hedef ana silahın menzili dışındaysa menzile girilecek nokta; içindeyse null. */
+export function yaklasmaNoktasi(ben: { x: number; z: number }, hedef: { x: number; z: number } | null, menzil: number): { x: number; z: number } | null {
+    if (!hedef || !menzil) return null;
+    const u = Math.hypot(hedef.x - ben.x, hedef.z - ben.z);
+    if (u <= menzil * 0.95) return null;
+    const p = 1 - menzil * 0.8 / u;
+    return { x: ben.x + (hedef.x - ben.x) * p, z: ben.z + (hedef.z - ben.z) * p };
+}
