@@ -102,7 +102,7 @@ export const TURLER: Record<TurId, TurTanim> = {
     cokusKirigi: { id: 'cokusKirigi', ad: 'Çöküş Kırığı', sinif: 'destek', lanetli: true, sekil: TEK, seviye: 1, agirlik: 0, aciklama: '+%40 kritik şansı, her atış +12 ısı ekler' },
 
     kalkan: { id: 'kalkan', ad: 'Kalkan', sinif: 'govde', sekil: I2, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Kalkan verir · Kalkan yoksa kalkan 0' },
-    motor: { id: 'motor', ad: 'Motor', sinif: 'govde', sekil: I2, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Gemiyi yürütür · Motor yoksa gemi gidemez' },
+    motor: { id: 'motor', ad: 'Motor', sinif: 'govde', sekil: I2, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Gemiyi yürütür · Motor yoksa gemi gidemez · Hız en çok 500' },
     zirh: { id: 'zirh', ad: 'Zırh', sinif: 'govde', sekil: TEK, seviye: 1, minNadirlik: 0, agirlik: 1, aciklama: 'Can ve can yenileme ekler' },
     // Mavi+ kademe: ayrı zar yok, Mavi+ (n>=2) havuzunda eşit olasılıkla düşer; kilitli kareyi açar.
 };
@@ -871,7 +871,7 @@ export function yapiHesapla(
     const adalar = acilan.reduce((b, k) => b | (ADA_BIT[adaOf(...(k.split(',').map(Number) as [number, number])) as keyof typeof ADA_BIT] ?? 0), 0);
     return {
         gemiId: gemi, adalar,
-        maxCan: Math.round(can), maxKalkan: Math.round(kalkan), hiz: Math.round(hiz), yenileme: Math.round(yenileme),
+        maxCan: Math.round(can), maxKalkan: Math.round(kalkan), hiz: Math.min(D.HIZ_TAVAN, Math.round(hiz)), yenileme: Math.round(yenileme),
         ivme: gemiTanim(gemi).ivme, donus: gemiTanim(gemi).donus,
         kaliciDron,
         silahlar, baglar, renk, yuva, govde, cubuk: c,

@@ -91,6 +91,8 @@ export const ESKI_ADIMLAR_7: readonly string[] = ['uyanis', 'kamera', 'enkaz', '
 export const ESKI_ADIMLAR_8: readonly string[] = ['uyanis', 'kamera', 'enkaz', 'yuva', 'bagla', 'temas', 'hizbari', 'damar_uc', 'damar', 'ekli', 'hizli', 'bekci', 'sicrama', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
 /** surum 9 adım sırası (ekli adımı kaldırılmadan önce). */
 export const ESKI_ADIMLAR_9: readonly string[] = ['uyanis', 'kamera', 'ilk_temas', 'enkaz', 'izgara', 'taktik', 'hiz_bari', 'harita', 'damar', 'ekli', 'ikinci_silah', 'cekirdek', 'bekci', 'sicrama', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir'];
+/** surum 10-12 adım sırası (2. ve 3. perdeye üç adım girmeden önce). */
+export const ESKI_ADIMLAR_12: readonly string[] = ['uyanis', 'kamera', 'ilk_temas', 'enkaz', 'izgara', 'taktik', 'hiz_bari', 'harita', 'damar', 'cekirdek', 'bekci', 'ikinci_silah', 'sicrama', 'isik', 'yagma', 'sonmus', 'muhur', 'iz', 'yuk', 'sir', 'taraf', 'emir', 'kapi', 'rakip', 'kararan', 'olcum', 'noktalar', 'cokus', 'kurtulan', 'anzu', 'rapor', 'karne', 'kendi', 'multeci', 'muvatal', 'yuk_kimin', 'ekbatan', 'hatra', 'isiklar', 'arsiv', 'abzu', 'labarna', 'kopus', 'son'];
 /** Açılışın son adımı: Sultanhanı'na yanaşınca biter. */
 export const ACILIS_SON = 'isik';
 
@@ -138,14 +140,24 @@ export const ADIMLAR: Adim[] = [
             surgun: { hedef: 'TS-32-9\'daki kruvazörün çekirdeğini patlat', obj: 'kruvazor' },
         },
     },
+    {
+        kod: 'emir2', perde: 2, baslik: 'İkinci Emir', hedef: 'TS-52-7\'deki işi bitir', t: 'obj', yer: 'TS-52-7', telsiz: 'emir2', karar: 'taraf',
+        kararla: {
+            demirkor: { hedef: 'TS-52-7\'de konvoyu satan kaptanı indir', obj: 'iz_surme' },
+            ayaz: { hedef: 'TS-52-7\'deki kruvazörün çekirdeğini patlat', obj: 'kruvazor' },
+            surgun: { hedef: 'TS-52-7\'deki Karkas konvoyunu koru ya da soy', obj: 'kervan' },
+        },
+    },
     { kod: 'kapi', perde: 2, baslik: 'Ölü Kapı', hedef: 'TS-61-7\'deki Kapı\'yı tara, 60 sn yanında kal', t: 'dayan', yer: 'TS-61-7/kapi', telsiz: 'kapi' },
     { kod: 'rakip', perde: 2, baslik: 'Adapa', hedef: 'RS-99-8\'de Adapa\'yı yen', t: 'yen', yer: 'RS-99-8/rakip', telsiz: 'rakip' },
     { kod: 'kararan', perde: 2, baslik: 'Kesilen Hat', hedef: 'Kaneş\'e yanaş', t: 'yanas', yer: 'Zazadin Han', telsiz: 'kararan' },
     // --- 3. Perde "Sönen Yıldız" ---
     { kod: 'olcum', perde: 3, baslik: 'Rasathane', hedef: 'Zalpa\'ya yanaş', t: 'yanas', yer: 'Obruk Han', telsiz: 'olcum' },
+    { kod: 'gozlemevi', perde: 3, baslik: 'Susan Gözlemevi', hedef: 'PT-15-4\'teki boş gözlemevinin kaydını dinle', t: 'obj', yer: 'PT-15-4', telsiz: 'gozlemevi', obj: 'yapi' },
     { kod: 'noktalar', perde: 3, baslik: 'Üç Sonda', hedef: 'PT-25-1\'deki üç sondanın verisini al', t: 'topla', yer: 'PT-25-1/olcum', telsiz: 'noktalar' },
     { kod: 'cokus', perde: 3, baslik: 'Çöken Yıldız', hedef: 'Süre dolmadan merkezden uzaklaş', t: 'kac', yer: 'PT-25-1/olcum', telsiz: 'cokus' },
     { kod: 'kurtulan', perde: 3, baslik: 'Kurtulanlar', hedef: 'Arpad\'a yanaş', t: 'yanas', yer: 'Kadın Han', telsiz: 'kurtulan' },
+    { kod: 'yarik', perde: 3, baslik: 'Açık Yarık', hedef: 'NU-31-2\'deki yarıktan çıkanları kes, kapansın', t: 'obj', yer: 'NU-31-2', telsiz: 'yarik', obj: 'yarik' },
     { kod: 'anzu', perde: 3, baslik: 'Anzu', hedef: 'NU-40-1\'de Anzu\'yu yen', t: 'yen', yer: 'NU-40-1/anzu', telsiz: 'anzu' },
     { kod: 'rapor', perde: 3, baslik: 'Rapor', hedef: 'Bulduklarını Terka\'ya götür', t: 'yanas', yer: 'Evdir Han', telsiz: 'rapor' },
     // --- 4. Perde "Kıtlık" ---
@@ -166,7 +178,9 @@ export const ADIMLAR: Adim[] = [
             { kod: 'hanedan', ad: 'Hanedanına ver', soz: 'Hanedanın Kredi öder, yük dış kola gider' },
         ],
     },
-    { kod: 'ekbatan', perde: 4, baslik: 'Son Işık', hedef: 'Ekbatan\'a yanaş', t: 'yanas', yer: 'Ertokuş Han', telsiz: 'ekbatan', karar: 'yuk_kimin' },
+    { kod: 'kuyruk', perde: 4, baslik: 'Karne Kuyruğu', hedef: 'Karkamış\'a yanaş', t: 'yanas', yer: 'Çardak Han', telsiz: 'kuyruk', karar: 'yuk_kimin' },
+    { kod: 'depo', perde: 4, baslik: 'Çalınan Depo', hedef: 'FP-97-3\'te Öz\'ü çalan kaptanı indir', t: 'obj', yer: 'FP-97-3', telsiz: 'depo', obj: 'iz_surme' },
+    { kod: 'ekbatan', perde: 4, baslik: 'Son Işık', hedef: 'Ekbatan\'a yanaş', t: 'yanas', yer: 'Ertokuş Han', telsiz: 'ekbatan' },
     // --- 5. Perde "Abzu" ---
     { kod: 'hatra', perde: 5, baslik: 'Son Açık İstasyon', hedef: 'Hatra\'ya yanaş', t: 'yanas', yer: 'Hatun Han', telsiz: 'hatra' },
     { kod: 'isiklar', perde: 5, baslik: 'Üç Işık', hedef: 'Düşmüş üç istasyonun muhafızını yen', t: 'yak', yer: DUSMUS_ISTASYON[0], telsiz: 'isiklar' },
@@ -243,6 +257,9 @@ export const TELSIZ: Record<string, Satir[]> = {
     emir_demirkor: [{ kim: 'İdrimi', soz: 'TS-32-9\'da bir konvoyumuz yolda kaldı. Yanına git, varana kadar koru.' }],
     emir_ayaz: [{ kim: 'Puduhepa', soz: 'TS-32-9\'daki sinyal kulemize saldırıyorlar. Bir dakika ayakta tutman yeter.' }],
     emir_surgun: [{ kim: 'Zimri', soz: 'TS-32-9\'da terk edilmiş bir Karkas kruvazörü var. Çekirdeğini patlat, enkazı bize kalsın.' }],
+    emir2_demirkor: [{ kim: 'İdrimi', soz: 'Konvoyun yerini bir kaptan satmış, borcunu sildirmek için. TS-52-7\'de saklanıyor. Onu indir.' }],
+    emir2_ayaz: [{ kim: 'Puduhepa', soz: 'Kulemize yaratıkları bir Karkas kruvazörünün vericisi çağırıyormuş. Enkazı TS-52-7\'de. Çekirdeğini patlat.' }],
+    emir2_surgun: [{ kim: 'Zimri', soz: 'TS-52-7\'den bir Karkas konvoyu geçiyor. Koru, parasını al. Ya da soy, yükünü al. İkisi de bizim işimize yarar.' }],
     kapi: [
         { kim: 'Argiş', soz: 'Kayıtta ikinci bir adres var: TS-61-7. Orada yüz yıldır kapalı duran bir Kapı olmalı.', yuz: 'selime' },
         { kim: 'Kavis', soz: 'Kapı, gemileri merkeze tek adımda taşıyan bir halkaymış. Taraması bir dakika sürer, yanından ayrılma.' },
@@ -261,7 +278,12 @@ export const TELSIZ: Record<string, Satir[]> = {
         { kim: 'Kaneş komutanı', soz: 'Hat kesildi, ışıkları kapattık. Yedekle üç gün dayanırız.' },
         { kim: 'Puduhepa', soz: 'Bu yalnız Kaneş\'in derdi değil. Zalpa\'ya gel, sana bir yıldızın ölçümünü göstereceğim.' },
     ],
+    gozlemevi: [
+        { kim: 'Puduhepa', soz: 'Ölçümü PT-15-4\'teki gözlemevi yapıyordu. Üç haftadır sesi çıkmıyor.' },
+        { kim: 'Puduhepa', soz: 'Git, son kaydını dinle. Neyle karşılaşacağımızı bilelim.' },
+    ],
     noktalar: [
+        { kim: 'Kavis', soz: 'Gözlemevinde kimse kalmamış, ama aletler ölçmeye devam etmiş. Son sayfa PT-25-1\'i gösteriyor.' },
         { kim: 'Puduhepa', soz: 'PT-25-1 bir yılda yarı yarıya söndü. Yaşlı değil, Öz\'ü çekiliyor.' },
         { kim: 'Puduhepa', soz: 'Çevresinde üç sondamız var. Verileri yalnız yanına gelen gemiye verirler.' },
     ],
@@ -272,9 +294,13 @@ export const TELSIZ: Record<string, Satir[]> = {
         { kim: 'Kavis', soz: 'PT-25-1 artık haritada yok.' },
         { kim: 'Puduhepa', soz: 'Çevredeki yerleşimler Arpad\'a kaçtı. Oraya geç, ne gördüklerini öğren.' },
     ],
-    anzu: [
+    yarik: [
         { kim: 'Arpad komutanı', soz: 'Bir gecede iki bin kişi geldi. Çoğu aynı şeyi anlattı: çöküşün içinden bir yaratık çıkmış.' },
-        { kim: 'Zimri', soz: 'Adına Anzu diyoruz, sönen yıldızların Öz\'üyle besleniyor. NU-40-1\'deki kara delikte.' },
+        { kim: 'Arpad komutanı', soz: 'Arkalarında bir yarık açık kaldı, NU-31-2\'de. İçinden çıkanları kesersen kapanır.' },
+    ],
+    anzu: [
+        { kim: 'Kavis', soz: 'Yarık kapandı. İçinden çıkanların hepsi aynı yere dönüyordu: NU-40-1\'deki kara deliğe.' },
+        { kim: 'Zimri', soz: 'Orada yaşayana Anzu diyoruz. Sönen yıldızların Öz\'üyle besleniyor.' },
     ],
     rapor: [
         { kim: 'Kavis', soz: 'Anzu\'nun içinden altı ayrı yıldızın Öz\'ü çıktı.' },
@@ -299,8 +325,22 @@ export const TELSIZ: Record<string, Satir[]> = {
         { kim: 'Muvatal', soz: 'Beni bulduysan kaydı okudun. Bu Öz Abzu\'dan çekildi, geri götürüyorum.', yuz: 'defter' },
         { kim: 'Muvatal', soz: 'Kalp onsuz kuruyor. Hanedanın isterse dış kol bir yıl ışık görür, sonra herkes söner.', yuz: 'defter' },
     ],
-    ekbatan_muvatal: [{ kim: 'Muvatal', soz: 'Önden gidiyorum. Ekbatan\'a uğra, yaptığını duymuşlardır.', yuz: 'defter' }],
-    ekbatan_hanedan: [{ kim: 'Kavis', soz: 'Yük dış kola gidiyor. Muvatal karşı koymadı, boş gemiyle merkeze döndü.' }],
+    kuyruk_muvatal: [
+        { kim: 'Muvatal', soz: 'Önden gidiyorum. Ekbatan\'a uğra, yaptığını duymuşlardır.', yuz: 'defter' },
+        { kim: 'Kavis', soz: 'Ekbatan bir depoya uzak, yol istasyonlardan geçiyor. Önce Karkamış\'ta duralım.' },
+    ],
+    kuyruk_hanedan: [
+        { kim: 'Kavis', soz: 'Yük dış kola gidiyor. Muvatal karşı koymadı, boş gemiyle merkeze döndü.' },
+        { kim: 'Kavis', soz: 'Onun yolundan gidiyoruz: Ekbatan. Bir depoya uzak, önce Karkamış\'ta duralım.' },
+    ],
+    depo: [
+        { kim: 'Karkamış komutanı', soz: 'Karne kuyruğunda silah çekildi. Bir kaptan istasyonun Öz deposunu boşaltıp kaçtı.' },
+        { kim: 'Karkamış komutanı', soz: 'FP-97-3\'te görüldü. Onu indir, deponu çaldığı Öz\'le doldur, gerisi buraya döner.' },
+    ],
+    ekbatan: [
+        { kim: 'Karkamış komutanı', soz: 'Hat yeniden açıldı. Kuyruk bu gece ilk kez sessiz.' },
+        { kim: 'Kavis', soz: 'Deponun tamamı dolu. Ekbatan\'a Ugarit üzerinden varırız.' },
+    ],
     hatra: [
         { kim: 'Ekbatan komutanı', soz: 'Yükün haberi senden önce geldi. Burada kimse sana kızmıyor, herkes yolunu soruyor.' },
         { kim: 'Ekbatan komutanı', soz: 'Merkeze giden yolda açık tek istasyon kaldı: Hatra.' },
@@ -320,6 +360,7 @@ export const TELSIZ: Record<string, Satir[]> = {
         { kim: 'Labarna', soz: 'Üç hanedanın gövdesini de ben çizdim. Kalbe hiçbirini yaklaştırmam.' },
         { kim: 'Kavis', soz: 'Canı azaldıkça gövde değiştirecek. Önce Karkas, sonra Zemheri, sonra Sürgün.' },
     ],
+    labarna_dustu: [{ kim: 'Kavis', soz: 'Kalkanımız ona yetmiyor. Hatra\'ya sefer var: Kredi\'yi parçaya çevir, sonra Kapı\'dan yeniden geç.' }],
     kopus_muvatal: [
         { kim: 'Muvatal', soz: 'Yükü kalbe bıraktım. Yetmedi, ama size zaman kazandırdı. Uzaklaş.', yuz: 'defter' },
     ],

@@ -60,6 +60,7 @@ Muhafızlar: Namtar ve Nergal (1. perde), Anzu (3. perde), Labarna (5. perde). B
 |---|---|---|
 | Üç Elçi, **Taraf** | Balasagun | Bir hanedan seçersin: gövdesi bedava, istasyonlarında yakıt %10 ucuz, rakibinde %10 pahalı |
 | İlk Emir | TS-32-9 | Karkas konvoyu korutur, Zemheri kuleyi, Sürgün kruvazörü patlattırır |
+| İkinci Emir | TS-52-7 | Karkas konvoyu satan kaptanı indirtir, Zemheri kruvazörü patlattırır, Sürgün konvoyu sana bırakır: koru ya da soy |
 | Ölü Kapı | TS-61-7 | 60 saniye tara. Kapı bir an yanar, Eridu'yu gösterir |
 | Adapa | RS-99-8 | Üç avcısıyla dövüşen rakip kaptan |
 | Kesilen Hat | Kaneş | Öz hattı kesilir, istasyon kararır |
@@ -69,8 +70,10 @@ Muhafızlar: Namtar ve Nergal (1. perde), Anzu (3. perde), Labarna (5. perde). B
 | Adım | Yer | Ne olur |
 |---|---|---|
 | Rasathane | Zalpa | Bir yıldızın Öz'ü çekiliyor |
+| Susan Gözlemevi | PT-15-4 | Boş gözlemevinin son kaydını dinle |
 | Üç Sonda, Çöken Yıldız | PT-25-1 | Verileri al, 45 saniyede kaç. Yıldız haritadan silinir |
 | Kurtulanlar | Arpad | İki bin kişi aynı yaratığı anlatır |
+| Açık Yarık | NU-31-2 | Kaçanların arkasında kalan yarığı kapat |
 | Anzu | NU-40-1 | Sönen yıldızlarla beslenen muhafız |
 | Rapor | Terka | Altı sönen yıldız aynı çizgide: çizgi Abzu'dan çıkıyor |
 
@@ -81,6 +84,7 @@ Muhafızlar: Namtar ve Nergal (1. perde), Anzu (3. perde), Labarna (5. perde). B
 | Karne, Kendi Öz'ün | Samosat, KT-41-1 | Kuşağın kayalarını kır; beşlik zincir hemen bitirir |
 | **Mülteci Konvoyu** | Amida | Deponun yarısını ver ya da yüklerini ucuza al |
 | Muvatal, **Yük Kimin** | JS-28-6 | Yükü ona bırak ya da hanedanına ver |
+| Karne Kuyruğu, Çalınan Depo | Karkamış, FP-97-3 | Kuyrukta silah çekilmiş, Öz deposu çalınmış. Kaptanı indir, deponu doldur |
 | Son Işık | Ekbatan | Haberin senden önce gelmiş |
 
 **5. Abzu.**

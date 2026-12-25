@@ -36,6 +36,8 @@
 | 27 | B | Kendi Öz'ün | Kuşağın kayaları bitince adım yarım saat bekletiyor | Yalnız zincir sayılıyordu | düzeldi |
 | 28 | B | Bekçi | Açılışta düşenin karşısına canı dolu çıkıyor; yerinde duran yeni oyuncu geçemiyor | Yara silinmiyordu, kart dönmeyi söylemiyordu | düzeldi |
 | 29 | C | Görevler | On beş ara görev açıkken pencere mini haritanın üstüne biniyor | Liste sınırsızdı | düzeldi |
+| 30 | A | Hız | Dört iyi Motor takan gemi 520'yi geçiyor, ışık hızında sayılıyor: ateş edemiyor, yanaşamıyor | Motorun tavanı yoktu | düzeldi: en çok 500 |
+| 31 | B | Hikâye | Emirdeki konvoy ölürse iş yarım saate kadar yeniden kurulmuyor | Kural yalnız ara görevlerdeydi | düzeldi |
 
 ## Bakılan yerler
 

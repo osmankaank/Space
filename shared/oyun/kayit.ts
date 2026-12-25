@@ -1,4 +1,4 @@
-// Oyuncunun kalıcı kaydı (surum: 12). Sunucu data/oyun/<ad>.json'a yazar.
+// Oyuncunun kalıcı kaydı (surum: 13). Sunucu data/oyun/<ad>.json'a yazar.
 // Eski sürümler parça, Halka ve Kredi kaybetmeden göçer.
 
 import { GK, HANLAR, acikHan, sistemBul } from './galaksi';
@@ -8,7 +8,7 @@ import { sistemKarsilasmalari } from './yildiz';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { GOREVLER } from './gorev';
 import { HANEDANLAR, type HanedanId } from './hanedan';
-import { ADIMLAR, ESKI_ADIMLAR, ESKI_ADIMLAR_7, ESKI_ADIMLAR_8, ESKI_ADIMLAR_9, acilista, adimNo, isiklar } from './hikaye';
+import { ADIMLAR, ESKI_ADIMLAR, ESKI_ADIMLAR_7, ESKI_ADIMLAR_8, ESKI_ADIMLAR_9, ESKI_ADIMLAR_12, acilista, adimNo, isiklar } from './hikaye';
 import { bossKaydi, type Kontrat } from './kontrat';
 import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, bosKese, kalibreBedeli, type MadenKesesi, type MadenTur } from './maden';
 import {
@@ -30,7 +30,7 @@ export interface IstasyonKaydi {
 
 export interface Kayit {
     /** 12: bölümler Tersane'de yaptırılır, seviye kapsül verir. 2-11 eski sürümlerdir, kayitDuzelt taşır. */
-    surum: 12;
+    surum: 13;
     /** 1: eski sürümde açılışı bitirmiş pilot — kademeli açılışta her şey açık. */
     serbest?: 1;
     ad: string;
@@ -138,7 +138,7 @@ export function yakitAyarla(k: Kayit, miktar: number): number {
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 12, karar: {}, ad, kredi: 0, gemi: 1, seviye: 1, tecrube: 0, bolumler: [], kapsul: [],
+        surum: 13, karar: {}, ad, kredi: 0, gemi: 1, seviye: 1, tecrube: 0, bolumler: [], kapsul: [],
         parcalar: [], izgara: [], cubuk: [],
         halkalar: [{ id: 'h1', tur: 'kervan', dolu: HALKALAR.kervan.kap }],
         takiliHalkalar: ['h1'],
@@ -265,7 +265,8 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     const surum = h.surum ?? 1, eskiGemi = surum < 11;
     const gemiId = eskiGemi ? (ESKI_GEMI[sayi(h.gemi, 1, 1, 5)]).yeni : gemiTanim(sayi(h.gemi, 1, 1, 5)).id;
     if (surum >= 10) {
-        hikaye = Math.min(ADIMLAR.length - 1, sayi(h.hikaye, 0, 0, 99));
+        const sira = sayi(h.hikaye, 0, 0, 99);
+        hikaye = surum >= 13 ? Math.min(ADIMLAR.length - 1, sira) : adimNo(ESKI_ADIMLAR_12[Math.min(ESKI_ADIMLAR_12.length - 1, sira)]);
         if (h.serbest) serbest = 1;
     } else if (surum === 9) {
         const eski9 = sayi(h.hikaye, 0, 0, 99);
@@ -298,7 +299,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         return yeni;
     }
     const k: Kayit = {
-        surum: 12,
+        surum: 13,
         ...(serbest ? { serbest } : {}),
         ...(h.harita ? { harita: 1 as const } : {}),
         ad: typeof h.ad === 'string' && h.ad.trim() ? h.ad.trim().slice(0, 16) : ad,
@@ -388,7 +389,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
 
     if (Array.isArray(h.cubuk)) k.cubuk = h.cubuk.slice(0, CUBUK_BOYU).map(id => (typeof id === 'string' ? id : null));
     const hamIzgara = (Array.isArray(h.izgara) ? h.izgara : []).filter(y => y && typeof y.p === 'string');
-    if (surum < 2 || surum > 12) baslangicDiz(k);
+    if (surum < 2 || surum > 13) baslangicDiz(k);
     else if (eskiGemi) {
         const takili = hamIzgara.map(y => y.p);
         if (surum === 2) takili.push(parcaEkle(k, 'kalkan', 0).id);   // o sürümde ikinci Kalkan yoktu

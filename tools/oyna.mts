@@ -200,7 +200,7 @@ function dukkan(): void {
         const l = k().izgara.map(z => k().parcalar.find(q => q.id === z.p)!).filter(q => q.n < 4 && !TURLER[q.tur].lanetli).sort((a, c) => a.n - c.n || (TURLER[a.tur].sinif === 'silah' ? 0 : 1) - (TURLER[c.tur].sinif === 'silah' ? 0 : 1)), q = l[0];
         if (!q) break;
         const eksik = BEDEL.yukselt[q.n] - k().maden.yakut, once = q.n;
-        if (eksik > 0) n({ t: 'borsa', m: 'yakut', adet: eksik });
+        if (eksik > 0) n({ t: 'borsa', m: 'yakut', adet: Math.min(eksik, Math.floor(e.piyasa.ist[su()!.kod]?.stok.yakut ?? 0) - 1) });
         n({ t: 'lab', is: 'yukselt', p: q.id });
         if (k().parcalar.find(x => x.id === q.id)!.n === once) break;
         degisti = true;
@@ -209,7 +209,8 @@ function dukkan(): void {
     if (halkaLazim && !k().halkalar.some(h => h.tur === 'derin') && k().kredi >= HALKALAR.derin.fiyat) n({ t: 'halkaTakas', tur: 'derin' });
     const siradaki = BOLUM_SIRA.find(b => !k().bolumler.includes(b)), ayir = siradaki ? BOLUMLER[siradaki].kredi : 0;
     if (p.tuccar) p.tuccar.forEach((t, i) => {
-        const var_ = k().parcalar.some(q => q.tur === t.tur && q.n >= t.n);
+        // Kalkan, Zırh ve Motor üst üste sayılır: iyisinden birkaç tane alınır
+        const kac = ({ kalkan: 6, zirh: 4, motor: 3 } as Record<string, number>)[t.tur] ?? 1, var_ = k().parcalar.filter(q => q.tur === t.tur && q.n >= t.n).length >= kac;
         if (!t.alindi && !var_ && !TURLER[t.tur].lanetli && k().kredi - t.fiyat > (k().bolumler.length ? ayir * 0.6 : ayir * 0.9)) { n({ t: 'al', i }); degisti = true; }
     });
     diz();
@@ -439,7 +440,13 @@ while (adimKod() !== SON && adimKod() !== 'son') {
     const once = k().hikaye, d0 = say.dusme;
     dene();
     if (!canli()) yasa(100, canli);
-    if (k().hikaye < once) { deneme++; guclen(); continue; }   // Labarna'ya yenildi, Kapı'ya döndü
+    // Labarna'ya yenildi, Kapı'ya döndü: birikeni Hatra'da parçaya çevirir, sonra avlanır
+    if (k().hikaye < once) {
+        deneme++;
+        if (k().kredi > 7_000 && yanas()) { n({ t: 'sefer', kod: 'Hatun Han' }); for (let j = 0; j < 20 * 30 && p.yolda > 0; j++) tik(); yasa(2, () => false); dukkan(); }
+        guclen();
+        continue;
+    }
     if (k().hikaye !== once) {
         const a = ADIMLAR[basAdim], yerSv = a.yer ? tehlikeSeviyesi(sistemBul(a.yer.split('/')[0])?.tehlike ?? 0) : 1;
         perde[a.perde] = (perde[a.perde] ?? 0) + sn - bas;

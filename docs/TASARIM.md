@@ -60,7 +60,7 @@ Ganimet oranı değişmez.
 2. **Destek kenarıyla dokunduğu silahı değiştirir.** Bağ gerçekten işliyorsa ortak kenarda ışık yanar.
 3. **Aynı destek bir parçaya bir kez sayılır,** en güçlüsü geçer. Sayılmayanın ışığı yanmaz. Çoğaltıcı'da ana hedefe giden ilk atış
    tam vurur, ek atışlar %35 (yeşilde %50).
-4. **Gövde parçası sayı ekler.** Motor yoksa gemi gitmez, Kalkan yoksa kalkan sıfırdır.
+4. **Gövde parçası sayı ekler.** Motor yoksa gemi gitmez, hız en çok 500'dür (520'den sonrası ışık hızı sayılır, orada ateş edilmez); Kalkan yoksa kalkan sıfırdır.
 5. **Yuva:** Kalkan ve Motor kendi yuvasındaki her karede güçlenir, başka yuvada zayıflar (Karkas %20, Zemheri %30).
 6. Parça ızgaranın üstünde tutulurken bırakılırsa hasar, can, kalkan ve hızın ne kadar değişeceği yazar. Bırakılınca o karelerdeki eski
    parçaların hepsi ambara iner.
@@ -319,6 +319,7 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
 - **Bugün oynanan:** açılış (14 sn giriş, sonra Uyanış'tan Otrar'a; atlanabilir) ve beş perde: Son Konvoy, Üç Hanedan, Sönen Yıldız, Kıtlık, Abzu.
   Yol üstünde on beş ara görev (`gorev.ts`); Görevler penceresi en yakın dördünü gösterir, gerisi haritada işaretlidir. Adım tablosu `KITAP.md`'de.
 - **Adım türleri** (`hikaye.ts` `Tetik`): yanaş, yen, seç, karşılaşmayı bitir, dayan, topla, kaç, düşmüş istasyonu yak. Üç karar kayıtta durur ve kapanışta yazılır.
+  Hikâyenin ya da ara görevin istediği karşılaşmayı başaramayan pilot yerinden uzaklaşınca iş yeniden kurulur.
 - **Abzu'ya yalnız Eridu'daki Kapı'dan girilir**; orada düşen Kapı'ya döner, uyandığı yer Eridu'dur. Muhafız, onunla savaşan kalmayınca toparlanır;
   yarası dönene kalmaz. Kapı'dan geçmek tecrübe vermez, yoksa ölerek seviye atlanırdı.
 - Metin telsizden gelir (`hikaye.ts` `TELSIZ`); perde başında adı ve bir kayıt satırı yazar. Hikâyeden bağımsız her yere gidilir. Adım pilot başınadır, yerler ortaktır.

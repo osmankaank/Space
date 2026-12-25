@@ -181,6 +181,8 @@ export const D = {
 
     // --- Öz damlaları (kesilen düşmanlardan çok yavaş dolum) ve yıldız korona ısısı ---
     FTL_ESIK: 520,
+    /** Motorla çıkılan en yüksek hız; ışık hızı eşiğinin altında kalmalı, üstünde ateş edilmez ve yanaşılmaz. */
+    HIZ_TAVAN: 500,
     OZ_GEZGIN: 0.08,
     OZ_AVCI: 0.15,
     OZ_ELIT: 0.9,

@@ -574,11 +574,16 @@ function gorevleriAc(su: SistemOdasi, p: Pilot): void {
     for (const kod of gorevAc(p.kayit)) { su.olaylar.push(['t', kod, p.id]); p.degisti = true; p.kaydet = true; }
 }
 
-/** Açık görevi olan pilot gelince işi bitmiş sayılmaz: arkadaşı az önce yapmış olsa da yeniden kurulur. */
+/** Pilotun bu yıldızdaki açık işleri: ara görevler ve hikâyenin istediği karşılaşma. */
+function buradakiIsler(su: SistemOdasi, p: Pilot): Gorev['is'][] {
+    const a = adimBak(p.kayit), l = GOREVLER.filter(q => q.sistem === su.kod && p.kayit.gorev[q.kod] === 1).map(q => q.is);
+    return a.t === 'obj' && a.obj && a.yer === su.kod ? [...l, { tur: 'obj', obj: a.obj }] : l;
+}
+
+/** Açık görevi ya da hikâye adımı olan pilot gelince işi bitmiş sayılmaz: arkadaşı az önce yapmış ya da kendisi başaramamış olsa da yeniden kurulur. */
 function gorevKur(e: Evren, su: SistemOdasi, p: Pilot): void {
-    for (const q of GOREVLER) {
-        if (q.sistem !== su.kod || p.kayit.gorev[q.kod] !== 1) continue;
-        const is = q.is, sil = (on: string) => {
+    for (const is of buradakiIsler(su, p)) {
+        const sil = (on: string) => {
             for (const a of e.biten.keys()) if (a.startsWith(`${su.kod}|${on}`)) e.biten.delete(a);
         };
         if (is.tur === 'obj') {
@@ -835,12 +840,14 @@ export function sistemdenCik(e: Evren, su: SistemOdasi, p: Pilot): void {
 /** Pilotu bir yıldız sistemine koy (han varsa hanında, yoksa yıldızın önünde; açılıştaysa özel başlangıç odasında). */
 export function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: number, yon?: number): void {
     // Abzu'ya yalnız Eridu'daki Kapı'dan girilir: oradan düşen ya da ayrılan yeniden Kapı'ya gider
-    if (sisKod !== 'KL-90-5' && ['labarna', 'kopus'].includes(ADIMLAR[p.kayit.hikaye].kod)) p.kayit.hikaye = adimNo('abzu');
+    const abzudan = sisKod !== 'KL-90-5' && ['labarna', 'kopus'].includes(ADIMLAR[p.kayit.hikaye].kod);
+    if (abzudan) p.kayit.hikaye = adimNo('abzu');
     const adim = ADIMLAR[p.kayit.hikaye].kod;
     const ozel = acilista(p.kayit.hikaye) && adim !== ACILIS_SON;
     const isik = acilista(p.kayit.hikaye) && adim === ACILIS_SON;
     const sis = ozel ? sistemBul(BASLANGIC)! : isik ? sistemBul(HANLAR[0].kod)! : (sistemBul(sisKod) ?? sistemBul('Sultanhanı')!);
     const su = sistemAc(e, sis, ozel ? `${sis.kod}@${p.id}` : sis.kod);
+    if (abzudan) su.olaylar.push(['t', 'labarna_dustu', p.id]);
     su.katilimcilar[p.id] = p;
     p.sistem = sis.kod;
     p.oda = su.oda;
@@ -1023,6 +1030,7 @@ function hikayeIlerle(p: Pilot, t: Tetik, yer: string): void {
     for (const [tur, n] of a.oduller ?? []) parcaEkle(p.kayit, tur, n);
     // Labarna'ya yenilen Kapı'dan yeniden geçer: o adım tecrübe verseydi ölerek seviye atlanırdı
     if (a.kod !== 'abzu') tecrubeVer(p, hikayePuani(a.kod === ACILIS_SON || acilista(p.kayit.hikaye), p.kayit.seviye));
+    if (a.kod === 'depo') yakitDegistir(p.kayit, 1_000);   // kaptanın çaldığı Öz
     if (a.kod === 'bekci') {
         if (!p.kayit.parcalar.some(q => q.tur === 'yildirim')) parcaEkle(p.kayit, 'yildirim', 1, { taslar: ['zincir'] });
         const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
@@ -2046,6 +2054,8 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                     sinyalBitir(e, su);
                 }
             }
+            // İşi bu olan pilot başaramadıysa, yerinden uzaklaşınca yeniden kurulur
+            if (o.durum === 'basarisiz' && !Object.keys(su.bolgeler.get(o.id)?.dunya.gemiler ?? {}).length) for (const p of pilotlar) if (!p.bot && buradakiIsler(su, p).some(is => is.tur === 'obj' && is.obj === o.tur)) { gorevKur(e, su, p); break; }
             continue;
         }
         hareketliObjAdimi(o, su.sys, dt, sakin);

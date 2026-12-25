@@ -18,8 +18,8 @@ export const avPuani = (puan: number, dusmanSv: number, pilotSv: number): number
     puan * Math.max(0, Math.min(1, 1 - 0.3 * Math.max(0, denkYer(pilotSv) - dusmanSv - 1)));
 /** Karşılaşmayı bitirmek. */
 export const karsilasmaPuani = (yerSv: number): number => 25 + 5 * yerSv;
-/** Hikâye adımı: açılışta sabit, sonra o anki ihtiyacın %40'ı. */
-export const hikayePuani = (acilista: boolean, s: number): number => (acilista ? 12 : ihtiyac(s) * 0.4);
+/** Hikâye adımı: açılışta sabit, sonra o anki ihtiyacın %34'ü. */
+export const hikayePuani = (acilista: boolean, s: number): number => (acilista ? 12 : ihtiyac(s) * 0.34);
 
 /** Bekleyen kapsül en çok bu kadar; fazlası en eskisini düşürür. */
 export const KAPSUL_TAVAN = 12;
