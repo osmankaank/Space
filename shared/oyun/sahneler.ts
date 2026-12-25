@@ -42,7 +42,7 @@ export interface SahneDurum {
     sonBossX?: number;
     sonBossZ?: number;
     /** Ortak hikâye yerinin o anki işi (yerAdim). */
-    is?: { kod: string; dalga: number; kacan: string[]; sayac: Record<string, number> };
+    is?: { kod: string; dalga: number; sayac: Record<string, number> };
     /** Ekrandaki iş satırı: [iş, kalan sn, biten, gereken]. */
     hk?: YerIsPaketi;
     /** Arkadan vuruş izi (isteğe bağlı bayrak; ilerlemeyi kilitlemez). */
@@ -374,10 +374,19 @@ function dalga(w: Dunya, g: Gemi, n: number): void {
     }
 }
 
-/** Ortak hikâye yerinde adımın işi. Dönen: adımı o an biten pilotlar. */
+/** Ortak hikâye yerinde adımın işi. Dönen: adımı o an biten pilotlar. İş bütünüyle bitince sıfırlanır: sonradan gelen baştan yapar. */
 export function yerAdim(s: SahneDurum, w: Dunya, adimKod: string, t: Tetik, dt: number, pilotlar: readonly string[]): string[] {
+    const biten = yerIsle(s, w, adimKod, t, dt, pilotlar);
+    if (biten.length && biten.length >= pilotlar.length) s.is = undefined;
+    return biten;
+}
+
+function yerIsle(s: SahneDurum, w: Dunya, adimKod: string, t: Tetik, dt: number, pilotlar: readonly string[]): string[] {
     const hepsi = pilotlar.map(id => w.gemiler[id]).filter(g => !!g), gs = hepsi.filter(g => !g.olu);
-    if (s.is?.kod !== adimKod) { s.is = { kod: adimKod, dalga: 0, kacan: [], sayac: {} }; s.t = 0; s.hk = undefined; }
+    if (s.is?.kod !== adimKod) {
+        s.is = { kod: adimKod, dalga: 0, sayac: {} }; s.t = 0; s.hk = undefined;
+        if (t === 'topla' || t === 'dayan') for (const q of s.dekor) q.isik = 0;
+    }
     const is = s.is, soyle = (kod: string) => { if (TELSIZ[kod]) w.olaylar.push(['t', kod]); }, ilk = gs[0];
 
     /** Yanında üç saniye durulan nesne tamamlanır: ışığı yanar, sözü söylenir, sürü gelir (sonuncuda yalnız `sonda` ise). Dönen: okunanın kalan sn'si. */

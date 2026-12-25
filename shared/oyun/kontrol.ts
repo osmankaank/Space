@@ -6,10 +6,10 @@ import { adTemizle, DUSMAN_BAYRAK, dusmanBayragi, suruCoz, suruKodla, sistemDuru
 import { biyomKur, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from './biyom';
 import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri, type HalkaTur } from './halka';
-import { ADIMLAR, DUSMUS_ISTASYON, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimNo, hikayeYeri, isiklar } from './hikaye';
+import { ADIMLAR, DUSMUS_ISTASYON, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimNo, hikayeYeri, isiklar, type Tetik } from './hikaye';
 import { KARNE_OZ, karsilasmaBitti, tarafKati, type Pilot } from './evren';
 import { SERI_SN, seriKati } from './seviye';
-import { YER_ISI, yerAdim } from './sahneler';
+import { YER_ISI, yerAdim, type SahneDurum } from './sahneler';
 import { BASLANGIC, DUSMUS_ILK, GERCEK_PAY, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sonukYildizlar, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, pusuVar, seferBedeli, bedelAl, cekmeBedeli, darbe, karsilasmaAcik, ozelMi, pilotPoiListesi, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { ALAN_KODU, adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, dusmanaHasar, enCokYara, gemiEkle, gemiHareket, gemiOlustur, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type DusmanTur, type Gemi } from './dunya';
@@ -563,6 +563,17 @@ const dt = 1 / D.TICK_HZ;
     };
     const a = kac(true), b = kac(false);
     ok(!a.olu && a.sn > 8 && a.sn < 40 && b.olu && a.adim === 'kurtulan' && b.adim === 'kurtulan', `çöken yıldızdan kaçılır, duran düşer (${a.sn.toFixed(0)} / ${b.sn.toFixed(0)} sn)`);
+}
+
+{
+    // Biten iş sonradan gelen pilota baştan başlar: dolmuş süreyle düşmez, bitmiş taramadan bedava geçmez
+    const w = sistemKur({ tohum: 3, seviye: 4, tur: 'savas', bos: true }), g = gemiEkle(w, 'k', 'K', yapiOf(donanimli('K'))), kos = (s: SahneDurum, kod: string, t: Tetik, sn: number) => { let b: string[] = []; for (let i = 0; i < sn * 20 && !b.length; i++) b = yerAdim(s, w, kod, t, dt, ['k']); return b; };
+    g.olumsuz = true;
+    const a = sahneKur('PT-25-1/olcum', w, 0)!;
+    Object.assign(g, { x: 0, z: 0 }); ok(kos(a, 'cokus', 'kac', 46).length === 1, 'süre dolunca kaçış biter');
+    Object.assign(g, { x: 0, z: 0, olu: false }); ok(kos(a, 'cokus', 'kac', 5).length === 0 && a.t < 6, 'sonradan gelenin süresi baştan başlar');
+    const b = sahneKur('TS-61-7/kapi', w, 0)!;
+    Object.assign(g, { x: 0, z: 0, olu: false }); ok(kos(b, 'kapi', 'dayan', 61).length === 1 && kos(b, 'kapi', 'dayan', 5).length === 0, 'tarama sonradan gelene yeniden yapılır');
 }
 
 // ---------------------------------------------------------------- kesim serisi
