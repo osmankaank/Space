@@ -1436,7 +1436,7 @@ function silahlar(w: Dunya, g: Gemi, dt: number): void {
             const n = Math.max(2, g.yapi.kaliciDron);
             if (g.vDurus === 0) {
                 const dronSilah = g.yapi.silahlar.find(s => s.tur === 'dron') ?? {
-                    pid: '_kd', tur: 'dron' as const, n: 0 as const, hasar: 160, sarj: 20, menzil: 360, alan: 0,
+                    pid: '_kd', yer: [5, 8], tur: 'dron' as const, n: 0 as const, hasar: 160, sarj: 20, menzil: 360, alan: 0,
                     coklu: 0, cokluPay: 1, zincir: 0, delici: 0, canEmici: 0, yavaslatan: 0, kritik: 0.05,
                     tHasar: 0, tKritik: 0, tOto: 0, kanliBedel: 0, isiEk: 0, destekler: [],
                 };

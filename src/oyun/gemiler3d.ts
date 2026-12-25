@@ -26,6 +26,12 @@ export interface Gemi3DKaydi {
     adalar: number;
     halkaTur: HalkaTur;
     parcalar: Map<GemiParca, THREE.Group>;
+    /** Parçaların ortak kökü; takılı silahlar da buraya eklenir (silah3d.ts). */
+    govde: THREE.Group;
+    silahlar?: THREE.Group;
+    silahImza?: string;
+    /** Silahın namlusu, `model` içinde. */
+    silahNamlu: Map<string, THREE.Vector3>;
 }
 
 export type GemiParca = 'cekirdek' | 'govde' | 'kanat_sag' | 'kanat_sol' | 'bicak' | 'top';
@@ -95,7 +101,7 @@ export function buildGemi3D(gemiId: number, halkaTur: HalkaTur, adalar = 0, boya
     const alev = new MotorAlevi(soket.motor, h ? 4.6 : 6, renkAlev);
     model.add(govde, alev.mesh);
     g.add(model);
-    return { g, model, serit, halkaAktif: 0, alev, alevRenk: renkAlev, soket, vurus, gemiId, adalar, halkaTur, parcalar };
+    return { g, model, serit, halkaAktif: 0, alev, alevRenk: renkAlev, soket, vurus, gemiId, adalar, halkaTur, parcalar, govde, silahNamlu: new Map() };
 }
 
 /** Şeridin parlaklığı: Öz akışı yalnız hızlı uçuş, sıçrama şarjı ve Öz Yakımı'nda. */

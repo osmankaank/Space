@@ -16,6 +16,7 @@ import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
 import { MODEL, modelKur } from './modeller';
 import { muhafizKodu } from '../../shared/oyun/muhafiz';
+import { silahlariTak } from './silah3d';
 import { istasyonKur, sondur } from './yapilar';
 import { KuyuCizim } from './kuyuCizim';
 import { IsaretVfx } from './isaretVfx';
@@ -373,7 +374,7 @@ export class Sahne {
         const yon = Math.atan2(h.x - x, h.z - z), sn = Math.sin(yon), cs = Math.cos(yon);
         const g = typeof kaynak === 'string' ? this.gemiler.get(kaynak) : undefined, b = typeof kaynak === 'number' ? this.buyukler.get(kaynak) : undefined;
         if (g && kod !== SILAH_KODU.dron) {
-            const m = g.rec.soket.namlu[sira % g.rec.soket.namlu.length], gs = Math.sin(g.yon), gc = Math.cos(g.yon);
+            const m = g.rec.silahNamlu.get(kod === SILAH_KODU.roket ? 'roket' : 'lazer') ?? g.rec.soket.namlu[sira % g.rec.soket.namlu.length], gs = Math.sin(g.yon), gc = Math.cos(g.yon);
             x += m.x * gc + m.z * gs; z += -m.x * gs + m.z * gc;
             g.tepme = 2;
         } else if (b) { x += sn * b.yari; z += cs * b.yari; }
@@ -532,6 +533,7 @@ export class Sahne {
                 }
             }
             c.g.visible = true;
+            silahlariTak(c.rec, s.sl);
             if (s.olu) {
                 // Düşen gemi yatık ve ışıksız kalır: arkadaşı yanına gelip kaldırabilir
                 c.g.position.set(s.x - this.ox, Y - 4, s.z - this.oz);

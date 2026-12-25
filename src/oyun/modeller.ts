@@ -18,6 +18,8 @@ export const MODEL = {
     /** Öbür iki hanedanın gövdesi: aynı yere oturur. */
     gemi_govde_ayaz: M('gemi_govde_ayaz', 150, 20_500, 3),
     gemi_govde_surgun: M('gemi_govde_surgun', 150, 20_500, 3),
+    /** Gemiye takılan altı silah, tek dosyada altı düğüm (tools/silah_pisir.py, silah3d.ts). */
+    silah: M('silah', 1, 12_000, 0),
     /** Yapı takımı, yük gemisi, enkaz ve kaya (tools/yapi_pisir.py). Boyları yapilar.ts'te. */
     gobek: M('gobek', 360, 16_500, 5),
     kol: M('kol', 330, 8_500, 5),

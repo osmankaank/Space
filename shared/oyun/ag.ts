@@ -75,6 +75,8 @@ export interface OyuncuSatiri {
     gid: number;
     /** Gemide görünen parçalar (parca.ts ADA_BIT). */
     ada?: number;
+    /** Takılı silahlar: [tür, nadirlik, ızgarada sütun, satır, Top'ta tek başına]. */
+    sl?: [string, number, number, number, 1?][];
     ht: HalkaTur;
     oz: number;
     vc: number;
@@ -292,6 +294,7 @@ export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
             kp: k.bot ? [KAPTAN_IS.indexOf(k.bot.t.is), k.bot.sahip ?? undefined] : undefined,
             gm: x.olumsuz ? 1 : 0, sj: r1(x.sarj), isi: Math.round(x.isi),
             gid: x.gemiId, ada: x.yapi.adalar || undefined, ht: x.halkaTur,
+            sl: x.yapi.silahlar.map(q => (q.dev ? [q.tur, q.n, ...q.yer, 1] : [q.tur, q.n, ...q.yer])),
             oz: r2(x.ozOran), vc: r1(x.vCd), va: x.vAktif ? 1 : 0, vd: x.vDurus,
             hm: x.halkaMontajT > 0 ? r1(x.halkaMontajT) : undefined,
         });

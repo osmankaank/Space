@@ -548,6 +548,8 @@ export interface SilahYapi {
     cokluPay: number;
     /** Top'taki tek silah: sert vurur, gemide büyük durur. */
     dev?: true;
+    /** Izgaradaki ortası [sütun, satır]: silah gemide orada görünür. */
+    yer: [number, number];
     zincir: number;
     delici: number;
     /** 0.03 = hasarın %3'ü can. */
@@ -603,6 +605,9 @@ export const CUBUK_BOYU = 5;
 
 const KOMSU: Hucre[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const KOMSU8: Hucre[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+/** Karelerin ortası, onda bire yuvarlanmış. */
+const ortasi = (h: readonly Hucre[]): [number, number] => [0, 1].map(i => Math.round(h.reduce((t, q) => t + q[i], 0) / h.length * 10) / 10) as [number, number];
 
 /**
  * Izgaradan geminin değerlerini çıkarır. Sıra önemli:
@@ -772,7 +777,7 @@ export function yapiHesapla(
         const tek = ds.filter((d, i) => ds.findIndex(o => o.tur === d.tur) === i);
         const patlama = Math.max(0, ...tek.filter(d => d.tur === 'patlama').map(deger));
         const s: SilahYapi = {
-            pid: w.id, tur, n: renk[w.id],
+            pid: w.id, tur, n: renk[w.id], yer: ortasi(yerlesimHucreleri(w, izgara.find(z => z.p === w.id)!)),
             hasar: 0, sarj: t.sarj, menzil: t.menzil, alan: 0,
             coklu: 0, cokluPay: COKLU_PAY[0], zincir: 0, delici: 0, canEmici: 0, yavaslatan: 0,
             kritik: KRITIK_SANS, tHasar: 0, tKritik: 0, tOto: 0,
