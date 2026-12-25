@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "arkadas": "npm run build && npm --prefix server run arkadas"
+    "oyun": "node tools/ac.mjs oyun",
+    "arkadas": "node tools/ac.mjs sunucu",
+    "denetim": "python tools/denetim.py"
   },
   "dependencies": {
     "postprocessing": "^6.39.6",

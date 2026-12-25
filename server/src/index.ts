@@ -1,7 +1,6 @@
 // ÇÖKÜŞ sunucusu: ws://localhost:3003 (OYUN_PORT ortam değişkeniyle değişir).
-// `arkadas` argümanıyla derlenmiş oyunu da aynı kapıdan verir ve davet adreslerini yazar (npm run arkadas).
+// Derlenmiş oyunu da aynı kapıdan verir: `arkadas` (GOD kapalı, davet adreslerini yazar), `yerel` (tek kişilik). tools/ac.mjs çağırır.
 
-import { exec } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { OYUN_PORT } from '../../shared/oyun/ag.js';
 import { OyunServer } from './OyunServer.js';
@@ -9,7 +8,8 @@ import { OyunServer } from './OyunServer.js';
 const arkadas = process.argv.includes('arkadas');
 const oyun = new OyunServer({
     port: parseInt(process.env.OYUN_PORT || String(OYUN_PORT), 10),
-    ...(arkadas ? { statik: fileURLToPath(new URL('../../dist', import.meta.url)), god: false } : {}),
+    ...(arkadas || process.argv.includes('yerel') ? { statik: fileURLToPath(new URL('../../dist', import.meta.url)) } : {}),
+    ...(arkadas ? { god: false } : {}),
 });
 oyun.start().then(() => {
     if (!arkadas) return;
@@ -17,7 +17,6 @@ oyun.start().then(() => {
     console.log(l.length ? '  Arkadaşına şu adreslerden birini yolla:' : '  Bu bilgisayar bir ağa bağlı değil: arkadaşın gelemez.');
     for (const d of l) console.log(`    ${d.url}   (${d.ad})`);
     console.log('');
-    if (process.env.COKUS_AC) exec(`start http://localhost:${process.env.OYUN_PORT || OYUN_PORT}`);   // start-game.bat: sayfa hazır olunca açılır
 });
 
 const kapat = () => {
@@ -28,3 +27,4 @@ const kapat = () => {
 
 process.on('SIGINT', kapat);
 process.on('SIGTERM', kapat);
+process.on('SIGHUP', kapat);   // Windows'ta pencere kapatılınca

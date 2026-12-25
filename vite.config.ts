@@ -8,7 +8,7 @@ export default defineConfig({
     },
     build: {
         target: 'esnext',
-        sourcemap: true,
+        sourcemap: false,
         rollupOptions: {
             input: { cokus: resolve(__dirname, 'cokus.html') },
         },
