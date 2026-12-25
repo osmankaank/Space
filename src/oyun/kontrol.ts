@@ -2,7 +2,7 @@
 // Çalıştır: cd server && npx tsx ../src/oyun/kontrol.ts
 
 import * as THREE from 'three';
-import { BOLGE_ADI, HANLAR, sistemBul, sistemUret, uzaklik, yildizKodu, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
+import { BOLGE_ADI, HANLAR, sistemBul, sistemUret, yildizKodu, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
 import { ACILIS_KARE, SINEMA_SURE_MS } from './acilisSinema';
 import { hikayeCubugu } from './arayuz/baglam';
 import { kapanisSatirlari, kararSonlari, sureYaz } from './arayuz/kapanis';
@@ -11,7 +11,7 @@ import { GOREVLER } from '../../shared/oyun/gorev';
 import { ADIMLAR, TELSIZ } from '../../shared/oyun/hikaye';
 import { EG_BAYRAK } from '../../shared/oyun/egitim';
 import { yeniKayit } from '../../shared/oyun/kayit';
-import { MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
+import { MADEN_TURLERI } from '../../shared/oyun/maden';
 import { YILDIZLAR } from '../../shared/oyun/sistem';
 import { sistemPoiListesi, type ScPoi } from '../../shared/oyun/supercruise';
 import { SokDalgalari } from '../vfx/BozulmaEffect';
@@ -476,11 +476,6 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
     ok(on.filter(q => q).length === 10 && on[0] !== null, 'en öncelikli on tanesi');
 }
 {
-    interface PanelVerisi {
-        ad: string; sinif: string; soz: string; yer: string; tehlike: 1 | 2 | 3 | 4 | 5; ganimet: 1 | 2 | 3; uzak: number;
-        maden: MadenTur; zengin: 1 | 2 | 3; karsilasma: { ad: string; bitti: boolean }[]; dusman: string[];
-        muhafiz: string; essiz: string[]; gezegen: number; ay: number; kusak: number; burada: string[];
-    }
     ok(panelVerisi(HANLAR[0], HANLAR[0], [], new Set()).uzak === 0, 'bulunduğun yer sıfır uzaklıkta');
 }
 {

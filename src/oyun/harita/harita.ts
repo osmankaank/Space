@@ -86,7 +86,6 @@ export class Harita {
     private sonuclar: { s: Sistem; uzak: number }[] = [];
     private yolArama: string | null = null;
     private yolSay = 0;
-    private liderYer: string | null = null;
     /** Son görülen sistem ve hazırlanılan sıçrama: değişince harita eskiyi göstermesin. */
     private sonSistem = '';
     private hazirlik: string | null = null;
@@ -278,8 +277,8 @@ export class Harita {
         if (b) { this.sonOdak = b; this.galaksi.odakla(b, 5.2, true); }
         this.galaksi.rotaCiz();
         const dugme = (i: number) => { const x = RAY[i]; return `<button data-ray="${i}" style="--c:${x.renk}" title="${x.ad}${typeof x.f === 'string' ? '' : ' · Shift+Tık: çoklu'}" aria-label="${x.ad}">${x.ic}</button>`; };
-        const maden = RAY.map((x, i) => i).filter(i => { const f = RAY[i].f; return typeof f !== 'string' && f.tur === 'maden'; });
-        this.yaz(this.el.ray, RAY.map((x, i) => (maden.includes(i) ? '' : dugme(i))).join('')
+        const maden = RAY.map((_, i) => i).filter(i => { const f = RAY[i].f; return typeof f !== 'string' && f.tur === 'maden'; });
+        this.yaz(this.el.ray, RAY.map((_, i) => (maden.includes(i) ? '' : dugme(i))).join('')
             + `<button class="grup" data-is="madenler" style="--c:#8fd0ff" title="Madenler" aria-label="Madenler">◆</button><div class="hr-madenler">${maden.map(dugme).join('')}</div>`);
         this.suzgecOku();
         this.fareBagla();

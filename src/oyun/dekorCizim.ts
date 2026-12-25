@@ -3,10 +3,8 @@
 
 import * as THREE from 'three';
 import type { DurumPaketi } from '../../shared/oyun/ag';
-import { gemiTanim } from '../../shared/oyun/parca';
 import type { DekorTur } from '../../shared/oyun/sahneler';
 import { parlamaAz } from '../vfx/sarsinti';
-import { N_RENK } from './mermiCizim';
 import { modelKur, type ModelAd } from './modeller';
 import type { IsaretVfx } from './isaretVfx';
 

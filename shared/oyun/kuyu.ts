@@ -72,7 +72,7 @@ export function sahayiKur(k: KuyuDurum, w: Dunya): void {
     w.biyom = b;
 }
 
-function yerlestir(e: Evren, su: SistemOdasi, p: Pilot, h: HanedanId): void {
+function yerlestir(su: SistemOdasi, p: Pilot, h: HanedanId): void {
     const k = su.kuyu!, y = kapi(k, h), n = Object.values(k.oyuncu).filter(o => o.takim === h).length, yan = (n % 4 - 1.5) * 190, a = Math.atan2(k.x - y.x, k.z - y.z);
     k.oyuncu[p.id] ??= { takim: h, tasi: 0, teslim: 0, dusurme: 0, olum: 0, sira: n };
     su.katilimcilar[p.id] = p;
@@ -95,7 +95,7 @@ function doldur(e: Evren, su: SistemOdasi): void {
             const id = kaptanId(t), p = yeniPilot(id, t.ad, kaptanKaydi({ ...t, hanedan: h }, Math.min(30, sv)));
             p.bot = beyinKur(t, e.zar);
             e.pilotlar[id] = p;
-            yerlestir(e, su, p, h);
+            yerlestir(su, p, h);
         }
     }
 }
@@ -112,7 +112,7 @@ export function kuyuGir(e: Evren, p: Pilot): void {
     const dolu = Object.entries(k.oyuncu).filter(([, o]) => o.takim === h);
     if (dolu.length >= KUYU.TAKIM) { const b = dolu.find(([id]) => e.pilotlar[id]?.bot); if (b) cikar(e, su, e.pilotlar[b[0]]); }
     p.parti === null || (p.acikUcus = false);
-    yerlestir(e, su, p, h);
+    yerlestir(su, p, h);
     doldur(e, su);
     mesajSistem(su, `${p.ad} ${HANEDANLAR[h].ad} için uçuyor`);
 }
@@ -154,7 +154,7 @@ export function kuyuDog(e: Evren, p: Pilot): void {
     const su = e.sistemler[p.oda], o = su?.kuyu?.oyuncu[p.id];
     if (!su || !o) return;
     for (const b of su.bolgeler.values()) { delete b.dunya.gemiler[p.id]; golgeSil(b.dunya, p.id); }
-    yerlestir(e, su, p, o.takim);
+    yerlestir(su, p, o.takim);
 }
 
 function bitir(e: Evren, su: SistemOdasi): void {

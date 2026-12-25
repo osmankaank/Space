@@ -14,7 +14,7 @@ import { adimBul, adimNo } from '../../../shared/oyun/hikaye';
 import { acikKareler, kaldir, yerlestir } from '../../../shared/oyun/kayit';
 import type { Niyet } from '../../../shared/oyun/evren';
 import {
-    ADALAR, BIRLESTIRME_BEDELI, ESSIZLER, GOVDE, KENET, KALITE_MAX, KRITIK_SANS, NADIRLIK, SILAH, TURLER, ZAR_MAX, ZAR_MIN, ZIRH_YENILEME,
+    ADALAR, ESSIZLER, GOVDE, KENET, KALITE_MAX, KRITIK_SANS, NADIRLIK, SILAH, TURLER, ZAR_MAX, ZAR_MIN, ZIRH_YENILEME,
     adaOf, cakisanlar, destekMetni, dondur, gemiTanim, govdeRengi, kareYuvasi, kendiYuvasi, kilitliKareler, parcaAdi, parcaSekli,
     saniyelikHasar, satisFiyati, yapiHesapla, yerlesimHucreleri, yuvaAdim,
     type Ada, type DestekTur, type GovdeTur, type Hucre, type Parca, type SilahTur, type SilahYapi, type TurId, type Yapi, type Yerlesim, type Yuva,

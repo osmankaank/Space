@@ -2,7 +2,7 @@
 // neyin seçili olduğu ve tıklamanın ne yaptığı harita.ts'te.
 
 import { HALKALAR } from '../../../shared/oyun/halka';
-import { acikHan, sistemUret, uzaklik, type Sistem } from '../../../shared/oyun/galaksi';
+import { sistemUret, uzaklik, type Sistem } from '../../../shared/oyun/galaksi';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../../shared/oyun/maden';
 import { YILDIZLAR } from '../../../shared/oyun/sistem';
 import { acikBolge } from '../../../shared/oyun/duello';

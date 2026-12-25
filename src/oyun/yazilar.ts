@@ -347,7 +347,7 @@ export class Yazilar {
                 : o.tur === 'kervan' ? (o.kr ? ' · BASKIN' : o.d === 'a' ? ' · KORUMA' : '') : '';
             const sinif = o.tur === 'kruvazor' && o.sr > 0 ? 'gemi-etiket dusman' : 'gemi-etiket kritik';
             yerlestir(`obj_${o.id}`, sinif, `<div>◈ ${esc(o.ad)}${ek}</div>`, o.x, o.z, 54);
-            for (const [did, dTur, dx, dz, , aktif, etiket] of o.dg) {
+            for (const [did, dTur, dx, dz, , aktif] of o.dg) {
                 if (dTur === 'jenerator' && aktif) {
                     yerlestir(`od_${o.id}_${did}`, 'gemi-etiket dusman ufak', '<div>⚡ Kalkan Jeneratörü</div>', dx, dz, 30);
                 } else if (dTur === 'cekirdek' && aktif) {

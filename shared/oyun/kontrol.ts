@@ -3,8 +3,8 @@
 // Hata varsa atar; sonda süre ölçümleri yazar.
 
 import { adTemizle, DUSMAN_BAYRAK, dusmanBayragi, suruCoz, suruKodla, sistemDurumPaketi, sistemGemileri } from './ag';
-import { biyomKur, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from './biyom';
-import { D, kalabalik, seviyeKredi } from './denge';
+import { gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from './biyom';
+import { D, kalabalik } from './denge';
 import { HALKALAR, halkaOzellikleri, type HalkaTur } from './halka';
 import { ADIMLAR, DUSMUS_ISTASYON, ESKI_ADIMLAR_12, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimYeri, adimNo, hikayeYeri, isiklar, type Tetik } from './hikaye';
 import { KARNE_OZ, karsilasmaBitti, tarafKati, type Pilot } from './evren';
@@ -335,7 +335,8 @@ const dt = 1 / D.TICK_HZ;
 {
     // Korsan: uyarır, sonra vurur; yalnız o ve kovaladığı birbirini vurabilir
     const vahsi = komsular(sistemBul('Ağzıkara Han')!, 1_500).find(s => !s.han)!, e = evrenKur(5), kur = (id: string) => { const k = Object.assign(kaptanKaydi(KAPTANLAR[0], 10), { ad: id, han: vahsi.kod, hikaye: adimNo('sir') }); return giris(e, id, id, () => k); };
-    const p = kur('a'), q = kur('b'), su = e.sistemler[p.oda], kusak = odaPoiListesi(su).find(y => y.tur === 'kusak')!;
+    const p = kur('a'); kur('b');
+    const su = e.sistemler[p.oda], kusak = odaPoiListesi(su).find(y => y.tur === 'kusak')!;
     for (let i = 0; i < 20 * 5; i++) evrenAdim(e, dt);
     const korsan = () => Object.values(su.katilimcilar).find(k => k.bot?.t.is === 'korsan')!, k0 = korsan();
     ok(!!k0 && kaptanSeviyesi(k0.bot!.t) <= 12, 'istasyonsuz sistemde yöreye denk bir korsan gezer');
@@ -3305,7 +3306,7 @@ const Z0 = 1_797_000_000;
         bak(!bitenler(e).some(q => q.includes('kurdu')), 'iç işaret istemciye gidiyor');
     }
     {
-        const { e, a, su, kusak, kos } = ikili(); kusak();
+        const { a, su, kusak, kos } = ikili(); kusak();
         a.kayit.kontratlar = [{ ...istasyonPanosu(HANLAR[0], Z0, () => 0)[1], sistem: 'Sultanhanı', durum: 'aktif' }];
         const d = aktifBolge(su, a)!.dunya.damarlar[0]; d.zincir = 4; kos(0.05); d.zincir = 6; kos(0.05);
         bak(a.kayit.kontratlar![0].durum === 'tamam', 'zincir 4\'ten 6\'ya atlayınca damar kaydı tamamlanmıyor');

@@ -105,7 +105,7 @@ export function buildGemi3D(gemiId: number, halkaTur: HalkaTur, adalar = 0, boya
 }
 
 /** Şeridin parlaklığı: Öz akışı yalnız hızlı uçuş, sıçrama şarjı ve Öz Yakımı'nda. */
-export function gemi3DGuncelle(rec: Gemi3DKaydi, dt: number, t: number, ozOran: number, ftlOran: number, sarjAktif: boolean, vAktif: boolean): void {
+export function gemi3DGuncelle(rec: Gemi3DKaydi, dt: number, t: number, ozOran: number, ftlOran: number, sarjAktif: boolean): void {
     const hedef = sarjAktif ? 1 : Math.min(1, Math.max(0, ftlOran * 1.6));
     rec.halkaAktif += (hedef - rec.halkaAktif) * Math.min(1, dt * 3);
     if (!rec.serit) return;

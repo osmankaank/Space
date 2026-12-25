@@ -11,7 +11,6 @@ import { ALAN, ALAN_RENK, AlanVfx, alanIstegi } from './alanVfx';
 import { YildizIsigi } from './isik';
 import { uzayPaleti } from './uzayArka';
 import { SuruCizim, Y_SURU, buyukIsik, buyukKur, gemiGovdesi, muhafizGovdesi, kristalIsik, parlama, type BuyukGovde } from './dusmanCizim';
-import { fitTo } from './cizim';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
 import { MODEL, modelKur } from './modeller';
@@ -111,8 +110,6 @@ const fark = (a: number, b: number) => {
 
 // ---------------------------------------------------------------- sahne
 
-export interface BenimGemi { x: number; z: number; yon: number; hareket: boolean }
-
 export class Sahne {
     readonly gok = new GokKatmani();
     private suru!: SuruCizim;
@@ -169,11 +166,6 @@ export class Sahne {
     /** Floating Origin: her kare kendi gemimizin dünya konumu (tüm 3B çizim bundan çıkarılır). */
     ox = 0;
     oz = 0;
-    private m4 = new THREE.Matrix4();
-    private q = new THREE.Quaternion();
-    private v = new THREE.Vector3();
-    private bir = new THREE.Vector3(1, 1, 1);
-    private yukari = new THREE.Vector3(0, 1, 0);
     private _seenStr = new Set<string>();
     private _seenNum = new Set<number>();
 
@@ -562,7 +554,7 @@ export class Sahne {
             c.g.rotation.y = c.gorselYon;
             const hiz = benim && ben ? ben.hiz : s.v;
             const ftlO = hizliOran(hiz);
-            gemi3DGuncelle(c.rec, dt, t, s.oz ?? 1, ftlO, s.sj > 0, s.va === 1);
+            gemi3DGuncelle(c.rec, dt, t, s.oz ?? 1, ftlO, s.sj > 0);
             const tepki = c.tepki.adim(dt, c.vx, c.vz, yon);
             const sonuk = benim && this.motorSonuk, surukle = sonuk ? 1 : 0;
             c.model.rotation.set(tepki.yunus + Math.sin(t * 0.31) * 0.10 * surukle, 0, tepki.yatis + Math.sin(t * 0.23 + 1) * 0.22 * surukle);
@@ -855,14 +847,6 @@ export class Sahne {
         const kucuk = buyuk ? null : this.ist.suru.get(id as number);
         const r = buyuk ? (buyuk[1] === 2 ? D.BOSS.yaricap * 1.3 : D.ELIT.yaricap * 1.4) : (kucuk ? kucukYaricap(kucuk) : D.GEZGIN.yaricap) * 1.3;
         this.isaretler.kilit(id, h.x - this.ox, buyuk ? Y : Y_SURU, h.z - this.oz, r, !!ben!.s, dt, t);
-    }
-
-    /** Bağımsız vitrin kipinde (sunucu yokken) ÇÖKÜŞ tek-yıldız ışığını ve PMREM uzay yansımasını kurar. */
-    vitrinIsikKur(): void {
-        this.sahne.background = new THREE.Color(0x04070d);
-        const star = generateSystem(1).star;
-        this.isik.sistem(star, uzayPaleti(star.kind, 'yol'));
-        this.isik.guncelle(560, 420, null);
     }
 
     /** Üç geçiş: arka plan + 1:1 gök (floating origin), derinlik temizlenir, oyun düzlemi. */

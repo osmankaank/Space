@@ -4,7 +4,7 @@
 import type { LabIs, Niyet } from '../../../shared/oyun/evren';
 import { acikKareler, dahiliYenile, donustur, kalibreEt, muhurle, verimle, yukselt, type Kayit } from '../../../shared/oyun/kayit';
 import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, kalibreBedeli, type MadenKesesi, type MadenTur } from '../../../shared/oyun/maden';
-import { BILE_KREDI, BIRLESTIRME_BEDELI, SOK_OZ, TURLER, parcaAdi, parcaSekli, sekilTasinmis, sigarMi, yapiHesapla, type Hucre, type Parca } from '../../../shared/oyun/parca';
+import { BILE_KREDI, BIRLESTIRME_BEDELI, SOK_OZ, parcaAdi, parcaSekli, sekilTasinmis, sigarMi, yapiHesapla, type Hucre, type Parca } from '../../../shared/oyun/parca';
 import { tas } from '../harita/panel';
 import { centik, izgaraOnizlemeSvg, parcaKarti, parcaSirala, sayi } from './gemi';
 import { ikon } from './ikonlar';

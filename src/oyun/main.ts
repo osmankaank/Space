@@ -97,7 +97,6 @@ class Oyun {
     private kameraYon = 0;
     private wasGemiAcik = false;
     private vitrin: ((t: number) => void) | null = null;
-    private bagimsizVitrin = false;
     private fps = 60;
     /** L: yörünge çizgileri hep açık. */
     private yorungeler = false;
@@ -112,9 +111,8 @@ class Oyun {
     async init(): Promise<void> {
         this.boot = document.getElementById('boot')!;
         const vt = new URLSearchParams(location.search).get('vitrin');
-        this.bagimsizVitrin = !!vt && vt.split(',').includes('ayaz_moduler');
         this.bag.onBag = () => this.bootCiz();
-        if (!this.pilot && !this.bagimsizVitrin) this.bag.baglan();   // modeller yüklenirken pilot seçilebilsin
+        if (!this.pilot) this.bag.baglan();   // modeller yüklenirken pilot seçilebilsin
 
         const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
         sceneManager.setPixelRatioCap(1.25);
@@ -147,18 +145,7 @@ class Oyun {
         const uret = () => { if (!galaksiIlerlet(4)) (window.requestIdleCallback ?? setTimeout)(uret); };
         uret();
         this.sahne.init(this.atlas);
-        if (vt) {
-            const adlar = vt.split(',');
-            if (this.bagimsizVitrin) {
-                this.sahne.vitrinIsikKur();
-                sceneManager.setZoomLimits(60, 450, 215);
-                this.boot.classList.add('hidden');
-            }
-            this.vitrin = (await import('./vitrin')).vitrinKur(sceneManager.scene, adlar, Y, {
-                renderer: sceneManager.renderer,
-                bagimsiz: this.bagimsizVitrin,
-            });
-        }
+        if (vt) this.vitrin = (await import('./vitrin')).vitrinKur(sceneManager.scene, vt.split(','), Y);
 
         this.pen = new Pencereler({
             bag: this.bag, ist: this.ist, yon,
@@ -263,7 +250,7 @@ class Oyun {
 
         this.hazir = true;
         (window as unknown as { __THREE_GAME_DIAGNOSTICS__: Oyun['diag'] }).__THREE_GAME_DIAGNOSTICS__ = this.diag;
-        if (this.pilot && !this.bagimsizVitrin) void this.gir(this.pilot);
+        if (this.pilot) void this.gir(this.pilot);
         this.bootCiz();
         this.son = performance.now();
         requestAnimationFrame(this.dongu);
@@ -292,7 +279,6 @@ class Oyun {
     }
 
     private bootCiz(): void {
-        if (this.bagimsizVitrin) { this.boot.classList.add('hidden'); return; }
         if (this.kontrolSoruluyor) return;
         const b = this.bag;
         if (!this.pilot && b.durum === 'acik') {
@@ -726,27 +712,6 @@ class Oyun {
                 }, dt);
                 this.olcer.bitir();
                 if (this.ornekIste) { this.ornekIste(tuvalOzeti(r.domElement)); this.ornekIste = null; }
-            }
-        } else if (this.vitrin && this.bagimsizVitrin) {
-            this.vitrin(simdi / 1000);
-            sceneManager.followTarget(SIFIR, dt);
-            sceneManager.camera.updateMatrixWorld();
-            r.info.reset();
-            this.olcer.basla();
-            this.vfx.render(rend => {
-                rend.autoClear = true;
-                rend.render(sceneManager.scene, sceneManager.camera);
-            }, dt);
-            this.olcer.bitir();
-            if (simdi - this.sonArayuz > 120) {
-                this.sonArayuz = simdi;
-                const ri = r.info.render, mi = r.info.memory;
-                this.diag.fps = Math.round(this.fps);
-                this.diag.gpuMs = Math.round(this.olcer.gpuMs * 100) / 100;
-                this.diag.drawCalls = ri.calls;
-                this.diag.triangles = ri.triangles;
-                this.diag.geometries = mi.geometries;
-                this.diag.textures = mi.textures;
             }
         } else {
             r.autoClear = true;

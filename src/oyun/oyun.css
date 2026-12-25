@@ -453,9 +453,6 @@ tspan.kotu { fill: var(--tehlike); }
 .gp-ipucu .baslik { font-size: 13px; margin-bottom: 1px; }
 .gp-ipucu .ac { margin-top: 2px; color: var(--yazi); }
 
-.hikaye-s { color: #ffb347; margin-top: 4px; }
-.hikaye-s .ikon { vertical-align: -2px; }
-.hikaye-s[data-hikaye] { cursor: pointer; }
 
 .gp-degerler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .gp-degerler > div { padding: 4px 10px; border-radius: 9px; background: rgba(255, 255, 255, 0.045); }
@@ -776,8 +773,6 @@ body.sinema .rehber { top: 22px; }
 .rehber-govde { display: flex; flex-direction: column; min-width: 140px; }
 .rehber .is { font-size: 15px; font-weight: 600; color: var(--yazi); letter-spacing: 0.2px; line-height: 1.25; }
 .rehber-alt { font-size: 11.5px; color: var(--soluk); margin-top: 3px; line-height: 1.3; }
-.rehber-maddeler { margin: 5px 0 0; padding-left: 15px; font-size: 11.5px; color: #d7e3f4; line-height: 1.4; }
-.rehber-maddeler li + li { margin-top: 2px; }
 .rehber .tusk {
   display: inline-flex;
   align-items: center;
@@ -1202,7 +1197,6 @@ body.tunelde .pencere[data-id="eylem"] { background: none; border-color: transpa
   margin-top: 6px;
   flex-wrap: wrap;
 }
-.gp-sekmeler { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .gp-halka-kutu {
   margin-top: 8px;
   padding: 8px;
@@ -1220,19 +1214,6 @@ body.tunelde .pencere[data-id="eylem"] { background: none; border-color: transpa
   border: 1px solid rgba(255, 210, 100, 0.2);
 }
 .gp-tersane { display: flex; flex-direction: column; gap: 7px; max-height: 390px; overflow-y: auto; padding-right: 4px; }
-.gp-gemi-kart {
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: rgba(12, 18, 28, 0.72);
-  border: 1px solid rgba(150, 180, 220, 0.2);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.gp-gemi-kart.aktif {
-  border-color: rgba(255, 210, 100, 0.7);
-  box-shadow: inset 0 0 12px rgba(255, 210, 100, 0.14);
-}
 .eylem .kutu.v-yetenek {
   border-color: rgba(255, 210, 100, 0.65);
   color: #ffe08a;
@@ -1333,13 +1314,6 @@ body.tunelde .pencere[data-id="eylem"] { background: none; border-color: transpa
 .lab-kareler .olur { background: rgba(255, 211, 107, 0.22); border-color: #ffd36b; cursor: pointer; }
 .lab-kareler .olur:hover, .lab-kareler .yeni { background: #ffd36b; border-color: #ffd36b; cursor: pointer; }
 .lab-golge svg { width: 100%; max-height: 170px; }
-.gp-gemi-kart .dugme {
-  height: auto;
-  min-height: 26px;
-  padding: 4px 10px;
-  line-height: 1.25;
-  white-space: nowrap;
-}
 .baslik.essiz { color: #ff7a66; }
 .essiz-kural {
   margin: 4px 0;
@@ -1380,7 +1354,6 @@ body.tunelde .pencere[data-id="eylem"] { background: none; border-color: transpa
   color: #ffe28a;
 }
 /* Üretici rozeti ve rakibin gemisi */
-.tersane-satir { display: flex; align-items: center; gap: 10px; }
 .tersane-siluet { flex: none; width: 104px; display: block; }
 .tersane-siluet text { display: none; }
 .incele-ortu {
@@ -1418,7 +1391,6 @@ body.tunelde .pencere[data-id="eylem"] { background: none; border-color: transpa
 .ocak-oge.n3 { border-left: 3px solid #c678ff; }
 .ocak-oge.n4 { border-left: 3px solid #ffb84d; }
 .ocak-oge.takili { background: rgba(79, 214, 255, 0.09); }
-.ocak-oge.uyumsuz { opacity: 0.32; cursor: not-allowed; }
 .takili-rozet {
   font-size: 9px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 5px; border-radius: 3px;
   background: rgba(79, 214, 255, 0.18); border: 1px solid rgba(79, 214, 255, 0.5); color: #8ae7ff;
@@ -1764,4 +1736,4 @@ body:is(.tunelde, .montaj, .sinema) .seri, body:has(.etk.karar:not([hidden])) .s
 .ts-hb .satir > .soluk { order: 3; flex-basis: 100%; }
 .ts-hb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 
-.kuyu-son tr.sen td, tr.sen td { color: #ffd88a; }
+tr.sen td { color: #ffd88a; }

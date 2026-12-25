@@ -2,12 +2,12 @@
 // Sık değişen sayılar ve çubuklar doğrudan güncellenir; iskelet yalnızca
 // yapısı değişince yeniden kurulur (düğmeler titremesin).
 
-import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
+import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type IncelePaketi, type OyuncuSatiri } from '../../../shared/oyun/ag';
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, seferBedeli, type Niyet } from '../../../shared/oyun/evren';
 import { GK, HANLAR, acikHan, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
 import { ADIMLAR, ESKI_ADIMLAR, adimBak, adimBul, adimNo, adimYeri, isiklar } from '../../../shared/oyun/hikaye';
-import { HANEDAN_DEGISIM, ucluler, type Uclu } from '../../../shared/oyun/kayit';
+import { ucluler, type Uclu } from '../../../shared/oyun/kayit';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
 import { SISTEM_YARICAPI } from '../../../shared/oyun/sistem';
@@ -16,9 +16,9 @@ import type { Tavan } from '../../../shared/oyun/ucus';
 import { D, seviyeCan } from '../../../shared/oyun/denge';
 import {
     ESSIZLER, NADIRLIK, TURLER,
-    gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
+    gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
-import { HANEDANLAR, HANEDAN_SIRA, tersane, type HanedanId } from '../../../shared/oyun/hanedan';
+import { HANEDANLAR, tersane, type HanedanId } from '../../../shared/oyun/hanedan';
 import { ihtiyac } from '../../../shared/oyun/seviye';
 import type { Bolum } from '../../../shared/oyun/bolum';
 import { Pazar, borsaHtml } from './borsa';
@@ -28,7 +28,6 @@ import { KUYU } from '../../../shared/oyun/kuyu';
 import { MUHAFIZ_SOZ, muhafizKodu } from '../../../shared/oyun/muhafiz';
 import { KapsulPaneli } from './kapsul';
 import { tersaneHtml } from './tersane';
-import { sistemMadeni } from '../../../shared/oyun/yildiz';
 import { DUSMAN_ADI, dusmanBasligi, yerAdi } from '../adlar';
 import { ekCoz } from '../../../shared/oyun/ekler';
 import { anahtarOku, type Baglanti } from '../baglanti';
@@ -47,7 +46,7 @@ import { GOREVLER, type Gorev } from '../../../shared/oyun/gorev';
 import { SINYALLER, sistemSinyali } from '../../../shared/oyun/sinyal';
 import { yildizRengi } from '../harita/galaksiKatman';
 import { tas } from '../harita/panel';
-import { GemiPenceresi, centik, gemiSiluetSvg, hanedanRozeti, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti } from './gemi';
+import { GemiPenceresi, centik, izgaraOnizlemeSvg, parcaKarti, scrollKoru, silahOzeti } from './gemi';
 import { HizBari } from './hizBari';
 import { EtkilesimCubugu, OlaySeridi, etkilesim, hikayeCubugu, gorevSatirlari, olaySeridi } from './baglam';
 import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
@@ -355,7 +354,7 @@ export class Pencereler {
 
         this.hizGuncelle(d, me, loc);
         this.durum(d, me);
-        this.eylem(d, me, ben);
+        this.eylem(me, ben);
         this.gorev(d, me);
         this.hedef(d, me);
         this.ekip(d);
@@ -525,7 +524,7 @@ export class Pencereler {
      * v6: solda takılı lazerler (tıklanan Boşluk'un lazeri olur ve seçili hedefe saldırır),
      * sağda Q, W, E, R. Q-R kutuları sürüklenip birbirinin yerine bırakılır.
      */
-    private eylem(d: DurumPaketi, me: OyuncuSatiri | null, ben: BenPaketi | null): void {
+    private eylem(me: OyuncuSatiri | null, ben: BenPaketi | null): void {
         const g = this.tuslar;
         if (!ben) return;
         const y = ben.yapi;
@@ -726,7 +725,6 @@ export class Pencereler {
 
     /** Seçili yer geçersizleşince (sistemden çıkıldı) bırakılır; lider sistemde başka yere geçince hedef olur. */
     private yerHedefGuncelle(d: DurumPaketi): void {
-        const dg = d.w.yer;
         if (this.yerHedef && sistemKodu(this.yerHedef) !== d.w.sis) this.yerHedef = null;
         // Parti üyesi liderinin yeri yerHedef'i geçici olarak izlemez (Task 21 partiPen ile yenilenir)
     }
@@ -824,8 +822,6 @@ export class Pencereler {
         const ozKap = d.gx.hkap ?? 100;
         const g = this.p.tuccar.govde;
         const kayit = ben.kayit;
-        const takili = new Set(kayit.izgara.map(z => z.p));
-        const ambar = kayit.parcalar.filter(p => !takili.has(p.id)).sort(parcaSirala);
         const aktifKontratlar = kayit.kontratlar ?? [];
         const tamamSayi = aktifKontratlar.filter(c => c.durum === 'tamam').length;
         const labAc = this.acik('lab'), birAc = this.acik('birlestir'), sinAc = this.acik('sinyal'), terAc = this.acik('tersane'), borAc = this.acik('borsa') && !!ben.piyasa, pazAc = this.acik('pazar') && !!ben.piyasa, kuyAc = this.acik('kuyu');

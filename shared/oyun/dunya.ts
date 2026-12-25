@@ -565,8 +565,6 @@ export function sistemKur(a: SistemAyari): Dunya {
     const cx = a.merkezX ?? 0;
     const cz = a.merkezZ ?? 0;
     const yariCap = a.yariCap ?? D.ALAN;
-    const girisX = cx === 0 && cz === 0 ? D.GIRIS.x : cx;
-    const girisZ = cx === 0 && cz === 0 ? D.GIRIS.z : cz + Math.round(yariCap * 0.52);
     const biyomTur: BiyomTur = a.tur === 'istasyon' ? 'yok' : (a.biyom ?? (a.yildiz ? 'korona' : 'yok'));
     const w: Dunya = {
         t: 0, tohum: a.tohum, seviye: a.seviye, tur: a.tur, oyuncu: Math.max(1, a.oyuncu ?? 1),

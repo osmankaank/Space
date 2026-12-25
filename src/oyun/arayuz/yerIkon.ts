@@ -20,7 +20,6 @@ const IM: Record<YerIkon, [string, string]> = {
     ben: ['#ffffff', '<path d="M12 2 L20.5 21 L12 16.4 L3.5 21 Z" fill="currentColor" stroke="#041018" stroke-width="1.2"/>'],
 };
 
-export const ikonRengi = (i: YerIkon): string => IM[i][0];
 
 /** Yerin simgesi; kristali biten kuşak gibi gösterilmeyecekse null. */
 export function poiIkonu(p: ScPoi, o: { gorevYeri: string | null; damarVar: (kod: string) => boolean }): YerIkon | null {

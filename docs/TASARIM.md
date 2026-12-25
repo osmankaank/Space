@@ -4,7 +4,7 @@
 > Sayıların sahibi koddur; burada yalnız bir kararı anlatan sayılar durur. Koddaki `§` atıfları bu belgenin
 > bölümleridir, numaralar değişmez.
 >
-> Yaşayan öbür belgeler: `KITAP.md` (hikâye) · `HATALAR.md` (hata turu) · `GECE.md` (25 Aralık gecesinin kararları) · `SONRA.md`
+> Yaşayan öbür belgeler: `KITAP.md` (hikâye) · `HATALAR.md` (hata turu) · `SONRA.md`
 > (1.0'a kadar yapılmayacaklar).
 
 **Çalıştırma**
@@ -12,7 +12,7 @@
 - Açık oyunu bozmadan başka bir sunucuyla denemek için `?oyunport=4003`. GOD penceresi: F2.
 - Simülasyon `shared/oyun/` (sunucu yönetir, saniyede 20 adım), sunucu `server/src/OyunServer.ts`, istemci `src/oyun/`.
   Kayıtlar `data/oyun/<ad>.json` (git dışı).
-- Denetim: `shared/oyun/kontrol.ts`, `src/oyun/kontrol.ts`, `server/src/kontrol.ts` (`tsx` ile) ve `npm run build`.
+- Denetim: `python tools/denetim.py` (oyun, istemci, sunucu, tip, derleme, modeller).
   Makine başka işle doluyken `MESGUL=1` süre sınırlarını beş kat gevşetir ve bunu sonda yazar.
 
 ---
@@ -260,7 +260,7 @@ Hatra'da uyanıp 210 Öz'lük yola çıkamıyordu; bunu oyunu oynayan bot buldu.
 
 - Kredi ortaktır, herkes tamamını alır. Muhafızdan parça herkese ayrı düşer.
 - Her ek oyuncu düşman canını %40 artırır, haritaya bir grup ekler. Oyun tek başına da tamdır.
-- `npm run arkadas` oyunu derleyip tek sunucudan verir; davet adresi Parti penceresindedir. GOD orada kapalıdır.
+- `sunucu.bat` oyunu derleyip tek sunucudan verir ve Cloudflare adresini panoya koyar. GOD orada kapalıdır.
 - Pilot, tarayıcının gizli anahtarına bağlıdır; başka tarayıcıda Ayarlar'daki kodla açılır.
 
 **Kör Kuyu** (`kuyu.ts`): dörder kişilik üç hanedan, ortada Öz külçeleri. Al, kapına götür; en çok üç taşınır, taşıyan yavaşlar. 24 külçe kazanır.
@@ -344,14 +344,14 @@ Hepsi `denge.ts`, `parca.ts`, `halka.ts`, `galaksi.ts` (GK), `supercruise.ts` (S
 
 Her faz bir soruyla biter; cevap "hayır"sa sonrakine geçilmez.
 
-| Bölüm (`PLAN.md`) | Ne | Durum |
+| Bölüm | Ne | Durum |
 |---|---|---|
 | Faz 0–1, A | Kurtarma, hata turu, adlar, galaksi, savaş kuralları, fiziksel ganimet, maden kayası | bitti |
 | B | Beş parçalı gemi, hanedanlar, seviye, kayıt göçü | bitti, oynanacak. Modeli (B6) D'nin başında |
 | C | Açılış, kısa eğitim, ayrışan muhafızlar, 1. perde | bitti |
 | D | Dizilen istasyonlar, gemi ve öbür modeller | bitti |
 | E | 2–5. perdeler, final | bitti; baştan sona yalnız bot oynadı (`tools/oyna.mts`), elle oynanmadı |
-| Gece | Kaptanlar, Borsa ve Pazar, Kör Kuyu, karanlık harita, GOD (`GECE.md`) | bitti |
+| Gece | Kaptanlar, Borsa ve Pazar, Kör Kuyu, karanlık harita, GOD | bitti |
 
 **1.0'a kadar yok:** yeni maden, yeni para, yeni Halka, yeni mod.
 

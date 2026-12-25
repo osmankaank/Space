@@ -28,7 +28,7 @@ import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, type HalkaTur } 
 import { ACILIS_SON, ADIMLAR, ISIK_GEREK, acilista, adimBak, adimNo, hikayeYeri, isiklar, type Tetik } from './hikaye';
 import {
     acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, halkaAktar, halkaEkle, halkaTak, hanedanSec, hepsiniBirlestir,
-    kaldir, kalibreEt, kapsulAc, kopya, lazerSec, muhurle, parcaEkle, sat, sekilTasi, sok, yakitAyarla, yakitDegistir, yakitEsitle,
+    kaldir, kalibreEt, kapsulAc, lazerSec, muhurle, parcaEkle, sat, sekilTasi, sok, yakitAyarla, yakitDegistir, yakitEsitle,
     verimle, yeniKayit, yerlestir, yukselt, type IstasyonKaydi, type Kayit, type MuhurSonuc,
 } from './kayit';
 import { GOREVLER, ATLAS_MADEN, atlasEkle, gorevAc, gorevBitir, type Gorev } from './gorev';
@@ -39,10 +39,10 @@ import {
     DUGUM_KORUMA, DUGUM_YAKIN, type ObjDugum,
 } from './objektif';
 import {
-    CUBUK_BOYU, ESSIZLER, GEMILER, TURLER, essizVarMi, gemiTanim, parcaAdi, parcaFiyati, satisFiyati, turVarMi, yapiHesapla,
+    CUBUK_BOYU, ESSIZLER, TURLER, essizVarMi, gemiTanim, parcaAdi, parcaFiyati, satisFiyati, turVarMi, yapiHesapla,
     type Nadirlik, type Parca, type TurId, type Yapi,
 } from './parca';
-import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi, type MadenTur } from './maden';
+import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenTur } from './maden';
 import { PARTI_EN_COK, partiBul, partiCikar, partiDonus, partiKat, partiKopma, partiLider, partiSaniye, type Parti } from './parti';
 import {
     EG_BAYRAK, EGITIM_BEKLE, egitimAdim, egitimBitir, egitimKur,
@@ -515,7 +515,7 @@ function yapiYenile(e: Evren, p: Pilot): void {
 }
 
 /** Bölge 2 (ızgara: Kalkan R+K, Yeşil Motor M, Çoğaltıcı çift bağ) ve Bölge 4 (2. silah takma) alt hedeflerini günceller. */
-function egitimIzgaraKontrol(p: Pilot, yukleme = false): void {
+function egitimIzgaraKontrol(p: Pilot): void {
     const eg = p.egitim;
     if (!eg || !acilista(p.kayit.hikaye)) return;
     const kod = ADIMLAR[p.kayit.hikaye]?.kod;
@@ -894,7 +894,7 @@ export function sistemeKoy(e: Evren, p: Pilot, sisKod: string, x?: number, z?: n
     gemiHalkaSenkron(p, g);
     if (acilista(p.kayit.hikaye)) {
         p.egitim = egitimKur(gx, gz);
-        egitimIzgaraKontrol(p, true);
+        egitimIzgaraKontrol(p);
     } else p.egitim = undefined;
     if (isik) g.hedefPoi = HANLAR[0].kod;
     su.gemiler[p.id] = g;
