@@ -186,7 +186,7 @@ export class Pencereler {
             damarVar: kod => this.acik('damar') && b.bag.damarVar(kod),
             halka: () => { const gx = b.bag.gx, m = gx?.hmz ?? GK.SICRAMA; return gx && { dolu: gx.yk, kap: gx.hkap ?? GK.DEPO, menzil: gx.ss ? m / 2 : m, ilk: m }; },
             pilotlar: () => b.bag.pilotlar.filter(r => r[0] !== b.bag.id),
-            kesif: kod => b.bag.kesif.get(kod) ?? [], eksik: () => this.lab.eksik(), sinyal: s => { const q = b.bag.biten.has(`${s.kod}|sinyal`) ? null : sistemSinyali(s, b.bag.saat()); return q && { ...SINYALLER[q.tur], dk: Math.ceil(q.kalan / 60) }; },
+            kesif: kod => b.bag.kesif.get(kod) ?? [], gezdigim: () => [...b.bag.kesif].filter(([, l]) => l.includes(b.bag.ad)).map(([k]) => k), eksik: () => this.lab.eksik(), sinyal: s => { const q = b.bag.biten.has(`${s.kod}|sinyal`) ? null : sistemSinyali(s, b.bag.saat()); return q && { ...SINYALLER[q.tur], dk: Math.ceil(q.kalan / 60) }; },
             gorevler: () => { const h = this.hikayeHedefi(); return [...(h ? [sistemKodu(h)] : []), ...this.acikGorevler().map(q => q.sistem)]; },
             gorev: kod => this.acikGorevler().find(q => q.sistem === kod) ?? null,
             atlas: () => b.bag.ben?.kayit.atlas ?? [],

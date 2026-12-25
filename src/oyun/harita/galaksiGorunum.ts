@@ -2,12 +2,12 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { HANLAR, bukulme, komsular, sistemBul, sistemKodu, type Sistem } from '../../../shared/oyun/galaksi';
+import { DUSMUS_ILK, GK, HANLAR, YOL, YOL_ADIM, YOL_DUSMUS, bukulme, komsular, sistemBul, sistemKodu, type Sistem } from '../../../shared/oyun/galaksi';
 import { MADENLER } from '../../../shared/oyun/maden';
 import { sistemMadeni } from '../../../shared/oyun/yildiz';
 import type { HaritaBilgi } from './ara';
 import { EtiketKatmani, type Aday, type Izdus } from './etiketKatmani';
-import { OLCEK, cizgi, katmanlariKur, ortakKur, type Katmanlar } from './galaksiKatman';
+import { DUSMUS_RENK, OLCEK, YOL_RENK, cizgi, katmanlariKur, ortakKur, type Katmanlar } from './galaksiKatman';
 import type { RotaDurumu } from './rotaDurumu';
 import { YAKIN_ALAN, YakinKatman } from './yakin';
 import { ikonSvg } from '../arayuz/yerIkon';
@@ -30,6 +30,8 @@ export interface GalaksiDurum {
     uyar: ((s: Sistem) => boolean) | null;
     /** Sistemdeki sinyalin adı ve kalan dakikası. */
     sinyal: (s: Sistem) => { ad: string; dk: number } | null;
+    /** Gezdiğim sistemler. */
+    gezilen: readonly Sistem[];
     /** Açık süzgeçlerin türleri: maden ve sinyal yalnız kendi süzgeci açıkken yazılır. */
     acik: ReadonlySet<string>;
 }
@@ -46,6 +48,9 @@ export class GalaksiGorunum {
     private en = 1;
     private boy = 1;
     private cizgiler: ReturnType<typeof cizgi>[] = [];
+    private yol: ReturnType<typeof cizgi>[] = [];
+    /** Gördüğüm en içteki istasyon; bir sonrasının yeri bilinir. */
+    private enIleri = 0;
     private yakinImza = '';
     private komsuImza = '';
     private sonYazi = -Infinity;
@@ -136,6 +141,24 @@ export class GalaksiGorunum {
         return say;
     }
 
+    /** Gezdiklerim değişti: onlar parlar, 2.000 ışık yılı çevresi yarı aydınlanır, Sarmal bir sonraki istasyona kadar uzanır. */
+    kesif(): void {
+        const { gezilen } = this.d(), a = this.k.bilinen.array as Float32Array, ben = new Set(gezilen.map(s => s.kod));
+        const cevre = new Set(gezilen.flatMap(s => komsular(s, GK.SICRAMA).map(q => q.kod)));
+        this.k.liste.forEach((s, i) => { a[i] = ben.has(s.kod) ? 1 : cevre.has(s.kod) ? 0.5 : 0; });
+        this.k.bilinen.needsUpdate = true;
+        this.enIleri = Math.max(0, ...gezilen.map(s => s.han?.sira ?? 0));
+        for (const c of this.yol) { this.sahne.remove(c); c.geometry.dispose(); c.material.dispose(); }
+        const varilan = this.enIleri * YOL_ADIM, sonraki = Math.min(YOL.length - 1, varilan + YOL_ADIM);
+        this.yol = [];
+        if (varilan > 0) this.yol.push(cizgi(YOL.slice(0, Math.min(varilan, YOL_DUSMUS) + 1), YOL_RENK, 1.8, 0.7));
+        if (varilan > YOL_DUSMUS) this.yol.push(cizgi(YOL.slice(YOL_DUSMUS, varilan + 1), DUSMUS_RENK, 1.8, 0.7));
+        if (sonraki > varilan) this.yol.push(cizgi(YOL.slice(varilan, sonraki + 1), this.enIleri + 1 >= DUSMUS_ILK ? DUSMUS_RENK : YOL_RENK, 1.4, 0.4, 0.5));
+        for (const c of this.yol) this.sahne.add(c);
+        this.kirle();
+    }
+    kesifIsigi(acik: boolean): void { this.U.uKesif.value = acik ? 1 : 0; this.kirle(); }
+
     tehlikeRengi(acik: boolean): void { this.U.uTehlike.value = acik ? 1 : 0; this.kirle(); }
 
     /** Rota değişti: deponun yettiği kısım yeşil, sonrası turuncu; seçiliye kesik çizgi. */
@@ -173,8 +196,8 @@ export class GalaksiGorunum {
             U.uOdak.value.copy(h);
             U.uTaban.value = h.y * (1 - yumusak(8, 40, uzak));
             U.uIsima.value = Math.max(0.035 * f, 0.022);
-            U.uToz.value = 0.3 * f;
-            this.k.leke.material.opacity = 0.45 * f;
+            U.uToz.value = 0.09 * f;
+            this.k.leke.material.opacity = 0.14 * f;
             this.k.toz.visible = this.k.leke.visible = f > 0.005;
             this.k.cizgiler.visible = uzak < 50 && uzak > 7;
             this.k.gok.position.copy(this.kamera.position);
@@ -289,6 +312,7 @@ export class GalaksiGorunum {
                 else yazi(s.kod, s, s.han ? (s.han.dusmus ? 'dusmus' : 'han') : er.has(s.kod) ? 'yakin' : '', s.ad + tas, s.ad.length + (tas ? 1 + m.zengin * 1.4 : 1), oncelik);
             }
         } else HANLAR.forEach((s, i) => {
+            if (i > this.enIleri + 1) return;   // yolun ötesi karanlık
             isaret(`h${i}`, s, s.han!.dusmus ? 'hd' : 'h');
             if (s !== burada && (uzak < 80 || i === 0)) yazi(`h${i}-y`, s, s.han!.dusmus ? 'dusmus' : 'han', s.ad, s.ad.length, i);
         });

@@ -18,6 +18,8 @@ attribute float parlak;
 attribute float sira;
 attribute float uyar;
 attribute float komsu;
+attribute float bilinen;
+uniform float uKesif;
 uniform float uTehlike;
 uniform float uPiksel;
 uniform float uMesafe;
@@ -30,22 +32,31 @@ void main() {${GORUNUR}
 #ifdef SONUK
     a *= smoothstep(14.0, 34.0, uMesafe);   // kırmızı cüceler: yalnız uzaktan, tıklanacak yıldızların arasına karışmaz
 #endif
-    float uy = uSuz * step(0.5, uyar);
-    a = max(a, uy * 0.95);
+    // Keşif: gidilen yıldız her uzaklıktan parlar, komşuları yarı aydınlıktır, gerisi karanlıkta durur ve yaklaştıkça biraz açılır
+    float gez = step(0.75, bilinen) * uKesif, cev = step(0.25, bilinen) * (1.0 - step(0.75, bilinen)) * uKesif;
+    float isik = mix(mix(0.09, 0.36, 1.0 - smoothstep(4.0, 60.0, uMesafe)), mix(0.55, 0.85, yak), cev);
+    float uy = max(uSuz * step(0.5, uyar), gez);
+    a = max(max(a, uy * 0.95), cev * smoothstep(60.0, 20.0, uMesafe) * 0.8);
     if (a <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
     float px = boy * uPiksel / -mv.z;
+    isik *= mix(1.0, 0.3, smoothstep(6.0, 34.0, -mv.z) * (1.0 - cev) * yak);   // ufuktaki yıldız yığını karanlıkta kalsın
+#ifdef SONUK
+    isik *= 0.5;
+#endif
     gl_PointSize = max(clamp(px, 1.0, 30.0), uy * 3.8 * uPr);
     vBoy = gl_PointSize;
     vRenk = mix(mix(tonu, renk, max(yak, uy)), trenk, uTehlike);
+    vRenk = mix(vRenk, vec3(0.42, 0.52, 0.72) * (0.5 + 0.5 * dot(vRenk, vec3(0.33))), (1.0 - max(max(gez, cev), uSuz * step(0.5, uyar))) * 0.45);
     // uyar: süzgece uyuyor mu; uymayan belirgin söner, uyan her uzaklıktan görünür
     vParlak = parlak * a * clamp(px * 2.5, 0.45, 1.0) * mix(0.9, 1.25, yak) * mix(1.0, uyar > 0.5 ? 2.1 : 0.08, uSuz);
+    vParlak = mix(vParlak * mix(isik, 1.0, uSuz * step(0.5, uyar)), max(vParlak, 1.5), gez);
     // Yakında: menzildekiler (komsu) büyük ve parlak
     float cok = 1.0 - smoothstep(3.0, 14.0, uMesafe);
     gl_PointSize = mix(gl_PointSize, clamp(px * mix(0.5, 1.15, komsu), mix(5.0, 17.0, komsu), 44.0) * (uSuz > 0.5 && uyar < 0.5 ? 0.42 : 1.0), cok);
     vBoy = gl_PointSize;
-    vParlak = mix(vParlak, mix(0.5, 1.15, komsu) * (0.75 + 0.25 * parlak) * (uSuz > 0.5 && uyar < 0.5 ? 0.14 : 1.0), cok);
+    vParlak = mix(vParlak, mix(0.5, 1.15, komsu) * (0.75 + 0.25 * parlak) * (uSuz > 0.5 && uyar < 0.5 ? 0.14 : 1.0) * (gez > 0.5 ? 1.35 : uSuz > 0.5 && uyar > 0.5 ? 1.0 : isik), cok);
 }`;
 export const YILDIZ_FS = /* glsl */ `
 varying vec3 vRenk;
@@ -69,6 +80,8 @@ export const ISIMA_VS = /* glsl */ `
 attribute vec3 tonu;
 attribute vec3 trenk;
 attribute float sira;
+attribute float bilinen;
+uniform float uKesif;
 uniform float uTehlike;
 uniform float uPiksel;
 uniform float uIsima;
@@ -76,7 +89,7 @@ uniform float uMesafe;
 uniform float uSuz;
 varying vec3 vRenk;
 void main() {
-    if (sira > 0.4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+    if (sira > 0.4 && bilinen < 0.75) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
     gl_PointSize = min(2.2 * uPiksel / -mv.z, 200.0);
@@ -84,7 +97,7 @@ void main() {
     // Yatay bakışta üst üste binip beyaza yanmasın; yakındayken yalnız ufukta kalsın
     float dik = mix(0.10, 1.0, pow(abs(normalize(position - cameraPosition).y), 1.2));
     float ufuk = mix(smoothstep(7.0, 26.0, -mv.z), 1.0, smoothstep(14.0, 60.0, uMesafe));
-    vRenk = mix(max(mix(vec3(l), tonu, 1.7), 0.0), trenk, uTehlike) * uIsima * dik * ufuk * mix(1.0, 0.22, uSuz);   // bulut süzgeçte kısılsın ki uyan yıldızlar parlasın
+    vRenk = mix(max(mix(vec3(l), tonu, 1.7), 0.0), trenk, uTehlike) * uIsima * dik * ufuk * mix(1.0, 0.22, uSuz) * mix(0.17, bilinen > 0.75 ? 4.5 : 1.5, step(0.25, bilinen) * uKesif);   // bulut süzgeçte kısılsın ki uyan yıldızlar parlasın
 }`;
 export const ISIMA_FS = /* glsl */ `
 varying vec3 vRenk;

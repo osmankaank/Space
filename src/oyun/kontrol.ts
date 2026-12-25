@@ -45,6 +45,7 @@ import { buildGemi3D, gemiParcalari } from './gemiler3d';
 import { MODEL, modelKur, type ModelAd } from './modeller';
 import { OBJ_ADI } from '../../shared/oyun/objektif';
 import { ara, suzgecUyar, suzgeclerUyar, type HaritaBilgi } from './harita/ara';
+import { panelHtml } from './harita/panel';
 import { etiketYerlestir, isabet } from './harita/etiket';
 import { panelVerisi } from './harita/panelVerisi';
 import { RotaDurumu } from './harita/rotaDurumu';
@@ -477,14 +478,18 @@ for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/
 }
 {
     const bos: HaritaBilgi = { pilotlar: [['k', 'Kaan', 'YM-00-8', 0, null]], gorev: new Set(), sinyal: () => false, kesif: () => [], yerImi: new Set(), ben: 'Ali' };
-    const bul = (m: string) => ara(m, HANLAR[0], bos).map(q => q.s.kod);
-    ok(bul('elmas').slice(0, 2).join() === 'YL-29-6,YL-19-4' && bul('BEYAZ cüce')[0] === 'YL-29-6', 'zengin damar biraz uzakta olsa da öne çıkar');
+    const bul = (m: string, b = bos) => ara(m, HANLAR[0], b).map(q => q.s.kod), gezmis = { ...bos, kesif: () => ['Ali'] };
+    ok(bul('elmas', gezmis).slice(0, 2).join() === 'YL-29-6,YL-19-4' && bul('BEYAZ cüce', gezmis)[0] === 'YL-29-6', 'gezilmiş yıldızda zengin damar biraz uzakta olsa da öne çıkar');
+    const enYakin = ara('elmas', HANLAR[0], bos).map(q => q.uzak);
+    ok(enYakin.length === 5 && enYakin.every((u, i) => !i || u >= enYakin[i - 1]), 'gezilmemiş yıldızın zenginliği aramadan sızmaz: yalnız yakınlık sayılır');
+    const s = sistemBul('YL-29-6')!, ek = { sinyal: null, gorev: null, atlas: true, isaretli: false, buradami: false, yerImi: false, ilkGoren: null, rotaYazi: 'Rota çiz', sefer: null, duzey: 'galaksi' as const };
+    const karanlik = panelHtml(s, panelVerisi(s, HANLAR[0], [], new Set()), { ...ek, bilinir: false }), acik = panelHtml(s, panelVerisi(s, HANLAR[0], [], new Set()), { ...ek, bilinir: true });
+    ok(karanlik.includes('Keşfedilmedi') && !/Bölge muhafızı|Burada ne var|Düşmanlar|Sisteme bak|◆/.test(karanlik) && karanlik.includes('Rota çiz') && /Bölge muhafızı/.test(acik) && /Sisteme bak/.test(acik), 'gidilmemiş yıldız seçilir ama içi yazmaz');
     ok(bul('SUYA')[0] === 'Ağzıkara Han' && bul('yl-18').every(k => k.startsWith('YL-18')) && bul('kaan')[0] === 'YM-00-8', 'han, adres ve arkadaş adıyla bulunur');
     ok(bul('').length === 0 && bul('zzzz').length === 0, 'boş ya da bilinmeyen arama boş döner');
     const f = (s: Parameters<typeof suzgecUyar>[0]) => suzgecUyar(s, { ...bos, kesif: k => (k === 'YM-00-8' ? ['Kaan'] : k === 'YL-18-3' ? ['Ali', 'Kaan'] : []) });
     const [ym, yl, yok] = ['YM-00-8', 'YL-18-3', 'YL-29-6'].map(k => sistemBul(k)!);
     ok(f({ tur: 'arkadas' })(ym) && !f({ tur: 'arkadas' })(yl) && f({ tur: 'maden', maden: 'elmas' })(yok), 'arkadaş ve maden süzgeci');
-    ok([ym, yl, yok].map(f({ tur: 'kesif', kim: 'ben' })).join() === 'false,true,false' && [ym, yl, yok].map(f({ tur: 'kesif', kim: 'arkadas' })).join() === 'true,false,false' && [ym, yl, yok].map(f({ tur: 'kesif', kim: 'yeni' })).join() === 'false,false,true', 'keşif: gezdiğim, yalnız arkadaşımın gezdiği, el değmemiş');
     const m = new Map<string, string>(), depo = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
     ok(yerImiDegistir(depo, 'Ali', 'YL-25-2').join() === 'YL-25-2' && yerImiOku(depo, 'ALİ').length === 1 && !yerImiOku(depo, 'Veli').length && !yerImiDegistir(depo, 'Ali', 'YL-25-2').length, 'yer imi pilota özel, ikinci basış kaldırır');
     m.set('oyun.yerimi.ali', 'bozuk'); ok(!yerImiOku(depo, 'Ali').length, 'bozuk yer imi listesi haritayı düşürmez');
@@ -631,8 +636,6 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
     ok(mf(sh) === (['yakut', 'elmas'].includes(KIMLIK[sh.yildiz].maden)), 'Shift çoklu filtre: madenler VEYA, kategoriler VE ile birleşir');
     const isf = suzgeclerUyar([{ tur: 'sinyal' }, { tur: 'gorev' }], mb)!;
     ok(isf(sh) && isf(ah) && !isf(az), 'Shift çoklu filtre: birden fazla işaret (Sinyal + Görev) VEYA ile birleşir');
-    const kf = suzgeclerUyar([{ tur: 'sinyal' }, { tur: 'gorev' }, { tur: 'kesif', kim: 'ben' }], mb)!;
-    ok(kf(sh) && !kf(ah), 'Shift çoklu filtre: işaretler + keşif gruplar arası VE ile birleşir');
 }
 
 // ---------------------------------------------------------------- Navigasyon dağılır: etkileşim, olay şeridi, görevler

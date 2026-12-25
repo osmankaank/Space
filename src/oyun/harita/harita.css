@@ -149,3 +149,8 @@
 .hr-im.bayrak { color: #7fe0ff; font-size: 17px; line-height: 0; text-indent: -4px; text-shadow: 0 0 10px #7fe0ff; }
 .hr-im.bayrak::before { display: none; }
 .hr-et.bayrak { color: #9fe8ff; font-weight: 600; }
+
+.hr-bos { display: flex; flex-direction: column; gap: 4px; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px dashed rgba(140, 170, 210, 0.35); color: var(--soluk); font-size: 12.5px; line-height: 1.45; }
+.hr-bos b { color: var(--yazi); font-size: 14px; }
+
+.hr-bas + .hr-uc, .hr-panel > .hr-uc { margin-top: 10px; }

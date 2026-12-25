@@ -1,10 +1,10 @@
-// Galaksi haritasının duran katmanları: sistemlerin noktaları, uzak gökyüzü, toz şeritleri, ızgara, Sarmal Yol.
+// Galaksi haritasının duran katmanları: sistemlerin noktaları, uzak gökyüzü, toz şeritleri, ızgara.
 
 import * as THREE from 'three';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import { GK, HANLAR, YOL, YOL_DUSMUS, bukulme, galaksi, karis, kolEni, kolNoktasi, obek, sonukYildizlar, type Sistem } from '../../../shared/oyun/galaksi';
+import { GK, HANLAR, bukulme, galaksi, karis, kolEni, kolNoktasi, obek, sonukYildizlar, type Sistem } from '../../../shared/oyun/galaksi';
 import { YILDIZLAR, zarci, type StarType } from '../../../shared/oyun/sistem';
 import { CIZGI_FS, CIZGI_VS, GOK_FS, GOK_VS, ISIMA_FS, ISIMA_VS, IZGARA_FS, IZGARA_VS, TOZ_FS, TOZ_VS, YILDIZ_FS, YILDIZ_VS } from './golge';
 
@@ -148,9 +148,9 @@ export function cizgi(ps: readonly { x: number; y: number; z: number }[], renk: 
     return l;
 }
 
-export type Ortak = Record<'uTehlike' | 'uPiksel' | 'uMesafe' | 'uIsima' | 'uToz' | 'uPr' | 'uSuz' | 'uTaban', { value: number }> & { uOdak: { value: THREE.Vector3 } };
+export type Ortak = Record<'uTehlike' | 'uKesif' | 'uPiksel' | 'uMesafe' | 'uIsima' | 'uToz' | 'uPr' | 'uSuz' | 'uTaban', { value: number }> & { uOdak: { value: THREE.Vector3 } };
 export const ortakKur = (): Ortak => ({
-    uTehlike: { value: 0 }, uPiksel: { value: 1 }, uMesafe: { value: 110 }, uOdak: { value: new THREE.Vector3() },
+    uTehlike: { value: 0 }, uKesif: { value: 1 }, uPiksel: { value: 1 }, uMesafe: { value: 110 }, uOdak: { value: new THREE.Vector3() },
     uIsima: { value: 0.035 }, uToz: { value: 0.3 }, uPr: { value: 1 }, uSuz: { value: 0 }, uTaban: { value: 0 },
 });
 
@@ -162,6 +162,8 @@ export interface Katmanlar {
     /** Menzildekiler 1; süzgece uyanlar 1. Değişince needsUpdate. */
     komsu: THREE.BufferAttribute;
     uyar: THREE.BufferAttribute;
+    /** 1: gezdiğim, 0.5: gezdiğimin komşusu, 0: karanlık. */
+    bilinen: THREE.BufferAttribute;
     isima: THREE.Points;
     toz: THREE.Points;
     leke: THREE.Sprite;
@@ -173,7 +175,7 @@ export interface Katmanlar {
 export function katmanlariKur(sahne: THREE.Scene, U: Ortak): Katmanlar {
     const liste = [...galaksi(), ...HANLAR], n = liste.length;
     const f3 = () => new Float32Array(n * 3), f1 = () => new Float32Array(n);
-    const poz = f3(), renk = f3(), trenk = f3(), tonu = f3(), boy = f1(), parlak = f1(), sira = f1(), uyar = f1().fill(1), komsu = f1();
+    const poz = f3(), renk = f3(), trenk = f3(), tonu = f3(), boy = f1(), parlak = f1(), sira = f1(), uyar = f1().fill(1), komsu = f1(), bilinen = f1();
     const RENK = new Map(YILDIZLAR.map(y => [y.kind, parseInt(yildizRengi(y.kind).slice(1), 16)]));
     liste.forEach((s, i) => {
         sira[i] = s.han ? 0 : ((s.tohum >>> 20) & 1023) / 1024;
@@ -186,7 +188,7 @@ export function katmanlariKur(sahne: THREE.Scene, U: Ortak): Katmanlar {
         boy[i] = 0.04 + 0.1 * Math.min(1, b + (dev ? 0.4 : 0)) + YILDIZ.get(s.yildiz)!.radius / 60000;
     });
     const geo = new THREE.BufferGeometry();
-    for (const [ad, a, k] of [['position', poz, 3], ['renk', renk, 3], ['trenk', trenk, 3], ['tonu', tonu, 3], ['boy', boy, 1], ['parlak', parlak, 1], ['sira', sira, 1], ['uyar', uyar, 1], ['komsu', komsu, 1]] as const) {
+    for (const [ad, a, k] of [['position', poz, 3], ['renk', renk, 3], ['trenk', trenk, 3], ['tonu', tonu, 3], ['boy', boy, 1], ['parlak', parlak, 1], ['sira', sira, 1], ['uyar', uyar, 1], ['komsu', komsu, 1], ['bilinen', bilinen, 1]] as const) {
         geo.setAttribute(ad, new THREE.BufferAttribute(a, k));
     }
     const yildizlar = new THREE.Points(geo, new THREE.ShaderMaterial({ vertexShader: YILDIZ_VS, fragmentShader: YILDIZ_FS, uniforms: U, ...UST }));
@@ -211,6 +213,6 @@ export function katmanlariKur(sahne: THREE.Scene, U: Ortak): Katmanlar {
     const gok = gokyuzu(U.uPr);
     izgara.renderOrder = -5; isima.renderOrder = 0; lekeP.renderOrder = 0; cizgiler.renderOrder = 1; yildizlar.renderOrder = 2; toz.renderOrder = 3;
     for (const o of [yildizlar, isima, cizgiler]) o.frustumCulled = false;
-    sahne.add(...sonukKatman(U), gok, izgara, isima, lekeP, toz, cizgiler, yildizlar, cizgi(YOL.slice(0, YOL_DUSMUS + 1), YOL_RENK, 1.6, 0.55), cizgi(YOL.slice(YOL_DUSMUS), DUSMUS_RENK, 1.6, 0.6, 0.8));
-    return { liste, poz, sira, komsu: geo.getAttribute('komsu') as THREE.BufferAttribute, uyar: geo.getAttribute('uyar') as THREE.BufferAttribute, isima, toz, leke: lekeP, cizgiler, gok, izgara };
+    sahne.add(...sonukKatman(U), gok, izgara, isima, lekeP, toz, cizgiler, yildizlar);
+    return { liste, poz, sira, komsu: geo.getAttribute('komsu') as THREE.BufferAttribute, uyar: geo.getAttribute('uyar') as THREE.BufferAttribute, bilinen: geo.getAttribute('bilinen') as THREE.BufferAttribute, isima, toz, leke: lekeP, cizgiler, gok, izgara };
 }

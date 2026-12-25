@@ -19,7 +19,7 @@ export interface HaritaBilgi {
     ben: string;
 }
 
-export type Suzgec = { tur: 'maden'; maden: MadenTur } | { tur: 'sinyal' | 'gorev' | 'arkadas' | 'yerimi' } | { tur: 'kesif'; kim: 'ben' | 'arkadas' | 'yeni' };
+export type Suzgec = { tur: 'maden'; maden: MadenTur } | { tur: 'sinyal' | 'gorev' | 'arkadas' | 'yerimi' };
 
 export function suzgecUyar(f: Suzgec, b: HaritaBilgi): (s: Sistem) => boolean {
     switch (f.tur) {
@@ -28,7 +28,6 @@ export function suzgecUyar(f: Suzgec, b: HaritaBilgi): (s: Sistem) => boolean {
         case 'gorev': return s => b.gorev.has(s.kod);
         case 'arkadas': { const k = new Set(b.pilotlar.map(r => sistemKodu(r[2]))); return s => k.has(s.kod); }
         case 'yerimi': return s => b.yerImi.has(s.kod);
-        case 'kesif': return s => { const l = b.kesif(s.kod), ben = l.includes(b.ben); return f.kim === 'ben' ? ben : f.kim === 'arkadas' ? !ben && l.length > 0 : !l.length; };
     }
 }
 
@@ -36,20 +35,18 @@ export function suzgecUyar(f: Suzgec, b: HaritaBilgi): (s: Sistem) => boolean {
  * Çoklu süzgeç (Shift):
  * - Madenler kendi içinde VEYA (ör. Yakut + Elmas)
  * - İşaretler (sinyal, görev, arkadaş, yer imi) kendi içinde VEYA (ör. Sinyaller + Görev)
- * - Keşif ayrı kategori; aktif gruplar birbirleriyle VE ile birleşir.
+ * - İki grup birbiriyle VE ile birleşir.
  */
 export function suzgeclerUyar(l: readonly Suzgec[], b: HaritaBilgi): ((s: Sistem) => boolean) | null {
     if (!l.length) return null;
     if (l.length === 1) return suzgecUyar(l[0], b);
     const madenler = l.filter((f): f is { tur: 'maden'; maden: MadenTur } => f.tur === 'maden').map(f => f.maden);
-    const isaretler = l.filter(f => f.tur !== 'maden' && f.tur !== 'kesif').map(f => suzgecUyar(f, b));
-    const kesifler = l.filter(f => f.tur === 'kesif').map(f => suzgecUyar(f, b));
+    const isaretler = l.filter(f => f.tur !== 'maden').map(f => suzgecUyar(f, b));
     return s => (!madenler.length || madenler.includes(KIMLIK[s.yildiz].maden))
-        && (!isaretler.length || isaretler.some(fn => fn(s)))
-        && (!kesifler.length || kesifler.every(fn => fn(s)));
+        && (!isaretler.length || isaretler.some(fn => fn(s)));
 }
 
-/** Yakın olan önce; zengin damar, ◆ başına bir buçuk sıçrama daha yakın sayılır. */
+/** Yakın olan önce; gezilmiş yıldızın bilinen zengin damarı, ◆ başına bir buçuk sıçrama daha yakın sayılır. */
 export const madenPuani = (s: Sistem, uzak: number) => uzak / 1000 - 1.5 * (sistemMadeni(s).zengin - 1);
 
 const kucuk = (m: string) => m.toLocaleLowerCase('tr').trim();
@@ -69,7 +66,7 @@ export function ara(metin: string, burada: Sistem, b: HaritaBilgi, enCok = 5): {
     koy(b.pilotlar.filter(r => basliyor(r[1], m)).map(r => sistemBul(sistemKodu(r[2]))).filter((s): s is Sistem => !!s));
     koy(HANLAR.filter(h => basliyor(h.ad, m)));
     const sinif = new Set(YILDIZLAR.filter(y => basliyor(y.ad, m) || basliyor(MADENLER[KIMLIK[y.kind].maden].ad, m)).map(y => y.kind));
-    if (out.size < enCok && sinif.size) koy(galaksi().filter(s => sinif.has(s.yildiz)), madenPuani);
+    if (out.size < enCok && sinif.size) koy(galaksi().filter(s => sinif.has(s.yildiz)), (s, u) => (b.kesif(s.kod).includes(b.ben) ? madenPuani(s, u) : u / 1000));
     if (out.size < enCok) koy(galaksi().filter(s => kucuk(s.kod).startsWith(m)));
     return [...out.values()];
 }
