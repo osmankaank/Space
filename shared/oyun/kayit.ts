@@ -66,6 +66,8 @@ export interface Kayit {
     aranan: number;
     /** Hikâye adımı (H3): ADIMLAR'daki sıra. Ölünce geri gitmez. */
     hikaye: number;
+    /** GOD: haritanın tamamı bilinir. */
+    harita?: 1;
     /** Verilen hikâye kararları: adım kodu → seçenek. `isiklar`: yeniden yakılan istasyonlar (virgüllü). */
     karar: Record<string, string>;
     maden: MadenKesesi;
@@ -298,6 +300,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     const k: Kayit = {
         surum: 12,
         ...(serbest ? { serbest } : {}),
+        ...(h.harita ? { harita: 1 as const } : {}),
         ad: typeof h.ad === 'string' && h.ad.trim() ? h.ad.trim().slice(0, 16) : ad,
         kredi: sayi(h.kredi, 0, 0, 1e9),
         gemi: gemiId,

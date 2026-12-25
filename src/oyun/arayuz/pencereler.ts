@@ -23,6 +23,7 @@ import { ihtiyac } from '../../../shared/oyun/seviye';
 import type { Bolum } from '../../../shared/oyun/bolum';
 import { Pazar, borsaHtml } from './borsa';
 import { KuyuPaneli, kuyuHtml } from './kuyuPen';
+import { godBagla, godHtml, godTazele } from './god';
 import { KUYU } from '../../../shared/oyun/kuyu';
 import { MUHAFIZ_SOZ, muhafizKodu } from '../../../shared/oyun/muhafiz';
 import { KapsulPaneli } from './kapsul';
@@ -64,6 +65,9 @@ export interface Baglam {
     ist: Istemci;
     yon: PencereYoneticisi;
     niyet(n: Niyet): void;
+    /** GOD: kamerayı sınırın ötesine açar (açıldıysa true); arayüzü bir tuşa dek gizler. */
+    uzakKamera(): boolean;
+    arayuzGizle(): void;
     /** Yeni perde açıldı ya da hikâye bitti. */
     perde(n: number, son: boolean): void;
     /** Boşluk: saldırıyı aç/kes (hedef seçili kalır). */
@@ -184,7 +188,7 @@ export class Pencereler {
         ekle('harita', 'Harita', 'galaksi', {}, false, { tus: KISAYOL.harita.toLowerCase(), tam: true });
         ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: KISAYOL.istasyon.toLowerCase(), genislik: 680 });
         ekle('ayarlar', 'Ayarlar', 'ayarlar', { orta: 0, ust: 160 }, false, { tus: KISAYOL.ayarlar.toLowerCase(), genislik: 300 });
-        if (b.bag.god) ekle('god', 'GOD', 'god', { sol: 12, ust: 150 }, false, { tus: 'f2', genislik: 260, sinif: 'god-pen' });
+        if (b.bag.god) ekle('god', 'GOD', 'god', { sol: 12, ust: 150 }, false, { tus: 'f2', genislik: 400, sinif: 'god-pen' });
 
         y.kisitla(new Set());   // pilot gelene kadar boş ekran
 
@@ -194,7 +198,7 @@ export class Pencereler {
             damarVar: kod => this.acik('damar') && b.bag.damarVar(kod),
             halka: () => { const gx = b.bag.gx, m = gx?.hmz ?? GK.SICRAMA; return gx && { dolu: gx.yk, kap: gx.hkap ?? GK.DEPO, menzil: gx.ss ? m / 2 : m, ilk: m }; },
             pilotlar: () => b.bag.pilotlar.filter(r => r[0] !== b.bag.id),
-            kesif: kod => b.bag.kesif.get(kod) ?? [], gezdigim: () => [...b.bag.kesif].filter(([, l]) => l.includes(b.bag.ad)).map(([k]) => k), eksik: () => this.lab.eksik(), sinyal: s => { const q = b.bag.biten.has(`${s.kod}|sinyal`) ? null : sistemSinyali(s, b.bag.saat()); return q && { ...SINYALLER[q.tur], dk: Math.ceil(q.kalan / 60) }; },
+            kesif: kod => b.bag.kesif.get(kod) ?? [], hepsiBilinir: () => !!b.bag.ben?.kayit.harita, gezdigim: () => [...b.bag.kesif].filter(([, l]) => l.includes(b.bag.ad)).map(([k]) => k), eksik: () => this.lab.eksik(), sinyal: s => { const q = b.bag.biten.has(`${s.kod}|sinyal`) ? null : sistemSinyali(s, b.bag.saat()); return q && { ...SINYALLER[q.tur], dk: Math.ceil(q.kalan / 60) }; },
             gorevler: () => { const h = this.hikayeHedefi(); return [...(h ? [sistemKodu(h)] : []), ...this.acikGorevler().map(q => q.sistem)]; },
             gorev: kod => this.acikGorevler().find(q => q.sistem === kod) ?? null,
             atlas: () => b.bag.ben?.kayit.atlas ?? [],
@@ -250,7 +254,7 @@ export class Pencereler {
     /** GOD penceresi sunucunun izniyle sonradan eklenir (hos mesajı gelince). */
     godAc(): void {
         if (this.p.god || !this.b.bag.god) return;
-        this.p.god = this.b.yon.ekle({ id: 'god', baslik: 'GOD', ikon: 'god', yer: { sol: 12, ust: 150 }, acik: false, tus: 'f2', genislik: 260, sinif: 'god-pen' });
+        this.p.god = this.b.yon.ekle({ id: 'god', baslik: 'GOD', ikon: 'god', yer: { sol: 12, ust: 150 }, acik: false, tus: 'f2', genislik: 400, sinif: 'god-pen' });
         this.godIskelet();
     }
 
@@ -1155,33 +1159,13 @@ export class Pencereler {
     private godIskelet(): void {
         const p = this.p.god;
         if (!p) return;
-        const komutlar: [string, string][] = [
-            ['suru 20', 'Düşman 20'], ['suru 300', 'Düşman 300'], ['elit', 'Elit'], ['boss', 'Boss'], ['oldur', 'Öldür'],
-            ['gec', 'Sistemi temizle'], ['kaybet', 'Gemim düşsün'], ['olumsuz', 'Ölümsüz'],
-            ['hiz', 'Hız ×3'], ['sarj', 'Şarj'], ['kredi 15000', '+15.000 Kredi'], ['yakit 170', 'Öz Tam'], ['yakit 0', 'Öz 0'],
-            ['gemi 1', 'Çekirdek'], ['gemi 4', 'Karkas'], ['gemi 2', 'Zemheri'], ['gemi 5', 'Sürgün'],
-            ['halka derin', 'H:Derin'], ['halka sessiz', 'H:Sessiz'], ['halka asiri', 'H:Aşırı'], ['lanetli', 'Kararsız'],
-            ['essiz', 'Eşsiz Ver'], ['maden hepsi 50', '+50 Maden'],
-            ['parca', 'Rastgele parça'], ['parca coklu 0', 'Çoğaltıcı'], ['seviye', 'Seviye +1'], ['sifirla', 'Kaydı sıfırla'],
-        ];
-        p.govde.innerHTML = `<div>${komutlar.map(([k, ad]) => `<button class="dugme ikincil kucuk-d" data-k="${k}">${ad}</button>`).join('')}
-            <button class="dugme ikincil kucuk-d" data-sayac-sifirla>Süre sıfırla</button></div>
-            <input placeholder="komut: parca lazer 4 · suru 300 · isinla Sultanhanı/2" data-girdi>
-            <div class="olcum" data-olcum></div>`;
-        const calistir = (s: string) => {
-            const [k, ...a] = s.trim().split(/\s+/);
-            if (k) this.b.niyet({ t: 'god', k, a });
-        };
-        p.govde.querySelectorAll<HTMLElement>('[data-k]').forEach(b => { b.onclick = () => calistir(b.dataset.k!); });
-        p.govde.querySelector<HTMLElement>('[data-sayac-sifirla]')!.onclick = () => {
-            this.sureSayac = { savas: 0, yol: 0, han: 0, ocak: 0, sonT: performance.now() };
-        };
-        const g = p.govde.querySelector<HTMLInputElement>('[data-girdi]')!;
-        g.onkeydown = (e) => { if (e.key === 'Enter') { calistir(g.value); g.value = ''; } e.stopPropagation(); };
+        p.govde.innerHTML = godHtml();
+        godBagla(p.govde, { komut: (k, a) => this.b.niyet({ t: 'god', k, a }), uzakKamera: () => this.b.uzakKamera(), gizle: () => this.b.arayuzGizle() });
     }
 
     private godOlcum(d: DurumPaketi): void {
         if (!this.p.god?.acik) return;
+        godTazele(this.p.god.govde, d);
         const o = this.b.olcum();
         const me = d.g.find(x => x.id === this.b.bag.id);
         const s = this.sureSayac;

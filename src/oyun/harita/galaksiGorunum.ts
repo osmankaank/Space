@@ -142,12 +142,12 @@ export class GalaksiGorunum {
     }
 
     /** Gezdiklerim değişti: onlar parlar, 2.000 ışık yılı çevresi yarı aydınlanır, Sarmal bir sonraki istasyona kadar uzanır. */
-    kesif(): void {
+    kesif(hepsi = false): void {
         const { gezilen } = this.d(), a = this.k.bilinen.array as Float32Array, ben = new Set(gezilen.map(s => s.kod));
         const cevre = new Set(gezilen.flatMap(s => komsular(s, GK.SICRAMA).map(q => q.kod)));
-        this.k.liste.forEach((s, i) => { a[i] = ben.has(s.kod) ? 1 : cevre.has(s.kod) ? 0.5 : 0; });
+        this.k.liste.forEach((s, i) => { a[i] = hepsi || ben.has(s.kod) ? 1 : cevre.has(s.kod) ? 0.5 : 0; });
         this.k.bilinen.needsUpdate = true;
-        this.enIleri = Math.max(0, ...gezilen.map(s => s.han?.sira ?? 0));
+        this.enIleri = hepsi ? HANLAR.length - 1 : Math.max(0, ...gezilen.map(s => s.han?.sira ?? 0));
         for (const c of this.yol) { this.sahne.remove(c); c.geometry.dispose(); c.material.dispose(); }
         const varilan = this.enIleri * YOL_ADIM, sonraki = Math.min(YOL.length - 1, varilan + YOL_ADIM);
         this.yol = [];

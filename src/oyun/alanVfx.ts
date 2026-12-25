@@ -84,7 +84,7 @@ void main() {
     vec3 c = vR.rgb, sicak = vec3(1.0, 0.86, 0.66);
     vec2 q = vL / 46.0;
     float dal = fbm(q * 1.7 + vec2(uT * 0.35, -uT * 0.22)) - 0.5;
-    float tel = 0.0, hale = 0.0, cephe = 0.0, ic = 0.0, dolu = 0.0, pus = 0.0;
+    float tel = 0.0, hale = 0.0, cephe = 0.0, ic = 0.0, dolu = 0.0, pus = 0.0, sade = 1.0;
 
     if (vTur < 1.5) {                                                   // daire, halka
         float ro = length(vL), dis = vTur < 0.5 ? r : r2, icr = vTur < 0.5 ? 0.0 : r;
@@ -94,6 +94,7 @@ void main() {
         ic = smoothstep(dis + 2.0, dis - 4.0, ro) * (icr > 0.0 ? smoothstep(icr - 2.0, icr + 4.0, ro) : 1.0);
         float f = mix(icr, dis, k) + dal * 11.0;
         dolu = step(ro, f);
+        sade = mix(1.0, 0.10 + 0.9 * exp(-max(0.0, f - ro) / 70.0), smoothstep(260.0, 700.0, dis));   // ekranı aşan alanda çatlak yalnız cephede: gemi görünsün
         cephe = (ip(ro - f, 2.4) * 0.8 + dolu * exp(-(f - ro) / 20.0) * 0.15) * ic * smoothstep(0.0, 0.03, k);
     } else if (vTur < 2.5) {                                            // şerit
         float u = abs(vL.x), e = u - r + dal * 6.0;
@@ -141,7 +142,7 @@ void main() {
     float damar = dolu * ic > 0.004 ? smoothstep(0.16, 0.0, damarUzak(q * 1.35 + dal)) * dolu * ic : 0.0;
     float son = smoothstep(0.80, 1.0, k) * step(vTur, 2.5);
     vec3 isik = mix(c, sicak, 0.55) * tel * 2.4 + c * hale * 1.5 + mix(c, sicak, 0.7) * cephe * 1.35
-              + mix(c, vec3(0.43, 0.11, 1.0), 0.45) * damar * (0.35 + 0.9 * son) + mix(c, sicak, 0.8) * ic * son * son * 0.9;
+              + mix(c, vec3(0.43, 0.11, 1.0), 0.45) * damar * sade * (0.35 + 0.9 * son) + mix(c, sicak, 0.8) * ic * son * son * 0.9 * max(sade, 0.35);
     float perde = clamp(ic * (0.42 + 0.20 * k) * (0.7 + 0.6 * fbm(q * 2.2 - uT * 0.1)), 0.0, 0.62) * (vTur < 2.5 ? 1.0 : 0.35);
     gl_FragColor = vec4(isik * vR.a, max(perde, pus) * vR.a);
 }`;

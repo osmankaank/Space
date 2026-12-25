@@ -2083,6 +2083,7 @@ function biyomUygula(w: Dunya, dt: number): void {
 }
 
 /** Objektif motoru için balon içine düşman doğur. */
+export const dusmanTuruMu = (t: string): t is DusmanTur => t !== 'pilot' && t !== 'kristal' && Object.prototype.hasOwnProperty.call(DEGER, t);
 export function objDusmanDogur(w: Dunya, tur: DusmanTur, x: number, z: number, ofke: string | null = null): Dusman {
     return dusmanYap(w, tur, x, z, { saldirgan: true, ofke, inatci: tur === 'boss' || tur === 'elit' });
 }

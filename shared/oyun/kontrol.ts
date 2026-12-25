@@ -5,7 +5,7 @@
 import { adTemizle, DUSMAN_BAYRAK, dusmanBayragi, suruCoz, suruKodla, sistemDurumPaketi, sistemGemileri } from './ag';
 import { biyomKur, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from './biyom';
 import { D, kalabalik, seviyeKredi } from './denge';
-import { HALKALAR, halkaOzellikleri } from './halka';
+import { HALKALAR, halkaOzellikleri, type HalkaTur } from './halka';
 import { ADIMLAR, DUSMUS_ISTASYON, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimNo, hikayeYeri, isiklar } from './hikaye';
 import { KARNE_OZ, karsilasmaBitti, tarafKati, type Pilot } from './evren';
 import { YER_ISI } from './sahneler';
@@ -562,6 +562,24 @@ const dt = 1 / D.TICK_HZ;
     };
     const a = kac(true), b = kac(false);
     ok(!a.olu && a.sn > 8 && a.sn < 40 && b.olu && a.adim === 'kurtulan' && b.adim === 'kurtulan', `çöken yıldızdan kaçılır, duran düşer (${a.sn.toFixed(0)} / ${b.sn.toFixed(0)} sn)`);
+}
+
+// ---------------------------------------------------------------- GOD
+{
+    const e = evrenKur(61), p = giris(e, 'g', 'G', () => yeniKayit('G')), n = (k: string, ...a: string[]) => evrenNiyet(e, 'g', { t: 'god', k, a }), kos = (sn: number) => { for (let i = 0; i < sn * 20; i++) evrenAdim(e, dt); };
+    kos(0.2); n('hepsi'); kos(0.2);
+    const k = p.kayit;
+    ok(k.serbest === 1 && k.harita === 1 && k.hikaye === adimNo('yagma') && p.sistem === 'Sultanhanı' && k.bolumler.length === 3 && k.seviye === 30 && k.gemi !== 1, 'her şeyi aç: açılış geçilir, gemi tam');
+    ok((Object.keys(TURLER) as TurId[]).every(t => k.parcalar.some(q => q.tur === t)) && Object.keys(ESSIZLER).every(q => k.parcalar.some(r => r.essiz === q)) && (Object.keys(HALKALAR) as HalkaTur[]).every(h => k.halkalar.some(q => q.tur === h)) && HANLAR.filter(acikHan).every(h => k.istasyonlar?.[h.kod]), 'her parça, Eşsiz, Halka ve istasyon');
+    const say = k.parcalar.length; n('hepsi'); ok(k.parcalar.length === say, 'ikinci basış eşyayı çoğaltmaz');
+    ok(kayitDuzelt(JSON.parse(JSON.stringify(k))).harita === 1 && kayitDuzelt(JSON.parse(JSON.stringify(k))).parcalar.length === say, 'açılanlar kayıtta kalır');
+    n('git', 'TS-61-7'); kos(SICRAMA_YOLU + 0.3); ok(p.sistem === 'TS-61-7', 'istenen yıldıza gidilir');
+    p.kayit.hikaye = adimNo('rakip'); n('gorev'); kos(SICRAMA_YOLU + 0.3); n('gorev'); kos(0.3);
+    const b = () => aktifBolge(e.sistemler[p.oda], p)!;
+    ok(p.sistem === 'RS-99-8' && b()?.kod === 'RS-99-8/rakip', 'görevin yerine götürür');
+    const once = b().dunya.dusmanlar.length; n('dusman', 'topcu', '3'); n('dusman', 'pilot', '3'); n('dusman', 'yok'); n('muhafiz', 'Erra');
+    ok(b().dunya.dusmanlar.length === once + 4 && b().dunya.bossAd === 'Erra', 'istenen düşman ve muhafız gelir');
+    n('sonsuz'); n('yakit', '0'); evrenNiyet(e, 'g', { t: 'sicra', kod: komsular(sistemBul('RS-99-8')!)[0].kod }); ok(p.sicrama !== null, 'sonsuz Öz sıçratır');
 }
 
 // ---------------------------------------------------------------- kayıt surum 12: eski gemiler çekirdeğe taşınır, kareler bölüm olur

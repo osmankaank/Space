@@ -31,6 +31,8 @@ export interface HaritaBag {
     /** Kuşağın kristali kaldı mı (yer kodu). */
     damarVar(kod: string): boolean;
     kesif(kod: string): readonly string[];
+    /** GOD: gezilmemiş yıldızlar da bilinir. */
+    hepsiBilinir(): boolean;
     /** Gezdiğim sistemlerin kodları. */
     gezdigim(): string[];
     /** Görevi olan sistemler. */
@@ -76,6 +78,7 @@ export class Harita {
     private suzEslesen = 0;
     private tehlike = false;
     private kesifAcik = true;
+    private hepsi = false;
     private gezilen: Sistem[] = [];
     private aramaSec = 0;
     private sonuclar: { s: Sistem; uzak: number }[] = [];
@@ -183,14 +186,14 @@ export class Harita {
     // ---------------------------------------------------------------- iç
 
     /** İçi yalnız gezdiğim sistemlerin bilinir. */
-    private bilinir(s: Sistem): boolean { return s.kod === this.burada()?.kod || this.bag.kesif(s.kod).includes(this.bag.ad()); }
+    private bilinir(s: Sistem): boolean { return this.bag.hepsiBilinir() || s.kod === this.burada()?.kod || this.bag.kesif(s.kod).includes(this.bag.ad()); }
 
     private burada(): Sistem | null { return sistemBul(this.bag.d()?.w.sis ?? ''); }
 
     /** Pilotlar, görevler, yer imleri: arayüz çizilirken yenilenir (~15 Hz), kareler bunu okur. */
     private bilgiTazele(): void {
         this.bilgi = {
-            pilotlar: this.bag.pilotlar(), gorev: new Set(this.bag.gorevler()), sinyal: s => !!this.bag.sinyal(s), kesif: k => this.bag.kesif(k),
+            pilotlar: this.bag.pilotlar(), gorev: new Set(this.bag.gorevler()), sinyal: s => !!this.bag.sinyal(s), kesif: k => (this.bag.hepsiBilinir() ? [this.bag.ad()] : this.bag.kesif(k)),
             yerImi: new Set(yerImiOku(localStorage, this.bag.ad())), ben: this.bag.ad(),
         };
     }
@@ -452,7 +455,7 @@ export class Harita {
         const b = this.burada(), s = this.secili ?? b, bilgi = this.bilgi, gx = this.bag.d()?.gx, hedef = this.rota.hedef, r = this.rota.rota;
         const galVar = this.bag.galaksiVar(), gez = this.bag.gezdigim();
         if (b && !gez.includes(b.kod)) gez.push(b.kod);
-        if (gez.length !== this.gezilen.length) { this.gezilen = gez.map(sistemBul).filter((q): q is Sistem => !!q); this.galaksi.kesif(); }
+        if (gez.length !== this.gezilen.length || this.hepsi !== this.bag.hepsiBilinir()) { this.hepsi = this.bag.hepsiBilinir(); this.gezilen = gez.map(sistemBul).filter((q): q is Sistem => !!q); this.galaksi.kesif(this.hepsi); }
         for (const x of this.el.sekme.children) {
             const h = x as HTMLElement;
             h.hidden = h.dataset.duzey === 'galaksi' && !galVar;

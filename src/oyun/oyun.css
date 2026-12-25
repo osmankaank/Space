@@ -1725,3 +1725,16 @@ body.cokuyor .kapsul { display: none; }
 .kapanis button:hover { border-color: #ffd88a; color: #ffd88a; }
 @keyframes kapanis-ac { 0% { background: #fff; } 25% { background: #eaf2ff; } 100% { background: #04060b; } }
 @keyframes kapanis-ic { from { opacity: 0; transform: translateY(14px); } }
+
+/* GOD penceresi */
+.pencere.god-pen, .god-pen { background: rgba(7, 11, 20, .96); }
+.god-hepsi { width: 100%; padding: 10px; font-size: 15px; }
+.god-not { margin: 6px 2px 8px; color: var(--soluk); font-size: 12px; line-height: 1.4; }
+.god-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 5px 0; }
+.god-pen .god-satir .dugme { margin: 0; }
+.god-pen .dugme.acik { border-color: #7ee787; color: #b9f6c0; }
+.god-pen select, .god-pen .god-satir input { flex: 1 1 90px; min-width: 0; width: auto; margin: 0; padding: 4px 6px; border: 1px solid rgba(150, 190, 240, .28); border-radius: 7px; background: #0d1524; color: var(--yazi); font: inherit; font-size: 12.5px; }
+.god-pen details { border-top: 1px solid rgba(150, 190, 240, .14); }
+.god-pen summary { padding: 7px 2px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.god-komut { width: 100%; margin-top: 8px; }
+body.arayuzsuz :is(.rihtim, .pencere, .telsiz, .gemi-etiket, .etk, .rehber, .kapsul, .hizbar, .cubuk, .olay-serit, .aciklama-paneli) { visibility: hidden; }

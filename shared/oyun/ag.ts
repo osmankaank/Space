@@ -88,6 +88,8 @@ export type PartiSatiri = [string, string, 0 | 1 | 2 | 3, number, number, string
 
 /** Kişisel galaksi durumu (her pakette). */
 export interface Gx {
+    /** GOD anahtarları: 1 ölümsüz, 2 hız, 4 sonsuz Öz. */
+    gd?: number;
     /** Hazırlanılan sıçramanın hedefi. */
     hd: string | null;
     /** Yolculuğa kalan sn; 0: yolda değil. */
