@@ -78,7 +78,7 @@ export interface Kayit {
     /** Toplam yıldızlar arası sıçrama sayacı (3 sıçramada istasyon stoğunun 1/3'ü yenilenir). */
     sicramaSayaci?: number;
     sonrakiId: number;
-    istatistik: { kesilen: number };
+    istatistik: { kesilen: number; /** Kör Kuyu maçı ve galibiyeti. */ kuyu?: number; kuyuGalip?: number };
     /** Sahibinin tarayıcı anahtarının SHA-256 özeti; istemciye gitmez. Yoksa pilot sahipsiz. */
     anahtar?: string;
 }
@@ -323,7 +323,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
                 .map(c => { const s = c.hedefTur === 'boss' ? sistemBul(c.sistem) : null; return s ? { ...c, ...bossKaydi(s.tohum) } : c; })
             : [],
         sonrakiId: sayi(h.sonrakiId, 1, 1, 1e9),
-        istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12) },
+        istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12), ...(h.istatistik?.kuyu ? { kuyu: sayi(h.istatistik.kuyu, 0, 0, 1e6), kuyuGalip: sayi(h.istatistik.kuyuGalip, 0, 0, 1e6) } : {}) },
     };
     if ((h.surum ?? 1) < 6) k.maden.oniks += sayi(h.muhur, 0, 0, 999) * ASIRI_ONIKS;
     if (typeof h.anahtar === 'string' && /^[0-9a-f]{64}$/.test(h.anahtar)) k.anahtar = h.anahtar;

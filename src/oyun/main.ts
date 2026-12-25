@@ -531,7 +531,7 @@ class Oyun {
             const yolda = d.gx.yd > 0 || this.sicrama.ortuyor;
             if (yolda) this.bekleyenGit = null;
             const me = d.g.find(x => x.id === benId);
-            const it = this.itki.adim(inputManager.isKeyDown('shift'), !yolda && !this.pen.harita.acik && !!me && !me.olu && !me.kv);   // kavga bitince basılı Shift yeniden okunur
+            const it = this.itki.adim(inputManager.isKeyDown('shift'), !yolda && !d.ky && !this.pen.harita.acik && !!me && !me.olu && !me.kv);   // kavga bitince basılı Shift yeniden okunur
             if (it && !(it.itki && this.motorYok())) { this.tahmin.itki(it.itki); this.niyet({ t: 'gaz', ...it }); }
             {   // fareye geçilince basılı yön bir kez bırakılır
                 const s = this.tahmin.durum();

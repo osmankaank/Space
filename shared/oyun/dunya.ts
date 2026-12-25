@@ -122,6 +122,9 @@ export interface Gemi {
     taraf?: 'korsan' | 'devriye';
     /** Aranan pilot: devriye vurabilir. */
     suclu?: boolean;
+    /** Kör Kuyu: taşıdığı külçe (yavaşlatır) ve hasar tavanının katı. */
+    yuk?: number;
+    pvpKat?: number;
     /** Pilotlardan alabileceği hasarın o anki payı. */
     pvpPay?: number;
     /** Son vuran pilot ve bunun sayılacağı süre (sn). */

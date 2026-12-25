@@ -12,7 +12,7 @@ export type Ozellik =
     | 'lab' | 'damar' | 'takas'
     | 'galaksi' | 'birlestir'
     | 'sinyal' | 'duello'
-    | 'tersane' | 'acikUcus' | 'borsa' | 'pazar';
+    | 'tersane' | 'acikUcus' | 'borsa' | 'pazar' | 'kuyu';
 
 /** Her özelliğin açıldığı hikâye adımı (5 bölgeli PoE 2 açılış sırası). */
 export const ACILIR: Record<Ozellik, string> = {
@@ -25,7 +25,7 @@ export const ACILIR: Record<Ozellik, string> = {
     lab: 'sonmus', damar: 'sonmus', takas: 'sonmus',
     galaksi: 'muhur', birlestir: 'muhur', borsa: 'muhur',
     sinyal: 'iz', duello: 'iz', pazar: 'iz',
-    acikUcus: 'yuk',
+    acikUcus: 'yuk', kuyu: 'yuk',
 };
 
 /** Açılınca tek satır duyurulan başlıca sistemler. */
@@ -34,7 +34,7 @@ export const OZELLIK_ADI: Partial<Record<Ozellik, string>> = {
     lab: 'Laboratuvar', damar: 'Maden damarları', takas: 'Takas',
     galaksi: 'Galaksi Haritası', birlestir: 'Birleştir',
     sinyal: 'Sinyal Kayıtları', duello: 'Düello',
-    tersane: 'Tersane', acikUcus: 'Açık uçuş', borsa: 'Borsa', pazar: 'Pazar',
+    tersane: 'Tersane', acikUcus: 'Açık uçuş', borsa: 'Borsa', pazar: 'Pazar', kuyu: 'Kör Kuyu',
 };
 
 type KademeKayit = Pick<Kayit, 'hikaye' | 'serbest'> & { kontratlar?: readonly unknown[] };

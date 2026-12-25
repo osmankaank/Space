@@ -52,6 +52,7 @@ import { SINYALLER, sistemDilimi, sistemSinyali, type SinyalTur } from './sinyal
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { HANEDANLAR, hanedanVarMi, type HanedanId } from './hanedan';
 import type { KaptanBeyni } from './kaptan';
+import { KUYU, kuyuAdim, kuyuDog, kuyuDusun, kuyuGir, kuyuOldu, kuyuPoi, kuyudanCik, sahayiKur, type KuyuDurum } from './kuyu';
 import { borsaVar, ilanlariTazele, piyasaAdim, piyasaKur, type Piyasa } from './piyasa';
 import { borsaIslemi, ilanAl, ilanGeri, ilanVer, ilanlarSatilir } from './pazar';
 import { eslikIste, kaptanAdim, kaptanDurumuKur, kaptanOldu, kaptanlarSaniye, type KaptanDurumu } from './kaptanYonetim';
@@ -126,6 +127,8 @@ export type Niyet =
     | { t: 'ilanAl'; id: number }
     | { t: 'ilanVer'; p: string; m: MadenTur; adet: number }
     | { t: 'ilanGeri'; i: number }
+    /** Kör Kuyu'ya girer (yanaşıkken) ya da maçtan ayrılır. */
+    | { t: 'kuyu'; is: 'gir' | 'cik' }
     /** Yakındaki kaptanı yirmi dakikalığına tutar. */
     | { t: 'eslik'; id: string }
     /** Yanaşılmış istasyonlar arasında Krediyle yolculuk; yalnız istasyondayken. */
@@ -260,6 +263,8 @@ export interface SistemOdasi {
     /** Geri sayan (`d` null) ve süren düellolar; `yer`: balonun kodu. */
     duello: { a: string; b: string; yer: string; geri: number; d: Duello | null }[];
     olaylar: Olay[];
+    /** Kör Kuyu maçı (kuyu.ts); yoksa sıradan sistem. */
+    kuyu?: KuyuDurum;
 }
 
 export interface Evren {
@@ -285,6 +290,7 @@ export interface Evren {
     hemenYaz: Pilot[];
     kaptan: KaptanDurumu;
     piyasa: Piyasa;
+    kuyuNo: number;
 }
 
 // ---------------------------------------------------------------- yardımcılar
@@ -300,7 +306,7 @@ export function aktifHikayeKodu(p: Pilot): string | null {
 
 export function evrenKur(tohum = Date.now() >>> 0, god = true, zaman = 0): Evren {
     const zar = zarci(tohum ^ 0x41c64e6d);
-    return { piyasa: piyasaKur(zar), sistemler: {}, pilotlar: {}, sonrakiSistem: 1, tohum, god, zar, cikanlar: [], zaman, biten: new Map(), kesif: new Map(), yeniKesif: [], takaslar: [], partiler: [], kaptan: kaptanDurumuKur(), hemenYaz: [] };
+    return { kuyuNo: 1, piyasa: piyasaKur(zar), sistemler: {}, pilotlar: {}, sonrakiSistem: 1, tohum, god, zar, cikanlar: [], zaman, biten: new Map(), kesif: new Map(), yeniKesif: [], takaslar: [], partiler: [], kaptan: kaptanDurumuKur(), hemenYaz: [] };
 }
 
 /** Bu yarım saatte bitti mi (0: hayır; damarda kırılan kristallerin maskesi). */
@@ -322,7 +328,7 @@ export function bitenler(e: Evren): string[] {
     return out;
 }
 
-function gemiHalkaSenkron(p: Pilot, g: Gemi): void {
+export function gemiHalkaSenkron(p: Pilot, g: Gemi): void {
     yakitEsitle(p.kayit);
     const ho = halkaOzellikleri(p.kayit.halkalar, p.kayit.takiliHalkalar);
     g.gemiId = p.kayit.gemi;
@@ -389,8 +395,8 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
     };
     const gezegen = poi.tur === 'gezegen' ? su.sys.planets.find((_, i) => `${su.kod}/${i + 1}` === poi.kod) : undefined;
     const ay = poi.tur === 'ay' ? su.sys.moons.find(q => `${su.kod}/${q.id}` === poi.kod) : undefined;
-    const ozelGok = ozelMi(su) && !poi.sahip;
-    const biyom = han || bos || h || ozelGok ? 'yok' : biyomSec(poi.tur, gezegen?.kind, ay?.kind, su.sys.star.kind, su.sistem.tohum ^ (poi.kod.charCodeAt(poi.kod.length - 1) || 0));
+    const ozelGok = ozelMi(su) && !poi.sahip && !su.kuyu;
+    const biyom = han || bos || h || ozelGok || su.kuyu ? 'yok' : biyomSec(poi.tur, gezegen?.kind, ay?.kind, su.sys.star.kind, su.sistem.tohum ^ (poi.kod.charCodeAt(poi.kod.length - 1) || 0));
     const dunya = sistemKur({
         tohum: su.sistem.tohum,
         seviye,
@@ -398,7 +404,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         oyuncu,
         zar: (e.tohum ^ karis(su.sistem.tohum, su.sistemNo, poi.kod.length * 131 + Math.round(poi.x))) >>> 0,
         zengin: h || ozelGok ? 0 : zenginlik(su.sistem),
-        boss: h?.boss ?? (!han && !bos && !ozelGok ? sistemBossAdi(su.sistem.tohum) : undefined),
+        boss: h?.boss ?? (!han && !bos && !ozelGok && !su.kuyu ? sistemBossAdi(su.sistem.tohum) : undefined),
         yildiz: poi.tur === 'yildiz',
         goc: poi.tur === 'yildiz' && su.sinyal?.tur === 'goc',
         sinif: su.sistem.yildiz,
@@ -407,7 +413,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         yariCap: Math.max(3200, poi.localR),
         biyom,
         muhafiz: !ozelGok && !bitenMi(e, su.sistem, `muhafiz/${poi.kod}`),
-        bos: bos || !!h || ozelGok,   // hikâye yeri veya özel açılış gezegeni: kendi basit düşmanları eklenir
+        bos: bos || !!h || ozelGok || !!su.kuyu,   // hikâye yeri veya özel açılış gezegeni: kendi basit düşmanları eklenir
     });
     if (ozelGok) {
         // İlk galakside/başlangıç sisteminde gezegen ve ayların etrafına seyrek, basit pasif düşmanlar yerleştir (T2)
@@ -439,6 +445,7 @@ function bolgeAc(e: Evren, su: SistemOdasi, poi: ScPoi, oyuncu = 1, bos = false)
         sonX: poi.x, sonZ: poi.z, sezme: 0, bos: 0, sahip: poi.sahip,
         sahne: sahneKur(sahneAd, dunya, sahneYon) ?? undefined,
     };
+    if (su.kuyu) sahayiKur(su.kuyu, dunya);
     su.bolgeler.set(poi.kod, b);
     return b;
 }
@@ -926,6 +933,7 @@ export const karsilasmaAcik = (p: Pilot, su: SistemOdasi): boolean =>
 
 /** Pilotun görebildiği yerler (partideki diğer üyelerin hikâye yerleri dahil). */
 export function pilotPoiListesi(su: SistemOdasi, p: Pilot): ScPoi[] {
+    if (su.kuyu) return [kuyuPoi(su)];
     const uyeler = partiOdada(su, p);
     const hkler = [...new Set(uyeler.map(aktifHikayeKodu).filter((x): x is string => !!x))];
     const liste = odaPoiListesi(su, hkler[0] ?? null, karsilasmaAcik(p, su));
@@ -1261,6 +1269,7 @@ export function cikis(e: Evren, id: string): void {
     const p = e.pilotlar[id];
     if (!p) return;
     if (p.yolda > 0) hyperspaceVaris(e, p);
+    kuyudanCik(e, p);   // maçtayken kopan istasyonunda uyanır
     const su = e.sistemler[p.oda];
     if (su?.gemiler[id]?.olu || p.olum >= 0) handaDog(e, p);
 
@@ -1443,8 +1452,8 @@ export function evrenAdim(e: Evren, dt: number): void {
             if (p.yolda <= 0) { hyperspaceVaris(e, p); p.koruma = KORUMA_SN; }
         } else if (p.olum >= 0) {
             p.olum = Math.max(0, p.olum - dt);
-            kurtarmaAdimi(e, p, dt);
-            if (p.olum === 0) handaDog(e, p);
+            if (!e.sistemler[p.oda]?.kuyu) kurtarmaAdimi(e, p, dt);
+            if (p.olum === 0) { if (e.sistemler[p.oda]?.kuyu) kuyuDog(e, p); else handaDog(e, p); }
         }
         if (p.istek && (p.istek.sure -= dt) <= 0) p.istek = null;
         if (p.koruma > 0) p.koruma -= dt;
@@ -1467,7 +1476,7 @@ export function evrenAdim(e: Evren, dt: number): void {
         sistemKonumlari(su.sys, su.t);
 
         // Sistemdeki POI listesi (+ aktif pilotların bu sistemdeki hikâye hedefleri); özel odada sahne yerleri + uzaktaki gök cisimleri (seyrek basit düşmanlar)
-        const poiList: ScPoi[] = ozelMi(su)
+        const poiList: ScPoi[] = su.kuyu ? [kuyuPoi(su)] : ozelMi(su)
             ? (() => {
                 const ac = acilisNoktasi(su.sys), kv = kervanNoktasi(su.sys);
                 return sistemPoiListesi(su.sys, su.sistem, null).filter(q =>
@@ -1491,7 +1500,7 @@ export function evrenAdim(e: Evren, dt: number): void {
             }
             const avPoi = hanAvPoi(su);
             if (avPoi) poiList.push(avPoi);
-        } else for (const p of aktifPilotlar) {
+        } else if (!su.kuyu) for (const p of aktifPilotlar) {
             const ac = acilisNoktasi(su.sys);
             poiList.push({ kod: `${su.kod}/acilis`, ad: 'Dış Enkaz', tur: 'hikaye', x: ac.x, z: ac.z, localR: 4_200, exR: 0, kutleR: 0, r: 600, sahip: p.id });
             if (p.kayit.hikaye >= adimNo('harita') && p.kayit.hikaye <= adimNo('damar')) {
@@ -1523,6 +1532,7 @@ export function evrenAdim(e: Evren, dt: number): void {
         for (const p of aktifPilotlar) {
             const g = su.gemiler[p.id];
             if (!g) continue;
+            if (g.olu && su.kuyu) { kuyuOldu(e, su, p, g); continue; }
             if (g.olu && p.bot) { kaptanOldu(e, su, p, g); continue; }
             if (g.olu) {
                 p.olum = kurtaranVar(su, p) ? D.KURTARMA_SN : D.DOGUS_SURESI;
@@ -1533,7 +1543,11 @@ export function evrenAdim(e: Evren, dt: number): void {
             }
 
 
-            const sahnede = !p.bot || kaptanAdim(e, su, p, g, poiList, dt);
+            if (su.kuyu) {
+                if (p.bot) kuyuDusun(e, su, p, g, dt);
+                g.acik = su.kuyu.faz === 'mac' && p.koruma <= 0;
+            }
+            const sahnede = !p.bot || !!su.kuyu || kaptanAdim(e, su, p, g, poiList, dt);
             if (p.bot && su.gemiler[p.id] !== g) continue;   // ayrıldı
             g.suclu = !p.bot && p.aranan > 0;
 
@@ -1561,14 +1575,14 @@ export function evrenAdim(e: Evren, dt: number): void {
                 g.hedef = g.surus = null; g.scGaz = g.seyir = 0; g.hiz = 0; g.saldiri = false;
             }
             // Burç Siper Çapası (Bastion): gemi sabitlenir (hiz = 0)
-            const sabit = (g.gemiId === 4 && g.vAktif) || g.halkaMontajT > 0;
-            const sakaHiz = g.gemiId === 1 && g.vSure > 0 ? 1.2 : 1;
+            const sabit = (g.gemiId === 4 && g.vAktif) || g.halkaMontajT > 0 || su.kuyu?.faz === 'geri' || su.kuyu?.faz === 'bitti';
+            const sakaHiz = (g.gemiId === 1 && g.vSure > 0 ? 1.2 : 1) * (1 - KUYU.YAVAS * (g.yuk ?? 0));
             const oncekiHizC = g.hizCarpani;
             if (sabit) { g.hedef = null; g.scGaz = g.seyir = 0; g.hiz = 0; }
             else g.hizCarpani = oncekiHizC * sakaHiz * ((g.bagliT ?? 0) > 0 ? 0.55 : 1);
             g.anlikHiz = g.yapi.hiz * g.hizCarpani;
 
-            g.kavga = g.hiz <= SC.FTL_ESIK && kavgada(curBolge, g) ? 1 : 0;   // hızlanmış gemi geri çekilmez
+            g.kavga = su.kuyu || (g.hiz <= SC.FTL_ESIK && kavgada(curBolge, g)) ? 1 : 0;   // hızlanmış gemi geri çekilmez
             if (g.kavga) g.scGaz = g.seyir = 0;   // kavgada Shift ve seyir işlemez
             if (!sabit) {
                 const hk = aktifHikayeKodu(p), hy = hk ? poiByKod.get(hk) : undefined;
@@ -1737,11 +1751,12 @@ export function evrenAdim(e: Evren, dt: number): void {
         }
 
         // 6 Yaratıcı Sistem İçi Objektif adımı (hareketli kervan/ödül avı + etkileşimler + dalgalar)
-        objektiflerAdim(e, su, insanlar.filter(p => karsilasmaAcik(p, su)), dt);
+        if (su.kuyu) { kuyuAdim(e, su, dt); if (e.sistemler[su.oda] !== su) continue; }
+        else objektiflerAdim(e, su, insanlar.filter(p => karsilasmaAcik(p, su)), dt);
 
         duelloAdimi(e, su, dt);
-        const acik = acikBolge(su.sistem);
-        if (acik) for (const p of aktifPilotlar) {
+        const acik = acikBolge(su.sistem) || !!su.kuyu;
+        if (acik && !su.kuyu) for (const p of aktifPilotlar) {
             const g = su.gemiler[p.id];
             if (g && !p.bot) { g.acik = p.acikUcus && p.koruma <= 0; if (!g.pvpT) g.tayfa = p.parti !== null ? `parti:${p.parti}` : p.id; }
         }
@@ -1848,7 +1863,7 @@ export function galaksiDurumu(e: Evren, p: Pilot): Gx {
         yd: p.yolda > 0 ? Math.max(0.1, Math.round(p.yolda * 10) / 10) : 0,
         dg: Math.round(p.olum * 10) / 10,
         ol: g?.olu ? enCokYara(g) : undefined,
-        bd: olumBedeli(p, e.sistemler[p.oda]?.sistem ?? sistemBul(p.sistem) ?? HANLAR[0])?.kredi,
+        bd: e.sistemler[p.oda]?.kuyu ? 0 : olumBedeli(p, e.sistemler[p.oda]?.sistem ?? sistemBul(p.sistem) ?? HANLAR[0])?.kredi,
         pt: partiSatirlari(e, p),
         yk: Math.round(ho.dolu * 10) / 10,
         hkap: ho.kap,
@@ -2294,7 +2309,7 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             if (p.hanIcinde) { p.acikUcus = n.ac === true; p.madenPay = 0; }
             return;
         case 'imha': {
-            if (p.olum >= 0 || p.hanIcinde || !su || !g || g.olu) return;
+            if (p.olum >= 0 || p.hanIcinde || !su || !g || g.olu || su.kuyu) return;
             const b = aktifBolge(su, p);
             if (b) gemiOldu(b.dunya, g);
             else { g.olu = true; g.can = 0; g.kalkan = 0; g.scGaz = 0; g.hiz = 0; }
@@ -2598,6 +2613,10 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
             p.degisti = p.kaydet = true;
             return;
         }
+        case 'kuyu':
+            if (n.is === 'cik') kuyudanCik(e, p);
+            else if (n.is === 'gir' && su && !su.kuyu && p.hanIcinde && p.aranan <= 0 && !p.sicrama) kuyuGir(e, p);
+            return;
         case 'eslik': {
             if (!su || !g || g.olu || !metin(n.id)) return;
             const neden = eslikIste(e, su, p, n.id);

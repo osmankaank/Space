@@ -10,6 +10,7 @@ import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type Iste
 import { ekMaskesi } from './ekler';
 import type { HalkaTur } from './halka';
 import type { KaptanIsi } from './kaptan';
+import { kuyuPaketi, type KuyuPaketi } from './kuyu';
 import { piyasaPaketi, type PiyasaPaketi } from './pazar';
 import { borsaVar, type Piyasa } from './piyasa';
 import type { Kayit, PilotOzeti } from './kayit';
@@ -173,6 +174,8 @@ export interface DurumPaketi {
     /** Açılış savaş dersi durumu (geriye uyumlu). */
     sd?: [number, 0 | 1, 0 | 1];
     /** PoE 2 eğitim durumu: [durum ('aktif' | 'bekle'), alt bayraklar, kalan bekleme sn]. */
+    /** Kör Kuyu maçı. */
+    ky?: KuyuPaketi;
     eg?: EgitimPaket;
     L?: {
         /** [id, x, z, adet, maden?] — maden `MADEN_TURLERI` sırası + 1; yoksa Kredi. */
@@ -345,6 +348,7 @@ export function sistemDurumPaketi(
         obj: obj.length ? obj : undefined,
         dk: b?.sahne?.dekor.map(q => [q.id, q.tur, Math.round(q.x), Math.round(q.z), r2(q.yon), q.isik]),
         eg: p.egitim ? egitimPaketle(p.egitim) : undefined,
+        ky: su.kuyu && kuyuPaketi(su.kuyu),
         ol,
         gx,
     };

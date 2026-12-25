@@ -34,6 +34,7 @@ import { HANEDANLAR, HANEDAN_SIRA, hanHanedani, type HanedanId } from './hanedan
 import { KAPTANLAR, eslikBedeli, kaptanKaydi, kaptanSeviyesi, kaptanlariHazirla, tehlikede } from './kaptan';
 import { ilanlarSatilir } from './pazar';
 import { TABAN, bedel, borsaVar, fiyat, islem, parcaDegeri, piyasaAdim, piyasaKur, piyasaOku, satilmaSansi } from './piyasa';
+import { KUYU, kapi } from './kuyu';
 import { BOLUMLER, BOLUM_SIRA, beklenenBolumler, bolumEngeli, bolumKareleri, bolumYap } from './bolum';
 import { KAPSUL_TAVAN, avPuani, ihtiyac, kapsulIcerigi, karsilasmaPuani, tecrubeEkle } from './seviye';
 import { SC, mesafeYaz, sistemPoiListesi } from './supercruise';
@@ -410,6 +411,61 @@ const dt = 1 / D.TICK_HZ;
     Object.assign(e.sistemler[q.oda].gemiler.b, { x: e.sistemler[q.oda].gemiler.b.x + 9_000 }); evrenAdim(e, dt); evrenAdim(e, dt);
     const kr = q.kayit.kredi; evrenNiyet(e, 'b', { t: 'borsa', m: 'bakir', adet: 5 });
     ok(!q.hanIcinde && q.kayit.kredi === kr, 'uzaydayken borsa kapalı');
+}
+
+// ---------------------------------------------------------------- Kör Kuyu: üç hanedan, ortada Öz külçeleri
+{
+    const e = evrenKur(5), gir = (id: string, gemi: number) => giris(e, id, id, () => Object.assign(kaptanKaydi(KAPTANLAR[0], 9), { ad: id, gemi, han: 'Sultanhanı' }));
+    const a = gir('a', 4), b = gir('b', 2), kos = (sn: number) => { for (let i = 0; i < sn * 20; i++) evrenAdim(e, dt); };
+    kos(0.2);
+    const kredi0 = a.kayit.kredi;
+    evrenNiyet(e, 'a', { t: 'kuyu', is: 'gir' }); evrenNiyet(e, 'b', { t: 'kuyu', is: 'gir' });
+    const su = e.sistemler[a.oda], k = su.kuyu!, takimi = (h: HanedanId) => Object.values(k.oyuncu).filter(o => o.takim === h).length;
+    ok(!!k && a.oda === b.oda && su.sistem.yildiz === 'karadelik' && k.oyuncu.a.takim === 'demirkor' && k.oyuncu.b.takim === 'ayaz' && HANEDAN_SIRA.every(h => takimi(h) === 4), 'iki pilot aynı maça kendi hanedanıyla girer, on iki yer dolar');
+    ok(pilotListesi(e).length === 2 && new Set(Object.keys(k.oyuncu)).size === 12, 'boş yerlerdeki kaptanlar listede görünmez');
+    kos(2);
+    const x0 = su.gemiler.a.x; evrenNiyet(e, 'a', { t: 'git', x: k.x, z: k.z }); kos(1);
+    ok(k.faz === 'geri' && su.gemiler.a.x === x0 && !vurabilir(aktifBolge(su, a)!.dunya, su.gemiler.a, su.gemiler.b), 'geri sayımda kimse kımıldamaz, vuramaz');
+    kos(7);
+    const w = aktifBolge(su, a)!.dunya, yoldas = Object.entries(k.oyuncu).find(([id, o]) => o.takim === 'demirkor' && id !== 'a')![0];
+    ok(k.faz === 'mac' && w.biyom.kayalar.length === 9 && !w.dusmanlar.some(d => !d.gemi), 'maç başlar: siperler yerinde, yaratık yok');
+    kos(3);
+    ok(vurabilir(w, su.gemiler.a, su.gemiler.b) && !vurabilir(w, su.gemiler.a, su.gemiler[yoldas]), 'başka hanedan vurulur, yoldaş vurulmaz');
+
+    // Külçe: yanına gelen alır, yavaşlar, kapısında teslim eder; en çok üç taşır
+    for (const id of Object.keys(k.oyuncu)) if (e.pilotlar[id].bot) e.pilotlar[id].bot!.dusun = 1e9;   // kaptanlar dursun
+    const ev = kapi(k, 'demirkor'), koy = (id: string, y: { x: number; z: number }) => Object.assign(su.gemiler[id], { x: y.x, z: y.z, hiz: 0, hedef: null, olumsuz: true });
+    k.kulce = [1, 2, 3, 4].map(i => ({ id: 900 + i, x: k.x + 1_500, z: k.z + i * 10, vx: 0, vz: 0, kim: null })); k.dogT = 1e9; k.darbeT = 1e9;
+    koy('a', { x: k.x + 1_500, z: k.z }); kos(0.2);
+    ok(k.oyuncu.a.tasi === 3 && k.kulce.filter(q => q.kim === 'a').length === 3 && su.gemiler.a.anlikHiz < su.gemiler.a.yapi.hiz * 0.8, 'en çok üç külçe taşınır, taşıyan yavaşlar');
+    koy('a', ev); kos(0.2);
+    ok(k.puan.demirkor === 3 && k.oyuncu.a.teslim === 3 && k.oyuncu.a.tasi === 0 && k.kulce.length === 1, 'kapısına getiren teslim eder');
+    // Düşen külçesini bırakır, altı saniye sonra kapısında doğar; hiçbir şey ödemez
+    koy('b', { x: k.x + 1_500, z: k.z + 40 }); kos(0.2);
+    ok(k.oyuncu.b.tasi === 1, 'öbür pilot da alır');
+    Object.assign(su.gemiler.b, { olu: true, can: 0, sonVuran: 'a', sonVuranT: 10 }); kos(0.2);
+    ok(k.oyuncu.b.tasi === 0 && k.kulce.every(q => !q.kim) && k.oyuncu.a.dusurme === 1, 'düşen taşıdığını bırakır');
+    const krb = b.kayit.kredi; kos(6.5);
+    ok(!su.gemiler.b.olu && Math.hypot(su.gemiler.b.x - kapi(k, 'ayaz').x, su.gemiler.b.z - kapi(k, 'ayaz').z) < 700 && b.kayit.kredi === krb && b.oda === su.oda, 'altı saniye sonra kapısında, bedelsiz doğar');
+    koy('b', { x: k.x + 9_000, z: k.z }); kos(0.2);
+    ok(Math.hypot(su.gemiler.b.x - k.x, su.gemiler.b.z - k.z) <= KUYU.R + 1, 'sahanın dışına çıkılmaz');
+    // Bitiş: kazanan, ödül, herkes istasyonuna
+    k.puan.demirkor = KUYU.HEDEF; kos(0.1);
+    ok(k.faz === 'bitti' && k.kazanan === 'demirkor' && a.kayit.kredi > kredi0 && a.kayit.istatistik.kuyuGalip === 1 && a.kayit.maden.oniks > 0 && b.kayit.kredi === krb, 'kazanan ödülünü alır, hiç oynamayan almaz');
+    kos(KUYU.SON + 1);
+    ok(a.sistem === 'Sultanhanı' && a.hanIcinde && b.hanIcinde && !Object.values(e.sistemler).some(s => s.kuyu) && !Object.values(e.pilotlar).some(p => p.bot && p.oda.startsWith('kuyu')), 'maç bitince herkes istasyonunda, saha kapanır');
+    ok(!su.gemiler.a && !e.sistemler[a.oda].gemiler.a.pvpKat && !e.sistemler[a.oda].gemiler.a.yuk, 'maçın izi gemide kalmaz');
+
+    // Kaptanlar tek başına oynar: külçe taşır, vuruşur, puan alır; süre dolunca biter
+    evrenNiyet(e, 'a', { t: 'kuyu', is: 'gir' });
+    const s2 = e.sistemler[a.oda], k2 = s2.kuyu!;
+    for (let i = 0; i < 20 * 240 && k2.faz !== 'bitti'; i++) { evrenAdim(e, dt); s2.olaylar.length = 0; for (const q of s2.bolgeler.values()) q.dunya.olaylar.length = 0; }
+    const teslim = Object.values(k2.oyuncu).reduce((n, o) => n + o.teslim, 0), dusen = Object.values(k2.oyuncu).reduce((n, o) => n + o.olum, 0);
+    ok(teslim >= 6 && dusen >= 2, `dört dakikada kaptanlar ${teslim} külçe teslim etti, ${dusen} gemi düştü (${HANEDAN_SIRA.map(h => k2.puan[h])})`);
+    // Kopan pilot istasyonunda uyanır, içi boşalan maç kapanır
+    cikis(e, 'a');
+    ok(!Object.values(e.sistemler).some(s => s.kuyu), 'kopunca maç kapanır');
+    ok(gir('a', 4).sistem === 'Sultanhanı', 'dönen pilot istasyonunda');
 }
 
 // ---------------------------------------------------------------- kayıt surum 12: eski gemiler çekirdeğe taşınır, kareler bölüm olur

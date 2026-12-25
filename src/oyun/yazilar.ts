@@ -230,7 +230,9 @@ export class Yazilar {
         const hedefPoi = me?.hp ?? null;
         const kilitId = me?.k ?? null;
 
+        const takim = d.ky && new Map(d.ky.o.map(o => [o[0], o[1]]));
         for (const g of d.g) {
+            if (g.olu && takim) continue;
             if (g.olu && g.id !== benId) {
                 const uzak = Math.hypot(g.x - ox, g.z - oz), [sx, sy] = this.ekran(kamera, g.x, g.z, ox, oz);
                 if (uzak < 6_000) yerlestir(`g${g.id}`, 'gemi-etiket kritik', `<div>${esc(g.ad)} düştü${uzak < 600 ? ' · Yanında dur' : ''}</div>${cubuk('can', g.kt ?? 0)}`, g.x, g.z, 34);
@@ -245,8 +247,8 @@ export class Yazilar {
             const ftlTag = g.v > SC.FTL_ESIK && g.id !== benId ? ' · FTL' : '';
             const partiMi = g.id !== benId && this.parti.has(g.id);
             const is = g.kp ? KAPTAN_IS[g.kp[0]] : null, soz = this.sozler.get(g.id);
-            const html = `${soz && soz.bitis > performance.now() ? `<q>${esc(soz.metin)}</q>` : ''}<div>${esc(g.ad)}${is ? ` <small>${g.kp![1] === benId ? 'Seninle' : IS_ADI[is]}</small>` : ''}${g.ac ? ' <span style="color:#ff5a5a" title="Açık uçuyor">◇</span>' : ''}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
-            yerlestir(`g${g.id}`, partiMi || g.kp?.[1] === benId ? 'gemi-etiket parti' : is ? `gemi-etiket kaptan ${is}` : 'gemi-etiket', html, p.x, p.z + gemiAltKenar(g.gid, g.ada ?? 0, sahne.gorunenYon(g.id)), 12);   // ekranın aşağısı +z
+            const html = `${soz && soz.bitis > performance.now() ? `<q>${esc(soz.metin)}</q>` : ''}<div>${esc(g.ad)}${is && !takim ? ` <small>${g.kp![1] === benId ? 'Seninle' : IS_ADI[is]}</small>` : ''}${g.ac ? ' <span style="color:#ff5a5a" title="Açık uçuyor">◇</span>' : ''}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
+            yerlestir(`g${g.id}`, takim ? (takim.get(g.id) === takim.get(benId!) ? 'gemi-etiket parti' : 'gemi-etiket dusman') : partiMi || g.kp?.[1] === benId ? 'gemi-etiket parti' : is ? `gemi-etiket kaptan ${is}` : 'gemi-etiket', html, p.x, p.z + gemiAltKenar(g.gid, g.ada ?? 0, sahne.gorunenYon(g.id)), 12);   // ekranın aşağısı +z
         }
 
         // Arkadaşların dikkat işaretleri
@@ -279,11 +281,14 @@ export class Yazilar {
         }
 
         // Tek yön oku: seçili yer, yoksa dersin gösterdiği, yoksa görev yeri, yoksa istasyon
-        const yer = d.poi.find(p => p.kod === hedefPoi) ?? this.isaret ?? d.poi.find(p => p.kod === this.gorevYeri && p.kod !== d.w.yer) ?? d.poi.find(p => p.tur === 'han' && p.kod !== d.w.yer);
-        const [yx, yy] = yer ? this.ekran(yer === this.isaret ? kamera : gokKam, yer.x, yer.z, ox, oz) : [0, 0];
+        // Kuyuda: yüklüysen kapın, değilsen en yakın boş külçe
+        const ky = d.ky, kyBen = ky?.o.find(o => o[0] === benId), kyBos = ky?.k.filter(q => !q[3]).sort((a, b) => Math.hypot(a[1] - ox, a[2] - oz) - Math.hypot(b[1] - ox, b[2] - oz))[0];
+        const kyYer = !ky || !kyBen ? undefined : kyBen[2] ? { ad: 'Kapın', x: ky.kp[kyBen[1]][0], z: ky.kp[kyBen[1]][1] } : kyBos ? { ad: 'Külçe', x: kyBos[1], z: kyBos[2] } : { ad: 'Kuyu', x: ky.x, z: ky.z };
+        const yer = ky ? kyYer : d.poi.find(p => p.kod === hedefPoi) ?? this.isaret ?? d.poi.find(p => p.kod === this.gorevYeri && p.kod !== d.w.yer) ?? d.poi.find(p => p.tur === 'han' && p.kod !== d.w.yer);
+        const [yx, yy] = yer ? this.ekran(yer === this.isaret || ky ? kamera : gokKam, yer.x, yer.z, ox, oz) : [0, 0];
         const olcek = (this.ekran(kamera, ox, oz + 100, ox, oz)[1] - innerHeight / 2) / 100;
         this.yonOku(yer && me && !me.olu && d.gx.yd <= 0 ? { ad: yer.ad.split(' — ')[0], sx: yx, sy: yy, uzak: Math.hypot(yer.x - ox, yer.z - oz), secili: 'kod' in yer && yer.kod === hedefPoi, ders: yer === this.isaret } : null,
-            Math.max(128, gemiAltKenar(me?.gid ?? 1, me?.ada ?? 0, 0) * 1.7 * olcek + 44), !!me?.kv, dt);
+            Math.max(128, gemiAltKenar(me?.gid ?? 1, me?.ada ?? 0, 0) * 1.7 * olcek + 44), !!me?.kv && !ky, dt);
 
         const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');
         for (const [id, tur, , , , can, maxCan, bayrak, n = 0, maske = 0, , denge = 0] of d.e) {

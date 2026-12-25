@@ -157,7 +157,7 @@ export interface KaptanCevre {
     soyle: (tur: keyof typeof SOZ) => void;
 }
 
-const kalanOran = (g: Gemi): number => (g.can + g.kalkan) / Math.max(1, g.yapi.maxCan + g.yapi.maxKalkan);
+export const kalanOran = (g: Gemi): number => (g.can + g.kalkan) / Math.max(1, g.yapi.maxCan + g.yapi.maxKalkan);
 const golgesi = (w: Dunya, id: string): Dusman | undefined => w.dusmanlar.find(d => d.gemi === id && !d.olu);
 
 /** Kiminle dövüşecek: kovaladığı, sahibine ya da kendine saldıran, sonra yakındaki. Başkasının kaptanına dokunmaz. */
@@ -184,7 +184,7 @@ export function hedefSec(b: KaptanBeyni, c: KaptanCevre, menzil: number): Dusman
 }
 
 /** Hedefin çevresinde menzilin içinden döner, işaretli alandan çıkar, dolan silahı ateşler, V'yi yerinde kullanır. */
-function dovus(b: KaptanBeyni, c: KaptanCevre, d: Dusman): void {
+export function dovus(b: KaptanBeyni, c: KaptanCevre, d: Dusman): void {
     const { g, w } = c, silahlar = g.yapi.silahlar, menzil = Math.min(...silahlar.map(s => s.menzil), 620), R = Math.max(150, menzil * (b.t.huy === 'korkusuz' ? 0.55 : 0.75)) + d.yaricap;
     const aci = Math.atan2(g.x - d.x, g.z - d.z);
     let h: Nokta = { x: d.x + Math.sin(aci + b.don * 0.6) * R, z: d.z + Math.cos(aci + b.don * 0.6) * R };

@@ -36,7 +36,7 @@ export function pvpHasari(hedef: Gemi, miktar: number): number {
     hedef.pvpPay = pay - n;
     return n;
 }
-export const pvpTavan = (g: Gemi): number => (g.yapi.maxCan + g.yapi.maxKalkan) * D.PVP_TAVAN * 1.5;
+export const pvpTavan = (g: Gemi): number => (g.yapi.maxCan + g.yapi.maxKalkan) * D.PVP_TAVAN * 1.5 * (g.pvpKat ?? 1);
 
 type Once = Pick<Gemi, 'can' | 'kalkan' | 'cd'>;
 export interface Duello { a: Gemi; b: Gemi; x: number; z: number; kalan: number; uzak: [number, number]; once: [Once, Once] }

@@ -1647,3 +1647,39 @@ body.montaj #arayuz, body.montaj :is(.rehber, .rehber-isik, #sahne-yazi) { opaci
 .pz-madenler .a { border-color: #ffd36b; background: rgba(255, 211, 107, 0.16); }
 .pz-adet { display: flex; align-items: center; gap: 5px; }
 .pz-adet strong { flex: 1; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 17px; font-weight: 600; }
+
+/* ---------------------------------------------------------------- Kör Kuyu */
+.ky-sekme { border-color: rgba(255, 211, 107, 0.6) !important; color: #ffe6ad !important; }
+.ky-giris { display: flex; flex-direction: column; gap: 12px; }
+.ky-bas { padding: 26px 24px 20px; border-radius: 12px; background: radial-gradient(ellipse at 50% 130%, rgba(255, 190, 90, 0.34), rgba(70, 40, 120, 0.28) 42%, rgba(6, 8, 18, 0.9) 78%); border: 1px solid rgba(255, 211, 107, 0.3); text-align: center; }
+.ky-bas h3 { font-size: 30px; font-weight: 600; letter-spacing: 8px; color: #ffe2a0; margin-left: 8px; }
+.ky-bas p { max-width: 520px; margin: 8px auto 0; color: #c9d4e6; font-size: 13.5px; line-height: 1.5; }
+.ky-kural { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ky-kural div { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: rgba(12, 18, 30, 0.7); border: 1px solid rgba(150, 180, 220, 0.16); font-size: 12px; color: #aebdd2; line-height: 1.4; }
+.ky-kural b { color: var(--yazi); font-size: 14px; }
+.ky-alt { display: flex; align-items: center; gap: 12px; }
+.ky-gir { padding: 0 22px; height: 38px; font-size: 14px; border-color: #ffd36b !important; color: #ffe9bd !important; background: rgba(255, 190, 80, 0.2) !important; }
+.ky-panel { position: absolute; inset: 0; pointer-events: none; }
+.ky-panel[hidden] { display: none; }
+.ky-ust { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; }
+.ky-takim { position: relative; width: 148px; height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 9px; border-radius: 9px; overflow: hidden; background: rgba(6, 10, 20, 0.82); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.ky-takim.benim { border-color: var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 35%, transparent); }
+.ky-takim b { font-size: 21px; font-weight: 600; color: var(--c); font-variant-numeric: tabular-nums; }
+.ky-takim span { font-size: 13px; }
+.ky-takim i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--c); transition: width .4s; }
+.ky-sure { min-width: 58px; text-align: center; font-size: 19px; font-variant-numeric: tabular-nums; text-shadow: 0 0 6px #000; }
+.ky-cik { pointer-events: auto; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--kenar); background: rgba(6, 10, 20, 0.7); color: var(--soluk); font: inherit; font-size: 12px; cursor: pointer; }
+.ky-cik:hover { color: var(--yazi); }
+.ky-yuk { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 20px; background: rgba(30, 22, 6, 0.85); border: 1px solid #ffd36b; color: #ffe6ad; font-size: 14px; }
+.ky-yuk i { width: 15px; height: 9px; border-radius: 2px; background: linear-gradient(#ffe9a8, #d99a2b); box-shadow: 0 0 9px #ffc34d; transform: skewX(-14deg); }
+.ky-orta { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 16px #000; }
+.ky-orta small { display: block; letter-spacing: 6px; font-size: 13px; color: #ffd36b; }
+.ky-orta strong { display: block; font-size: 64px; font-weight: 600; line-height: 1.1; }
+.ky-orta p { color: #c9d4e6; font-size: 15px; }
+.ky-son { padding: 22px 34px; border-radius: 16px; background: rgba(5, 9, 18, 0.9); border: 1px solid rgba(255, 211, 107, 0.4); text-shadow: none; }
+.ky-son strong { font-size: 34px; margin-bottom: 12px; }
+.ky-son table { width: 380px; border-spacing: 0 3px; font-size: 13.5px; text-align: left; }
+.ky-son td { padding: 4px 10px; background: rgba(255, 255, 255, 0.04); }
+.ky-son td:first-child { border-left: 3px solid var(--c); font-weight: 600; }
+.ky-son p { margin-top: 10px; font-size: 12.5px; color: var(--soluk); }
+body.kuyuda #arayuz .pencere[data-id="gorev"] { display: none; }

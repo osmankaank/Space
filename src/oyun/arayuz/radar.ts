@@ -1,6 +1,7 @@
 // Mini harita ve Tab katman haritası: aynı çizim, iki sabit çerçeve, oyuncu merkezli zoom ve gerçek koordinat.
 // Hesaplar (`cerceveSec`, `kenaraAl`, `zoomCerceve`) saftır; DOM'a dokunmaz.
 
+import { HANEDANLAR, HANEDAN_SIRA } from '../../../shared/oyun/hanedan';
 import { DUSMAN_BAYRAK, type DurumPaketi } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
 import { sistemBul } from '../../../shared/oyun/galaksi';
@@ -188,6 +189,16 @@ export class Radar {
             }
         }
 
+        // Kör Kuyu: kapılar, kuyunun ağzı, külçeler
+        const ky = d.ky, takim = ky && new Map(ky.o.map(o => [o[0], o[1]]));
+        if (ky) {
+            const renk = (n: number) => `#${HANEDANLAR[HANEDAN_SIRA[n]].renk.toString(16).padStart(6, '0')}`;
+            ky.kp.forEach(([kx, kz], n) => { g.strokeStyle = renk(n); g.lineWidth = 2.4 * b; g.beginPath(); g.arc(px(kx), pz(kz), 9 * b, 0, Math.PI * 2); g.stroke(); });
+            g.fillStyle = '#ffd36b';
+            for (const [, kx, kz] of ky.k) { g.beginPath(); g.arc(px(kx), pz(kz), 3 * b, 0, Math.PI * 2); g.fill(); }
+            g.strokeStyle = 'rgba(255,211,107,.5)'; g.lineWidth = b; g.beginPath(); g.arc(px(ky.x), pz(ky.z), 14 * b, 0, Math.PI * 2); g.stroke();
+        }
+
         // Tüm pilotlar: ASLA ötelenmez, gerçek (x, z) konumunda ve tıklanabilir (@id)
         for (const o of d.g) {
             if (o.olu || o.id === i.benId) continue;
@@ -197,7 +208,7 @@ export class Radar {
             if (parti) {
                 ekleSimge(`@${o.id}`, 'parti', x, y, 13 * b, o.ad, 0, { aci: Math.PI - o.yon });
             } else {
-                ekleSimge(`@${o.id}`, 'parti', x, y, 11 * b, adlar ? o.ad : null, 1, { aci: Math.PI - o.yon, renk: '#49a6ff' });
+                ekleSimge(`@${o.id}`, 'parti', x, y, 11 * b, adlar ? o.ad : null, 1, { aci: Math.PI - o.yon, renk: takim ? `#${HANEDANLAR[HANEDAN_SIRA[takim.get(o.id) ?? 0]].renk.toString(16).padStart(6, '0')}` : o.kp ? ['#9fb6d4', '#9fb6d4', '#ffb46b', '#ff5a4d'][o.kp[0]] : '#49a6ff' });
             }
             if (i.seciliPilot === o.id) {
                 g.strokeStyle = parti ? '#7dffb0' : '#4fd6ff'; g.lineWidth = 1.6;

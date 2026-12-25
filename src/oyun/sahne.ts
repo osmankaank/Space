@@ -16,6 +16,7 @@ import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
 import { MODEL, modelKur } from './modeller';
 import { istasyonKur, sondur } from './yapilar';
+import { KuyuCizim } from './kuyuCizim';
 import { IsaretVfx } from './isaretVfx';
 import { KalkanVfx } from './kalkanVfx';
 import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '../../shared/oyun/sistem';
@@ -147,6 +148,7 @@ export class Sahne {
     private kritik = new Map<string | number, { t: number; arkadan: boolean }>();
     private istasyon: THREE.Group | null = null;
     private istasyonKodu = '';
+    private kuyu!: KuyuCizim;
     private isaretler!: IsaretVfx;
     private ekran = new THREE.Vector2();
     private isik: YildizIsigi;
@@ -186,6 +188,7 @@ export class Sahne {
         this.havuz = new KivilcimHavuzu(this.sahne);
         this.ekler = new EkVfx(this.havuz, this.kalkan);
         this.patlama = new PatlamaVfx(this.sahne, this.havuz);
+        this.kuyu = new KuyuCizim(this.sahne);
         this.patlama.onEtki = (...a) => this.onEtki(...a);
         this.mermiler = new MermiCizim(this.sahne, this.havuz);
         this.mermiler.onIsabet = m => this.isabet(m);
@@ -463,6 +466,7 @@ export class Sahne {
         if (d.gx.du && !d.gx.du.g) this.alan.ekle({ tur: ALAN.sinir, x: d.gx.du.x, z: d.gx.du.z, r: D.DUELLO_R, renk: ALAN_RENK.sinir });
         this.buyuklerCiz(d, k, Math.max(0.001, dt));
         this.enkazlarCiz(d);
+        this.kuyu.guncelle(d, this.ox, this.oz, dt, tSunucu, Y, this.alan, this.isaretler, id => this.konum(id, d, benId));
         this.yerdekiler(dt, tSunucu);
         this.istasyonCiz(d);
         this.mermiler.guncelle(dt, this.ox, this.oz, h => this.konum(h, d, benId));
