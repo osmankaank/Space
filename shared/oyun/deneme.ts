@@ -8,11 +8,13 @@ import { zarci } from './sistem';
 
 const dt = 1 / 20;
 /** `kacan`: işaretli alandan çıkarak dövüşür; değilse yerinde durup ateş eder. */
-export function dovusturet(ad: string, yer: number, sv: number, kacan: boolean, tohum: number): { kazandi: boolean; sure: number; can: number } {
+export function dovusturet(ad: string, yer: number, sv: number, kacan: boolean, tohum: number, kat = 1): { kazandi: boolean; sure: number; can: number } {
     const k = kaptanKaydi(KAPTANLAR[0], sv), zar = zarci(tohum), w: Dunya = sistemKur({ tohum, seviye: yer, tur: 'savas', boss: ad, bos: true, muhafiz: false, zar: tohum, biyom: 'yok', merkezX: 0, merkezZ: 0, yariCap: 3_200 } as never);
     const g: Gemi = gemiEkle(w, 'a', 'A', yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk));
     g.gemiId = k.gemi;
-    const d = objDusmanDogur(w, 'boss', g.x + 420, g.z, 'a'), b = beyinKur(KAPTANLAR[0], zar);
+    const d = objDusmanDogur(w, 'boss', g.x + 420, g.z, 'a');
+    d.can = d.maxCan *= kat;
+    const b = beyinKur(KAPTANLAR[0], zar);
     const niyet = (n: Parameters<KaptanCevre['niyet']>[0]) => {
         if (n.t === 'git') g.hedef = { x: n.x, z: n.z }; else if (n.t === 'kilit') kilitle(w, g, n.id); else if (n.t === 'saldir') saldir(w, g, n.ac); else if (n.t === 'beceri') beceri(w, g, n.i);
     };

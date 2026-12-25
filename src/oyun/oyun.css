@@ -1693,15 +1693,16 @@ body.kuyuda #arayuz .pencere[data-id="gorev"] { display: none; }
 @keyframes perde-yazi { 0% { opacity: 0; letter-spacing: 4px; } 12%, 76% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Hikâye kararı: düğmenin altında ne olacağı yazar */
-.etk.karar { flex-wrap: wrap; justify-content: center; max-width: min(860px, 94vw); padding: 14px 18px 16px; border-radius: 14px; }
+.etk.karar { flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(900px, 94vw); gap: 10px; padding: 14px 18px 16px; z-index: 40; border-radius: 14px; }
 .etk.karar .etk-ad { flex-basis: 100%; text-align: center; font-size: 17px; }
 .etk.karar .etk-durum { display: none; }
-.etk.karar .etk-d { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 8px; width: 250px; margin: 0; padding: 12px 14px; text-align: left; background: rgba(120, 160, 220, .1); border: 1px solid rgba(150, 190, 240, .28); border-radius: 10px; font-size: 15px; font-weight: 600; }
+.etk.karar .etk-d { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 8px; width: 262px; margin: 0; padding: 12px 14px; text-align: left; background: rgba(120, 160, 220, .1); border: 1px solid rgba(150, 190, 240, .28); border-radius: 10px; font-size: 15px; font-weight: 600; }
 .etk.karar .etk-d:hover { background: rgba(255, 216, 138, .12); border-color: #ffd88a; }
 .etk.karar .etk-d::after { content: attr(data-soz); grid-column: 1 / -1; font-size: 13px; font-weight: 400; line-height: 1.4; color: #b9c8dc; }
 
 /* Yıldız ya da merkez çökerken */
-body.cokuyor::after { content: ''; position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at center, transparent 38%, rgba(200, 40, 20, .34) 100%); animation: cokuyor 1.6s ease-in-out infinite alternate; }
+html:has(body.cokuyor)::after { content: ''; position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at center, transparent 38%, rgba(200, 40, 20, .34) 100%); animation: cokuyor 1.6s ease-in-out infinite alternate; }
+body.cokuyor .kapsul { display: none; }
 @keyframes cokuyor { from { opacity: .45; } to { opacity: 1; } }
 
 /* Kapanış ekranı */

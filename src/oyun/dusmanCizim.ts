@@ -158,6 +158,9 @@ export function gemiGovdesi(gemiId: number): BuyukGovde {
     const k = buildGemi3D(gemiId, 'kervan', 0xff, HASIM), malzeme: THREE.MeshStandardMaterial[] = [], g = new THREE.Group();
     k.g.scale.setScalar(2);
     g.add(k.g);
-    g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.name === 'isik') { m.emissive.setHex(0xff3a2a); malzeme.push(m); } });
+    g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (!m?.color) return;
+        if (m.name === 'isik') { m.emissive.setHex(0xff3a2a); malzeme.push(m); } else m.color.setRGB(0.42, 0.16, 0.15);   // koyu kızıl: pilotların gemisinden bir bakışta ayrılır
+    });
     return { g, malzeme, isik: 3, vurus: k.vurus, tanim: { ...BUYUK[2], boy: 260 } };
 }

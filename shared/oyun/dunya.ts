@@ -836,7 +836,6 @@ function bossDogur(w: Dunya): void {
     b.can = b.maxCan *= w.bossKat ?? 1;
     w.faz = 'boss';
     w.fazT = 0;
-    w.olaylar.push(['s', `${w.bossAd ?? 'Boss'} geldi!`]);
 }
 
 // ---------------------------------------------------------------- ganimet
@@ -938,7 +937,6 @@ export function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null
         d.uyuyor = false;
         if (d.tur === 'boss') {
             w.faz = 'boss';
-            w.olaylar.push(['s', `${w.bossAd ?? 'Bölge Muhafızı'} uyandı!`]);
         }
     }
     // Kalkanlı arketip: ön ±65° yay gelen hasarın %85'ini emer; yandan veya arkadan %100 işler!
@@ -1631,7 +1629,6 @@ function dusmanlar(w: Dunya, dt: number): void {
                     kizdir(w, d, g.id);
                     if (d.tur === 'boss') {
                         w.faz = 'boss';
-                        w.olaylar.push(['s', `${w.bossAd ?? 'Bölge Muhafızı'} uyandı!`]);
                     }
                     break;
                 }
@@ -2205,7 +2202,6 @@ export function bossuCagir(w: Dunya): void {
         const m = canliGemiler(w)[0];
         if (m) kizdir(w, uyuyan, m.id);
         w.faz = 'boss';
-        w.olaylar.push(['s', `${w.bossAd ?? 'Bölge Muhafızı'} uyandı!`]);
         return;
     }
     if (w.faz !== 'savas') return;
