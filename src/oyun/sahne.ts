@@ -660,6 +660,9 @@ export class Sahne {
         return l.filter(q => Math.hypot(q.x - x, q.z - z) < 420).slice(0, 5);
     }
 
+    /** Seviye atlayınca gemiden açılan halka. */
+    seviyeHalkasi(): void { this.patlama.dalga(this.ox, this.oz, 520, 0xffd88a, 0.9); this.patlama.dalga(this.ox, this.oz, 300, 0xffffff, 0.5); }
+
     /** Hikâyede ışığı kesilen istasyonlar (main ayarlar). */
     sonukIstasyon: ReadonlySet<string> = new Set();
 

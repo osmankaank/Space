@@ -93,7 +93,7 @@ const DEKOR: Record<string, { gemiler: readonly DekorSatiri[]; cevre: readonly D
             ['parca', 690, -400, 0.7], ['parca', 560, -220, 4.4], ['parca', 130, 400, 2.9], ['parca', -70, 120, 1.8], ['parca', -690, -280, 5.6], ['parca', -930, 30, 0.2],
         ],
     },
-    'VN-83-2/kervan': { gemiler: [['kervan', 560, -110, 2.5], ['kervan', 0, 0, 2.5], ['kervan', -560, 110, 2.5]], cevre: [] },
+    'VN-83-2/kervan': { gemiler: [['kervan', 760, -140, 2.5], ['kervan', 80, 60, 2.2], ['kervan', -980, 190, 2.8]], cevre: [['kargo', 420, 40, 1.3], ['kargo', -420, 180, 3.6]] },
     'TS-61-7/kapi': { gemiler: [['kapi', 0, 0, 0]], cevre: [['parca', 620, 300, 1.2], ['parca', -540, 420, 3.3], ['kargo', 480, -460, 0.6]] },
     'RS-99-8/rakip': { gemiler: [['kervan', -300, 240, 1.1]], cevre: [['kargo', -180, 330, 2.0], ['parca', -420, 120, 4.4]] },
     'PT-25-1/olcum': { gemiler: [['sonda', 1_100, 0, 0], ['sonda', -550, 950, 0], ['sonda', -550, -950, 0]], cevre: [] },
@@ -157,7 +157,6 @@ export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
         const boss = Object.assign(objDusmanDogur(w, 'boss', p.x, p.z), { uyuyor: true, saldirgan: false });
         boss.can = boss.maxCan *= HIKAYE_BOSS_KAT;
     }
-    if (ad === 'VN-83-2/kervan') w.bossKat = HIKAYE_BOSS_KAT;
     if (YUVA_CAN[ad]) {
         const boss = Object.assign(objDusmanDogur(w, 'boss', w.merkezX, w.merkezZ), { uyuyor: true, saldirgan: false });
         boss.can = boss.maxCan *= YUVA_CAN[ad];
@@ -258,7 +257,7 @@ export function sahneAdim(s: SahneDurum, w: Dunya, adimKod: string, dt: number, 
         return null;
     }
 
-    if (s.ad !== 'acilis') { kervanOku(s, w); return null; }
+    if (s.ad !== 'acilis') { if (s.ad === 'Sultanhanı/yagma') kervanOku(s, w); return null; }
 
     // --- Bölge 1 (Dış Enkaz) & Bölge 2 (Sessiz Kervan) ---
     const enkaz = s.dekor[0];
@@ -381,8 +380,34 @@ export function yerAdim(s: SahneDurum, w: Dunya, adimKod: string, t: Tetik, dt: 
     if (s.is?.kod !== adimKod) { s.is = { kod: adimKod, dalga: 0, kacan: [], sayac: {} }; s.t = 0; s.hk = undefined; }
     const is = s.is, soyle = (kod: string) => { if (TELSIZ[kod]) w.olaylar.push(['t', kod]); }, ilk = gs[0];
 
+    /** Yanında üç saniye durulan nesne tamamlanır: ışığı yanar, sözü söylenir, sürü gelir (sonuncuda yalnız `sonda` ise). Dönen: okunanın kalan sn'si. */
+    const oku = (l: Dekor[], kod: (n: number) => string, sonda: boolean): number => {
+        for (const q of l) {
+            if (q.isik || !gs.some(g => g.hiz <= D.FTL_ESIK && hipot(g.x - q.x, g.z - q.z) < YER_ISI.SONDA_R)) continue;
+            is.sayac[q.id] = (is.sayac[q.id] ?? 0) + dt;
+            if (is.sayac[q.id] < YER_ISI.SONDA_SN) continue;
+            q.isik = 1;
+            soyle(kod(++is.dalga));
+            if (ilk && (sonda || is.dalga < l.length)) dalga(w, ilk, 3 + Math.floor(w.seviye / 3));
+        }
+        const o = l.find(q => !q.isik && is.sayac[q.id]);
+        return o ? Math.max(0, YER_ISI.SONDA_SN - is.sayac[o.id]) : 0;
+    };
+
     if (t === 'yen') {
         const b = w.dusmanlar.find(d => d.tur === 'boss' && d.uyuyor && !d.olu);
+        if (s.ad === 'VN-83-2/kervan' && !s.asama) {
+            // Öndeki iki geminin Öz sızıntısı kapanmadan Nergal'e varılmaz; her kapanış bir sürü çeker
+            if (!s.soylenen.includes('kervan_0')) { s.soylenen.push('kervan_0'); soyle('kervan_0'); }
+            const l = s.dekor.filter(q => q.tur === 'kervan').slice(0, 2), okunan = oku(l, n => `kervan_${n}`, true), biten = l.filter(q => q.isik).length;
+            s.hk = [ 'topla', okunan, biten, l.length];
+            if (biten < l.length) return [];
+            // Nergal son gemiye çöreklenmiş, besleniyor
+            const son = s.dekor[2], n = Object.assign(objDusmanDogur(w, 'boss', son.x + 60, son.z + 40), { uyuyor: true, saldirgan: false });
+            n.can = n.maxCan *= HIKAYE_BOSS_KAT;
+            s.asama = 1;
+            s.hk = undefined;
+        }
         if (b && YUVA_CAN[s.ad] && gs.some(g => hipot(g.x - b.x, g.z - b.z) < 950)) bossuCagir(w);
         return [];
     }
@@ -404,16 +429,8 @@ export function yerAdim(s: SahneDurum, w: Dunya, adimKod: string, t: Tetik, dt: 
 
     if (t === 'topla') {
         const l = s.dekor.filter(q => q.tur === 'sonda');
-        for (const q of l) {
-            if (q.isik || !gs.some(g => g.hiz <= D.FTL_ESIK && hipot(g.x - q.x, g.z - q.z) < YER_ISI.SONDA_R)) continue;
-            is.sayac[q.id] = (is.sayac[q.id] ?? 0) + dt;
-            if (is.sayac[q.id] < YER_ISI.SONDA_SN) continue;
-            q.isik = 1;
-            soyle(`sonda_${++is.dalga}`);
-            if (ilk && is.dalga < l.length) dalga(w, ilk, 3 + Math.floor(w.seviye / 3));
-        }
-        const alinan = l.filter(q => q.isik).length, okunan = l.find(q => !q.isik && is.sayac[q.id]);
-        s.hk = [t, okunan ? Math.max(0, YER_ISI.SONDA_SN - is.sayac[okunan.id]) : 0, alinan, l.length];
+        const okunan = oku(l, n => `sonda_${n}`, false), alinan = l.filter(q => q.isik).length;
+        s.hk = [t, okunan, alinan, l.length];
         return alinan >= l.length ? hepsi.map(g => g.id) : [];
     }
 

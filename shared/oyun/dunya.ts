@@ -753,7 +753,7 @@ export function sezenGrup(w: Dunya, g: Gemi): void {
     }
     const { boy } = kalabalik(w.seviye);
     grupKur(w, x, z, Math.max(1, Math.round(boy[0] + w.zar() * (boy[1] - boy[0]))), { saldirgan: true, ofke: g.id });
-    w.olaylar.push(['s', 'Yaratıklar yakıtı sezdi!']);
+    w.olaylar.push(['s', 'Yaratıklar deponun kokusunu aldı']);
 }
 
 /** Elit (pasif) ve yanında 2 Gezgin. */
@@ -1048,7 +1048,7 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
         if (adli && w.zar() < 0.09) {
             const ez = adli.essizler[w.zar() < 0.5 ? 0 : 1];
             parcaBirak(w, d.x, d.z, 1, false, null, ez);
-            w.olaylar.push(['s', `✦ ${adli.ad} Eşsiz parça düşürdü: ${ESSIZLER[ez].ad}!`]);
+            w.olaylar.push(['s', `${adli.ad} bir Eşsiz düşürdü: ${ESSIZLER[ez].ad}`]);
         } else if (sans(w, hikayeBoss ? 1 : D.BOSS_PARCA)) {
             parcaBirak(w, d.x, d.z, 1);
         }
@@ -1065,7 +1065,7 @@ function dusmanOldu(w: Dunya, d: Dusman, g: Gemi | null): void {
         } else {
             w.faz = 'savas';
         }
-        w.olaylar.push(['s', `${w.bossAd ?? 'Bölge Muhafızı'} etkisizleştirildi!`]);
+        w.olaylar.push(['s', `${w.bossAd ?? 'Bölge Muhafızı'} düştü`]);
     }
     if (d.enkaz) {
         const e = w.enkazlar.find(x => x.id === d.enkaz);
@@ -1236,7 +1236,7 @@ function plazmaKayayaVur(w: Dunya, kaya: { x: number; z: number; r: number; can:
     }
     const oz = 0.15 + w.zar() * 0.20;
     for (const x of Object.values(w.gemiler)) if (!x.olu) w.kazanc.oz[x.id] = (w.kazanc.oz[x.id] ?? 0) + oz;
-    w.olaylar.push(['s', 'Plazma asteroiti zincirleme patladı!']);
+    w.olaylar.push(['s', 'Plazma kayaları art arda patladı']);
 }
 
 function firlat(w: Dunya, g: Gemi, s: SilahYapi, d: Dusman, tur: 'lazer' | 'roket' | 'dron', ox: number, oz: number, ek = 0, pay = 1): void {
@@ -1809,7 +1809,7 @@ function dusmanlar(w: Dunya, dt: number): void {
                             }
                             if (kesildi) {
                                 d.bagKesikT = 5.0;
-                                w.olaylar.push(['s', 'Taşıyıcı kalkan bağı kesildi!']);
+                                w.olaylar.push(['s', 'Taşıyıcının kalkan bağı koptu']);
                             } else {
                                 d.saldiriT -= dt;
                                 const ciz = d.saldiriT <= 0;
@@ -1923,7 +1923,7 @@ function enkazlar(w: Dunya): void {
             dusmanYap(w, 'elit', e.x + Math.sin(a) * 300, e.z + Math.cos(a) * 300, { enkaz: e.id, ofke: g.id });
             e.kalan++;
         }
-        w.olaylar.push(['s', 'Yaratık istasyonu savunması uyandı!']);
+        w.olaylar.push(['s', 'Düşmüş istasyonun yaratıkları uyandı']);
         if (e.kalan <= 0) enkazAc(w, e);
     }
 }
@@ -2064,7 +2064,7 @@ function biyomUygula(w: Dunya, dt: number): void {
                     if (g.jetSure >= 2.5) {
                         g.jetSure = 0;
                         g.superSarj = 1;
-                        w.olaylar.push(['s', `${g.ad}: Halka Nötron Jetiyle aşırı yüklendi (1× 2× Hyperspace menzili)!`]);
+                        w.olaylar.push(['s', `${g.ad}: Halka aşırı yüklendi, sıradaki sıçrama iki kat uzağa gider`]);
                     }
                 } else {
                     g.jetSure = Math.max(0, g.jetSure - dt * 0.6);

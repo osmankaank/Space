@@ -31,7 +31,10 @@ export function hikayeCubugu(d: Pick<DurumPaketi, 'hk' | 'w' | 'gx' | 'poi'>, a:
     if (!d.hk || d.w.yer !== a.yer) return null;
     const [is, kalan, biten, gerek] = d.hk, sn = `${Math.ceil(kalan)} sn`, m = d.poi.find(p => p.kod === d.w.yer);
     if (is === 'dayan') return { baslik: a.baslik, durum: biten ? `Tarama · ${sn}` : `Tarama durdu: Kapı'ya yaklaş · ${sn}`, eylemler: [] };
-    if (is === 'topla') return { baslik: a.baslik, durum: kalan ? `Veri alınıyor · ${sn}` : `${biten}/${gerek} · sondanın yanında dur`, eylemler: [] };
+    if (is === 'topla') {
+        const [sure, yap] = a.kod === 'iz' ? ['Sızıntı kapanıyor', 'sızdıran geminin yanında dur'] : ['Veri alınıyor', 'sondanın yanında dur'];
+        return { baslik: a.baslik, durum: kalan ? `${sure} · ${sn}` : `${biten}/${gerek} · ${yap}`, eylemler: [] };
+    }
     if (is !== 'kac') return null;
     const uzak = m ? Math.hypot(m.x - x, m.z - z) : 0;
     return { baslik: a.baslik, durum: a.kod === 'kopus' ? `Dayan · ${sn}` : `${sn} · merkeze ${mesafeYaz(uzak)}, ${mesafeYaz(YER_ISI.KAC_R)} olunca kurtulursun`, eylemler: [] };

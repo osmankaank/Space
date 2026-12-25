@@ -5,6 +5,7 @@ import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
 import { PERDELER, acilista, adimBak, adimBul, adimNo } from '../../shared/oyun/hikaye';
 import { kapanisAc } from './arayuz/kapanis';
+import { SERI_KADEME, seriKati } from '../../shared/oyun/seviye';
 import { bolumEngeli } from '../../shared/oyun/bolum';
 import { enUzakKamera } from './gemiler3d';
 import { MontajSahnesi } from './montaj';
@@ -208,8 +209,9 @@ class Oyun {
                 this.ogrenilen = ogrenilenOku(localStorage, b.kayit.ad);
                 if (b.kayit.tasindi) this.yazilar.mesaj(`Gemin yeni gövdeye taşındı. Sığmayan parçalar ambarda.`);
             } else if (b.kayit.seviye > this.sonSeviye) {
-                this.yazilar.mesaj(`${b.kayit.seviye}. seviye`);
-                ses.cal('parca_don');
+                this.perdeYazisi(`${b.kayit.seviye}. seviye`, 'İkmal kapsülün geldi: üç parçadan birini seç', 'seviye');
+                this.sahne.seviyeHalkasi();
+                ses.cal('seviye');
             }
             this.sonSeviye = b.kayit.seviye;
             this.tahmin.halka(ucusCarpani(b.kayit));
@@ -378,6 +380,26 @@ class Oyun {
     }
 
     private sonFaz = '';
+    private seriEl: HTMLElement | null = null;
+    private sonSeri = 0;
+    /** Kesim serisi: sayaç her kesimde sıçrar, sesi incelir, süre çubuğu azalır. */
+    private seriYaz(sr: [number, number] | undefined): void {
+        const el = this.seriEl ??= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'seri', innerHTML: '<b></b><i></i><span></span>' }));
+        el.classList.toggle('acik', !!sr);
+        if (!sr) { this.sonSeri = 0; return; }
+        const [n, kalan] = sr, kat = seriKati(n);
+        (el.children[1] as HTMLElement).style.transform = `scaleX(${kalan})`;
+        if (n === this.sonSeri) return;
+        el.children[0].textContent = `×${n}`;
+        el.children[2].textContent = kat > 1 ? `tecrübe +%${Math.round((kat - 1) * 100)}` : 'seri';
+        el.dataset.kademe = String(SERI_KADEME.filter(([e]) => n >= e).length);
+        if (n > this.sonSeri) {
+            el.animate([{ transform: 'translateX(-50%) scale(1.28)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 170, easing: 'ease-out' });
+            const esik = SERI_KADEME.some(([e]) => n >= e && this.sonSeri < e);
+            if (esik && this.sonSeri) ses.cal('kritik', undefined, 0.7, 0.8); else ses.cal('seri', undefined, 1, 1 + Math.min(n, 50) * 0.018);
+        }
+        this.sonSeri = n;
+    }
     private kameraSerbest = false;
     private dersKod = '';
     private dersAn = 0;
@@ -630,6 +652,7 @@ class Oyun {
             this.montaj.guncelle();
             this.pen.kare(dt);
             this.kovalaAdim(dt);
+            this.seriYaz(d.gx.sr);
             const kac = d.hk?.[0] === 'kac' && !d.gx.yd;
             document.body.classList.toggle('cokuyor', kac);
             if (kac && (this.cokusT -= dt) <= 0) { this.cokusT = 0.5; sceneManager.sarsinti.ekle(0.22 + 0.3 * (1 - Math.min(1, d.hk![1] / 40))); }

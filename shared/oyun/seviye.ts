@@ -50,3 +50,8 @@ export function kapsulIcerigi(ad: string, sv: number): (ParcaZari & { tohum: num
     }
     return l;
 }
+
+/** Kesim serisi: bu kadar sn içinde yeni kesim gelmezse biter; eşikler tecrübeyi çarpar (ganimeti değiştirmez). */
+export const SERI_SN = 5;
+export const SERI_KADEME: readonly (readonly [kesim: number, kat: number])[] = [[10, 1.1], [25, 1.2], [50, 1.3], [100, 1.5]];
+export const seriKati = (n: number): number => SERI_KADEME.reduce((k, [esik, kat]) => (n >= esik ? kat : k), 1);

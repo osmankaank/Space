@@ -8,7 +8,8 @@ import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri, type HalkaTur } from './halka';
 import { ADIMLAR, DUSMUS_ISTASYON, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimNo, hikayeYeri, isiklar } from './hikaye';
 import { KARNE_OZ, karsilasmaBitti, tarafKati, type Pilot } from './evren';
-import { YER_ISI } from './sahneler';
+import { SERI_SN, seriKati } from './seviye';
+import { YER_ISI, yerAdim } from './sahneler';
 import { BASLANGIC, DUSMUS_ILK, GERCEK_PAY, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sonukYildizlar, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, pusuVar, seferBedeli, bedelAl, cekmeBedeli, darbe, karsilasmaAcik, ozelMi, pilotPoiListesi, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { ALAN_KODU, adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, dusmanaHasar, enCokYara, gemiEkle, gemiHareket, gemiOlustur, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type DusmanTur, type Gemi } from './dunya';
@@ -562,6 +563,18 @@ const dt = 1 / D.TICK_HZ;
     };
     const a = kac(true), b = kac(false);
     ok(!a.olu && a.sn > 8 && a.sn < 40 && b.olu && a.adim === 'kurtulan' && b.adim === 'kurtulan', `çöken yıldızdan kaçılır, duran düşer (${a.sn.toFixed(0)} / ${b.sn.toFixed(0)} sn)`);
+}
+
+// ---------------------------------------------------------------- kesim serisi
+{
+    ok([1, 9, 10, 24, 25, 50, 99, 100, 900].map(seriKati).join() === '1,1,1.1,1.1,1.2,1.3,1.3,1.5,1.5', 'seri eşikleri tecrübeyi çarpar');
+    const e = evrenKur(62), p = giris(e, 's', 'S', () => Object.assign(deneyimli('S'), { hikaye: adimNo('sir') })), kos = (sn: number) => { for (let i = 0; i < sn * 20; i++) evrenAdim(e, dt); };
+    const su = e.sistemler[p.oda], q = pilotPoiListesi(su, p).find(r => r.tur === 'gezegen')!, g = su.gemiler.s;
+    Object.assign(g, { x: q.x + q.r + 900, z: q.z, hiz: 0, olumsuz: true }); kos(0.2);
+    const w = aktifBolge(su, p)!.dunya, kes = (n: number) => { for (let i = 0; i < n; i++) { const d = objDusmanDogur(w, 'suru', g.x + 100, g.z, 's'); dusmanaHasar(w, d, 1e7, g, null); } kos(0.05); };
+    kes(2); ok(galaksiDurumu(e, p).sr === undefined, 'iki kesim seri sayılmaz');
+    kes(9); ok(galaksiDurumu(e, p).sr?.[0] === 11, 'seri sayılır'); kos(3); kes(1); ok(galaksiDurumu(e, p).sr?.[0] === 12, 'süre dolmadan gelen kesim sürdürür');
+    kos(SERI_SN + 0.2); ok(galaksiDurumu(e, p).sr === undefined, 'beş saniye kesim yoksa seri biter');
 }
 
 // ---------------------------------------------------------------- GOD
@@ -3575,14 +3588,16 @@ const Z0 = 1_797_000_000;
     const w = sistemKur({ tohum: 3, seviye: 5, tur: 'savas', bos: true, boss: 'Nergal' }), g = gemiEkle(w, 'k', 'K', yapiOf(donanimli('K')));
     const s = sahneKur('VN-83-2/kervan', w, 0)!, sk = s.dekor.filter(q => q.tur === 'kervan');
     g.olumsuz = true;
-    const git = (q: { x: number; z: number }, sn: number) => { g.x = q.x; g.z = q.z; for (let i = 0; i < sn * D.TICK_HZ; i++) { adim(w, dt); sahneAdim(s, w, '', dt); } };
-    ok(sk.length === 3 && sk.every(q => q.isik === 0), 'Sessiz Kervan: üç karanlık gemi');
-    git(sk[0], 1); git(sk[1], 4);
-    ok(sk[0].isik === 1 && sk[1].isik === 1 && !w.dusmanlar.length && w.olaylar.filter(o => o[0] === 't').map(o => o[1]).join() === 'kervan_1,kervan_2', 'ilk iki gemide kayıt çalar, düşman gelmez');
-    git(sk[2], 3.3);
-    ok(sk[2].isik === 1 && w.dusmanlar.length === 1 && w.dusmanlar[0].tur === 'boss', 'üçüncü ışık yanınca Nergal gelir');
+    const git = (q: { x: number; z: number }, sn: number) => { g.x = q.x; g.z = q.z; for (let i = 0; i < sn * D.TICK_HZ; i++) { adim(w, dt); yerAdim(s, w, 'iz', 'yen', dt, ['k']); } };
+    const boss = () => w.dusmanlar.find(q => q.tur === 'boss'), sesler = () => w.olaylar.filter(o => o[0] === 't').map(o => o[1]).join();
+    ok(sk.length === 3 && sk.every(q => q.isik === 0), 'karanlık konvoy: üç gemi');
+    git(sk[2], 0.3); ok(!boss(), 'sızıntı kapanmadan Nergal bulunmaz');
+    git(sk[0], 1); ok(!sk[0].isik && s.hk?.[0] === 'topla' && s.hk[2] === 0, 'sızıntı üç saniyede kapanır');
+    git(sk[0], 2.2); ok(sk[0].isik === 1 && w.dusmanlar.length > 3, 'kapanan sızıntı sürü çeker');
+    git(sk[1], 3.2); ok(sk[1].isik === 1 && boss()?.uyuyor === true && sesler() === 'kervan_0,kervan_1,kervan_2', 'iki kayıt da okunur');
+    git(sk[2], 0.3); ok(boss()?.uyuyor === false, 'yaklaşınca Nergal uyanır');
     const normal = objDusmanDogur(sistemKur({ tohum: 3, seviye: 5, tur: 'savas', bos: true }), 'boss', 0, 0, null).maxCan;
-    ok(w.dusmanlar[0].maxCan === normal * 1.2 && w.dusmanlar[0].can > normal * 1.0, 'Nergal de o kadar dayanır');
+    ok(boss()!.maxCan === normal * 1.2, 'Nergal ölçülü canında');
 
     // İlk kaçış: Topçu menzil dışından gelir ve ilk alanını hemen atar, roketle vurulmadan önce
     const wt = sistemKur({ tohum: 4, seviye: 1, tur: 'savas', bos: true }), gt = gemiEkle(wt, 'k', 'K', yapiOf(donanimli('K'))), st = sahneKur('acilis', wt, 0)!;

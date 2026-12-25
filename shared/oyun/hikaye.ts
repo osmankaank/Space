@@ -117,7 +117,7 @@ export const ADIMLAR: Adim[] = [
     { kod: 'yagma', perde: 1, baslik: 'Vurulan Konvoy', hedef: 'Vurulan konvoya git, Namtar\'ı yen · Harita (M)', t: 'yen', yer: 'Sultanhanı/yagma', telsiz: 'yagma' },
     { kod: 'sonmus', perde: 1, baslik: 'Boş Reaktörler', hedef: 'Otrar\'a dön ve yanaş', t: 'yanas', yer: 'Sultanhanı', telsiz: 'sonmus', oduller: [['kalkan', 0]] },
     { kod: 'muhur', perde: 1, baslik: 'Sevkiyat Kaydı', hedef: 'Suyab\'a yanaş · Harita (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
-    { kod: 'iz', perde: 1, baslik: 'Muvatal\'ın Rotası', hedef: 'VN-83-2\'deki konvoyu bul, Nergal\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
+    { kod: 'iz', perde: 1, baslik: 'Muvatal\'ın Rotası', hedef: 'VN-83-2\'deki konvoyu bul, sızıntıyı kapat, Nergal\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
     { kod: 'yuk', perde: 1, baslik: 'Kayıt Dışı Yük', hedef: 'Seyir kaydını Sarkel\'e götür', t: 'yanas', yer: 'Alay Han', telsiz: 'yuk' },
     // --- 2. Perde "Üç Hanedan" ---
     { kod: 'sir', perde: 2, baslik: 'Üç Elçi', hedef: 'Balasagun\'a yanaş · Harita (H)', t: 'yanas', yer: 'Sarı Han', telsiz: 'sir' },
@@ -221,6 +221,7 @@ export const TELSIZ: Record<string, Satir[]> = {
         { kim: 'Menua', soz: 'O konvoyun başında Muvatal vardı. Rotadan çıktı, sinyali VN-83-2\'de kesildi.', yuz: 'dogan' },
         { kim: 'Menua', soz: 'Dönüş için Öz\'ün kalmaz. Yolda doldurmayı planla.', yuz: 'dogan' },
     ],
+    kervan_0: [{ kim: 'Kavis', soz: 'Gemiler Öz sızdırıyor. Yanlarında dur, sızıntıyı kapatayım.' }],
     kervan_1: [{ kim: 'Muvatal\'ın kaydı', soz: 'Yükü merkeze teslim etmiyorum. Emri ben verdim, sorumlusu benim.', yuz: 'defter' }],
     kervan_2: [{ kim: 'Muvatal\'ın kaydı', soz: 'Bizi değil, yükü izliyorlar. Öz\'ün kokusunu alıyorlar.', yuz: 'defter' }],
     yuk: [

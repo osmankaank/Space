@@ -79,6 +79,8 @@ export const SESLER = {
     parca_al: ses('arayuz', 40, 2, 0.05, d('parca_al', 2, 0.40)),
     parca_tak: ses('arayuz', 40, 2, 0.04, d('parca_tak', 3, 0.60), alt(0.22, 0, 1.2)),
     kenet: ses('arayuz', 300, 1, 0, d('parca_tak', 3, 0.95, { perde: 0.62 }), d('patlama_kucuk', 4, 0.30, { perde: 0.7 }), alt(0.75, 0.01, 0.75)),
+    seviye: ses('arayuz', 600, 1, 0, d('ftl_cikis', 2, 0.55, { perde: 1.25 }), d('parca_tak', 3, 0.5, { perde: 0.8 }), alt(0.55, 0.02, 0.9)),
+    seri: ses('arayuz', 60, 3, 0, d('tik', 2, 0.34), alt(0.12, 0, 1.6)),
     parca_don: ses('arayuz', 40, 2, 0.05, d('parca_don', 2, 0.36)),
     parca_uymaz: ses('arayuz', 40, 2, 0.05, d('parca_uymaz', 3, 0.42)),
     tik: ses('arayuz', 60, 2, 0.06, d('tik', 2, 0.22)),
