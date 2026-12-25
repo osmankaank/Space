@@ -298,6 +298,8 @@ export type Olay =
     | ['z', number, number, number, number, number, number, 0 | 1 | 2]
     /** Mermi bitti: id, 1 gemiye çarptı / 0 kayada söndü. Ömrü dolan bildirilmez. */
     | ['Z', number, 0 | 1]
+    /** Terk edilmiş yapının kaydı: [pilot, konuşan, söz]. */
+    | ['kayit', string, string, string]
     | ['y', number[]]
     | ['k', number, number, number, number, number?]
     | ['K', number, string]

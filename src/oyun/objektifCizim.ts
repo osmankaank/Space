@@ -8,7 +8,7 @@ import { ALAN, ALAN_RENK, type AlanVfx } from './alanVfx';
 import type { IsaretVfx } from './isaretVfx';
 import { buildGemi3D } from './gemiler3d';
 import { MODEL, modelKur } from './modeller';
-import { arenaKur, karaborsaKur, sondur } from './yapilar';
+import { arenaKur, karaborsaKur, sondur, yikikYapiKur } from './yapilar';
 
 const MAX_ROCKS = 24;
 const MAX_NODES = 32;
@@ -61,7 +61,7 @@ function instancedFromGlb(
     return out;
 }
 
-function buildObjMesh(tur: ObjPaket['tur']): { g: THREE.Group; spin: THREE.Object3D | null } {
+function buildObjMesh(tur: ObjPaket['tur'], ad: string): { g: THREE.Group; spin: THREE.Object3D | null } {
     const g = new THREE.Group();
     let spin: THREE.Object3D | null = null;
 
@@ -82,6 +82,9 @@ function buildObjMesh(tur: ObjPaket['tur']): { g: THREE.Group; spin: THREE.Objec
         g.add(buildGemi3D(5, 'kervan', 15, new THREE.Color(0xff2a18)).g);
     } else if (tur === 'karaborsa') {
         g.add(karaborsaKur());
+    } else if (tur === 'yapi') {
+        g.add(yikikYapiKur(ad));
+        g.position.y = -70;
     } else {
         const m = modelKur('kule', 260).g;   // Sinyal Kulesi
         m.position.y = 40;
@@ -223,7 +226,7 @@ export class ObjektifCizim {
             let rec = this.objGruplar.get(o.id);
             if (!rec || rec.tur !== o.tur) {
                 if (rec) this.grup.remove(rec.g);
-                const built = buildObjMesh(o.tur);
+                const built = buildObjMesh(o.tur, o.ad);
                 const basYon = (o.vx !== undefined && o.vz !== undefined && Math.hypot(o.vx, o.vz) > 1) ? Math.atan2(o.vx, o.vz) : 0;
                 rec = { tur: o.tur, g: built.g, spin: built.spin, wx: o.x, wz: o.z, yon: basYon };
                 rec.g.rotation.y = basYon;

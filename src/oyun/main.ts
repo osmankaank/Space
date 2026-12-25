@@ -199,6 +199,7 @@ class Oyun {
             this.ist.durum(d);
             this.yazilar.olaylar(d, this.bag.id);
             for (const o of d.ol) if (o[0] === 't' && !this.sinema.suruyor && (!o[2] || o[2] === this.bag.id)) this.pen.telsiz.soyle(o[1]);
+            for (const o of d.ol) if (o[0] === 'kayit' && o[1] === this.bag.id) this.pen.telsiz.kayit(o[2], o[3]);
             this.tahmin.duzelt(d, d.g.find(x => x.id === this.bag.id));
             this.tSunucu = Math.abs(this.tSunucu - d.w.t) > 0.5 ? d.w.t : this.tSunucu + (d.w.t - this.tSunucu) * 0.1;
             if (!this.boot.classList.contains('hidden') && this.bag.durum === 'acik') this.bootCiz();

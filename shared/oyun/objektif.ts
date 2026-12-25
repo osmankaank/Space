@@ -11,14 +11,15 @@ import { karis, type Sistem } from './galaksi';
 import { HALKALAR } from './halka';
 import type { Nadirlik, TurId } from './parca';
 import { zarci, type StarSystem } from './sistem';
+import { YAPI_ADI, sistemYapisi } from './yapi';
 import { sistemKarsilasmalari } from './yildiz';
 
 export type ObjTur =
-    | 'kervan' | 'kruvazor' | 'yarik' | 'arena' | 'kule' | 'iz_surme' | 'karaborsa';
+    | 'kervan' | 'kruvazor' | 'yarik' | 'arena' | 'kule' | 'iz_surme' | 'karaborsa' | 'yapi';
 
 export const OBJ_ADI: Record<ObjTur, string> = {
     kervan: 'Konvoy', kruvazor: 'Dev Kruvazör Enkazı', yarik: 'Çöküş Yarığı', arena: 'Arena', kule: 'Sinyal Kulesi',
-    iz_surme: 'Av', karaborsa: 'Kara Borsa',
+    iz_surme: 'Av', karaborsa: 'Kara Borsa', yapi: 'Terk Edilmiş Yapı',
 };
 /** Sıra zarın parçası: yeni tür sona eklenir. */
 export const OBJ_TURLERI = Object.keys(OBJ_ADI) as ObjTur[];
@@ -178,6 +179,15 @@ function hepsiniKur(sys: StarSystem, sis: Sistem, zar: () => number): ObjektifDu
             ilerleme: 0, sure: 0, carpan: 1, korsan: false,
             vx: 0, vz: 0, hedefX: Math.round(hed.x), hedefZ: Math.round(hed.z), rotaIndeks: 1,
             izler: [], dugumler, icT: 0, yarikR: 0,
+        });
+    }
+
+    // Terk edilmiş yapı: sürüsü temizlenir, yanında durulunca kaydı dinlenir (yapi.ts)
+    {
+        const p = yerSec(4, 2300);
+        out.push({
+            id: `${sis.kod}/olay_yapi`, tur: 'yapi', ad: YAPI_ADI[sistemYapisi(sis) ?? 'istasyon'], x: p.x, z: p.z, gizli: false, durum: 'bekliyor',
+            ilerleme: 0, sure: 0, carpan: 1, korsan: false, vx: 0, vz: 0, hedefX: p.x, hedefZ: p.z, rotaIndeks: 0, izler: [], dugumler: [], icT: 0, yarikR: 0,
         });
     }
 

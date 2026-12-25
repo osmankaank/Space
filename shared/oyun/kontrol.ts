@@ -8,6 +8,7 @@ import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri, type HalkaTur } from './halka';
 import { ADIMLAR, DUSMUS_ISTASYON, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimNo, hikayeYeri, isiklar, type Tetik } from './hikaye';
 import { KARNE_OZ, karsilasmaBitti, tarafKati, type Pilot } from './evren';
+import { YAPI_KAYIT, YAPI_MADEN, sistemYapisi } from './yapi';
 import { SERI_SN, seriKati } from './seviye';
 import { YER_ISI, yerAdim, type SahneDurum } from './sahneler';
 import { BASLANGIC, DUSMUS_ILK, GERCEK_PAY, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sonukYildizlar, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
@@ -593,6 +594,24 @@ const dt = 1 / D.TICK_HZ;
     kes(2); ok(galaksiDurumu(e, p).sr === undefined, 'iki kesim seri sayılmaz');
     kes(9); ok(galaksiDurumu(e, p).sr?.[0] === 11, 'seri sayılır'); kos(3); kes(1); ok(galaksiDurumu(e, p).sr?.[0] === 12, 'süre dolmadan gelen kesim sürdürür');
     kos(SERI_SN + 0.2); ok(galaksiDurumu(e, p).sr === undefined, 'beş saniye kesim yoksa seri biter');
+}
+
+// ---------------------------------------------------------------- terk edilmiş yapılar
+{
+    const l = galaksi().filter(s => !s.han), v = l.filter(s => sistemYapisi(s));
+    ok(v.length / l.length > 0.23 && v.length / l.length < 0.27 && !HANLAR.some(h => sistemYapisi(h)) && v.slice(0, 50).every(s => sistemYapisi(s) === sistemYapisi(sistemBul(s.kod)!)), `yıldızların dörtte birinde yapı (%${(v.length / l.length * 100).toFixed(1)})`);
+    ok(Object.values(YAPI_KAYIT).flat().length === 40 && Object.values(YAPI_KAYIT).flat().every(s => s.length <= 130 && !s.includes('!')), 'kırk kayıt, kısa ve ünlemsiz');
+    const e = evrenKur(63), p = giris(e, 'y', 'Y', () => Object.assign(deneyimli('Y'), { hikaye: adimNo('sir') })), kos = (sn: number) => { for (let i = 0; i < sn * 20; i++) evrenAdim(e, dt); };
+    const s = komsular(HANLAR[0]).find(q => sistemYapisi(q))!;
+    evrenNiyet(e, 'y', { t: 'god', k: 'git', a: [s.kod] }); kos(SICRAMA_YOLU + 0.3);
+    const su = e.sistemler[p.oda], o = su.objektifler.find(q => q.tur === 'yapi')!, g = su.gemiler.y, m = sistemMadeni(s).tur, once = p.kayit.maden[m];
+    ok(!!o, 'yapı yıldızda durur');
+    Object.assign(g, { x: o.x + 300, z: o.z, hiz: 0, olumsuz: true }); kos(0.2);
+    ok(o.durum === 'aktif' && o.ilerleme === 0 && aktifBolge(su, p)!.dunya.dusmanlar.length >= 4, 'yaklaşınca sürüsü uyanır');
+    kos(5); ok(o.durum === 'aktif', 'sürü varken kayıt okunmaz');
+    hepsiniOldur(aktifBolge(su, p)!.dunya); su.olaylar.length = 0; kos(3.3);
+    ok(o.durum === 'tamam' && p.kayit.maden[m] === once + YAPI_MADEN && su.olaylar.some(q => q[0] === 'kayit' && q[1] === 'y' && q[3].length > 20), 'temizlenince kaydı çalar, madeni verir');
+    kos(0.2); ok(bitenler(e).includes(`${s.kod}|yapi`), 'yarım saat geri gelmez');
 }
 
 // ---------------------------------------------------------------- GOD
@@ -2411,7 +2430,7 @@ for (const tur of ['bekci', 'boss'] as const) {
     const zn = [0, 0, 0, 0], uclu = new Set<string>();
     for (const s of galaksi()) {
         zn[sistemMadeni(s).zengin]++;
-        const t = sistemKarsilasmalari(s).filter(q => q !== 'karaborsa');
+        const t = sistemKarsilasmalari(s).filter(q => q !== 'karaborsa' && q !== 'yapi');
         if (t.length !== 3 || new Set(t).size !== 3) ok(false, `${s.kod}: üç ayrı karşılaşma`);
         uclu.add([s.yildiz, ...t.sort()].join());
     }

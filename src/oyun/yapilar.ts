@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { HANEDANLAR, tersane } from '../../shared/oyun/hanedan';
 import type { Sistem } from '../../shared/oyun/galaksi';
 import { zarci } from '../../shared/oyun/sistem';
+import { YAPI_ADI } from '../../shared/oyun/yapi';
 import { vurusEkle } from './mermiCizim';
 import { modelKur, type ModelAd } from './modeller';
 
@@ -62,6 +63,29 @@ export function istasyonKur(s: Sistem): THREE.Group {
     if (dusmus) { sondur(g, 0.34); g.rotation.set(0.1, 0, -0.14); return g; }
     const h = tersane(s.kod);
     if (h && h !== 'demirkor') vurusEkle(g, new THREE.Color(HANEDANLAR[h].renk));
+    return g;
+}
+
+/** Terk edilmiş yapı: istasyonla aynı modüllerden, küçük, kırık ve sönük. `ad` türünü söyler (yapi.ts). */
+export function yikikYapiKur(ad: string): THREE.Group {
+    const g = new THREE.Group(), koy = (m: ModelAd, boy: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { const n = modul(m, boy); n.position.set(x, y, z); n.rotation.set(rx, ry, rz); g.add(n); };
+    if (ad === YAPI_ADI.rafineri) {
+        koy('depo', 230, 0, 0, 0);
+        koy('depo', 230, 215, -14, 30, 0.1, 0.25, 0.12);
+        koy('depo', 230, -225, 26, -60, -0.2, -0.5, 0.3);
+        koy('kol', 260, 40, 10, 240, 0.1, 0.1, 0);
+    } else if (ad === YAPI_ADI.gozlemevi) {
+        koy('gobek', 210, 0, 0, 0);
+        koy('kule', 270, 0, 150, 0, 0.12, 0.6, 0.16);
+        koy('kol', 220, 60, -20, 200, 0.25, 0.5, 0.2);
+    } else {
+        koy('gobek', 260, 0, 0, 0);
+        koy('kol', 260, 0, 0, 235, 0.04, 0, 0.1);
+        koy('depo', 190, 235, 40, -50, 0.4, 1.3, 0.35);
+        koy('kol', 220, -330, -30, 60, -0.3, -1.1, 0.5);
+    }
+    sondur(g, 0.4);
+    g.rotation.set(0.12, 0.7, -0.1);
     return g;
 }
 

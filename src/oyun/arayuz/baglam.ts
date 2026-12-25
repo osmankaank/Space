@@ -57,6 +57,7 @@ export function etkilesim(d: Pick<DurumPaketi, 'obj'> & Partial<Pick<DurumPaketi
             eylemler = [{ ad: 'Çık, ganimeti al', n: { t: 'arenaSec', objId: o.id, devam: false } }, { ad: 'Sonraki tur', n: { t: 'arenaSec', objId: o.id, devam: true }, not: '+1 tehlike, iki kat ödül' }];
         } else if (o.d === 'a') durum = `Tur ${o.tn ?? 1}/5 · ×${o.cp}`;
     } else if (o.tur === 'kule' && o.d === 'a') durum = `${Math.ceil(o.sr)} sn · gövde %${o.dg[0]?.[4] ?? 100}`;
+    else if (o.tur === 'yapi' && o.d === 'a') durum = o.il < 1 ? 'Çevresindeki yaratıkları temizle' : o.sr > 0 ? `Kayıt okunuyor · ${Math.ceil(3 - o.sr)} sn` : 'Kaydı dinlemek için yanına git';
     else if (o.tur === 'kruvazor') {
         const jen = o.dg.find(q => q[1] === 'jenerator' && q[5] === 1), cek = o.dg.find(q => q[1] === 'cekirdek' && q[5] === 1);
         if (o.sr > 0) durum = `Çekirdek patlıyor: ${Math.ceil(o.sr)} sn · ${mesafeYaz(950)} dışına çık`;

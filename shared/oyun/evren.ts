@@ -60,6 +60,7 @@ import { eslikIste, kaptanAdim, kaptanDurumuKur, kaptanOldu, kaptanlarSaniye, ty
 import { BOLUMLER, BOLUM_SIRA, bolumVarMi, bolumYap, type Bolum } from './bolum';
 import { avPuani, hikayePuani, ihtiyac, karsilasmaPuani, tecrubeEkle, SERI_SN, seriKati } from './seviye';
 import { TAKAS_KILIT, bosTeklif, takasUygula, teklifGecerli, type Takas, type TakasPaketi, type TakasYani, type Teklif } from './takas';
+import { YAPI_ADI, YAPI_MADEN, sistemYapisi, yapiKaydi } from './yapi';
 import { KIMLIK, dusmanAcik, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { SC, sistemPoiListesi, type ScPoi } from './supercruise';
 import { UC, kuyular, ucusAdimi, ucusCarpani, varisR } from './ucus';
@@ -2204,6 +2205,31 @@ function objektiflerAdim(e: Evren, su: SistemOdasi, pilotlar: Pilot[], dt: numbe
                             mesajSistem(su, `Arena ${tur}. tur temiz. Ganimeti al ya da iki katına oyna`);
                         }
                     }
+                }
+            }
+        }
+
+        // Terk edilmiş yapı: sürüsü ölür, yanında üç saniye durulur, kaydı çalar ve yıldızın madeni alınır
+        if (o.tur === 'yapi' && yakinPilot.g.hiz <= SC.FTL_ESIK) {
+            if (o.durum === 'bekliyor' && yakinPilot.d < 1_100) {
+                o.durum = 'aktif';
+                const b = bolgeGetir(o), ozel = KIMLIK[su.sistem.yildiz].dusman.filter(t => dusmanAcik(t, sv));
+                objPilotaBagla(b, yakinPilot.p, yakinPilot.g);
+                for (let i = 0, n = 4 + Math.floor(sv / 2); i < n; i++) {
+                    const a = (i / n) * Math.PI * 2 + su.zar();
+                    objDusmanDogur(b.dunya, i === 0 && ozel.length ? ozel[Math.floor(su.zar() * ozel.length)] : i % 3 === 1 ? 'avci' : 'suru', o.x + Math.cos(a) * 330, o.z + Math.sin(a) * 330, yakinPilot.p.id);
+                }
+            } else if (o.durum === 'aktif') {
+                const b = bolgeGetir(o);
+                objPilotaBagla(b, yakinPilot.p, yakinPilot.g);
+                const surude = b.dunya.dusmanlar.some(d => !d.olu && !d.gemi && !d.uyuyor && Math.hypot(d.x - o.x, d.z - o.z) < 1_300);
+                o.ilerleme = surude ? 0 : 1;
+                o.sure = surude || yakinPilot.d > 360 ? 0 : o.sure + dt;
+                if (o.sure >= 3) {
+                    o.durum = 'tamam';
+                    const tur = sistemYapisi(su.sistem)!, m = sistemMadeni(su.sistem).tur;
+                    for (const p of pilotlar) if (Math.hypot(su.gemiler[p.id].x - o.x, su.gemiler[p.id].z - o.z) < 1_600) { madenVer(p, m, YAPI_MADEN); su.olaylar.push(['kayit', p.id, YAPI_ADI[tur], yapiKaydi(su.sistem, tur)]); }
+                    karsilasmaBitti(su, o);
                 }
             }
         }

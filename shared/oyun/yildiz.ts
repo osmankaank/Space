@@ -1,5 +1,6 @@
 // Yıldız kimliği: her sınıfın madeni, düşmanı, ganimet eğilimi ve karşılaşmaları. Tek tablo;
 // düşman, ganimet, karşılaşma, damar ve harita hep buradan okur. Saklanmaz, adresten hesaplanır.
+import { sistemYapisi } from './yapi';
 import type { DusmanTur } from './dunya';
 import { karis, zenginlik, type Sistem } from './galaksi';
 import type { EkId } from './ekler';
@@ -47,12 +48,13 @@ export const GOREV_KARSILASMA: Readonly<Record<string, ObjTur>> = { 'VM-91-4': '
 /** Üç karşılaşması da belli yıldız: 2. perdenin ilk emri hanedana göre değişir. */
 const SABIT_UCLU: Readonly<Record<string, readonly ObjTur[]>> = { 'TS-32-9': ['kervan', 'kule', 'kruvazor'] };
 
-/** Sistemde bulunan karşılaşmalar: sınıfın dördünden üçü, seyrek bir de Kara Borsa. */
+/** Sistemde bulunan karşılaşmalar: sınıfın dördünden üçü, seyrek bir de Kara Borsa, dörtte birinde terk edilmiş bir yapı. */
 export function sistemKarsilasmalari(s: Sistem): ObjTur[] {
     const l: ObjTur[] = [...KIMLIK[s.yildiz].karsilasma], out: ObjTur[] = [], sabit = GOREV_KARSILASMA[s.kod];
     if (SABIT_UCLU[s.kod]) return [...SABIT_UCLU[s.kod]];
     if (sabit) { out.push(sabit); if (l.includes(sabit)) l.splice(l.indexOf(sabit), 1); }
     for (let i = out.length; i < 3; i++) out.push(l.splice(karis(s.tohum, i, 0x0b1e) % l.length, 1)[0]);
     if (pay(s, 9, 0x0b1e) < (s.yildiz === 'karadelik' ? 0.4 : 0.08)) out.push('karaborsa');
+    if (sistemYapisi(s)) out.push('yapi');
     return out;
 }

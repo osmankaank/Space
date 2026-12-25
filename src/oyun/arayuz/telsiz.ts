@@ -23,6 +23,9 @@ export class TelsizKuyruk {
         return true;
     }
 
+    /** Tabloda olmayan tek söz (terk edilmiş yapının kaydı): hikâyenin arkasında bekler. */
+    ekleSatir(satir: Satir): void { this.sira.push({ kod: 'g_kayit', satir }); }
+
     /** Söylenen satır ve görev sözleri kalır, hikâyenin sıradakileri silinir (yeni adım gelince eski sözün hükmü yok). */
     kirp(): void { this.sira = this.sira.filter((s, i) => (i === 0 && this.calan) || s.kod.startsWith('g_')); }
 
@@ -55,6 +58,7 @@ export class Telsiz {
     get dolu(): boolean { return this.kuyruk.dolu; }
 
     soyle(kod: string): void { this.kuyruk.ekle(kod); }
+    kayit(kim: string, soz: string): void { this.kuyruk.ekleSatir({ kim, soz }); }
     kirp(): void { this.kuyruk.kirp(); }
 
     guncelle(dt: number): void {
