@@ -35,6 +35,8 @@ import { KAPTANLAR, eslikBedeli, kaptanKaydi, kaptanSeviyesi, kaptanlariHazirla,
 import { ilanlarSatilir } from './pazar';
 import { TABAN, bedel, borsaVar, fiyat, islem, parcaDegeri, piyasaAdim, piyasaKur, piyasaOku, satilmaSansi } from './piyasa';
 import { KUYU, kapi } from './kuyu';
+import { dovusturet } from './deneme';
+import { MUHAFIZ_SOZ, muhafizCani } from './muhafiz';
 import { BOLUMLER, BOLUM_SIRA, beklenenBolumler, bolumEngeli, bolumKareleri, bolumYap } from './bolum';
 import { KAPSUL_TAVAN, avPuani, ihtiyac, kapsulIcerigi, karsilasmaPuani, tecrubeEkle } from './seviye';
 import { SC, mesafeYaz, sistemPoiListesi } from './supercruise';
@@ -466,6 +468,22 @@ const dt = 1 / D.TICK_HZ;
     cikis(e, 'a');
     ok(!Object.values(e.sistemler).some(s => s.kuyu), 'kopunca maç kapanır');
     ok(gir('a', 4).sistem === 'Sultanhanı', 'dönen pilot istasyonunda');
+}
+
+// ---------------------------------------------------------------- muhafızlar: her birinin kendi dövüşü
+{
+    for (const ad of ['Ninurta', 'Erra', 'Teşup', 'Enkidu']) {
+        const kacan = [1, 2, 3, 4].map(i => dovusturet(ad, 3, 6, true, 40 + i)), duran = [1, 2, 3, 4].map(i => dovusturet(ad, 3, 6, false, 40 + i));
+        const sure = kacan.reduce((n, q) => n + q.sure, 0) / 4;
+        ok(kacan.filter(q => q.kazandi).length >= 3 && duran.filter(q => q.kazandi).length <= 1, `${ad}: kaçan yener, yerinde duran yenilir`);
+        ok(sure > 9 && sure < 70, `${ad}: dövüş ${sure.toFixed(0)} sn sürer`);
+    }
+    const w = sistemKur({ tohum: 3, seviye: 3, tur: 'savas', boss: 'Ninurta', bos: true, zar: 3, yariCap: 3_200, muhafiz: false } as never), g = gemiEkle(w, 'a', 'A', yapiOf(kaptanKaydi(KAPTANLAR[0], 6))), d = objDusmanDogur(w, 'boss', 500, 0, 'a');
+    const vur = (x: number, z: number) => { Object.assign(g, { x, z }); d.yon = Math.PI / 2; d.x = 500; d.z = 0; const c = d.can; dusmanaHasar(w, d, 1_000, g, null); return c - d.can; };
+    const on = vur(900, 0), arka = vur(100, 0);
+    ok(on < arka * 0.25, `Ninurta'nın önü hasarı yutar, arkası yutmaz (${on.toFixed(0)} / ${arka.toFixed(0)})`);
+    d.sersem = 2; ok(vur(900, 0) > on * 3, 'sersemleyen Ninurta\'nın kalkanı düşer');
+    ok(muhafizCani('Ninurta', 1) === 1 && muhafizCani('Ninurta', 10) > 5 && muhafizCani('Namtar', 10) === 1 && Object.values(MUHAFIZ_SOZ).every(s => s.length > 10 && s.length < 90), 'içeride muhafızın canı artar; her birinin nasıl yenildiği tek cümle');
 }
 
 // ---------------------------------------------------------------- kayıt surum 12: eski gemiler çekirdeğe taşınır, kareler bölüm olur

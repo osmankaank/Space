@@ -1683,3 +1683,11 @@ body.montaj #arayuz, body.montaj :is(.rehber, .rehber-isik, #sahne-yazi) { opaci
 .ky-son td:first-child { border-left: 3px solid var(--c); font-weight: 600; }
 .ky-son p { margin-top: 10px; font-size: 12.5px; color: var(--soluk); }
 body.kuyuda #arayuz .pencere[data-id="gorev"] { display: none; }
+
+/* Kısa büyük yazı: muhafız uyandı, perde açıldı */
+.perde-yazi { position: fixed; left: 50%; top: 24vh; z-index: 58; width: min(760px, 90vw); transform: translateX(-50%); text-align: center; pointer-events: none; text-shadow: 0 2px 18px #000, 0 0 3px #000; animation: perde-yazi 4.6s cubic-bezier(.2, .9, .3, 1) both; }
+.perde-yazi b { display: block; font-size: 52px; font-weight: 600; letter-spacing: 10px; margin-left: 10px; text-transform: uppercase; }
+.perde-yazi.muhafiz b { color: #ff9a86; }
+.perde-yazi p { font-size: 16px; color: #dbe5f3; }
+.perde-yazi.uzun { animation-duration: 8s; }
+@keyframes perde-yazi { 0% { opacity: 0; letter-spacing: 4px; } 12%, 76% { opacity: 1; } 100% { opacity: 0; } }

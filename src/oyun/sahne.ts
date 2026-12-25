@@ -15,6 +15,7 @@ import { fitTo } from './cizim';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
 import { MODEL, modelKur } from './modeller';
+import { muhafizKodu } from '../../shared/oyun/muhafiz';
 import { istasyonKur, sondur } from './yapilar';
 import { KuyuCizim } from './kuyuCizim';
 import { IsaretVfx } from './isaretVfx';
@@ -673,6 +674,7 @@ export class Sahne {
                 g.add(govde.g);
                 // Önden vuruşu kesen kalkan görünür
                 if (onAci) this.kalkan.yay(g, onAci, boy * 0.62, tur === 11 ? 0xfff0c4 : 0x4de8ff);
+                else if (tur === 2 && ['ninurta', 'labarna'].includes(muhafizKodu(d.w.ba))) this.kalkan.yay(g, 1.1, boy * 0.66, 0xffb060);
                 b = { g, govde, x, z, yon, boss: tur === 2, vurus: govde.vurus, yari: boy * 0.34, onAci };
                 this.sahne.add(g);
                 this.buyukler.set(id, b);

@@ -24,6 +24,7 @@ import type { Bolum } from '../../../shared/oyun/bolum';
 import { Pazar, borsaHtml } from './borsa';
 import { KuyuPaneli, kuyuHtml } from './kuyuPen';
 import { KUYU } from '../../../shared/oyun/kuyu';
+import { MUHAFIZ_SOZ, muhafizKodu } from '../../../shared/oyun/muhafiz';
 import { KapsulPaneli } from './kapsul';
 import { tersaneHtml } from './tersane';
 import { sistemMadeni } from '../../../shared/oyun/yildiz';
@@ -678,7 +679,7 @@ export class Pencereler {
                 if (!ad) {
                     const b = dusmanBasligi(e[1], e[8] ?? 0, ekCoz(e[9] ?? 0), d.w.ba);
                     ad = b.ad; renk = b.renk;
-                    ekler = b.etiketler.map(q => `<span title="${q.soz}"><b>${q.ad}</b> ${q.soz}</span>`).join('');
+                    ekler = (e[1] === 2 ? `<span>${MUHAFIZ_SOZ[muhafizKodu(d.w.ba)]}</span>` : '') + b.etiketler.map(q => `<span title="${q.soz}"><b>${q.ad}</b> ${q.soz}</span>`).join('');
                 }
                 oran = e[5] / e[6]; metin = `${sayi(e[5])} / ${sayi(e[6])}`;
                 saldirgan = (e[7] & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli)) !== 0;

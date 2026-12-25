@@ -13,6 +13,7 @@ import {
     type BiyomDurum, type BiyomTur,
 } from './biyom';
 import { damarAdim, kristalKirildi, type Damar } from './damar';
+import { muhafizAdim, muhafizCani, muhafizCarpani, type MuhafizHali } from './muhafiz';
 import { D, kalabalik, seviyeCan, seviyeHasar, seviyeKredi } from './denge';
 import { bosa, pvpHasari, pvpTavan, vurabilir } from './duello';
 import { coskunHasar, coskunHiz, ekAdim, ekHasar, ekMermiBitti, ekOlum, ekTak, ekVurus, dengeVur, ekZaman, liderYap, muhafizEkleri, nadirYap, type EkId } from './ekler';
@@ -198,6 +199,8 @@ export interface Dusman {
     /** Korlu'nun yeniden yakabilmesine kalan. */
     korT?: number;
     /** Sersemliğe kalan: kıpırdamaz, %50 fazla hasar alır. */
+    /** Muhafızın süren saldırısı (muhafiz.ts). */
+    mh?: MuhafizHali;
     sersem?: number;
     /** Denge çubuğu 0-1: Roket ve Şok doldurur, dolunca sersemler. `dengeT` son ağır vuruştan bu yana (eksi: henüz dolmaz). */
     denge?: number;
@@ -648,8 +651,8 @@ interface DogusAyari {
 function dusmanYap(w: Dunya, tur: DusmanTur, x: number, z: number, o: DogusAyari = {}): Dusman {
     const L = w.seviye;
     const s = DEGER[tur];
-    const oyuncu = Math.max(w.oyuncu, Object.keys(w.gemiler).length, 1);
-    const can = s.can * seviyeCan(L) * (1 + D.OYUNCU_CAN * (oyuncu - 1));
+    const oyuncu = Math.max(w.oyuncu, Object.values(w.gemiler).filter(g => !g.bot).length, 1);
+    const can = s.can * seviyeCan(L) * (1 + D.OYUNCU_CAN * (oyuncu - 1)) * (tur === 'boss' ? muhafizCani(w.bossAd, L) : 1);
     const p = alanaKis(x, z, 60, w.merkezX, w.merkezZ, w.yariCap);
     const varsSaldirgan = tur === 'avci' || tur === 'topcu' || tur === 'mayinci' || tur === 'baglayici' || tur === 'kapan';
     const d: Dusman = {
@@ -947,6 +950,7 @@ export function dusmanaHasar(w: Dunya, d: Dusman, miktar: number, g: Gemi | null
         while (fark < -Math.PI) fark += PI2;
         if (Math.abs(fark) <= 1.134) gercekMiktar *= 0.15;
     }
+    if (d.tur === 'boss') gercekMiktar *= muhafizCarpani(w, d, g);
     if (d.tur === 'kapan') d.gizli = false;
     // Taşıyıcı kalkan bağı: -%70 hasar azaltma
     if ((d.kalkanBagli ?? 0) > 0) gercekMiktar *= 0.30;
@@ -1760,7 +1764,10 @@ function dusmanlar(w: Dunya, dt: number): void {
                         }
                     }
 
-                    if (d.tur === 'boss') bossSaldirisi(w, d, dt);
+                    if (d.tur === 'boss') muhafizAdim(w, d, dt, {
+                        gemiler: canliGemiler(w), ara: D.BOSS_SALDIRI,
+                        cagir: n => Array.from({ length: n }, (_, i) => dusmanYap(w, 'avci', d.x + Math.sin(i * 2.1) * 260, d.z + Math.cos(i * 2.1) * 260, { saldirgan: true, inatci: true, ofke: yeniHedef(w, d) }).id),
+                    });
                     // Kapan: pusu açılınca 3 gizli mayın + kırmızı lazer ızgarası kurar
                     if (d.tur === 'kapan') {
                         d.gizli = false;
@@ -1857,36 +1864,6 @@ function dusmanlar(w: Dunya, dt: number): void {
         if ((vx || vz) && !(hedefeDoner && d.ofke && !d.donus)) d.yon = Math.atan2(vx, vz);
         const p = alanaKis(d.x, d.z, 0, w.merkezX, w.merkezZ, w.yariCap);
         d.x = p.x; d.z = p.z;
-    }
-}
-
-function bossSaldirisi(w: Dunya, b: Dusman, dt: number): void {
-    b.saldiriT -= dt;
-    if (b.saldiriT > 0) return;
-    b.saldiriT = D.BOSS_SALDIRI;
-    const gs = canliGemiler(w);
-    if (!gs.length) return;
-    const hasar = b.hasar * 3.2;
-    const alan = (a: Omit<KirmiziAlan, 'id' | 'kalan'>) => w.alanlar.push({ ...a, id: w.sonrakiId++, kalan: a.toplam });
-    switch (b.sira++ % 4) {
-        case 0:   // daire: her oyuncunun altına
-            for (const g of gs) alan({ sekil: 0, x: g.x, z: g.z, r: 150, r2: 0, x2: 0, z2: 0, toplam: 1.5, hasar });
-            break;
-        case 1:   // halka: boss'un çevresi, içi güvenli
-            alan({ sekil: 1, x: b.x, z: b.z, r: 200, r2: 560, x2: 0, z2: 0, toplam: 1.6, hasar: hasar * 1.2 });
-            break;
-        case 2: { // çağrı (§4): yanına küçük bir grup (seviye 1'de 2 Gezgin)
-            const n = 2 + Math.floor((w.seviye - 1) / 2);
-            grupKur(w, b.x, b.z, n, { saldirgan: true, inatci: true, ofke: yeniHedef(w, b) }, 200);
-            w.olaylar.push(['s', `${w.bossAd ?? 'Boss'} yardım çağırdı!`]);
-            break;
-        }
-        case 3: { // şerit: boss'tan bir oyuncuya
-            const g = gs[Math.floor(w.zar() * gs.length) % gs.length];
-            const dx = g.x - b.x, dz = g.z - b.z, dd = hipot(dx, dz) || 1;
-            alan({ sekil: 2, x: b.x, z: b.z, r: 85, r2: 0, x2: b.x + dx / dd * 1300, z2: b.z + dz / dd * 1300, toplam: 1.5, hasar: hasar * 1.3 });
-            break;
-        }
     }
 }
 

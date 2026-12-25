@@ -7,6 +7,7 @@ import { acilista, adimBul, adimNo } from '../../shared/oyun/hikaye';
 import { bolumEngeli } from '../../shared/oyun/bolum';
 import { enUzakKamera } from './gemiler3d';
 import { MontajSahnesi } from './montaj';
+import { MUHAFIZ_SOZ, muhafizKodu } from '../../shared/oyun/muhafiz';
 import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
 import { SC } from '../../shared/oyun/supercruise';
 import { UC, hizliOran, kameraZoomOrani, ucusCarpani } from '../../shared/oyun/ucus';
@@ -351,6 +352,17 @@ class Oyun {
         this.niyet({ t: 'topla', id });
     }
 
+    private sonFaz = '';
+    /** Ortada kısa büyük yazı: muhafız uyandı, perde açıldı. Uçuşu durdurmaz. */
+    perdeYazisi(baslik: string, alt: string, sinif = ''): void {
+        document.querySelector('.perde-yazi')?.remove();
+        const el = document.createElement('div');
+        el.className = `perde-yazi ${sinif}`;
+        for (const [t, m] of [['b', baslik], ['p', alt]] as const) { const q = document.createElement(t); q.textContent = m; el.appendChild(q); }
+        el.addEventListener('animationend', e => { if (e.target === el) el.remove(); });
+        document.body.appendChild(el);
+    }
+
     /** Açılış ve montaj sahnesinde girdi yok sayılır. */
     private get kilitli(): boolean { return this.sinema.kilitli || this.montaj.suruyor; }
 
@@ -571,6 +583,7 @@ class Oyun {
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
             this.montaj.guncelle();
             this.pen.kare(dt);
+            if (d.w.f !== this.sonFaz) { if (d.w.f === 'boss' && this.sonFaz && d.w.ba) this.perdeYazisi(d.w.ba, MUHAFIZ_SOZ[muhafizKodu(d.w.ba)], 'muhafiz'); this.sonFaz = d.w.f; }
             document.body.classList.toggle('tunelde', yolda);
             if (me && !me.olu) sceneManager.enUzak(enUzakKamera(me.gid, me.ada ?? 0));
             this.pen.sinemaSuruyor = this.sinema.suruyor || this.montaj.suruyor;
