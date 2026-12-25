@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
+import { DUSMAN_BAYRAK } from '../../shared/oyun/ag';
 import { PERDELER, acilista, adimBak, adimBul, adimNo, isiklar } from '../../shared/oyun/hikaye';
 import { kapanisAc } from './arayuz/kapanis';
 import { SERI_KADEME, seriKati } from '../../shared/oyun/seviye';
@@ -355,10 +356,13 @@ class Oyun {
     /** Saldırı emri verildi ve oyuncu o andan beri yön vermedi: gemi menzile kendi girer. */
     private kovala = false;
     private kovalaT = 0;
+    private kovalaAn = 0;
     private kovalaAdim(dt: number): void {
         const me = this.bag.d?.g.find(x => x.id === this.bag.id), ben = this.bag.ben;
         if (!this.kovala || !me || !ben) return;
-        if (me.olu || me.k === null || me.v > SC.FTL_ESIK || me.gaz > 0) { this.kovala = false; return; }
+        // Emir sunucudan dönene kadar hedef boş görünür: bir saniye beklenir
+        if (me.olu || (me.k === null && performance.now() - this.kovalaAn > 1_000) || me.v > SC.FTL_ESIK || me.gaz > 0) { this.kovala = false; return; }
+        if (me.k === null) return;
         if ((this.kovalaT -= dt) > 0) return;
         this.kovalaT = 0.35;
         const y = yaklasmaNoktasi(this.tahmin.durum() ?? me, this.sahne.konum(me.k, this.bag.d!, this.bag.id), ben.yapi.silahlar.find(s => s.pid === ben.yapi.cubuk[0])?.menzil ?? 0);
@@ -476,7 +480,7 @@ class Oyun {
                     this.secimTiki = true;
                     this.ogrendiIsaretle('hedef_sec');
                     // Seçili düşmana ikinci tık saldırıyı başlatır
-                    if (me?.k === dusman && !e.ctrlKey) { if (!me.s) this.bosluk(); else this.kovala = true; return; }
+                    if (me?.k === dusman && !e.ctrlKey) { if (!me.s) this.bosluk(); else { this.kovala = true; this.kovalaAn = performance.now(); } return; }
                     this.niyet({ t: 'kilit', id: dusman });
                     ses.cal('kilit');
                     if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
@@ -537,21 +541,27 @@ class Oyun {
         });
     }
 
+    /** Hedef yokken en yakın düşmanı, düşman yoksa maden kayasını seçer (pilot seçilmez). */
+    private yakiniSec(): boolean {
+        const uzak = (q: { x: number; z: number }) => Math.hypot(q.x - this.sahne.ox, q.z - this.sahne.oz);
+        const e = this.bag.d!.e.map(q => ({ id: q[0], kaya: q[1] === 12, parlak: (q[7] & DUSMAN_BAYRAK.parlak) !== 0, x: q[2], z: q[3] }));
+        const enYakin = (l: { id: number; x: number; z: number }[], r: number) => l.filter(q => uzak(q) < r).sort((a, b) => uzak(a) - uzak(b))[0]?.id;
+        const yakin = enYakin([...this.ist.suru.values(), ...e.filter(q => !q.kaya)], OTO_HEDEF) ?? enYakin(e.filter(q => q.parlak), OTO_HEDEF * 2) ?? enYakin(e.filter(q => q.kaya), OTO_HEDEF * 2);
+        if (yakin === undefined) return false;
+        this.niyet({ t: 'kilit', id: yakin });
+        ses.cal('kilit');
+        return true;
+    }
+
     bosluk(): void {
         const me = this.bag.d?.g.find(x => x.id === this.bag.id);
         if (!me || me.olu) return;
         if (me.v > SC.FTL_ESIK || me.gaz > 0) { this.yazilar.mesaj('Hızlanırken ateş edilmez'); return; }
-        if (me.k === null) {
-            // Hedef yoksa ekrandaki en yakın düşman seçilir
-            const uzak = (q: { x: number; z: number }) => Math.hypot(q.x - this.sahne.ox, q.z - this.sahne.oz);
-            const yakin = [...this.ist.suru.values(), ...this.bag.d!.e.filter(e => e[1] !== 12).map(e => ({ id: e[0], x: e[2], z: e[3] }))].filter(q => uzak(q) < OTO_HEDEF).sort((a, b) => uzak(a) - uzak(b))[0]?.id;
-            if (yakin === undefined) { this.yazilar.mesaj('Yakında düşman yok'); return; }
-            this.niyet({ t: 'kilit', id: yakin });
-            ses.cal('kilit');
-        }
+        if (me.k === null && !this.yakiniSec()) { this.yazilar.mesaj('Yakında hedef yok'); return; }
         const ac = me.k === null || !me.s;
         if (ac) this.ogrendiIsaretle('ates');
         this.kovala = ac;
+        this.kovalaAn = performance.now();
         this.niyet({ t: 'saldir', ac });
     }
 
@@ -576,9 +586,10 @@ class Oyun {
 
     beceri(i: number, tekrar = false): void {
         this.sonBeceri[i] = performance.now();
-        this.niyet({ t: 'beceri', i });
         const pid = this.bag.ben?.yapi.cubuk[i];
         const me = this.bag.d?.g.find(x => x.id === this.bag.id);
+        if (me && !me.olu && me.k === null && ['roket', 'yildirim'].includes(this.bag.ben?.kayit.parcalar.find(p => p.id === pid)?.tur ?? '')) this.yakiniSec();
+        this.niyet({ t: 'beceri', i });
         if (pid && me && !me.olu && (me.cd[pid] ?? 0) <= 0) {
             const tur = this.bag.ben?.kayit.parcalar.find(p => p.id === pid)?.tur;
             if (tur === 'roket' || i === 1) this.ogrendiIsaretle('roket');
@@ -591,7 +602,7 @@ class Oyun {
             this.yazilar.mesaj(son.sj > 0 ? 'Sıçrama hazırlanırken ateş edilmez'
                 : son.v > SC.FTL_ESIK || son.gaz > 0 ? 'Hızlanırken ateş edilmez'
                 : son.hn === 1 ? 'İstasyonda ateş edilmez'
-                : son.k === null ? 'Önce bir düşman seç: üstüne tıkla' : 'Hedef menzil dışında: yaklaş');
+                : son.k === null ? 'Yakında düşman yok' : 'Hedef uzakta: yaklaş');
         }, 400);
     }
 

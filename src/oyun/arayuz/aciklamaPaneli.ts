@@ -76,7 +76,8 @@ const NEDEN: Record<string, Omit<AciklamaKarti, 'adim'>> = {
     },
     hiz_bari: { ustBaslik: 'NEDEN', baslik: 'Işık hızı', ozet: 'Gezegenin yanında ışık hızına çıkılmaz. Önce uzaklaş.', maddeler: [], hizSemasi: true },
     damar: {
-        ustBaslik: 'NEDEN', baslik: 'Zincir', ozet: 'Kırdığın kayanın komşusu parlar. Sönmeden onu kırarsan daha çok maden düşer.', maddeler: [],
+        ustBaslik: 'NEDEN', baslik: 'Zincir', ozet: 'Kırdığın kayanın komşusu parlar. Sönmeden onu kırarsan daha çok maden düşer.',
+        maddeler: [{ baslik: 'Toplamak', metin: 'Düşen madenin yanından geç, kendiliğinden gelir.' }],
     },
     sicrama: {
         ustBaslik: 'NEDEN', baslik: 'Öz ne işe yarar', ozet: 'Yıldızdan yıldıza geçmek Öz harcar. Depon şu an dolu. Sistemin içinde uçmak bedava.', maddeler: [],

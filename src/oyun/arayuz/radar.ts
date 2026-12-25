@@ -163,6 +163,12 @@ export class Radar {
                 g.strokeStyle = '#7dffb0'; g.lineWidth = 1.8;
                 g.beginPath(); g.arc(son.x + son.en / 2, son.y + son.boy / 2, boy * 0.78, 0, Math.PI * 2); g.stroke();
                 g.lineWidth = b;
+            } else if (p.kod === i.gorevYeri) {
+                // Görevin yeri: sarı halka ağır ağır nefes alır
+                const nefes = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+                g.strokeStyle = `rgba(255, 216, 107, ${0.45 + 0.5 * nefes})`; g.lineWidth = 2 * b;
+                g.beginPath(); g.arc(son.x + son.en / 2, son.y + son.boy / 2, boy * (0.8 + 0.28 * nefes), 0, Math.PI * 2); g.stroke();
+                g.lineWidth = b;
             }
         }
 
