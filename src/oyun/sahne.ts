@@ -665,6 +665,8 @@ export class Sahne {
 
     /** Hikâyede ışığı kesilen istasyonlar (main ayarlar). */
     sonukIstasyon: ReadonlySet<string> = new Set();
+    /** Pilotun yeniden yaktığı düşmüş istasyonlar. */
+    yananIstasyon: ReadonlySet<string> = new Set();
 
     private buyuklerCiz(d: DurumPaketi, k: number, dt: number): void {
         const zincir = d.dm?.[2] ?? 0;
@@ -826,11 +828,12 @@ export class Sahne {
             if (this.istasyon) this.istasyon.visible = false;
             return;
         }
-        if (this.istasyonKodu !== d.w.sis) {
-            this.istasyonKodu = d.w.sis;
+        const yanik = this.yananIstasyon.has(d.w.sis), imza = `${d.w.sis}${yanik ? '+' : ''}${this.sonukIstasyon.has(d.w.sis) ? '-' : ''}`;
+        if (this.istasyonKodu !== imza) {
+            this.istasyonKodu = imza;
             if (this.istasyon) this.sahne.remove(this.istasyon);
             const s = sistemBul(d.w.sis);
-            this.istasyon = s && istasyonKur(s);
+            this.istasyon = s && istasyonKur(yanik ? { ...s, han: { ...s.han!, dusmus: false } } : s);
             if (this.istasyon && this.sonukIstasyon.has(d.w.sis)) sondur(this.istasyon, 0.45);
             if (this.istasyon) this.sahne.add(this.istasyon);
         }
