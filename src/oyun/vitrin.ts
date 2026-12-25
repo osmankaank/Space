@@ -1,5 +1,5 @@
 // Model vitrini:
-//   - cokus.html?vitrin=demirkor,ayaz,cokus : standart modeller oyunun ışığında döner.
+//   - cokus.html?vitrin=gobek,yukgemisi,cokus : standart modeller oyunun ışığında döner.
 //   - cokus.html?vitrin=ayaz_moduler        : Ayaz modüler gemi soket testi (canlı Birleştir/Patlat + tek tek parça sök-tak).
 // Tekerlekle yaklaş. Yalnız geliştirme için; ana pakete girmez (main.ts gerekince yükler).
 

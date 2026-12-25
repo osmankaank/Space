@@ -2,6 +2,8 @@
 // (yalnız bir olay sürerken: sıçrama, ölüm, düello) ve Görevler satırları. Hesaplar saftır; çizimler düğmeleri
 // bir kez kurar, sonra yalnız yazı, `hidden` ve `disabled` değişir (uçarken basılan düğme kaybolmasın).
 
+import { KAPTAN_IS } from '../../../shared/oyun/ag';
+import { HUY_ADI, IS_ADI, KAPTANLAR, eslikBedeli, kaptanSeviyesi } from '../../../shared/oyun/kaptan';
 import type { DurumPaketi, OyuncuSatiri } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
 import { type Niyet } from '../../../shared/oyun/evren';
@@ -20,10 +22,10 @@ const sayi = (v: number) => Math.round(v).toLocaleString('tr-TR');
 const YAKIN = 1_600;
 
 /** Yakındaki karşılaşma: başlık, durum ve en çok üç düğme. Yoksa ya da söyleyecek bir şey yoksa null. */
-export function etkilesim(d: Pick<DurumPaketi, 'obj'>, ben: Pick<OyuncuSatiri, 'id' | 'kr' | 'olu'>, x: number, z: number): Etkilesim | null {
+export function etkilesim(d: Pick<DurumPaketi, 'obj'> & Partial<Pick<DurumPaketi, 'g'>>, ben: Pick<OyuncuSatiri, 'id' | 'kr' | 'olu'>, x: number, z: number): Etkilesim | null {
     if (ben.olu) return null;
     const o = d.obj?.find(q => Math.hypot(q.x - x, q.z - z) < YAKIN);
-    if (!o) return null;
+    if (!o) return kaptanla(d.g ?? [], ben, x, z);
     const dugum = (ad: string, dugumId: string): Eylem => ({ ad, n: { t: 'objEtkilesim', objId: o.id, dugumId } });
     let durum = '', eylemler: Eylem[] = [];
     if (o.tur === 'kervan') {
@@ -55,6 +57,17 @@ export function etkilesim(d: Pick<DurumPaketi, 'obj'>, ben: Pick<OyuncuSatiri, '
         }));
     }
     return durum || eylemler.length ? { baslik: o.ad, durum, eylemler } : null;
+}
+
+/** Yanındaki avcı ya da devriye: Krediyle eşlik eder. Yanında biri varken sorulmaz. */
+function kaptanla(g: readonly OyuncuSatiri[], ben: Pick<OyuncuSatiri, 'id' | 'kr'>, x: number, z: number): Etkilesim | null {
+    if (g.some(q => q.kp?.[1] === ben.id)) return null;
+    const k = g.filter(q => q.kp && !q.olu && !q.kp[1] && ['avci', 'devriye'].includes(KAPTAN_IS[q.kp[0]]) && Math.hypot(q.x - x, q.z - z) < 700)
+        .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const t = k && KAPTANLAR.find(q => q.ad === k.ad);
+    if (!k || !t) return null;
+    const bedel = eslikBedeli(kaptanSeviyesi(t));
+    return { baslik: k.ad, durum: `${IS_ADI[t.is]}, ${HUY_ADI[t.huy]}`, eylemler: [{ ad: `Eşlik et · ${sayi(bedel)} Kredi · 20 dk`, n: { t: 'eslik', id: k.id }, kapali: ben.kr < bedel }] };
 }
 
 export interface Serit { metin: string; oran: number | null; eylem: Eylem | null; eylem2?: Eylem | null }

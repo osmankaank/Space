@@ -3,6 +3,8 @@
 //   - Kare başına sıfır Set tahsisi; yalnızca değişen HTML/sınıf/konum DOM'a yazılır.
 //   - Sürü etiketleri en yakın/hedeflenen 16 birimle sınırlandırılır (DOM darboğazı önlenir).
 
+import { KAPTAN_IS } from '../../shared/oyun/ag';
+import { IS_ADI } from '../../shared/oyun/kaptan';
 import * as THREE from 'three';
 import { DUSMAN_BAYRAK, type DurumPaketi } from '../../shared/oyun/ag';
 import { sistemBul } from '../../shared/oyun/galaksi';
@@ -61,6 +63,8 @@ export class Yazilar {
     private gorulenParca = new Set<number>();
     /** Kendi adım ve çubuklarım (açılışın ilk anlarında yok). */
     benEtiketi = true;
+    /** Kaptanların son sözleri. */
+    private sozler = new Map<string, { metin: string; bitis: number }>();
     private yon = { el: document.createElement('div'), ok: null as unknown as HTMLElement, yazi: null as unknown as HTMLElement, html: '', aci: 0, r: 128, gor: 0 };
 
     constructor() {
@@ -106,6 +110,7 @@ export class Yazilar {
                 else if (m.includes('enkazından')) ses.ganimet(4, 0);
                 continue;
             }
+            if (o[0] === 'w') { this.sozler.set(o[1], { metin: o[2], bitis: performance.now() + 4_500 }); continue; }
             if (o[0] !== 'v') continue;
             const [, hedef, miktar, x, z, kaynak, kritik] = o;
             if (hedef === benId) {
@@ -239,8 +244,9 @@ export class Yazilar {
             if (g.id !== benId && dist > 65_000) continue;
             const ftlTag = g.v > SC.FTL_ESIK && g.id !== benId ? ' · FTL' : '';
             const partiMi = g.id !== benId && this.parti.has(g.id);
-            const html = `<div>${esc(g.ad)}${g.ac ? ' <span style="color:#ff5a5a" title="Açık uçuyor">◇</span>' : ''}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
-            yerlestir(`g${g.id}`, partiMi ? 'gemi-etiket parti' : 'gemi-etiket', html, p.x, p.z + gemiAltKenar(g.gid, g.ada ?? 0, sahne.gorunenYon(g.id)), 12);   // ekranın aşağısı +z
+            const is = g.kp ? KAPTAN_IS[g.kp[0]] : null, soz = this.sozler.get(g.id);
+            const html = `${soz && soz.bitis > performance.now() ? `<q>${esc(soz.metin)}</q>` : ''}<div>${esc(g.ad)}${is ? ` <small>${g.kp![1] === benId ? 'Seninle' : IS_ADI[is]}</small>` : ''}${g.ac ? ' <span style="color:#ff5a5a" title="Açık uçuyor">◇</span>' : ''}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
+            yerlestir(`g${g.id}`, partiMi || g.kp?.[1] === benId ? 'gemi-etiket parti' : is ? `gemi-etiket kaptan ${is}` : 'gemi-etiket', html, p.x, p.z + gemiAltKenar(g.gid, g.ada ?? 0, sahne.gorunenYon(g.id)), 12);   // ekranın aşağısı +z
         }
 
         // Arkadaşların dikkat işaretleri

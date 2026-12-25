@@ -5,18 +5,17 @@
 // malzeme/doku yok.
 
 import * as THREE from 'three';
-import { modelLibrary } from '../rendering/ModelLibrary';
 import type { FlareKaynak } from './flareKaynak';
 import { GokKatmani, type GokDunya } from './gok';
 import { ALAN, ALAN_RENK, AlanVfx, alanIstegi } from './alanVfx';
 import { YildizIsigi } from './isik';
 import { uzayPaleti } from './uzayArka';
-import { DO_GEMI, doModel } from './do';
 import { SuruCizim, Y_SURU, buyukIsik, buyukKur, kristalIsik, parlama, type BuyukGovde } from './dusmanCizim';
 import { fitTo } from './cizim';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
 import { MODEL, modelKur } from './modeller';
+import { istasyonKur, sondur } from './yapilar';
 import { IsaretVfx } from './isaretVfx';
 import { KalkanVfx } from './kalkanVfx';
 import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '../../shared/oyun/sistem';
@@ -95,22 +94,6 @@ const MONTAJ: Record<GemiParca, { yol: [number, number, number]; don: [number, n
 };
 const MONTAJ_BEKLE = 0.8, MONTAJ_GEL = 1.6;
 
-function doKlon(yol: string, boy: number): THREE.Group {
-    const g = new THREE.Group();
-    const k = doModel(yol);
-    if (!k) return g;
-    const raw = modelLibrary.createModelContainer({ path: k }, () => new THREE.Group());
-    raw.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(raw);
-    const c = new THREE.Vector3();
-    b.getCenter(c);
-    raw.position.sub(c);
-    const w = new THREE.Group();
-    w.add(raw);
-    g.add(fitTo(w, boy));
-    return g;
-}
-
 function gemiKur(gemiId = 1, halkaTur: HalkaTur = 'kervan', adalar = 0): GemiCizim {
     const rec = buildGemi3D(gemiId, halkaTur, adalar);
     return { g: rec.g, model: rec.model, dronlar: [], tepki: new GemiTepki(), vx: 0, vz: 0, tepme: 0, rec, kal: 0, canOran: 0, yon: 0, gorselYon: 0, x: 0, z: 0 };
@@ -163,7 +146,7 @@ export class Sahne {
     /** Son kritik ya da arkadan vuruş (ms): isabet kıvılcımı büyür, arkadan ise kehribar saçar. */
     private kritik = new Map<string | number, { t: number; arkadan: boolean }>();
     private istasyon: THREE.Group | null = null;
-    private istasyonKurulu = false;
+    private istasyonKodu = '';
     private isaretler!: IsaretVfx;
     private ekran = new THREE.Vector2();
     private isik: YildizIsigi;
@@ -254,7 +237,7 @@ export class Sahne {
         for (const e of this.enkazlar.values()) this.sahne.remove(e.g);
         this.enkazlar.clear();
         this.mermiler.temizle();
-        if (this.istasyon) { this.sahne.remove(this.istasyon); this.istasyon = null; this.istasyonKurulu = false; }
+        if (this.istasyon) { this.sahne.remove(this.istasyon); this.istasyon = null; this.istasyonKodu = ''; }
         this.ucanKredi.length = 0;
         this.suru.temizle();
         this.onKuruldu();
@@ -273,7 +256,8 @@ export class Sahne {
     private olay(o: Olay, d: DurumPaketi, benId: string | null): void {
         switch (o[0]) {
             case 'tarama':
-                this.patlama.dalga(o[2], o[3], 2600, ALAN_RENK.sensor, 1.3);
+                if (o[1].startsWith('k:')) { this.patlama.dalga(o[2], o[3], 240, 0x9fd8ff, 0.5); break; }   // kaptan sıçradı
+                this.patlama.dalga(o[2], o[3], 1500, ALAN_RENK.sensor, 0.9);
                 if (o[1] === benId) ses.tarama();
                 break;
             case 'a': {
@@ -736,8 +720,9 @@ export class Sahne {
             let e = this.enkazlar.get(key);
             if (!e) {
                 const g = new THREE.Group();
-                const model = doKlon(DO_GEMI.batik, 235);
+                const model = modelKur('yukgemisi', 280).g;
                 model.rotation.set(0.35, (x * 0.013) % 6.28, 0.2);
+                sondur(model, 0.42);
                 g.add(model);
                 e = { g, wx: x, wz: z };
                 this.sahne.add(g);
@@ -789,7 +774,7 @@ export class Sahne {
         for (const [id, m] of this.ist.mayinlar) {
             let rec = this.mayinlar.get(id);
             if (!rec) {
-                const mesh = doKlon(DO_GEMI.mayin, 22);
+                const mesh = modelKur('mayin').g;
                 const matlar: THREE.MeshStandardMaterial[] = [];
                 mesh.traverse(o => {
                     const mm = o as THREE.Mesh;
@@ -827,16 +812,17 @@ export class Sahne {
             if (this.istasyon) this.istasyon.visible = false;
             return;
         }
-        if (!this.istasyonKurulu) {
-            this.istasyonKurulu = true;
-            const g = doKlon(DO_GEMI.istasyon, 520);
-            this.istasyon = g;
-            this.sahne.add(g);
+        if (this.istasyonKodu !== d.w.sis) {
+            this.istasyonKodu = d.w.sis;
+            if (this.istasyon) this.sahne.remove(this.istasyon);
+            const s = sistemBul(d.w.sis);
+            this.istasyon = s && istasyonKur(s);
+            if (this.istasyon) this.sahne.add(this.istasyon);
         }
         if (this.istasyon) {
             const dist = Math.hypot(yer.x - this.ox, yer.z - this.oz);
             this.istasyon.visible = dist < 40_000;
-            if (this.istasyon.visible) this.istasyon.position.set(yer.x - this.ox, -20, yer.z - this.oz);
+            if (this.istasyon.visible) this.istasyon.position.set(yer.x - this.ox, -150, yer.z - this.oz);   // gemiler üstünden geçer
         }
     }
 

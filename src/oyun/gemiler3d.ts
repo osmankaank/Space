@@ -67,21 +67,23 @@ export const enUzakKamera = (gemiId: number, adalar: number): number => durus(ge
 /** Geminin yarıçapı (br): kırılan kalkanın büyüklüğü. */
 export const gemiYaricap = (gemiId: number, adalar: number): number => (adalar & (ADA_BIT.bicak | ADA_BIT.top) ? 80 : gemiTanim(gemiId).hanedan ? 66 : 28);
 
-export function buildGemi3D(gemiId: number, halkaTur: HalkaTur, adalar = 0): Gemi3DKaydi {
+/** `boya`: hanedanınki yerine bu renk (kaçak kaptan). */
+export function buildGemi3D(gemiId: number, halkaTur: HalkaTur, adalar = 0, boya?: THREE.Color): Gemi3DKaydi {
     const g = new THREE.Group(), model = new THREE.Group(), govde = new THREE.Group(), h = gemiTanim(gemiId).hanedan, boy = MODEL.gemi_govde.boy;
     const soket: Soket = { motor: [], namlu: [] }, renkAlev = alevRengi(h), parcalar = new Map<GemiParca, THREE.Group>();
+    const vurus = { value: 0 }, renk = boya ?? (h && h !== 'demirkor' ? new THREE.Color(HANEDANLAR[h].renk) : undefined);
     for (const ad of gemiParcalari(gemiId, adalar)) {
-        const { g: p, soket: s } = modelKur(`gemi_${ad.replace(/_s..$/, '')}` as ModelAd, boy);
+        const { g: p, soket: s } = modelKur(ad === 'govde' && h && h !== 'demirkor' ? `gemi_govde_${h}` : `gemi_${ad.replace(/_s..$/, '')}` as ModelAd, boy);
         if (ad === 'kanat_sol') { p.scale.x = -1; for (const v of s.namlu) v.x *= -1; }
         if (ad === 'cekirdek' || ad === 'govde') soket.motor = s.motor;   // gövde takılıysa onunkiler: çekirdeğin motoru içeride kalır
         soket.namlu.push(...s.namlu);
         govde.add(p);
         parcalar.set(ad, p);
+        vurusEkle(p, renk, h === 'ayaz' && ad !== 'govde' ? 1 : h === 'surgun' && ad !== 'govde' ? 2 : 0, vurus);
     }
     const kay = -durus(gemiId, adalar).z * boy;
     govde.position.z = kay;
     for (const v of [...soket.motor, ...soket.namlu]) v.z += kay;
-    const vurus = vurusEkle(govde, h && h !== 'demirkor' ? new THREE.Color(HANEDANLAR[h].renk) : undefined);
     let serit: THREE.MeshStandardMaterial | null = null;
     if (h) {
         serit = new THREE.MeshStandardMaterial({ color: 0x050505, emissive: HALKA_RENK[halkaTur] ?? HALKA_RENK.kervan });

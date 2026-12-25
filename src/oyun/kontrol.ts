@@ -403,7 +403,7 @@ function ok(kosul: unknown, mesaj: string): void {
 // ---------------------------------------------------------------- oyunun kendi modelleri
 for (const [ad, m] of Object.entries(MODEL)) ok(m.boy > 0 && m.ucgen > 0 && /^\/assets\/model\/\w+\.glb$/.test(m.yol), `model kaydı: ${ad}`);
 {
-    const k = modelKur('demirkor');
+    const k = modelKur('gemi_govde');
     ok(k.g.children.length === 0 && k.soket.motor.length > 0 && k.soket.namlu.length > 0 && k.isik === null, 'model dosyası gelmeyince istisna yok, oyun sürer');
     ok([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].every(t => BUYUK[t] && BUYUK[t].model in MODEL), 'her büyük düşman türünün gövdesi var');
     const g0 = (ofkeli: boolean, can: number) => { let en = 9, cok = 0; for (let t = 0; t < 20; t += 0.05) { const v = catlakGucu(ofkeli, can, t, 3, false); en = Math.min(en, v); cok = Math.max(cok, v); } return [en, cok]; };

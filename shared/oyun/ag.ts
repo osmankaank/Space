@@ -9,6 +9,7 @@ import { egitimPaketle, type EgitimPaket } from './egitim';
 import { aktifBolge, karsilasmaAcik, pilotPoiListesi, tehlikeSeviyesi, type IstekTur, type Niyet, type Pilot, type SistemOdasi, type TuccarSatiri } from './evren';
 import { ekMaskesi } from './ekler';
 import type { HalkaTur } from './halka';
+import type { KaptanIsi } from './kaptan';
 import type { Kayit, PilotOzeti } from './kayit';
 import type { Kontrat } from './kontrat';
 import { MADEN_TURLERI } from './maden';
@@ -60,6 +61,8 @@ export interface OyuncuSatiri {
     gh?: number;
     /** 1: açık uçuyor. */
     ac?: 1;
+    /** Kaptan: işi (KAPTAN_IS sırası) ve eşlik ettiği pilot. */
+    kp?: [number, string?];
     gm: 0 | 1;
     /** Hyperspace hazırlığına kalan sn. */
     sj: number;
@@ -231,6 +234,8 @@ export type { Niyet };
 
 // ---------------------------------------------------------------- durum paketi
 
+export const KAPTAN_IS: readonly KaptanIsi[] = ['avci', 'tuccar', 'devriye', 'korsan'];
+
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -269,8 +274,9 @@ export function sistemGemileri(su: SistemOdasi): OyuncuSatiri[] {
             kr: k.kayit.kredi, cd,
             dr: dronSayisi(x),
             kt: k.kurtar > 0 ? r2(k.kurtar) : undefined,
-            gh: x.rakip || x.acik ? aktifBolge(su, k)?.dunya.dusmanlar.find(q => q.gemi === x.id && !q.olu)?.id : undefined,
+            gh: x.rakip || x.acik || x.taraf === 'korsan' || (x.taraf === 'devriye' && Object.values(su.gemiler).some(q => q.suclu)) ? aktifBolge(su, k)?.dunya.dusmanlar.find(q => q.gemi === x.id && !q.olu)?.id : undefined,
             ac: k.acikUcus ? 1 : undefined,
+            kp: k.bot ? [KAPTAN_IS.indexOf(k.bot.t.is), k.bot.sahip ?? undefined] : undefined,
             gm: x.olumsuz ? 1 : 0, sj: r1(x.sarj), isi: Math.round(x.isi),
             gid: x.gemiId, ada: x.yapi.adalar || undefined, ht: x.halkaTur,
             oz: r2(x.ozOran), vc: r1(x.vCd), va: x.vAktif ? 1 : 0, vd: x.vDurus,

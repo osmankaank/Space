@@ -1,25 +1,19 @@
-// ÇÖKÜŞ — 4 Biyom + 6 Sistem İçi Objektif 3B Çizimi (yapılar DarkOrbit GLB, gemiler modeller.ts):
-//   - Biyomlar: DarkOrbit asset-mmo-asteroid-b siper asteroitleri + ore-endurium plazma kristalleri,
-//     sürüklenen iyon bulutları, Güneş Patlaması koridoru, Nötron girdabı + çift kutuplu jetler.
-//   - Objektifler: Kadim Kasa (asset-vru-pyramid-a), Canlı Kervan (Demirkor),
-//     Dev Kruvazör Enkazı (destroyed-module + mmo-scrap), Çöküş Yarığı (galaxygate-hades),
-//     Ödül Avı (kızıl Ayaz), Kara Borsa (asset-eic-satellite1), Maden Platformu (asset-mmo-miningstation-a).
-//   - Alt Düğümler: low-relay (rezonatör/jeneratör) + ore-palladium (çekirdek/kargo).
+// Biyomların siper kayaları ve plazma kristalleri, güneş patlaması, nötron jetleri; karşılaşmaların yapıları ve gemileri.
 
 import * as THREE from 'three';
 import type { DurumPaketi } from '../../shared/oyun/ag';
 import type { ObjPaket } from '../../shared/oyun/objektif';
 import { modelLibrary } from '../rendering/ModelLibrary';
 import { ALAN, ALAN_RENK, type AlanVfx } from './alanVfx';
-import { fitTo } from './cizim';
 import type { IsaretVfx } from './isaretVfx';
-import { DO_GEMI, doModel } from './do';
-import { modelKur } from './modeller';
+import { buildGemi3D } from './gemiler3d';
+import { MODEL, modelKur } from './modeller';
+import { arenaKur, karaborsaKur, sondur } from './yapilar';
 
 const MAX_ROCKS = 24;
 const MAX_NODES = 32;
 
-/** Preload edilmiş DarkOrbit GLB'den normalize edilmiş (yarıçap = unitScale) InstancedMesh grubu çıkarır. */
+/** Yüklenmiş modelden normalize edilmiş (yarıçap = unitScale) InstancedMesh grubu çıkarır. */
 function instancedFromGlb(
     path: string,
     maxCount: number,
@@ -28,10 +22,9 @@ function instancedFromGlb(
     emissiveInt?: number,
 ): THREE.InstancedMesh[] {
     const out: THREE.InstancedMesh[] = [];
-    const yol = doModel(path);
-    if (!yol) return out;
+    if (!modelLibrary.isModelCached(path)) return out;
 
-    const raw = modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group());
+    const raw = modelLibrary.createModelContainer({ path }, () => new THREE.Group());
     raw.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(raw);
     const size = new THREE.Vector3();
@@ -68,59 +61,30 @@ function instancedFromGlb(
     return out;
 }
 
-function fitDoModel(path: string, targetSize: number): THREE.Group {
-    const yol = doModel(path);
-    const g = new THREE.Group();
-    if (!yol) return g;
-    const raw = modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group());
-    raw.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(raw);
-    const center = new THREE.Vector3();
-    box.getCenter(center);
-    raw.position.sub(center);
-    const wrap = new THREE.Group();
-    wrap.add(raw);
-    g.add(fitTo(wrap, targetSize));
-    return g;
-}
-
 function buildObjMesh(tur: ObjPaket['tur']): { g: THREE.Group; spin: THREE.Object3D | null } {
     const g = new THREE.Group();
     let spin: THREE.Object3D | null = null;
 
     if (tur === 'kervan') {
-        g.add(modelKur('demirkor', 210).g);
+        g.add(modelKur('yukgemisi', 300).g);
     } else if (tur === 'kruvazor') {
-        const ana = fitDoModel(DO_GEMI.kruvazor, 235);
-        const parca = fitDoModel(DO_GEMI.enkazParca, 135);
-        parca.position.set(68, -8, -76);
-        parca.rotation.set(0.22, 0.55, 0.14);
-        g.add(ana, parca);
+        const m = modelKur('kruvazor').g;
+        m.rotation.set(0.06, 0, 0.1);
+        sondur(m, 0.6);
+        g.add(m);
     } else if (tur === 'yarik') {
         // Gövdesi yok: yırtığın kendisi zeminde çizilir (alanVfx, ALAN.yarik)
     } else if (tur === 'arena') {
-        const m = fitDoModel(DO_GEMI.arena, 165);
-        m.rotation.x = Math.PI / 2;
-        g.add(m);
-        spin = m;
+        g.add(arenaKur(230));
+        g.position.y = -60;
     } else if (tur === 'iz_surme') {
-        // Kaçak kaptan: kızıla boyanmış Ayaz
-        const m = modelKur('ayaz', 130).g;
-        m.traverse(o => {
-            const mesh = o as THREE.Mesh;
-            if (!mesh.isMesh) return;
-            const k = mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
-            if (k.name === 'isik') k.emissive.setHex(0xff3020);
-            else k.color.setRGB(0.62, 0.10, 0.08);
-        });
-        g.add(m);
+        // Kaçak kaptan: herkesin gemisi, kan kırmızı boyayla
+        g.add(buildGemi3D(5, 'kervan', 15, new THREE.Color(0xff2a18)).g);
     } else if (tur === 'karaborsa') {
-        const m = fitDoModel(DO_GEMI.karaborsa, 135);
-        g.add(m);
-        spin = m;
+        g.add(karaborsaKur());
     } else {
-        // Sinyal Kulesi (kule)
-        const m = fitDoModel(DO_GEMI.role, 165);
+        const m = modelKur('kule', 260).g;   // Sinyal Kulesi
+        m.position.y = 40;
         g.add(m);
         spin = m;
     }
@@ -149,11 +113,11 @@ export class ObjektifCizim {
         this.grup.renderOrder = 4;
         sahne.add(this.grup);
 
-        // 1. Biyom Siper Asteroitleri & Plazma Kristalleri (100% DarkOrbit GLB InstancedMesh)
-        this.rockMeshes = instancedFromGlb(DO_GEMI.asteroit, MAX_ROCKS, 1.0);
+        // 1. Biyom Siper Asteroitleri & Plazma Kristalleri 
+        this.rockMeshes = instancedFromGlb(MODEL.asteroit.yol, MAX_ROCKS, 1.0);
         for (const im of this.rockMeshes) this.grup.add(im);
 
-        this.plasmaMeshes = instancedFromGlb(DO_GEMI.plazma, MAX_ROCKS, 1.0, 0x32f5a8, 1.25);
+        this.plasmaMeshes = instancedFromGlb(MODEL.kristal.yol, MAX_ROCKS, 1.0, 0x32f5a8, 1.25);
         for (const im of this.plasmaMeshes) this.grup.add(im);
 
         // 4. Nötron Yıldızı / Kara Delik Girdap & Çift Kutuplu Jet Konileri
@@ -169,11 +133,11 @@ export class ObjektifCizim {
         this.neutronJet1.visible = this.neutronJet2.visible = false;
         this.grup.add(this.neutronJet1, this.neutronJet2);
 
-        // 5. Objektif Alt Düğümleri: Rezonatör/Jeneratör (low-relay) & Çekirdek/Kargo (ore-palladium)
-        this.relayMeshes = instancedFromGlb(DO_GEMI.role, MAX_NODES, 26);
+        // 5. Objektif Alt Düğümleri: jeneratör ve taret (küçük kule), çekirdek ve kargo (depo tankları)
+        this.relayMeshes = instancedFromGlb(MODEL.kule.yol, MAX_NODES, 34);
         for (const im of this.relayMeshes) this.grup.add(im);
 
-        this.coreMeshes = instancedFromGlb(DO_GEMI.cekirdek, MAX_NODES, 24, 0xffa838, 1.15);
+        this.coreMeshes = instancedFromGlb(MODEL.depo.yol, MAX_NODES, 26);
         for (const im of this.coreMeshes) this.grup.add(im);
 
     }
@@ -291,7 +255,7 @@ export class ObjektifCizim {
             rec.g.position.set(rec.wx - ox, 14, rec.wz - oz);
             if (rec.spin) rec.spin.rotation.y += dt * 0.55;
 
-            // Alt düğümler (jeneratör → low-relay, çekirdek/kargo → ore-palladium)
+            // Alt düğümler (jeneratör: kule; çekirdek ve kargo: depo)
             let kargoIdx = 0;
             for (const [, dTur, dx, dz, , aktif] of o.dg) {
                 if (dTur === 'kule_govde') continue;

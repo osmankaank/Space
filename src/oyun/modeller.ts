@@ -9,16 +9,24 @@ const M = (ad: string, boy: number, ucgen: number, isik: number) => ({ yol: `/as
 
 /** boy: oyundaki uzunluk (br). ucgen: dosyanın üst sınırı. isik: gövdedeki ışıkların (kor, pencere, çatlak) gücü. */
 export const MODEL = {
-    /** Demirkor: siyah zırh, kehribar kor, sekizgen halka. */
-    demirkor: M('demirkor', 78, 25_500, 5),
-    /** Ayaz: tek parça beyaz gövde, yarım halka. */
-    ayaz: M('ayaz', 78, 25_500, 3),
     /** Oyuncunun gemisi, beş parça (tools/gemi_pisir.py). Boy bütün geminindir; dosyalar aynı noktadan ölçülü, üst üste konunca gemi olur. */
     gemi_cekirdek: M('gemi_cekirdek', 150, 8_500, 3),
     gemi_govde: M('gemi_govde', 150, 20_500, 3),
     gemi_kanat: M('gemi_kanat', 150, 11_500, 3),
     gemi_bicak: M('gemi_bicak', 150, 7_500, 3),
     gemi_top: M('gemi_top', 150, 10_500, 3),
+    /** Öbür iki hanedanın gövdesi: aynı yere oturur. */
+    gemi_govde_ayaz: M('gemi_govde_ayaz', 150, 20_500, 3),
+    gemi_govde_surgun: M('gemi_govde_surgun', 150, 20_500, 3),
+    /** Yapı takımı, yük gemisi, enkaz ve kaya (tools/yapi_pisir.py). Boyları yapilar.ts'te. */
+    gobek: M('gobek', 360, 16_500, 5),
+    kol: M('kol', 330, 8_500, 5),
+    depo: M('depo', 250, 10_500, 5),
+    kule: M('kule', 190, 8_500, 5),
+    yukgemisi: M('yukgemisi', 260, 13_500, 4),
+    kruvazor: M('kruvazor', 620, 16_500, 0),
+    asteroit: M('asteroit', 200, 3_200, 0),
+    mayin: M('mayin', 26, 3_200, 3),
     /** Çöküş ailesi: kırık, dikenli kabuk; mor ve zümrüt çatlak ışığı. Rol başına ayrı siluet (dusmanCizim.ts). */
     cokus: M('cokus', 122, 8_500, 5),
     gezgin: M('gezgin', 44, 1_900, 5),

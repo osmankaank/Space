@@ -21,6 +21,8 @@ export function golgeSil(w: Dunya, id: string): void {
 export function vurabilir(_w: Dunya, vuran: Gemi, hedef: Gemi): boolean {
     if (vuran === hedef || hedef.olu) return false;
     if (vuran.rakip || hedef.rakip) return vuran.rakip === hedef.id && hedef.rakip === vuran.id;
+    if (vuran.taraf === 'korsan' || hedef.taraf === 'korsan') return vuran.taraf !== hedef.taraf;
+    if ((vuran.taraf === 'devriye' && hedef.suclu) || (hedef.taraf === 'devriye' && vuran.suclu)) return true;
     return !!vuran.acik && !!hedef.acik && vuran.tayfa !== hedef.tayfa;
 }
 
@@ -73,12 +75,12 @@ export function duelloAdim(w: Dunya, d: Duello, dt: number): string | null {
     return dustu[0] === dustu[1] ? 'berabere' : dustu[0] ? d.b.id : d.a.id;
 }
 
-/** Açık uçanların gölgesi gemileriyle birlikte var olur. */
+/** Vurulabilenin gölgesi gemisiyle birlikte var olur: açık uçanlar, korsan ve sataştıkları, devriye ve aranan. */
 export function golgeEsitle(w: Dunya): void {
     for (const g of Object.values(w.gemiler)) {
         if (g.rakip) continue;
-        const var_ = w.dusmanlar.some(d => d.gemi === g.id && !d.olu);
-        if (g.acik && !g.olu && !var_) golgeKur(w, g);
-        else if (!g.acik && var_) golgeSil(w, g.id);
+        const var_ = w.dusmanlar.some(d => d.gemi === g.id && !d.olu), gerek = !g.olu && Object.values(w.gemiler).some(h => vurabilir(w, h, g));
+        if (gerek && !var_) golgeKur(w, g);
+        else if (!gerek && !g.olu && var_) golgeSil(w, g.id);
     }
 }

@@ -6,6 +6,7 @@
 // sunucu çökerse yoldaki kazanç kaybolur, son yanaşılan handaki kayıt sağlam kalır.
 // ================================================
 
+import { kaptanlariHazirla } from '../../shared/oyun/kaptan';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -86,6 +87,7 @@ export class OyunServer {
         this.kayitlar = a.kayitlar ?? KLASOR;
         this.kesifDosya = a.galaksi ?? join(this.kayitlar, '..', 'galaksi', 'kesif.json');
         this.statik = a.statik;
+        kaptanlariHazirla();
         this.evren = evrenKur(Date.now() >>> 0, a.god ?? process.env.OYUN_GOD !== '0', Date.now() / 1000);
         try {
             const l: unknown = JSON.parse(readFileSync(this.kesifDosya, 'utf8'));

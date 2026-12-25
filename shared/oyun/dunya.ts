@@ -117,6 +117,11 @@ export interface Gemi {
     /** Açık uçuyor (kara delikte, koruması bitmiş); aynı tayfadakiler birbirini vuramaz. */
     acik?: boolean;
     tayfa?: string;
+    /** Kaptan gemisi (kaptan.ts): ganimet toplamaz. Korsan herkesle, devriye aranan pilotla vuruşur. */
+    bot?: true;
+    taraf?: 'korsan' | 'devriye';
+    /** Aranan pilot: devriye vurabilir. */
+    suclu?: boolean;
     /** Pilotlardan alabileceği hasarın o anki payı. */
     pvpPay?: number;
     /** Son vuran pilot ve bunun sayılacağı süre (sn). */
@@ -299,7 +304,9 @@ export type Olay =
     | ['t', string, string?]
     /** Dikkat işareti: pilot, x, z. */
     | ['i', string, number, number]
-    | ['tarama', string, number, number];
+    | ['tarama', string, number, number]
+    /** Kaptanın sözü: gemisinin üstünde yazar. */
+    | ['w', string, string];
 
 export interface Dunya {
     t: number;
@@ -863,6 +870,7 @@ function parcaBirak(
     const ez = essiz && ESSIZLER[essiz] ? ESSIZLER[essiz] : null;
     const bayrak: 0 | 1 | 2 = ez ? 1 : 0;
     for (const g of Object.values(w.gemiler)) {
+        if (g.bot) continue;
         const a = (i++ / 4) * PI2 + w.zar();
         const parca: ParcaZari = ez
             ? { tur: ez.tur, n: 4, essiz: ez.id }
@@ -1944,7 +1952,7 @@ function enkazlar(w: Dunya): void {
 }
 
 function ganimetler(w: Dunya): void {
-    const gs = canliGemiler(w);
+    const gs = canliGemiler(w).filter(g => !g.bot);
     if (!gs.length) return;
     const cekimR = (g: Gemi) => (g.gemiId === 5 && g.vDurus === 2 ? 520 : D.MIKNATIS);
     w.krediler = w.krediler.filter(k => {

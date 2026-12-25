@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Belt, Star } from '../../shared/oyun/sistem';
 import { modelLibrary } from '../rendering/ModelLibrary';
-import { DO_GEMI, doModel } from './do';
+import { MODEL } from './modeller';
 
 const rnd = (seed: number) => {
     let a = seed >>> 0;
@@ -178,10 +178,10 @@ export function buildStar(s: Star): THREE.Group {
     return g;
 }
 
-/** Asteroit kuşağı: gerçek dokulu DarkOrbit asteroitleri (InstancedMesh — siyah prosedürel toplar yok). */
+/** Asteroit kuşağı: aynı kayanın her biri başka dönmüş ve esnemiş kopyaları. */
 export function buildBelt(b: Belt): THREE.Object3D {
-    const yol = doModel(DO_GEMI.asteroit) ?? doModel(DO_GEMI.asteroitKucuk);
-    if (!yol) return new THREE.Group();
+    const { yol } = MODEL.asteroit;
+    if (!modelLibrary.isModelCached(yol)) return new THREE.Group();
 
     const raw = modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group());
     raw.updateMatrixWorld(true);

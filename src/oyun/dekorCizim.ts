@@ -5,18 +5,13 @@ import * as THREE from 'three';
 import type { DurumPaketi } from '../../shared/oyun/ag';
 import { gemiTanim } from '../../shared/oyun/parca';
 import type { DekorTur } from '../../shared/oyun/sahneler';
-import { modelLibrary } from '../rendering/ModelLibrary';
 import { parlamaAz } from '../vfx/sarsinti';
-import { fitTo } from './cizim';
-import { DO_GEMI, doModel } from './do';
 import { N_RENK } from './mermiCizim';
-import { modelKur } from './modeller';
+import { modelKur, type ModelAd } from './modeller';
 import type { IsaretVfx } from './isaretVfx';
 
-const YAPI: Record<Exclude<DekorTur, 'kervan'>, { yol: string; boy: number }> = {
-    kargo: { yol: DO_GEMI.ganimet, boy: 26 },
-    parca: { yol: DO_GEMI.enkazParca, boy: 58 },
-};
+/** Kopmuş parçalar: konvoyun ve düşmüş gemilerin kendi parçaları. */
+const PARCALAR: readonly [ModelAd, number][] = [['gemi_kanat', 150], ['gemi_bicak', 130], ['kol', 150], ['gemi_top', 140]];
 const IKAZ = 0xff6a3a;
 
 /** Can çekişen ışık, 0..1: düzensiz yanar söner, saniyede üçten az çakar. */
@@ -41,7 +36,7 @@ export class DekorCizim {
         const dagilmis = dk.some(q => q[1] === 'parca');
         for (const [id, tur, x, z, yon, isik] of dk) {
             let n = this.nesneler.get(id);
-            if (!n) this.nesneler.set(id, n = this.kur(tur));
+            if (!n) this.nesneler.set(id, n = this.kur(tur, id));
             n.g.position.set(x - ox, tur === 'kervan' ? y - 6 : y + Math.sin(id * 2.7) * 26, z - oz);
             if (tur === 'kervan') n.g.rotation.set(dagilmis ? Math.sin(id * 1.9) * 0.2 : 0, yon, dagilmis ? Math.cos(id * 2.3) * 0.34 : 0);
             else n.g.rotation.set(id + t * 0.05 * Math.sin(id), yon + t * 0.04, id * 2);
@@ -52,17 +47,11 @@ export class DekorCizim {
         }
     }
 
-    private kur(tur: DekorTur, boy = 260, model: 'demirkor' | 'ayaz' = 'demirkor'): Nesne {
-        const g = new THREE.Group(), malzeme: THREE.MeshStandardMaterial[] = [];
-        if (tur === 'kervan') g.add(modelKur(model, boy).g);   // kervanlar Demirkor gövdesi: halkalı, siyah
-        else {
-            const { yol, boy: yapiBoy } = YAPI[tur];
-            if (doModel(yol)) {
-                const m = modelLibrary.createModelContainer({ path: yol }, () => new THREE.Group());
-                new THREE.Box3().setFromObject(m).getCenter(m.position).negate();
-                g.add(fitTo(new THREE.Group().add(m) as THREE.Group, yapiBoy));
-            }
-        }
+    private kur(tur: DekorTur, id: number): Nesne {
+        const g = new THREE.Group(), malzeme: THREE.MeshStandardMaterial[] = [], [ad, boy] = tur === 'kervan' ? ['yukgemisi', 300] as const : tur === 'kargo' ? ['depo', 60] as const : PARCALAR[id % PARCALAR.length];
+        const { g: m } = modelKur(ad, boy);
+        if (tur === 'parca') new THREE.Box3().setFromObject(m).getCenter(m.position).negate();   // gemi parçası geminin merkezinden ölçülü
+        g.add(m);
         g.traverse(o => {
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;

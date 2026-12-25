@@ -26,7 +26,6 @@ import { PencereYoneticisi } from './arayuz/pencere';
 import { Pencereler } from './arayuz/pencereler';
 import { oynanan, oynananYaz, pilotDegistir, pilotSecKur } from './arayuz/pilotSec';
 import { Baglanti, anahtarYaz, wsAdresi } from './baglanti';
-import { DO_PRELOAD } from './do';
 import { CIZGI } from './cisimler';
 import { Istemci } from './istemci';
 import { BECERI, Itki, KlavyeSurus, kontrolSec, sema, semaOku } from './kontroller';
@@ -136,7 +135,7 @@ class Oyun {
         this.yazilar.damarVar = kod => this.pen.acik('damar') && this.bag.damarVar(kod);
 
         const yon = new PencereYoneticisi();
-        await modelLibrary.preloadModels([...DO_PRELOAD, ...MODEL_YOLLARI]);
+        await modelLibrary.preloadModels(MODEL_YOLLARI);
         // Harita ilk açılışta donmasın: galaksi boş anlarda parça parça üretilir
         const uret = () => { if (!galaksiIlerlet(4)) (window.requestIdleCallback ?? setTimeout)(uret); };
         uret();

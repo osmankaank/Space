@@ -35,18 +35,31 @@ export class VurusParlamasi {
     }
 }
 
-/** Gövdedeki turuncu boya hanedanın rengine döner: doygun turuncu nokta bulunur, parlaklığı kalır. */
+/**
+ * Gövdedeki turuncu boya hanedanın rengine döner: doygun turuncu nokta bulunur, parlaklığı kalır.
+ * SAC 1 (Zemheri): plakalar beyaz seramik, aralıklar lacivert. SAC 2 (Sürgün): her plaka başka gemiden, dikişleri paslı.
+ */
 const BOYA_FS = /* glsl */ `#include <map_fragment>
 {
     vec3 c = diffuseColor.rgb;
     float ust = max(c.r, max(c.g, c.b)), fark = ust - min(c.r, min(c.g, c.b)), ton = (c.g - c.b) / max(fark, 1e-4);
     float turuncu = smoothstep(0.5, 0.72, fark / max(ust, 1e-4)) * step(ust, c.r + 1e-5) * (1.0 - smoothstep(0.42, 0.6, ton)) * smoothstep(0.03, 0.08, ust);
+    float lum = dot(c, vec3(0.3, 0.59, 0.11)), plaka = smoothstep(0.05, 0.16, lum);
+#if SAC == 1
+    c = mix(c * vec3(0.55, 0.8, 1.45), min(vec3(lum * 2.05) * vec3(0.98, 1.0, 1.03), vec3(0.86)), plaka);
+#elif SAC == 2
+    vec3 h = floor(vYer * vec3(13.0, 7.0, 11.0) + sin(vYer.zxy * 17.0) * 0.35), k = fract(h * vec3(0.1031, 0.1130, 0.0973) + 0.37);
+    k += dot(k, k.yzx + 33.33);
+    float s = fract((k.x + k.y) * k.z), pas = smoothstep(0.55, 0.9, fract(sin(dot(floor(vYer * 90.0), vec3(12.9, 78.2, 37.7))) * 43758.5));
+    vec3 sac = s < 0.36 ? vec3(0.62, 0.64, 0.66) : s < 0.62 ? vec3(1.75, 1.62, 1.38) : s < 0.84 ? vec3(0.34, 0.35, 0.37) : vec3(0.95, 0.62, 0.42);
+    c = mix(c, c * sac * mix(1.0, 0.82, pas), plaka);
+#endif
     diffuseColor.rgb = mix(c, uBoya * ust * 1.15, turuncu);
 }`;
 
-/** Gövdeye vuruş parlaması ekler: malzemeler kopyalanır, hepsi dönen uniform'u okur. */
-export function vurusEkle(kok: THREE.Object3D, boya?: THREE.Color): { value: number } {
-    const u = { value: 0 };
+export type Vurus = { value: number };
+/** Gövdeye vuruş parlaması ekler: malzemeler kopyalanır, hepsi dönen uniform'u okur. `sac`: hanedanın kaplaması (BOYA_FS). */
+export function vurusEkle(kok: THREE.Object3D, boya?: THREE.Color, sac: 0 | 1 | 2 = 0, u: Vurus = { value: 0 }): Vurus {
     const yap = (m: THREE.Material): THREE.Material => {
         if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) return m;
         const c = m.clone();
@@ -54,12 +67,13 @@ export function vurusEkle(kok: THREE.Object3D, boya?: THREE.Color): { value: num
             s.uniforms.uVurus = u;
             if (boya) {
                 s.uniforms.uBoya = { value: boya };
-                s.fragmentShader = 'uniform vec3 uBoya;\n' + s.fragmentShader.replace('#include <map_fragment>', BOYA_FS);
+                s.vertexShader = 'varying vec3 vYer;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvYer = position;');
+                s.fragmentShader = `#define SAC ${sac}\nuniform vec3 uBoya;\nvarying vec3 vYer;\n` + s.fragmentShader.replace('#include <map_fragment>', BOYA_FS);
             }
             s.fragmentShader = 'uniform float uVurus;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>',
                 '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.80, 0.52) * uVurus * 1.5;');
         };
-        c.customProgramCacheKey = () => (boya ? 'vurus-boya' : 'vurus');
+        c.customProgramCacheKey = () => (boya ? `vurus-boya${sac}` : 'vurus');
         return c;
     };
     kok.traverse(o => {

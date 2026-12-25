@@ -31,6 +31,7 @@ import {
 } from './egitim';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { HANEDANLAR, HANEDAN_SIRA, hanHanedani, type HanedanId } from './hanedan';
+import { KAPTANLAR, eslikBedeli, kaptanKaydi, kaptanSeviyesi, kaptanlariHazirla, tehlikede } from './kaptan';
 import { BOLUMLER, BOLUM_SIRA, beklenenBolumler, bolumEngeli, bolumKareleri, bolumYap } from './bolum';
 import { KAPSUL_TAVAN, avPuani, ihtiyac, kapsulIcerigi, karsilasmaPuani, tecrubeEkle } from './seviye';
 import { SC, mesafeYaz, sistemPoiListesi } from './supercruise';
@@ -284,6 +285,74 @@ const dt = 1 / D.TICK_HZ;
     p.kayit.kredi = 25_000;
     evrenNiyet(e, 'z', { t: 'hanedanSec', h: 'surgun' });
     ok(p.kayit.gemi === 5 && p.kayit.kredi === 5_000 && p.kayit.bolumler.join() === 'kanat' && acikKareler(p.kayit).length === 18, 'gövde değişince bölümler kalır');
+}
+
+// ---------------------------------------------------------------- kaptanlar: yapay pilotlar
+{
+    ok(new Set(KAPTANLAR.map(t => t.ad)).size === KAPTANLAR.length && KAPTANLAR.every(t => !!t.ad) && KAPTANLAR.filter(t => t.is === 'devriye').length === HANLAR.filter(h => !h.han!.dusmus).length, 'her kaptanın kendi adı, her açık istasyonun devriyesi var');
+    for (const t of KAPTANLAR.filter((_, i) => i % 7 === 0)) {
+        const k = kaptanKaydi(t), y = yapiOf(k);
+        ok(y.silahlar.length >= 2 && y.hiz >= 190 && y.maxKalkan > 0 && k.izgara.length >= k.parcalar.length - 2 && JSON.stringify(kaptanKaydi(t)) === JSON.stringify(k), `${t.ad}: gemisi pilotunkiyle aynı kurallarla dizili (${y.silahlar.length} silah, hız ${y.hiz})`);
+    }
+    ok(tehlikede({ alanlar: [{ sekil: 0, x: 0, z: 0, r: 100 }] as never }, { x: 90, z: 0 }) && !tehlikede({ alanlar: [{ sekil: 0, x: 0, z: 0, r: 100 }] as never }, { x: 160, z: 0 }), 'işaretli alanı görür');
+
+    const pilot = (ad: string) => Object.assign(deneyimli(ad), { hikaye: adimNo('sir'), seviye: 8 });
+    const e = evrenKur(5), p = giris(e, 'i', 'İ', () => pilot('İ')), kos = (sn: number) => { for (let i = 0; i < sn * 20; i++) evrenAdim(e, dt); };
+    const botlar = () => Object.values(e.sistemler[p.oda].katilimcilar).filter(q => q.bot);
+    kos(3);
+    ok(botlar().length >= 4 && botlar().some(q => q.bot!.t.is === 'devriye') && !botlar().some(q => q.bot!.t.is === 'korsan'), `istasyonun kadrosu yerinde (${botlar().map(q => q.ad)})`);
+    ok(pilotListesi(e).length === 1 && botlar().every(q => !q.kaydet && !q.kayit.kontratlar?.length), 'kaptan pilot listesinde ve kayıtta yok');
+    kos(120);
+    const su = e.sistemler[p.oda], uzakta = botlar().filter(q => Math.hypot(su.gemiler[q.id].x - su.gemiler.i.x, su.gemiler[q.id].z - su.gemiler.i.z) > 12_000);
+    ok(uzakta.length > 0 && uzakta.every(q => [...su.bolgeler.values()].every(b => !b.dunya.gemiler[q.id])), 'oyuncudan uzaktaki kaptan uçar ama hiçbir balonu uyandırmaz');
+    ok(botlar().some(q => q.bot!.hal !== 'gez') && p.kayit.kredi === pilot('İ').kredi, 'kaptanlar iş peşinde; oyuncunun parasına dokunmaz');
+
+    // Eşlik: bedeli alınır, peşinden gelir, ikincisi tutulmaz
+    const avci = botlar().find(q => q.bot!.t.is === 'avci')!, devriye = botlar().find(q => q.bot!.t.is === 'devriye')!, tuccar = botlar().find(q => q.bot!.t.is === 'tuccar')!;
+    const yanima = (q: typeof p) => Object.assign(su.gemiler[q.id], { x: su.gemiler.i.x + 200, z: su.gemiler.i.z, hiz: 0, scGaz: 0, seyir: 0, hedef: null });
+    const bedel = eslikBedeli(kaptanSeviyesi(avci.bot!.t));
+    p.kayit.kredi = bedel - 1; yanima(avci); evrenNiyet(e, 'i', { t: 'eslik', id: avci.id });
+    ok(!avci.bot!.sahip && p.kayit.kredi === bedel - 1, 'Kredi yetmezse eşlik yok');
+    p.kayit.kredi = 9_999; yanima(tuccar); evrenNiyet(e, 'i', { t: 'eslik', id: tuccar.id });
+    ok(!tuccar.bot!.sahip && p.kayit.kredi === 9_999, 'tüccar eşlik etmez');
+    evrenNiyet(e, 'i', { t: 'eslik', id: avci.id }); yanima(devriye); evrenNiyet(e, 'i', { t: 'eslik', id: devriye.id });
+    ok(avci.bot!.sahip === 'i' && !devriye.bot!.sahip && p.kayit.kredi === 9_999 - bedel, 'bir avcı tutulur, ikincisi değil');
+    Object.assign(su.gemiler.i, { x: su.gemiler.i.x + 40_000, hiz: 0 }); kos(2);
+    ok(Math.hypot(su.gemiler[avci.id].x - su.gemiler.i.x, su.gemiler[avci.id].z - su.gemiler.i.z) < 1_500, 'eşlik eden kaptan peşinden yetişir');
+}
+{
+    // Korsan: uyarır, sonra vurur; yalnız o ve kovaladığı birbirini vurabilir
+    const vahsi = komsular(sistemBul('Ağzıkara Han')!, 1_500).find(s => !s.han)!, e = evrenKur(5), kur = (id: string) => { const k = Object.assign(kaptanKaydi(KAPTANLAR[0], 10), { ad: id, han: vahsi.kod, hikaye: adimNo('sir') }); return giris(e, id, id, () => k); };
+    const p = kur('a'), q = kur('b'), su = e.sistemler[p.oda], kusak = odaPoiListesi(su).find(y => y.tur === 'kusak')!;
+    for (let i = 0; i < 20 * 5; i++) evrenAdim(e, dt);
+    const korsan = () => Object.values(su.katilimcilar).find(k => k.bot?.t.is === 'korsan')!, k0 = korsan();
+    ok(!!k0 && kaptanSeviyesi(k0.bot!.t) <= 12, 'istasyonsuz sistemde yöreye denk bir korsan gezer');
+    const topla = () => { for (const [i, id] of ['a', 'b', k0.id].entries()) if (su.gemiler[id]) Object.assign(su.gemiler[id], { x: kusak.x + 2_600 + i * 260, z: kusak.z + 2_600, hiz: 0, scGaz: 0, seyir: 0, hedef: null, icBolge: null }); };
+    Object.assign(k0.bot!, { hal: 'gez', sure: 0, kal: 999 }); topla();
+    for (let i = 0; i < 20 * 10; i++) evrenAdim(e, dt);
+    if (k0.bot!.t.huy === 'kurnaz') ok(k0.bot!.hal === 'gozle' && !k0.bot!.av && Math.hypot(su.gemiler.a.x - su.gemiler[k0.id].x, su.gemiler.a.z - su.gemiler[k0.id].z) > 900, 'kurnaz korsan sağlam gemiye saldırmaz, uzaktan gözler');
+    for (const id of ['a', 'b']) Object.assign(su.gemiler[id], { can: 1_500, kalkan: 0, kalkanBekle: 99 });
+    let sozler = 0, ilkVurus = -1, uyariAn = -1;
+    const w = () => aktifBolge(su, p)?.dunya;
+    for (let i = 0; i < 20 * 40 && ilkVurus < 0; i++) {
+        evrenAdim(e, dt);
+        for (const o of su.olaylar) if (o[0] === 'w' && o[1] === k0.id) { sozler++; if (uyariAn < 0) uyariAn = i; }
+        su.olaylar.length = 0;
+        if (['a', 'b'].some(id => su.gemiler[id].sonVuran === k0.id)) ilkVurus = i;
+    }
+    ok(sozler > 0 && ilkVurus - uyariAn >= 20 * 5, `korsan önce uyarır, en az beş saniye sonra vurur (${uyariAn} → ${ilkVurus})`);
+    const [ga, gb, gk] = ['a', 'b', k0.id].map(id => su.gemiler[id]);
+    ok(vurabilir(w()!, ga, gk) && vurabilir(w()!, gk, gb) && !vurabilir(w()!, ga, gb) && w()!.dusmanlar.some(d => d.gemi === k0.id && !d.olu), 'korsan herkesle vuruşur, pilotlar birbirini vuramaz');
+    const kr = p.kayit.kredi, sv = p.kayit.tecrube + p.kayit.seviye * 1e6;
+    gk.sonVuran = 'a'; gk.sonVuranT = 10; gk.can = 0; gk.olu = true;
+    evrenAdim(e, dt);
+    ok(!e.pilotlar[k0.id] && p.kayit.kredi > kr && p.kayit.tecrube + p.kayit.seviye * 1e6 > sv && !!e.kaptan.kin.get(k0.id)?.has('a'), 'korsanı düşüren ödülünü alır, korsan onu unutmaz');
+    for (let i = 0; i < 20 * 30; i++) evrenAdim(e, dt);
+    ok(!e.pilotlar[k0.id], 'düşen kaptan hemen dönmez');
+    for (const id of ['a', 'b']) cikis(e, id);
+    delete e.pilotlar.a; delete e.pilotlar.b; for (const s of Object.values(e.sistemler)) { delete s.katilimcilar.a; delete s.katilimcilar.b; }
+    for (let i = 0; i < 25; i++) evrenAdim(e, dt);
+    ok(!Object.values(e.pilotlar).some(q => q.bot), 'oyuncu kalmayınca kaptanlar da kalmaz');
 }
 
 // ---------------------------------------------------------------- kayıt surum 12: eski gemiler çekirdeğe taşınır, kareler bölüm olur
@@ -1168,6 +1237,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
 
     // 8 aktif tek-harita sistem + Supercruise performans bütçesi (< 10 ms/tick)
     {
+        kaptanlariHazirla();
         const ep = evrenKur(99);
         for (let i = 0; i < 8; i++) {
             const pId = `p${i}`;
