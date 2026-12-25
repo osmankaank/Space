@@ -555,7 +555,7 @@ export class GemiPenceresi {
         const takasHtml = this.izinler.sat
             ? (['kervan', 'derin', 'sessiz', 'asiri'] as HalkaTur[]).map(tur => {
                 const t = HALKALAR[tur];
-                return `<button class="dugme ikincil kucuk-d" data-halka-takas="${tur}" ${kayit.kredi < t.fiyat ? 'disabled' : ''} title="${t.aciklama}">${t.ad.split(' ')[0]} · ${sayi(t.fiyat)} Kr</button>`;
+                return `<button class="dugme ikincil kucuk-d" data-halka-takas="${tur}" ${kayit.kredi < t.fiyat ? 'disabled' : ''} title="${t.aciklama}">${t.ad.split(' ')[0]} · ${t.kap} Öz · ${sayi(t.fiyat)} Kr</button>`;
             }).join('')
             : '<span class="kucuk soluk">Halka takası: açık istasyonda</span>';
 
@@ -787,15 +787,14 @@ export class GemiPenceresi {
             if (gemiTanim(kayit.gemi).maske[c[1]]?.[c[0]] !== '.') {
                 const yeni = { p: p.id, ...this.capa(t, c), r: t.r };
                 const cak = cakisanlar(kayit.gemi, kayit.parcalar, kayit.izgara, yeni, acilan);
-                const s = !cak || cak.length > 1 ? 'kotu' : cak.length === 1 ? 'degis' : 'iyi';
+                const s = !cak ? 'kotu' : cak.length ? 'degis' : 'iyi';
                 if (s !== 'kotu') sonra = [...kayit.izgara.filter(z => z.p !== p.id && !cak!.includes(z.p)), yeni];
                 const { W, H } = this.boyut();
                 a = yerlesimHucreleri(p, yeni).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H).map(h => kare(h, s)).join('');
-                // Yer değiştirecek parça: ambara inecek, üstüne sarı çerçeve.
-                if (cak?.length === 1) {
-                    const z = kayit.izgara.find(q => q.p === cak[0]);
-                    const q = this.parca(cak[0]);
-                    if (z && q) u = yerlesimHucreleri(q, z).map(h => kare(h, 'degis ust')).join('');
+                // Yerindeki parçalar: ambara inecek, üstüne sarı çerçeve.
+                for (const id of cak ?? []) {
+                    const z = kayit.izgara.find(q => q.p === id), q = this.parca(id);
+                    if (z && q) u += yerlesimHucreleri(q, z).map(h => kare(h, 'degis ust')).join('');
                 }
             }
         }
@@ -863,7 +862,7 @@ export class GemiPenceresi {
         const simdiki = t.takili ? kayit.izgara.find(z => z.p === p.id) : undefined;
         if (simdiki && simdiki.x === yeni.x && simdiki.y === yeni.y && simdiki.r === yeni.r) { this.ciz(); return; }
         const cak = cakisanlar(kayit.gemi, kayit.parcalar, kayit.izgara, yeni, acilan);
-        if (!cak || cak.length > 1) { ses.cal('parca_uymaz'); this.ciz(); return; }   // sığmıyor: yerine döner
+        if (!cak) { ses.cal('parca_uymaz'); this.ciz(); return; }   // sığmıyor: yerine döner
         const eski = cak.length === 1 ? kayit.izgara.find(z => z.p === cak[0]) : undefined;
         this.yerlestirYerel(yeni);
         ses.cal('parca_tak');

@@ -699,7 +699,7 @@ function kazancIsle(e: Evren, su: SistemOdasi, b: Bolge): void {
         if (su.zar() < 0.25) {
             for (const id of Object.keys(w.gemiler)) {
                 const pp = su.katilimcilar[id];
-                if (!pp || !pp.cevrimici) continue;
+                if (!pp || !pp.cevrimici || pp.bot) continue;
                 const liste = pp.kayit.kontratlar ?? (pp.kayit.kontratlar = []);
                 if (liste.length >= MAX_AKTIF_KONTRAT) continue;
                 const yeni = sinyalKaydiDusur(e, su);
@@ -1230,13 +1230,22 @@ function olumBedeli(p: Pilot, olulen: Sistem): Cekme | null {
 }
 
 /** Çekici ölen pilotu son istasyonuna getirir; hiçbir şey kaybolmaz, ücret alınır. `ucretli` değilse (yolda kaybolan) ücretsiz. */
+/** Açılışta Bekçi'ye düşen pilot baştan başlamaz: Bekçi yerine döner ama yarası kalır, çağırdıkları dağılır. */
+function bekciDinlensin(w: Dunya | undefined): void {
+    const b = w?.dusmanlar.find(d => d.tur === 'bekci' && !d.olu);
+    if (!w || !b) return;
+    Object.assign(b, { uyuyor: true, saldirgan: false, ofke: null, x: b.evX, z: b.evZ });
+    w.dusmanlar = [b];
+    w.alanlar = []; w.mermiler = [];
+}
+
 function handaDog(e: Evren, p: Pilot, ucretli = true): void {
     const su = e.sistemler[p.oda];
     if (su) {
         sistemdenCik(e, su, p);
         const adim = ADIMLAR[p.kayit.hikaye].kod;
         if (ozelMi(su) && adim === 'taktik') su.bolgeler.delete(`${su.kod}/acilis`);
-        if (ozelMi(su) && adim === 'bekci') su.bolgeler.delete(`${su.kod}/cekirdek`);
+        if (ozelMi(su) && adim === 'bekci') bekciDinlensin(su.bolgeler.get(`${su.kod}/cekirdek`)?.dunya);
         if (ozelMi(su) && (adim === 'damar' || adim === 'ekli' || adim === 'ikinci_silah')) su.bolgeler.delete(`${su.kod}/kusak`);
     }
     const acilis = acilista(p.kayit.hikaye);   // açılışta ölen aynı yerde uyanır; hediyesi, bağı ve adımı kalır

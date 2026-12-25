@@ -429,9 +429,10 @@ class Oyun {
     private get kilitli(): boolean { return this.sinema.kilitli || this.montaj.suruyor; }
 
     private motorYok(): boolean {
-        if (this.bag.ben?.yapi.hiz !== 0) return false;
+        const me = this.bag.d?.g.find(x => x.id === this.bag.id), capa = me?.gid === 4 && me.va === 1;
+        if (!capa && this.bag.ben?.yapi.hiz !== 0) return false;
         const simdi = performance.now();
-        if (simdi - this.sonMotorUyari > 2500) { this.sonMotorUyari = simdi; this.yazilar.mesaj('Motor takılı değil: gemi gidemez (G ile bir Motor tak)'); }
+        if (simdi - this.sonMotorUyari > 2500) { this.sonMotorUyari = simdi; this.yazilar.mesaj(capa ? 'Çapa açık, gemi yerinde durur. V ile kapat' : 'Motor takılı değil: gemi gidemez (G ile bir Motor tak)'); }
         return true;
     }
 

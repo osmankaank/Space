@@ -513,11 +513,12 @@ export function lazerSec(k: Kayit, pid: string): boolean {
     return true;
 }
 
+/** Parçayı takar; yerindeki parçalar ambara iner. Yuvaların dışına taşan takılmaz. */
 export function yerlestir(k: Kayit, y: Yerlesim): boolean {
     const temiz: Yerlesim = { p: y.p, x: Math.floor(y.x), y: Math.floor(y.y), r: ((Math.floor(y.r) % 4) + 4) % 4 };
     const ust = cakisanlar(k.gemi, k.parcalar, k.izgara, temiz, acikKareler(k));
-    if (!ust || ust.length > 1) return false;
-    k.izgara = k.izgara.filter(z => z.p !== temiz.p && z.p !== ust[0]);
+    if (!ust) return false;
+    k.izgara = k.izgara.filter(z => z.p !== temiz.p && !ust.includes(z.p));
     k.izgara.push(temiz);
     cubukDuzelt(k);
     return true;

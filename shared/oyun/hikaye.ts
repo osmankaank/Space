@@ -227,6 +227,7 @@ export const TELSIZ: Record<string, Satir[]> = {
     yuk: [
         { kim: 'Kavis', soz: 'Üç gemi de hasarsız. Depolarındaki Öz sonuna kadar çekilmiş.' },
         { kim: 'Kavis', soz: 'Seyir kaydına göre yük saf Öz, çıkış yeri Abzu. Kaydın tamamını Sarkel çözebilir.' },
+        { kim: 'Kavis', soz: 'Suyab\'dan Sarkel\'e 159 Öz gerek, Halkamız 100 taşıyor. İstasyondan Derin Keşif Halkası al, 170 taşır.' },
     ],
     sir: [
         { kim: 'Argiş', soz: 'Bütün istasyonların Öz\'ü tek yerden geliyormuş: Abzu\'dan. Bize yıllarca başka şey söylediler.', yuz: 'selime' },
@@ -336,6 +337,26 @@ export const TELSIZ: Record<string, Satir[]> = {
     g_kanca_son: [{ kim: 'Menua', soz: 'Erra düştü. Bu gece iki konvoy yola çıkabilir.', yuz: 'dogan' }],
     g_kapsul: [{ kim: 'Muvatal\'ın kaydı', soz: 'Kaydın ikinci yarısını VP-24-5\'te bir kaptana bıraktım. Onu benden önce bulmayın.' }],
     g_kapsul_son: [{ kim: 'Muvatal\'ın kaydı', soz: 'Öz\'ü geri götürüyorum. Bunu benden önce kimse denemedi.' }],
+    g_borc: [{ kim: 'Balasagun komutanı', soz: 'UR-52-2\'deki kruvazör enkazında Karkas\'ın borç defteri duruyor. Çekirdeği patlat, defter de yansın.' }],
+    g_borc_son: [{ kim: 'Balasagun komutanı', soz: 'Defter yandı. Bu ay yedi istasyon borç ödemeyecek. Kimin yaptığını kimse sormuyor.' }],
+    g_elci: [{ kim: 'Puduhepa', soz: 'İkinci elçimiz RS-99-1\'de kayboldu. Gemisi hâlâ uçuyor, ama çağrılara başkası cevap veriyor.' }],
+    g_elci_son: [{ kim: 'Puduhepa', soz: 'Gemiyi Adapa\'nın adamları almış. Elçimiz kaçış kapsülünde, yaşıyor.' }],
+    g_gozcu: [{ kim: 'Puduhepa', soz: 'NT-97-2\'deki kule sönen yıldızı ilk gören yerdi. Yaratıklar üstünde, bir dakika ayakta tut.' }],
+    g_gozcu_son: [{ kim: 'Puduhepa', soz: 'Kayıtlar geldi. Sönme on bir yıl önce başlamış, bize üç yıl önce söylendi.' }],
+    g_gecit: [{ kim: 'Arpad komutanı', soz: 'NT-29-2\'de bir muhafız kaçanların yolunu kesti. Yenersen dört yüz kişi daha buraya varır.' }],
+    g_gecit_son: [{ kim: 'Arpad komutanı', soz: 'Yol açık. İlk gemiler yanaştı, içlerinde on bir çocuk var.' }],
+    g_suzgec: [{ kim: 'Terka komutanı', soz: 'Hastanemizin hava süzgeçleri elmasla çalışıyor. LT-56-1\'in kuşağında temiz damar var.' }],
+    g_suzgec_son: [{ kim: 'Terka komutanı', soz: 'Süzgeçler takıldı. Bir ay kimse maskeyle uyumayacak.' }],
+    g_karaborsaci: [{ kim: 'Zimri', soz: 'Biri karne Öz\'ünü çalıp üç katına satıyor. KT-32-5\'te saklanıyor. Bizden değil, onu indir.' }],
+    g_karaborsaci_son: [{ kim: 'Zimri', soz: 'Çaldığı Öz\'ü Samosat\'a bıraktık. Bizden geldiğini söylemedik, inanmazlardı.' }],
+    g_son_konvoy: [{ kim: 'Mülteci kaptanı', soz: 'JS-26-8\'de bir konvoyumuz daha var, motorları yavaş. Peşlerinde avcılar var, varana kadar koru.' }],
+    g_son_konvoy_son: [{ kim: 'Mülteci kaptanı', soz: 'Hepsi vardı. Bu yıl ilk kez kimseyi yolda bırakmadık.' }],
+    g_yirtik: [{ kim: 'Ekbatan komutanı', soz: 'FM-28-1\'de bir yarık büyüyor, istasyona doğru. İçindekiler kesilince kapanıyor.' }],
+    g_yirtik_son: [{ kim: 'Ekbatan komutanı', soz: 'Yarık kapandı. Yenisi açılana kadar birkaç ayımız var.' }],
+    g_filo: [{ kim: 'Hatra komutanı', soz: 'Üç hanedan bir kez birlikte uçtu, merkezi kurtarmaya. Amiral gemileri FK-60-7\'de, yaratıklar içinde yuva yapmış.' }],
+    g_filo_son: [{ kim: 'Hatra komutanı', soz: 'O filodan kimse dönmemişti. Artık yuva da değil.' }],
+    g_son_yayin: [{ kim: 'Hatra komutanı', soz: 'FJ-89-5\'teki kule merkezin son yayınını tutuyor. Ayakta kalırsa ne dediğini dinleriz.' }],
+    g_son_yayin_son: [{ kim: 'Hatra komutanı', soz: 'Yayın kırk yıllık. Labarna hep aynı şeyi söylüyor: Kalp kuruyor, buraya gelmeyin.' }],
 };
 
 export const hikayeYeri = (kod: string): HikayeYeri | null =>

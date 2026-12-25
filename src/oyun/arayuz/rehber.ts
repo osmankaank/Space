@@ -160,7 +160,7 @@ export function rehberSec(d: RehberDurum): RehberKarti | null {
             if (varMi(b, EG_BAYRAK.bekciGanimet)) {
                 return { tuslar: [], is: 'Yerdeki Yıldırım\'ın adına tıkla', isaret: null, isik: null, sira: 10 };
             }
-            return { tuslar: [], is: 'Sistem Bekçisi\'ni yen', isaret: 'dusman', isik: null, sira: 10 };
+            return { tuslar: [], is: 'Durma: Bekçi\'nin çevresinde dönerek vur', alt: 'Gemi uçarken de ateş eder', isaret: 'dusman', isik: null, sira: 10 };
         case 'ikinci_silah':
             if (!varMi(b, EG_BAYRAK.silahTakti)) {
                 if (!d.gemiAcik) return { tuslar: ogrendi(d, 'gemi') ? [] : ['G'], is: 'Gemi penceresinde Yıldırım\'ı tak', isaret: null, isik: 'gemiSimge', sira: 11 };

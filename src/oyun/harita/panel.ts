@@ -1,6 +1,7 @@
 // Haritanın panelleri: sağda seçili sistem, üstte arama, solda süzgeç rayı, altta rota şeridi. Yalnız yazı üretir;
 // neyin seçili olduğu ve tıklamanın ne yaptığı harita.ts'te.
 
+import { HALKALAR } from '../../../shared/oyun/halka';
 import { acikHan, sistemUret, uzaklik, type Sistem } from '../../../shared/oyun/galaksi';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../../../shared/oyun/maden';
 import { YILDIZLAR } from '../../../shared/oyun/sistem';
@@ -101,7 +102,7 @@ export function rotaHtml(d: RotaBilgi): string {
         ? `<span class="soluk">Yol üstünde ara: ${d.aramalar.map(a => `<button class="hr-cip${a.acik ? ' a' : ''}" data-ara="${a.anahtar}">${a.ad}${a.acik ? ` · ${a.say} durak` : ''}</button>`).join('')}</span>` : '';
     return `<div class="hr-ust"><b class="vurgu">${d.burada.ad}</b>${parca.map(s => (s ? durak(s) : `<em>› ${r.length - 10} durak</em>`)).join('')}<span class="ara"></span>
             <button class="dugme ikincil" data-is="birak">Bırak</button><button class="dugme" data-is="sicra" ${h.yeter ? '' : 'disabled title="Öz yetmiyor"'}>Sıçra <kbd>J</kbd></button></div>
-        <div class="hr-alt"><span><b>${r.length - 1}</b> durak, tek yolculuk</span><span${yetmez ? ' class="uyari-k"' : ''}>Öz <b>${h.gerek}</b> · depoda ${Math.floor(h.depo)}${yetmez ? `, ${h.yeter} durağa yeter` : ''}</span>${aramalar}<span class="ara"></span>${TUSLAR}</div>`;
+        <div class="hr-alt"><span><b>${r.length - 1}</b> durak, tek yolculuk</span><span${yetmez ? ' class="uyari-k"' : ''}>Öz <b>${h.gerek}</b> · depoda ${Math.floor(h.depo)}${yetmez ? `, ${h.yeter} durağa yeter` : ''}</span>${yetmez && h.gerek > h.kap ? `<span class="uyari-k">${h.kap < HALKALAR.derin.kap && h.gerek <= HALKALAR.derin.kap ? `Halkan ${h.kap} Öz taşıyor. İstasyondan Derin Keşif Halkası al, ${HALKALAR.derin.kap} taşır` : 'Yoldaki istasyonlarda dura dura git'}</span>` : ''}${aramalar}<span class="ara"></span>${TUSLAR}</div>`;
 }
 
 /** Sistem düzeyinde alt şerit: uçuş hedefi. */

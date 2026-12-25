@@ -130,12 +130,15 @@ const dt = 1 / D.TICK_HZ;
     ok(y3.silahlar.find(s => s.tur === 'lazer')!.alan === 0, 'Patlamasız Lazer\'de Genişletici boşa');
     ok(y3.baglar.length === 1 && y3.baglar[0][1] === y3.silahlar.find(s => s.tur === 'roket')!.pid, 'Genişletici yalnızca Roket\'e ışık yakar');
 
-    // Gemi dışı ve kilitli kare reddedilir; iki parçanın üstüne konmaz.
+    // Gemi dışı ve kilitli kare reddedilir.
     const z = parcaEkle(k, 'zirh', 0);
     ok(!yerlestir(k, { p: z.id, x: 2, y: 0, r: 0 }), 'gemi dışına konmaz');
     ok(!yerlestir(k, { p: z.id, x: 1, y: 3, r: 0 }), 'kilitli kareye konmaz');
     const m = parcaEkle(k, 'motor', 0);
-    ok(!yerlestir(k, { p: m.id, x: 3, y: 3, r: 0 }), 'iki parçanın (Kalkan ve Lazer) üstüne konmaz');
+    {
+        const iki: Kayit = JSON.parse(JSON.stringify(k)), adet = iki.izgara.length;
+        ok(yerlestir(iki, { p: m.id, x: 3, y: 3, r: 0 }) && iki.izgara.length === adet - 1 && iki.parcalar.length === k.parcalar.length, 'iki parçanın üstüne bırakılan takılır, ikisi de ambara iner');
+    }
     ok(yerlestir(k, { p: z.id, x: 4, y: 4, r: 0 }), 'boş kareye konur');
 
     // Yer değiştirme (§9): tek parçanın üstüne bırakılan parça onun yerine geçer, o ambara iner.
@@ -546,6 +549,10 @@ const dt = 1 / D.TICK_HZ;
     ok(kayitDuzelt({ surum: 12, ad: 'x', hikaye: adimNo('sir'), gemi: 4 }).karar.taraf === undefined, 'kararı olmayan eski kayıt açılır');
     ok(tarafKati({ kayit: { ...yeniKayit(), karar: { taraf: 'demirkor' } } }, HANLAR[0]) === 0.9 && tarafKati({ kayit: { ...yeniKayit(), karar: { taraf: 'demirkor' } } }, HANLAR[2]) === 1.1 && tarafKati({ kayit: yeniKayit() }, HANLAR[0]) === 1, 'yemin yakıt fiyatını değiştirir');
     // Yol: Hatra'dan Eridu'ya, düşmüş istasyonlar yanarken bir depo her adıma yeter
+    const yolBedel = (a: string, b: string) => rota(sistemBul(a)!, sistemBul(b)!)!.reduce((t, s, i, r) => t + (i ? yakitBedeli(uzaklik(r[i - 1], s)) : 0), 0);
+    const sarkel = yolBedel('Ağzıkara Han', 'Alay Han');
+    ok(sarkel > HALKALAR.kervan.kap && sarkel <= HALKALAR.derin.kap && TELSIZ.yuk.some(s => s.soz.includes(String(sarkel)) && s.soz.includes('Derin Keşif')), `Sarkel'e depo yetmez, telsiz çareyi söyler (${sarkel} Öz)`);
+    ok(HANLAR.slice(1, DUSMUS_ILK).every((h, i) => yolBedel(HANLAR[i].kod, h.kod) <= HALKALAR.derin.kap), 'Derin Halka her istasyonu bir sonrakine ulaştırır');
     const adimlar = HANLAR.slice(DUSMUS_ILK - 1).map((h, i, a) => i ? yakitBedeli(uzaklik(a[i - 1], h)) : 0);
     ok(Math.max(...adimlar) <= HALKALAR.derin.kap && Math.max(...adimlar) > GK.DEPO && adimlar.reduce((a, b) => a + b, 0) > HALKALAR.derin.kap + KARNE_OZ, `düşmüş istasyonlar yakılmadan Eridu'ya varılmaz (adımlar ${adimlar.slice(1).join(' ')})`);
 }
