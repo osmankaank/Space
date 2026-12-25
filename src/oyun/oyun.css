@@ -1751,3 +1751,11 @@ body.arayuzsuz :is(.rihtim, .pencere, .telsiz, .gemi-etiket, .etk, .rehber, .kap
 .seri[data-kademe="1"] b { color: #7ee787; } .seri[data-kademe="2"] b { color: #58a6ff; font-size: 34px; }
 .seri[data-kademe="3"] b { color: #c792ff; font-size: 38px; } .seri[data-kademe="4"] b { color: #ff9f43; font-size: 44px; }
 body:is(.tunelde, .montaj, .sinema) .seri, body:has(.etk.karar:not([hidden])) .seri { display: none; }
+
+/* Tersane: gövdenin kendi resmi */
+.ts-gemi img.kendi { filter: none; }
+.ts-hanedan { flex-direction: row; gap: 10px; align-items: center; }
+.ts-hanedan > img { flex: none; width: 84px; height: 84px; object-view-box: inset(46% 27% 13% 27%); object-fit: contain; }
+.ts-hb .satir { flex-wrap: wrap; }
+.ts-hb .satir > .soluk { order: 3; flex-basis: 100%; }
+.ts-hb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }

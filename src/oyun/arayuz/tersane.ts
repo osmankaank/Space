@@ -14,20 +14,22 @@ const KATMAN = ['govde', 'kanat', 'cekirdek', 'bicak', 'top'] as const;
 /** Resimlerdeki turuncu boyayı hanedan rengine çevirir. */
 const BOYA: Record<HanedanId, number> = { demirkor: 0, ayaz: 178, surgun: 105 };
 
+const govdeResmi = (h: HanedanId | null): string => (h && h !== 'demirkor' ? `govde_${h}` : 'govde');
+
 export function gemiGorunusu(h: HanedanId | null, bolumler: readonly Bolum[], yeni?: string): string {
     return `<div class="ts-gemi"${h && BOYA[h] ? ` style="--boya:${BOYA[h]}deg"` : ''}>${KATMAN.map(k =>
-        `<img class="${k === 'cekirdek' || (k === 'govde' ? !!h : bolumler.includes(k)) ? 'var' : 'yok'}${k === yeni ? ' yeni' : ''}" src="/assets/arayuz/gemi/${k}.webp" alt="">`).join('')}</div>`;
+        `<img class="${k === 'cekirdek' || (k === 'govde' ? !!h : bolumler.includes(k)) ? 'var' : 'yok'}${k === yeni ? ' yeni' : ''}${k === 'govde' && h && BOYA[h] ? ' kendi' : ''}" src="/assets/arayuz/gemi/${k === 'govde' ? govdeResmi(h) : k}.webp" alt="">`).join('')}</div>`;
 }
 
 export function tersaneHtml(k: Kayit, kredi: number, acik: boolean): string {
     const h = gemiTanim(k.gemi).hanedan, bedel = h ? HANEDAN_DEGISIM : 0;
     const govdeler = HANEDAN_SIRA.map(id => {
         const t = HANEDANLAR[id], gm = gemiTanim(t.gemi), takili = h === id;
-        return `<div class="ts-hanedan${takili ? ' takili' : ''}">
+        return `<div class="ts-hanedan${takili ? ' takili' : ''}"><img src="/assets/arayuz/gemi/${govdeResmi(id)}.webp" alt=""><div class="ts-hb">
             <div class="satir">${hanedanRozeti(id)}<span class="kucuk soluk">${t.soz}</span><span class="ara"></span>${takili ? '<span class="ts-durum var">Takılı</span>'
                 : `<button class="dugme kucuk-d${h ? ' ikincil' : ''}" data-hanedan="${id}" ${!acik || kredi < bedel ? 'disabled' : ''}>${bedel ? `Değiştir · ${sayi(bedel)} Kredi` : 'Bunu al'}</button>`}</div>
             <div class="kucuk">${t.kural}</div>
-            <div class="kucuk ts-v"><b>V · ${gm.aktifAd}:</b> ${gm.aktifAciklama}</div></div>`;
+            <div class="kucuk ts-v"><b>V · ${gm.aktifAd}:</b> ${gm.aktifAciklama}</div></div></div>`;
     }).join('');
     const bolumler = BOLUM_SIRA.map(b => {
         const t = BOLUMLER[b], engel = bolumEngeli({ ...k, kredi }, b), takili = engel === 'Takılı', sira = engel.startsWith('Önce');
