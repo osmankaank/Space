@@ -27,7 +27,7 @@ import { HALKALAR, aktifHalka, halkaOzellikleri, halkaTurVarMi, type HalkaTur } 
 import { ACILIS_SON, ADIMLAR, acilista, adimNo, hikayeYeri, type Tetik } from './hikaye';
 import {
     acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, halkaAktar, halkaEkle, halkaTak, hanedanSec, hepsiniBirlestir,
-    kaldir, kalibreEt, kopya, lazerSec, muhurle, parcaEkle, sat, sekilTasi, sok, yakitAyarla, yakitDegistir, yakitEsitle,
+    kaldir, kalibreEt, kapsulAc, kopya, lazerSec, muhurle, parcaEkle, sat, sekilTasi, sok, yakitAyarla, yakitDegistir, yakitEsitle,
     verimle, yeniKayit, yerlestir, yukselt, type IstasyonKaydi, type Kayit, type MuhurSonuc,
 } from './kayit';
 import { GOREVLER, ATLAS_MADEN, atlasEkle, gorevAc, gorevBitir, type Gorev } from './gorev';
@@ -51,7 +51,8 @@ import { acilisNoktasi, sahneAdim, sahneKur, type SahneDurum } from './sahneler'
 import { SINYALLER, sistemDilimi, sistemSinyali, type SinyalTur } from './sinyal';
 import { sistemKonumlari, zarci, type StarSystem } from './sistem';
 import { HANEDANLAR, hanedanVarMi, type HanedanId } from './hanedan';
-import { SEVIYE_TAVAN, avPuani, hikayePuani, kareAc, karsilasmaPuani, tecrubeEkle } from './seviye';
+import { BOLUMLER, BOLUM_SIRA, bolumVarMi, bolumYap, type Bolum } from './bolum';
+import { avPuani, hikayePuani, ihtiyac, karsilasmaPuani, tecrubeEkle } from './seviye';
 import { TAKAS_KILIT, bosTeklif, takasUygula, teklifGecerli, type Takas, type TakasPaketi, type TakasYani, type Teklif } from './takas';
 import { KIMLIK, dusmanAcik, sistemKarsilasmalari, sistemMadeni } from './yildiz';
 import { SC, sistemPoiListesi, type ScPoi } from './supercruise';
@@ -80,7 +81,10 @@ export type Niyet =
     | { t: 'lazer'; p: string }
     | { t: 'yerlestir'; p: string; x: number; y: number; r: number }
     | { t: 'kaldir'; p: string }
-    | { t: 'kareAc'; x: number; y: number }
+    /** Yanaşıkken Tersane'de bölüm yaptırır. */
+    | { t: 'bolumYap'; b: Bolum }
+    /** Bekleyen ilk ikmal kapsülünden seçim (0-2). */
+    | { t: 'kapsul'; i: number }
     | { t: 'cubuk'; i: number; j: number }
     | { t: 'birlestir'; p: string; p2?: string; p3?: string }
     /** Takılı olmayan bütün gri ve yeşil üçlüler. */
@@ -2541,8 +2545,18 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
         case 'kaldir':
             if (metin(n.p) && kaldir(p.kayit, n.p)) yapiYenile(e, p);
             return;
-        case 'kareAc':
-            if (sayi(n.x) && sayi(n.y) && kareAc(p.kayit, Math.floor(n.x), Math.floor(n.y))) { yapiYenile(e, p); p.kaydet = true; } else p.degisti = true;
+        case 'bolumYap': {
+            if (!su || !p.hanIcinde || p.aranan > 0 || !bolumVarMi(n.b) || p.kayit.hikaye < adimNo('yagma')) return;
+            const r = bolumYap(p.kayit, n.b);
+            if (!r.tamam) { p.degisti = true; mesajSistem(su, `${p.ad}: ${r.neden}`); return; }
+            yapiYenile(e, p);
+            p.kaydet = true;
+            mesajSistem(su, `${p.ad}: ${BOLUMLER[n.b].ad} takıldı`);
+            return;
+        }
+        case 'kapsul':
+            if (sayi(n.i) && kapsulAc(p.kayit, Math.floor(n.i))) p.kaydet = true;
+            p.degisti = true;
             return;
         case 'cubuk':
             if (sayi(n.i) && sayi(n.j) && cubukDegistir(p.kayit, n.i, n.j)) yapiYenile(e, p);
@@ -2770,9 +2784,18 @@ function god(e: Evren, p: Pilot, komut: string, a: string[]): void {
             if (su) mesajSistem(su, `GOD: ${HALKALAR[tur].ad} takıldı`);
             break;
         }
-        case 'seviye':   // seviye <1-30>
-            p.kayit.seviye = tam(0, p.kayit.seviye + 1, 1, SEVIYE_TAVAN);
+        case 'seviye': { // seviye <n>; boşsa bir seviye atlar
+            const hedef = tam(0, p.kayit.seviye + 1, 1, 200);
+            if (hedef < p.kayit.seviye) p.kayit.seviye = hedef;
+            else while (p.kayit.seviye < hedef) tecrubeEkle(p.kayit, 1e-6 + ihtiyac(p.kayit.seviye) - p.kayit.tecrube);
             p.kayit.tecrube = 0;
+            p.degisti = p.kaydet = true;
+            break;
+        }
+        case 'bolum': // bolum <hepsi|kanat|bicak|top>
+            if (p.kayit.gemi === 1) p.kayit.gemi = 4;
+            for (const b of BOLUM_SIRA) if ((a[0] === b || a[0] === 'hepsi' || !a[0]) && !p.kayit.bolumler.includes(b)) p.kayit.bolumler.push(b);
+            yapiYenile(e, p);
             p.degisti = p.kaydet = true;
             break;
         case 'lanetli': {

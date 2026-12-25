@@ -15,12 +15,12 @@ import { acikKareler, kaldir, yerlestir } from '../../../shared/oyun/kayit';
 import type { Niyet } from '../../../shared/oyun/evren';
 import {
     ADALAR, BIRLESTIRME_BEDELI, ESSIZLER, GOVDE, KENET, KALITE_MAX, KRITIK_SANS, NADIRLIK, SILAH, TURLER, ZAR_MAX, ZAR_MIN, ZIRH_YENILEME,
-    acilabilirKareler, adaOf, cakisanlar, destekMetni, dondur, gemiTanim, govdeRengi, kareYuvasi, kendiYuvasi, kilitliKareler, parcaAdi, parcaSekli,
+    adaOf, cakisanlar, destekMetni, dondur, gemiTanim, govdeRengi, kareYuvasi, kendiYuvasi, kilitliKareler, parcaAdi, parcaSekli,
     saniyelikHasar, satisFiyati, yapiHesapla, yerlesimHucreleri, yuvaAdim,
     type Ada, type DestekTur, type GovdeTur, type Hucre, type Parca, type SilahTur, type SilahYapi, type TurId, type Yapi, type Yerlesim, type Yuva,
 } from '../../../shared/oyun/parca';
 import { HANEDANLAR, type HanedanId } from '../../../shared/oyun/hanedan';
-import { bosKare, kareAc } from '../../../shared/oyun/seviye';
+import { BOLUMLER, BOLUM_SIRA } from '../../../shared/oyun/bolum';
 import { ikon } from './ikonlar';
 import type { Pencere } from './pencere';
 import { BECERI, sema } from '../kontroller';
@@ -248,7 +248,7 @@ function parcaSvg(
 }
 
 /** Izgaranın zemini: beş parça ayrı ada, aralarında kenet çizgisi; yuvalar renkli, kilitli kareler kesik çizgili. */
-function zeminSvg(gemi: number, acilan: readonly string[], dolu: ReadonlySet<string>, acilabilir: ReadonlySet<string> = new Set()): string {
+function zeminSvg(gemi: number, acilan: readonly string[], dolu: ReadonlySet<string>): string {
     const renk = hanedanRengi(gemi), kilitli = new Set(kilitliKareler(gemi, acilan)), kutu = new Map<Ada, [number, number, number, number]>();
     let s = '', kareler = '';
     gemiTanim(gemi).maske.forEach((satir, y) => [...satir].forEach((c, x) => {
@@ -256,9 +256,8 @@ function zeminSvg(gemi: number, acilan: readonly string[], dolu: ReadonlySet<str
         const ada = adaOf(x, y), k = kutu.get(ada) ?? [x, y, x, y], X = x * C, Y = y * C, z = kareYuvasi(gemi, x, y), zr = z ? YUVA_RENK[z] : '150,170,200', a = anahtar(x, y);
         kutu.set(ada, [Math.min(k[0], x), Math.min(k[1], y), Math.max(k[2], x), Math.max(k[3], y)]);
         if (kilitli.has(a)) {
-            const ac = acilabilir.has(a);
-            kareler += `<rect class="${ac ? 'gp-ac' : ''}" x="${X + 4}" y="${Y + 4}" width="${C - 8}" height="${C - 8}" rx="6" fill="${ac ? `rgba(${zr},.12)` : 'none'}" stroke="rgba(${zr},${ac ? 1 : 0.38})" stroke-dasharray="4 3"><title>${ADALAR[ada].ad}: ${ADALAR[ada].is}</title></rect>`
-                + (ac ? simge('arti', X + C / 2, Y + C / 2, 14, `rgb(${zr})`) : z ? simge(YUVA_IKON[z], X + C / 2, Y + C / 2, 12, `rgba(${zr},.3)`) : '');
+            kareler += `<rect x="${X + 4}" y="${Y + 4}" width="${C - 8}" height="${C - 8}" rx="6" fill="none" stroke="rgba(${zr},.22)" stroke-dasharray="4 3"><title>${ADALAR[ada].ad}: ${ADALAR[ada].is}</title></rect>`
+                + (z ? simge(YUVA_IKON[z], X + C / 2, Y + C / 2, 12, `rgba(${zr},.22)`) : '');
             return;
         }
         kareler += `<rect data-kare="${a}" x="${X + 1.5}" y="${Y + 1.5}" width="${C - 3}" height="${C - 3}" rx="6" fill="rgba(${zr},${z ? 0.16 : 0.07})" stroke="rgba(${zr},${z ? 0.45 : 0.2})" stroke-width=".6"/>`;
@@ -361,7 +360,6 @@ export class GemiPenceresi {
     private ambarAyar = { acik: true, liste: false };
     private yuvaDondu = false;
     /** Şimdi tıklanınca açılacak kareler. */
-    private acilabilir: ReadonlySet<string> = new Set();
     /** Farkı yazılmış yerleşim; her çizimde sıfırlanır. */
     private sonFark = '';
     private rehberKareler: readonly Hucre[] | null = null;
@@ -480,9 +478,7 @@ export class GemiPenceresi {
         const hucresi = yerlesimler(adlar, kayit.izgara);
         this.dolu.clear();
         for (const [id, hs] of hucresi) for (const [x, y] of hs) this.dolu.set(anahtar(x, y), id);
-        const bos = bosKare(kayit);
-        this.acilabilir = new Set(bos > 0 ? acilabilirKareler(kayit.gemi, acilan) : []);
-        const zemin = zeminSvg(kayit.gemi, acilan, new Set(this.dolu.keys()), this.acilabilir), { defs, ic } = parcalarSvg(hucresi, adlar, yapi);
+        const zemin = zeminSvg(kayit.gemi, acilan, new Set(this.dolu.keys())), { defs, ic } = parcalarSvg(hucresi, adlar, yapi);
 
         // Bağlantılar paneli: çubuk sırasıyla silahlar.
         const sira = [...yapi.silahlar].sort((a, b) => {
@@ -544,9 +540,8 @@ export class GemiPenceresi {
         } else alt = `<div class="soluk">${adet ? 'Sürükle · R: döndür' : 'Ambar boş'}</div>`;
 
         this.p.ek(`${kayit.seviye}. seviye · ${gemi.ad}`);
-        const kareNotu = bos > 0
-            ? this.acilabilir.size ? `<b class="vurgu">${bos} kare açabilirsin.</b> Parlayan bir kareye tıkla.` : `${bos} kare açabilirsin: önce Tersane'den bir gövde seç.`
-            : kayit.gemi === 1 && kayit.hikaye >= adimNo('yagma') ? 'Gövden yok: istasyonda Tersane\'den birini seç.' : 'Her seviyede bir kare açarsın.';
+        const siradaki = BOLUM_SIRA.find(b => !kayit.bolumler.includes(b));
+        const kareNotu = kayit.hikaye < adimNo('yagma') || !siradaki ? '' : kayit.gemi === 1 ? 'Gövden yok: istasyonda Tersane\'den birini seç.' : `Sıradaki bölüm: <b class="vurgu">${BOLUMLER[siradaki].ad}</b>, istasyonda Tersane\'de yaptırılır.`;
         const hp = kayit.halkalar.find(h => h.id === kayit.takiliHalkalar[0]), ht = hp ? HALKALAR[hp.tur] : null;
         const halkaKart = `<div class="gp-halka-yuva">
                 <div class="satir kucuk"><span class="vurgu">${ikon('halka', 13)} Halka</span><span class="ara"></span><b>${ht ? ht.ad : 'Boş'}</b></div>
@@ -659,7 +654,6 @@ export class GemiPenceresi {
                 if (this.tut || !this.ben) return;
                 const c = this.hucre(e);
                 const pid = c && this.dolu.get(anahtar(c[0], c[1]));
-                if (c && !pid && e.button === 0 && this.acilabilir.has(anahtar(c[0], c[1]))) { this.kareAcYerel(c); return; }
                 if (!pid) return;
                 e.preventDefault();
                 if (e.button === 2) { this.kaldirYerel(pid); return; }
@@ -828,11 +822,6 @@ export class GemiPenceresi {
     private yerlestirYerel(y: { p: string; x: number; y: number; r: number }): void {
         this.niyet({ t: 'yerlestir', ...y });
         if (this.ben && yerlestir(this.ben.kayit, y)) this.yapiYenile();
-    }
-
-    private kareAcYerel([x, y]: Hucre): void {
-        this.niyet({ t: 'kareAc', x, y });
-        if (this.ben && kareAc(this.ben.kayit, x, y)) { ses.cal('parca_tak'); this.yapiYenile(); this.ciz(); }
     }
 
     private kaldirYerel(pid: string): void {

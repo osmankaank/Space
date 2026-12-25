@@ -1,9 +1,9 @@
-// Oyuncunun kalıcı kaydı (surum: 11). Sunucu data/oyun/<ad>.json'a yazar.
+// Oyuncunun kalıcı kaydı (surum: 12). Sunucu data/oyun/<ad>.json'a yazar.
 // Eski sürümler parça, Halka ve Kredi kaybetmeden göçer.
 
 import { GK, HANLAR, acikHan, sistemBul } from './galaksi';
 import { gomuluTasZarla, zarAt } from './ganimet';
-import { YILDIZLAR, type StarType } from './sistem';
+import { YILDIZLAR, zarci, type StarType } from './sistem';
 import { sistemKarsilasmalari } from './yildiz';
 import { HALKALAR, aktifHalka, halkaTurVarMi, type HalkaParca, type HalkaTur } from './halka';
 import { GOREVLER } from './gorev';
@@ -13,11 +13,12 @@ import { bossKaydi, type Kontrat } from './kontrat';
 import { ASIRI_ONIKS, BEDEL, MADENLER, MADEN_TURLERI, bosKese, kalibreBedeli, type MadenKesesi, type MadenTur } from './maden';
 import {
     BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, CUBUK_BOYU, DESTEK, ESSIZLER, KALITE_MAX, SOK_OZ, SOK_TASMA_KREDI,
-    TURLER, ZAR_MAX, ZAR_MIN, acilabilirKareler, cakisanlar, essizVarMi, gemiTanim, kareYuvasi, kendiYuvasi, parcaSekli, satisFiyati, sekilBuyut,
+    TURLER, ZAR_MAX, ZAR_MIN, cakisanlar, essizVarMi, gemiTanim, kareYuvasi, kendiYuvasi, parcaSekli, satisFiyati, sekilBuyut,
     sekilGecerliMi, sekilKucult, sekilTasinmis, sigarMi, turVarMi, yapiHesapla, yerlesimHucreleri, yuvaCarpani,
     type DestekTur, type Hucre, type Nadirlik, type Parca, type SilahTur, type TurId, type Yerlesim,
 } from './parca';
-import { SEVIYE_TAVAN } from './seviye';
+import { bolumKareleri, bolumVarMi, type Bolum } from './bolum';
+import { KAPSUL_TAVAN, kapsulIcerigi } from './seviye';
 
 export interface IstasyonKaydi {
     donem: number;
@@ -27,21 +28,23 @@ export interface IstasyonKaydi {
 }
 
 export interface Kayit {
-    /** 11: beş parçalı tek gemi ve seviye. 2-10 eski sürümlerdir, kayitDuzelt taşır. */
-    surum: 11;
+    /** 12: bölümler Tersane'de yaptırılır, seviye kapsül verir. 2-11 eski sürümlerdir, kayitDuzelt taşır. */
+    surum: 12;
     /** 1: eski sürümde açılışı bitirmiş pilot — kademeli açılışta her şey açık. */
     serbest?: 1;
     ad: string;
     kredi: number;
     /** Takılı gövde (GEMILER): 1 yalnız çekirdek. */
     gemi: number;
-    /** Her seviye bir ızgara karesi açtırır (seviye.ts). */
+    /** Her seviye bir ikmal kapsülü getirir (seviye.ts). */
     seviye: number;
     /** Bu seviyede biriken tecrübe. */
     tecrube: number;
-    /** Seviyeyle açılmış kareler: "x,y". */
-    acilan: string[];
-    /** 1: eski gemiden taşındı, pilot henüz kare açmadı; girişte bir satırla söylenir. */
+    /** Yaptırılmış bölümler (bolum.ts), takılış sırasıyla. */
+    bolumler: Bolum[];
+    /** Açılmayı bekleyen ikmal kapsüllerinin seviyeleri. */
+    kapsul: number[];
+    /** 1: eski gemiden taşındı; Gemi ya da Tersane'de ilk değişikliğe kadar girişte bir satırla söylenir. */
     tasindi?: 1;
     parcalar: Parca[];
     izgara: Yerlesim[];
@@ -88,7 +91,7 @@ const BASLANGIC: [TurId, number, number, number][] = [
     ['motor', 5, 5, 0],
 ];
 
-export const acikKareler = (k: Pick<Kayit, 'acilan'>): string[] => k.acilan;
+export const acikKareler = (k: Pick<Kayit, 'gemi' | 'bolumler'>): string[] => bolumKareleri(k.gemi, k.bolumler);
 
 /** Aktif Halkanın `dolu` değerini `k.yakit` ile senkronize eder. */
 export function yakitEsitle(k: Kayit): void {
@@ -127,7 +130,7 @@ export function yakitAyarla(k: Kayit, miktar: number): number {
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 11, ad, kredi: 0, gemi: 1, seviye: 1, tecrube: 0, acilan: [],
+        surum: 12, ad, kredi: 0, gemi: 1, seviye: 1, tecrube: 0, bolumler: [], kapsul: [],
         parcalar: [], izgara: [], cubuk: [],
         halkalar: [{ id: 'h1', tur: 'kervan', dolu: HALKALAR.kervan.kap }],
         takiliHalkalar: ['h1'],
@@ -216,20 +219,19 @@ const ESKI_GEMI: Record<number, { yeni: number; kredi: number }> = {
     1: { yeni: 1, kredi: 0 }, 2: { yeni: 2, kredi: 3_500 }, 3: { yeni: 2, kredi: 5_500 }, 4: { yeni: 4, kredi: 7_500 }, 5: { yeni: 5, kredi: 10_000 },
 };
 const ESKI_SEMA_KREDI = 500;
-/** Eski başlangıç gemisinin çekirdekten fazla karesi: o kadar seviye olarak geri gelir. */
-const ESKI_KARE = 34 - 20;
 
 /** Parçaları boş ızgaraya dizer: silah, motor, kalkan, zırh, destek sırasıyla en iyi yerine; sığmayan ambarda kalır. Takılanların sayısı. */
 export function yenidenDiz(k: Kayit, idler: readonly string[]): number {
     const sira = (p: Parca) => ['lazer', 'silah', 'motor', 'kalkan', 'zirh'].indexOf(p.tur === 'lazer' || TURLER[p.tur].sinif === 'govde' ? p.tur : TURLER[p.tur].sinif) >>> 0;
     k.izgara = [];
+    const acik = acikKareler(k);
     for (const p of k.parcalar.filter(q => idler.includes(q.id)).sort((a, b) => sira(a) - sira(b) || b.n - a.n)) {
         const destek = TURLER[p.tur].sinif === 'destek';
         let en: Yerlesim | null = null, puan = destek ? 0 : -Infinity;
         for (let r = 0; r < 4; r++) for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) {
             const yer = { p: p.id, x, y, r };
-            if (!sigarMi(k.gemi, k.parcalar, k.izgara, yer, k.acilan)) continue;
-            const v = destek ? yapiHesapla(k.gemi, k.parcalar, [...k.izgara, yer], k.acilan, k.cubuk).baglar.filter(([d]) => d === p.id).length
+            if (!sigarMi(k.gemi, k.parcalar, k.izgara, yer, acik)) continue;
+            const v = destek ? yapiHesapla(k.gemi, k.parcalar, [...k.izgara, yer], acik, k.cubuk).baglar.filter(([d]) => d === p.id).length
                 : kendiYuvasi(p.tur) ? yuvaCarpani(k.gemi, p.tur, yerlesimHucreleri(p, yer))
                 : -yerlesimHucreleri(p, yer).filter(([a, b]) => kareYuvasi(k.gemi, a, b)).length;
             if (v > puan) { puan = v; en = yer; }
@@ -243,7 +245,7 @@ export function yenidenDiz(k: Kayit, idler: readonly string[]): number {
 /** Diskten/ağdan gelen kaydı onarır; eski sürümü parça, Kredi ve Halka kaybetmeden taşır. */
 export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (!ham || typeof ham !== 'object') return yeniKayit(ad);
-    const h = ham as Partial<Omit<Kayit, 'surum' | 'acilan'>> & {
+    const h = ham as Partial<Omit<Kayit, 'surum'>> & {
         surum?: number; muhur?: number; acilan?: unknown; acikGemiler?: unknown; semalar?: unknown;
     };
     const keseOku = (v: Partial<MadenKesesi> | undefined): MadenKesesi => {
@@ -288,14 +290,15 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         return yeni;
     }
     const k: Kayit = {
-        surum: 11,
+        surum: 12,
         ...(serbest ? { serbest } : {}),
         ad: typeof h.ad === 'string' && h.ad.trim() ? h.ad.trim().slice(0, 16) : ad,
         kredi: sayi(h.kredi, 0, 0, 1e9),
         gemi: gemiId,
-        seviye: sayi(h.seviye, 1, 1, SEVIYE_TAVAN),
+        seviye: sayi(h.seviye, 1, 1, 9_999),
         tecrube: ondalikSayi(h.tecrube, 0, 0, 1e6),
-        acilan: [],
+        bolumler: [],
+        kapsul: (Array.isArray(h.kapsul) ? h.kapsul : []).map(v => sayi(v, 0, 0, 9_999)).filter(v => v > 1).slice(-KAPSUL_TAVAN),
         ...(eskiGemi || h.tasindi ? { tasindi: 1 as const } : {}),
         parcalar: [],
         izgara: [],
@@ -322,20 +325,24 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     if (typeof h.anahtar === 'string' && /^[0-9a-f]{64}$/.test(h.anahtar)) k.anahtar = h.anahtar;
 
     if (eskiGemi) {
-        // Gemiler ve şemalar Krediye, açılmış kareler ve eldeki plakalar seviyeye döner; kareleri pilot yeniden açar
+        // Gemiler ve şemalar Krediye döner; eski gemi iki kanat kadar daha genişti, açılmış fazlası Bıçak ve Top olur
         const gemiler = new Set([k.gemi === 1 ? 1 : sayi(h.gemi, 1, 1, 5), ...(Array.isArray(h.acikGemiler) ? h.acikGemiler : [])]);
         for (const g of gemiler) k.kredi += ESKI_GEMI[g as number]?.kredi ?? 0;
         for (const n of Object.values((h.semalar ?? {}) as Record<string, unknown>)) k.kredi += sayi(n, 0, 0, 999) * ESKI_SEMA_KREDI;
         const plaka = (Array.isArray(h.parcalar) ? h.parcalar : []).filter(p => (p?.tur as string) === 'plaka').length;
         const kare = Object.values((h.acilan ?? {}) as Record<string, unknown>).reduce<number>((n, l) => n + (Array.isArray(l) ? new Set(l.filter(q => typeof q === 'string')).size : 0), 0);
-        k.seviye = Math.min(SEVIYE_TAVAN, 1 + ESKI_KARE + kare + plaka);
+        k.seviye = Math.min(20, 3 + Math.max(0, hikaye - adimNo('yagma')) + kare + plaka);
+        k.bolumler = kare + plaka >= 12 ? ['kanat', 'bicak', 'top'] : kare + plaka >= 6 ? ['kanat', 'bicak'] : ['kanat'];
+    } else if (surum === 11) {
+        // Tek tek açılmış kareler: kanat açtıysa kanatları, on dört kareyi geçtiyse hepsi; gerisi Krediye ve kapsüle döner
+        const l = (Array.isArray(h.acilan) ? h.acilan : []).filter((s): s is string => typeof s === 'string'), kanat = l.some(s => Number(s.split(',')[1]) >= 7 && [0, 1, 8, 9].includes(Number(s.split(',')[0])));
+        k.bolumler = l.length >= 14 ? ['kanat', 'bicak', 'top'] : kanat ? ['kanat'] : [];
+        if (l.length < 14) k.kredi += l.length * 250;
+        for (let sv = Math.max(2, k.seviye - 4); sv <= k.seviye; sv++) k.kapsul.push(sv);
     } else {
-        // Sırayla: her kare bir öncekilere değmeli, sayısı seviyeyi aşmamalı
-        const ham11 = (Array.isArray(h.acilan) ? h.acilan : []).filter((s): s is string => typeof s === 'string');
-        for (let once = -1; once !== k.acilan.length;) {
-            once = k.acilan.length;
-            for (const s of ham11) if (k.acilan.length < k.seviye - 1 && acilabilirKareler(k.gemi, k.acilan).includes(s)) k.acilan.push(s);
-        }
+        // Sıra bozulmaz: Bıçak ve Top ancak Kanatlardan sonra
+        const l = (Array.isArray(h.bolumler) ? h.bolumler : []).filter(bolumVarMi);
+        if (l.includes('kanat')) k.bolumler = ['kanat', ...[...new Set(l)].filter(b => b !== 'kanat')];
     }
 
     const gorulen = new Set<string>();
@@ -371,7 +378,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
 
     if (Array.isArray(h.cubuk)) k.cubuk = h.cubuk.slice(0, CUBUK_BOYU).map(id => (typeof id === 'string' ? id : null));
     const hamIzgara = (Array.isArray(h.izgara) ? h.izgara : []).filter(y => y && typeof y.p === 'string');
-    if (surum < 2 || surum > 11) baslangicDiz(k);
+    if (surum < 2 || surum > 12) baslangicDiz(k);
     else if (eskiGemi) {
         const takili = hamIzgara.map(y => y.p);
         if (surum === 2) takili.push(parcaEkle(k, 'kalkan', 0).id);   // o sürümde ikinci Kalkan yoktu
@@ -379,7 +386,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
     } else {
         for (const y of hamIzgara) {
             const yeni: Yerlesim = { p: y.p, x: sayi(y.x, 0, 0, 20), y: sayi(y.y, 0, 0, 20), r: sayi(y.r, 0, 0, 3) };
-            if (!k.izgara.some(z => z.p === y.p) && sigarMi(k.gemi, k.parcalar, k.izgara, yeni, k.acilan)) k.izgara.push(yeni);
+            if (!k.izgara.some(z => z.p === y.p) && sigarMi(k.gemi, k.parcalar, k.izgara, yeni, acikKareler(k))) k.izgara.push(yeni);
         }
         cubukDuzelt(k);
     }
@@ -426,6 +433,14 @@ export function hanedanSec(k: Kayit, h: HanedanId): { tamam: boolean; neden?: st
     k.kredi -= bedel;
     k.gemi = gemi;
     return { tamam: true };
+}
+
+/** Bekleyen ilk kapsülden `i`. parçayı alır; kapsül gider. */
+export function kapsulAc(k: Kayit, i: number): Parca | null {
+    const z = k.kapsul.length ? kapsulIcerigi(k.ad, k.kapsul[0])[i] : undefined;
+    if (!z) return null;
+    k.kapsul.shift();
+    return parcaEkle(k, z.tur, z.n, { zar: zarci(z.tohum) });
 }
 
 /** Sahip olunan Halkayı takar. */

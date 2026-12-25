@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
 import { acilista, adimBul, adimNo } from '../../shared/oyun/hikaye';
-import { bosKare } from '../../shared/oyun/seviye';
+import { bolumEngeli } from '../../shared/oyun/bolum';
+import { enUzakKamera } from './gemiler3d';
+import { MontajSahnesi } from './montaj';
 import { YILDIZLAR, type StarType } from '../../shared/oyun/sistem';
 import { SC } from '../../shared/oyun/supercruise';
 import { UC, hizliOran, kameraZoomOrani, ucusCarpani } from '../../shared/oyun/ucus';
@@ -85,6 +87,7 @@ class Oyun {
     private ogrenilenPilot = '';
     private sonSeviye = 0;
     private sinema = new AcilisSinema();
+    private montaj!: MontajSahnesi;
     private kameraYon = 0;
     private wasGemiAcik = false;
     private vitrin: ((t: number) => void) | null = null;
@@ -196,9 +199,9 @@ class Oyun {
             if (b.kayit.ad !== this.ogrenilenPilot) {
                 this.ogrenilenPilot = b.kayit.ad;
                 this.ogrenilen = ogrenilenOku(localStorage, b.kayit.ad);
-                if (b.kayit.tasindi) this.yazilar.mesaj(`Gemin yeni gövdeye taşındı. Sığmayan parçalar ambarda, ${bosKare(b.kayit)} kare açabilirsin.`);
+                if (b.kayit.tasindi) this.yazilar.mesaj(`Gemin yeni gövdeye taşındı. Sığmayan parçalar ambarda.`);
             } else if (b.kayit.seviye > this.sonSeviye) {
-                this.yazilar.mesaj(`${b.kayit.seviye}. seviye.${bosKare(b.kayit) > 0 ? ' Gemide bir kare açabilirsin.' : ''}`);
+                this.yazilar.mesaj(`${b.kayit.seviye}. seviye`);
                 ses.cal('parca_don');
             }
             this.sonSeviye = b.kayit.seviye;
@@ -213,6 +216,13 @@ class Oyun {
         inputManager.init(canvas, sceneManager.camera, Y);
         this.rehber = new Rehber(() => this.niyet({ t: 'ders', ne: 'atla' }));
         this.aciklama = new AciklamaPaneli();
+        this.montaj = new MontajSahnesi(document.body, () => { this.pen.pencere('tuccar')?.kapat(); this.pen.pencere('gemi')?.ac(); });
+        this.sahne.onMontaj = (an, yeni, gemi) => {
+            if (an === 'basla') { this.montaj.basla(); return; }
+            this.montaj.kenet(yeni, gemi);
+            this.vfx.triggerShockwave(0.5, 0.5, 0.5, 0.3);
+        };
+        window.addEventListener('pointerdown', () => { if (this.montaj.suruyor) this.montaj.gec(); });
         window.addEventListener('wheel', (e) => {
             if (this.pen.katmanZoomDegis(e.target, e.deltaY)) {
                 if (this.bag.ben && adimBul(this.bag.ben.kayit.hikaye).kod === 'harita' && this.bag.d?.eg?.[0] === 'aktif') {
@@ -342,6 +352,9 @@ class Oyun {
         this.niyet({ t: 'topla', id });
     }
 
+    /** Açılış ve montaj sahnesinde girdi yok sayılır. */
+    private get kilitli(): boolean { return this.sinema.kilitli || this.montaj.suruyor; }
+
     private motorYok(): boolean {
         if (this.bag.ben?.yapi.hiz !== 0) return false;
         const simdi = performance.now();
@@ -367,11 +380,11 @@ class Oyun {
     private girdi(yon: PencereYoneticisi): void {
         // Orta tık: arkadaşlara "buraya bak"
         eventBus.on<{ worldPosition: Vector3D }>(GameEvents.INPUT_MIDDLE_CLICK, (e) => {
-            if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
+            if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.kilitli) return;
             this.niyet({ t: 'dikkat', x: e.worldPosition.x + this.sahne.ox, z: e.worldPosition.z + this.sahne.oz });
         });
         eventBus.on<{ screenPosition?: { x: number; y: number }; worldPosition: Vector3D; ctrlKey: boolean }>(GameEvents.INPUT_CLICK, (e) => {
-            if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
+            if (!this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.kilitli) return;
             const wx = e.worldPosition.x + this.sahne.ox;
             const wz = e.worldPosition.z + this.sahne.oz;
             const ben = this.tahmin.durum();
@@ -405,12 +418,13 @@ class Oyun {
             this.git(wx, wz, true);
         });
         eventBus.on<{ targetPosition: Vector3D; continuous: boolean; ctrlKey: boolean }>(GameEvents.PLAYER_MOVE, (e) => {
-            if (sema() === 'wasd' || (e.continuous && this.secimTiki) || !this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.sinema.kilitli) return;
+            if (sema() === 'wasd' || (e.continuous && this.secimTiki) || !this.bag.d || this.bag.d.gx.yd > 0 || this.sicrama.ortuyor || this.kilitli) return;
             if (e.ctrlKey) this.niyet({ t: 'saldir', ac: false });
             this.git(e.targetPosition.x + this.sahne.ox, e.targetPosition.z + this.sahne.oz, !e.continuous);
         });
         eventBus.on<{ key: string; code: string }>(GameEvents.INPUT_KEY_DOWN, ({ key, code }) => {
             const k = key.toLowerCase();
+            if (this.montaj.suruyor) { this.montaj.gec(); return; }
             // Rakam event.code ile: Shift basılıyken key başka harf olur
             const rakam = /^(?:Digit|Numpad)([1-3])$/.exec(code ?? '');
             if (rakam && !this.pen.harita.acik && this.pen.etkilesimTus(Number(rakam[1]) - 1)) return;
@@ -522,7 +536,7 @@ class Oyun {
             if (it && !(it.itki && this.motorYok())) { this.tahmin.itki(it.itki); this.niyet({ t: 'gaz', ...it }); }
             {   // fareye geçilince basılı yön bir kez bırakılır
                 const s = this.tahmin.durum();
-                const n = this.surus.adim(k => inputManager.isKeyDown(k), sema() === 'wasd' && !yolda && !this.pen.harita.acik && !!me && !me.olu && !this.sinema.kilitli,
+                const n = this.surus.adim(k => inputManager.isKeyDown(k), sema() === 'wasd' && !yolda && !this.pen.harita.acik && !!me && !me.olu && !this.kilitli,
                     s && { x: s.x, z: s.z, vx: s.vx, vz: s.vz, hiz: s.hiz, ivme: gemiTanim(me?.gid ?? 1).ivme ?? 6, itki: s.gaz > 0 });
                 if (n?.t === 'git') this.git(n.x, n.z, false);
                 else if (n && !((n.x || n.z) && this.motorYok())) { this.tahmin.yon(n.x || n.z ? n : null); this.niyet(n); }
@@ -556,7 +570,11 @@ class Oyun {
             sceneManager.camera.layers[this.yorungeler || ftlOran > 0 || me?.hp ? 'enable' : 'disable'](CIZGI);
             this.sahne.gokKameraHazirla(sceneManager.camera);
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
-            this.pen.sinemaSuruyor = this.sinema.suruyor;
+            this.montaj.guncelle();
+            this.pen.kare(dt);
+            document.body.classList.toggle('tunelde', yolda);
+            if (me && !me.olu) sceneManager.enUzak(enUzakKamera(me.gid, me.ada ?? 0));
+            this.pen.sinemaSuruyor = this.sinema.suruyor || this.montaj.suruyor;
             if (!this.sinema.suruyor) this.pen.telsiz.guncelle(dt);
             this.ipucuGuncelle(d, me);
             const pt = d.gx.pt;
@@ -685,14 +703,13 @@ class Oyun {
             : kod === 'cekirdek' ? me?.hp?.endsWith('/cekirdek') === true : false;
 
         const k = ben?.kayit;
-        if (k && k.acilan.length) this.ogrendiIsaretle('kare');
         const kart = ben && me && !me.olu ? rehberSec({
             adim: kod, bekle, bayrak, sema: sema(), kilit: me.k !== null, menzilde,
             alanda, gemiAcik, dondurdu: this.pen.gemi.yuvaDonduMu(),
             tutuyor: this.pen.gemi.tutuyor(), hedefSecili, ikinciTus,
             uzak: yerHedef ? uzak(yerHedef) : 0,
             // Telsiz konuşurken (ikisi aynı yerde durur) ve kavgada ders açılmaz
-            govde: !k || egitimde || k.hikaye < adimNo('yagma') || this.pen.telsiz.dolu || me?.kv || d.gx.du ? undefined : k.gemi === 1 ? 'yok' : bosKare(k) > 0 ? 'kare' : undefined,
+            govde: !k || egitimde || k.hikaye < adimNo('yagma') || this.pen.telsiz.dolu || me?.kv || d.gx.du ? undefined : k.gemi === 1 ? 'yok' : bolumEngeli(k, 'kanat') === '' ? 'kanat' : undefined,
             istasyon: d.gx.hn !== 1 ? undefined : this.pen.istasyonAcik() ? 'acik' : 'yanasik',
             ogrenilen: this.ogrenilen,
         }) : null;

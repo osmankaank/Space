@@ -11,7 +11,8 @@ import { EKLER, EK_SIRA, nadirYap, type EkId } from '../shared/oyun/ekler';
 import { HANEDANLAR, HANEDAN_SIRA } from '../shared/oyun/hanedan';
 import { acikKareler, kayitDuzelt, parcaEkle, yeniKayit, yerlestir, type Kayit } from '../shared/oyun/kayit';
 import { MADENLER, MADEN_TURLERI, type MadenTur } from '../shared/oyun/maden';
-import { acilabilirKareler, saniyelikHasar, sigarMi, yapiHesapla, yerlesimHucreleri, type Nadirlik, type TurId } from '../shared/oyun/parca';
+import { beklenenBolumler } from '../shared/oyun/bolum';
+import { saniyelikHasar, sigarMi, yapiHesapla, yerlesimHucreleri, type Nadirlik, type TurId } from '../shared/oyun/parca';
 import { zarci, type StarType } from '../shared/oyun/sistem';
 import { KIMLIK } from '../shared/oyun/yildiz';
 
@@ -24,33 +25,23 @@ const YIGIN: TurId[] = ['lazer', 'roket', 'yildirim', 'kalkan', 'kalkan', 'kalka
 const takim = (renk: Nadirlik, destekRenk: Nadirlik, destek: TurId[]) => [...(['lazer', 'roket', 'kalkan', 'kalkan', 'motor', 'motor', 'zirh', 'zirh'] as TurId[]).map(t => [t, renk] as const), ...destek.map(t => [t, destekRenk] as const)];
 /** Yığından en iyi dizilimi arar (tavlama): saniyelik hasar × dayanıklılık, en az 190 hızla. */
 function enIyi(gemi: number, sv: number, yigin: readonly (readonly [TurId, Nadirlik])[], tohum = 1, adim = 12_000): Kayit {
-    const k: Kayit = { ...yeniKayit(), gemi, seviye: sv, parcalar: [], izgara: [], acilan: [] }, zar = zarci(tohum), sec = <T>(l: readonly T[]) => l[Math.floor(zar() * l.length)];
+    const k: Kayit = { ...yeniKayit(), gemi, seviye: sv, parcalar: [], izgara: [], bolumler: beklenenBolumler(sv) }, acilan = acikKareler(k), zar = zarci(tohum), sec = <T>(l: readonly T[]) => l[Math.floor(zar() * l.length)];
     for (const [t, n] of yigin) parcaEkle(k, t, n);
     const puan = () => {
-        const y = yapiHesapla(gemi, k.parcalar, k.izgara, k.acilan), kanli = y.silahlar.reduce((n, s) => n + s.kanliBedel, 0);
+        const y = yapiHesapla(gemi, k.parcalar, k.izgara, acilan), kanli = y.silahlar.reduce((n, s) => n + s.kanliBedel, 0);
         return Math.log(saniyelikHasar(y) + 1) + 0.8 * Math.log(y.maxCan + y.maxKalkan * Math.max(0, 1 - 4 * kanli)) - Math.max(0, 190 - y.hiz) * 0.05;
     };
-    let simdi = puan(), en = simdi, enk = JSON.stringify([k.izgara, k.acilan]);
+    let simdi = puan(), en = simdi, enk = JSON.stringify(k.izgara);
     for (let i = 0; i < adim; i++) {
-        const izgara = k.izgara, acilan = k.acilan;
-        if (zar() < 0.3 || acilan.length < sv - 1) {
-            // Bir kareyi kapat, başka birini aç: kapanınca kopan kareler de düşer
-            const kalan = acilan.length < sv - 1 ? acilan : acilan.filter(q => q !== sec(acilan)), yeni: string[] = [];
-            for (let n = -1; n !== yeni.length;) { n = yeni.length; for (const q of kalan) if (!yeni.includes(q) && acilabilirKareler(gemi, yeni).includes(q)) yeni.push(q); }
-            while (yeni.length < sv - 1) { const l = acilabilirKareler(gemi, yeni); if (!l.length) break; yeni.push(sec(l)); }
-            k.acilan = yeni;
-            k.izgara = [];
-            for (const y of izgara) if (sigarMi(gemi, k.parcalar, k.izgara, y, yeni)) k.izgara = [...k.izgara, y];
-        } else {
-            const p = sec(k.parcalar), y = { p: p.id, x: Math.floor(zar() * 10), y: Math.floor(zar() * 10), r: Math.floor(zar() * 4) }, h = new Set(yerlesimHucreleri(p, y).map(String));
-            k.izgara = izgara.filter(q => q.p !== p.id && !yerlesimHucreleri(k.parcalar.find(o => o.id === q.p)!, q).some(c => h.has(String(c))));
-            if (zar() < 0.95) { if (!sigarMi(gemi, k.parcalar, k.izgara, y, k.acilan)) { k.izgara = izgara; continue; } k.izgara = [...k.izgara, y]; }
-        }
+        const izgara = k.izgara;
+        const p = sec(k.parcalar), y = { p: p.id, x: Math.floor(zar() * 10), y: Math.floor(zar() * 10), r: Math.floor(zar() * 4) }, h = new Set(yerlesimHucreleri(p, y).map(String));
+        k.izgara = izgara.filter(q => q.p !== p.id && !yerlesimHucreleri(k.parcalar.find(o => o.id === q.p)!, q).some(c => h.has(String(c))));
+        if (zar() < 0.95) { if (!sigarMi(gemi, k.parcalar, k.izgara, y, acilan)) { k.izgara = izgara; continue; } k.izgara = [...k.izgara, y]; }
         const yeni = puan();
-        if (yeni >= simdi || zar() < Math.exp((yeni - simdi) / (0.12 * (1 - i / adim) + 0.002))) { simdi = yeni; if (yeni > en) { en = yeni; enk = JSON.stringify([k.izgara, k.acilan]); } }
-        else { k.izgara = izgara; k.acilan = acilan; }
+        if (yeni >= simdi || zar() < Math.exp((yeni - simdi) / (0.12 * (1 - i / adim) + 0.002))) { simdi = yeni; if (yeni > en) { en = yeni; enk = JSON.stringify(k.izgara); } }
+        else k.izgara = izgara;
     }
-    [k.izgara, k.acilan] = JSON.parse(enk);
+    k.izgara = JSON.parse(enk);
     return kayitDuzelt({ ...k, hikaye: 99 });
 }
 const bir = (f: () => Kayit) => { let k: Kayit | undefined; return () => k ??= f(); };
@@ -156,8 +147,8 @@ function hanedanlar(svler: readonly number[], yalniz?: string): void {
         for (const h of HANEDAN_SIRA) {
             if (yalniz && h !== yalniz) continue;
             // İki uzun aramanın iyisi: kısa arama yerel tepede kalıp hanedanları %40 farklı gösteriyordu
-            const dps = (k: Kayit) => { const y = yapiHesapla(k.gemi, k.parcalar, k.izgara, k.acilan, k.cubuk); return Math.log(saniyelikHasar(y)) + 0.8 * Math.log(y.maxCan + y.maxKalkan); };
-            const k = [1, 2].map(t => enIyi(HANEDANLAR[h].gemi, sv, YIGIN.map(q => [q, renk] as const), t, 30_000)).sort((a, b) => dps(b) - dps(a))[0], y = yapiHesapla(k.gemi, k.parcalar, k.izgara, k.acilan, k.cubuk);
+            const dps = (k: Kayit) => { const y = yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk); return Math.log(saniyelikHasar(y)) + 0.8 * Math.log(y.maxCan + y.maxKalkan); };
+            const k = [1, 2].map(t => enIyi(HANEDANLAR[h].gemi, sv, YIGIN.map(q => [q, renk] as const), t, 30_000)).sort((a, b) => dps(b) - dps(a))[0], y = yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk);
             let sure = 0, yenen = 0;
             for (let n = 0; n < 6; n++) {
                 const { w, g } = kur(k, 700 + n, yer), d = objDusmanDogur(w, 'boss', g.x + 300, g.z, 'a');

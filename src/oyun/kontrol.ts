@@ -245,10 +245,10 @@ function ok(kosul: unknown, mesaj: string): void {
         return !!ac && ac.baslik.length > 0 && ac.ozet.length > 0;
     })), '14 eğitim adımının tamamı için sağ açıklama paneli içeriği var (ekli kaldırıldı)');
     ok(aciklamaIcerigi('ekli', 'wasd') === null && rk({ adim: 'ekli' }) === null, 'kaldırılan ekli (Mavi/Mor) adımı için rehber ve açıklama yok');
-    // Açılıştan sonra: gövdesi olmayan yanaşınca Tersane'ye yollanır, sonra bir kez kare açması gösterilir
+    // Açılıştan sonra: gövdesi olmayan yanaşınca Tersane'ye yollanır, bedeli hazır olunca kanatlar hatırlatılır
     ok(rk({ adim: 'yagma' }) === null && rk({ adim: 'yagma', govde: 'yok' }) === null && rk({ adim: 'yagma', govde: 'yok', istasyon: 'yanasik' })!.tuslar[0] === 'F'
         && rk({ adim: 'sir', govde: 'yok', istasyon: 'acik' })!.is === 'Tersane sekmesinden bir gövde seç', 'gövde dersi yalnız istasyonda');
-    ok(rk({ adim: 'yagma', govde: 'kare' })!.isik === 'gemiSimge' && rk({ adim: 'yagma', govde: 'kare', gemiAcik: true })!.is === 'Parlayan bir kareye tıkla' && rk({ adim: 'yagma', govde: 'kare', ogrenilen: new Set(['kare']) }) === null, 'kare açma dersi bir kez');
+    ok(rk({ adim: 'yagma', govde: 'kanat' }) === null && rk({ adim: 'yagma', govde: 'kanat', istasyon: 'yanasik' })!.tuslar[0] === 'F' && rk({ adim: 'yagma', govde: 'kanat', istasyon: 'acik' })!.is === 'Tersanede kanatları yaptır', 'bedeli hazır olan kanatlar istasyonda hatırlatılır');
     ok(ADIM14.every(adim => rk({ adim, bekle: true }) === null), 'zorunlu sessiz beklemede (bekle=true) hiçbir adımda kart görünmez');
     ok(rk({})!.tuslar.join('') === 'WASD' && rk({ sema: 'fare' })!.tuslar[0] === 'Sol tık', 'kart seçili şemayı söyler');
 
@@ -549,8 +549,8 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
     ok(b2.tavan === null && b2.hiz === '7,2c' && b2.sag.endsWith(' · 4 sn'), 'açık uzayda top yok; 1c üstünde varış süresi var');
     ok(barDurumu({ ...bg, hedef: null, sicrama: { ad: 'Ağzıkara Han', kalan: 6 } }).sag === 'J Ağzıkara Han · 6 durak', 'rota barda');
     ok(barDurumu({ ...bg, hedef: null }).sag === '', 'hedef yoksa sağ boş');
-    const b3 = barDurumu({ ...bg, sicramaSarj: { oran: 0.5, kalan: 2.4, hedefAd: 'Sultanhanı' } });
-    ok(b3.sicrama && b3.tavan === null && b3.dolgu > 0.5 && b3.hiz.includes('3 sn') && b3.sag === '→ Sultanhanı', 'yıldız sıçraması şarjı hız barında görünür');
+    const y3 = { kalan: 2.4, toplam: 5, nereden: 'Otrar', nereye: 'Suyab', tunel: false }, b3 = barDurumu({ ...bg, yolculuk: y3 }), b4 = barDurumu({ ...bg, yolculuk: { ...y3, kalan: 1, toplam: 4, tunel: true } });
+    ok(b3.sicrama && b3.tavan === null && Math.abs(b3.dolgu - 0.52) < 1e-9 && b3.sag === 'Suyab · 3 sn' && b4.dolgu === 0.75 && b4.hiz === 'Otrar → Suyab' && b4.sag === '1 sn', 'sıçrama barı önce şarjı, tünelde yolu gösterir; hız ve tavan yazmaz');
 }
 
 // ---------------------------------------------------------------- klavyeyle uçuş

@@ -10,7 +10,7 @@ import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
 import { BASLANGIC, GERCEK_PAY, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sonukYildizlar, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, pusuVar, seferBedeli, bedelAl, cekmeBedeli, darbe, karsilasmaAcik, ozelMi, pilotPoiListesi, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { ALAN_KODU, adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, dusmanaHasar, enCokYara, gemiEkle, gemiHareket, gemiOlustur, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type DusmanTur, type Gemi } from './dunya';
-import { acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, halkaAktar, halkaEkle, halkaTak, hepsiniBirlestir, kaldir, kalibreEt, kayitDuzelt, kopya, lazerSec, muhurle, parcaEkle, pilotOzeti, sekilTasi, sok, verimle, yakitAyarla, yeniKayit, yerlestir, ucluler, yukselt, type Kayit } from './kayit';
+import { kapsulAc, acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, halkaAktar, halkaEkle, halkaTak, hepsiniBirlestir, kaldir, kalibreEt, kayitDuzelt, kopya, lazerSec, muhurle, parcaEkle, pilotOzeti, sekilTasi, sok, verimle, yakitAyarla, yeniKayit, yerlestir, ucluler, yukselt, type Kayit } from './kayit';
 import { GOREVLER, atlasEkle, gorevAc, gorevBitir } from './gorev';
 import { ADLI_BOSSLAR, istasyonPanosu, sistemBossAdi, type Kontrat } from './kontrat';
 import { OBJ_TURLERI, olayTuru, sistemObjektifleriKur } from './objektif';
@@ -22,7 +22,7 @@ import { acikBolge, duelloAdim, duelloKur, golgeEsitle, pvpHasari, vurabilir } f
 import { DILIM_SN, sistemDilimi, sistemSinyali } from './sinyal';
 import { bosTeklif, takasUygula, teklifGecerli, type Teklif } from './takas';
 import { KIMLIK, dusmanAcik, sistemKarsilasmalari, sistemMadeni } from './yildiz';
-import { ADA_BIT, BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SILAH, SOK_OZ, TURLER, acilabilirKareler, adaOf, kareYuvasi, kilitliKareler, parcaSekli, saniyelikHasar, sekilBuyut, sekilGecerliMi, sekilKucult, sigarMi, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type DestekTur, type Nadirlik, type SilahTur, type SilahYapi, type TurId, type Yerlesim } from './parca';
+import { ADA_BIT, BILE_ADIM, BILE_KREDI, BIRLESTIRME_BEDELI, DESTEK, ESSIZLER, GEMILER, KALITE_MAX, SILAH, SOK_OZ, TURLER, adaOf, kareYuvasi, kilitliKareler, parcaSekli, saniyelikHasar, sekilBuyut, sekilGecerliMi, sekilKucult, sigarMi, yapiHesapla, yerlesimHucreleri, yuvaCarpani, type DestekTur, type Nadirlik, type SilahTur, type SilahYapi, type TurId, type Yerlesim } from './parca';
 import { PARTI_BEKLE, partiBul } from './parti';
 import { acilisNoktasi, sahneAdim, sahneKur } from './sahneler';
 import {
@@ -31,7 +31,8 @@ import {
 } from './egitim';
 import { SISTEM_YARICAPI, YILDIZLAR, generateSystem, sistemKonumlari, zarci, type StarType } from './sistem';
 import { HANEDANLAR, HANEDAN_SIRA, hanHanedani, type HanedanId } from './hanedan';
-import { SEVIYE_TAVAN, avPuani, bosKare, ihtiyac, karsilasmaPuani, kareAc, tecrubeEkle } from './seviye';
+import { BOLUMLER, BOLUM_SIRA, beklenenBolumler, bolumEngeli, bolumKareleri, bolumYap } from './bolum';
+import { KAPSUL_TAVAN, avPuani, ihtiyac, kapsulIcerigi, karsilasmaPuani, tecrubeEkle } from './seviye';
 import { SC, mesafeYaz, sistemPoiListesi } from './supercruise';
 import { UC, hizOrani, hizYaz, hizliOran, kameraZoomOrani, kuyular, ucusAdimi, varisR, type Kuyu, type UcusGemi, type UcusOrtam } from './ucus';
 
@@ -45,7 +46,7 @@ function ok(kosul: unknown, mesaj: string): void {
 const yapiOf = (k: Kayit) => yapiHesapla(k.gemi, k.parcalar, k.izgara, acikKareler(k), k.cubuk);
 /** Boş yere takar: ilk sığdığı yer. */
 const tak = (k: Kayit, pid: string): boolean => {
-    for (let r = 0; r < 4; r++) for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) if (sigarMi(k.gemi, k.parcalar, k.izgara, { p: pid, x, y, r }, k.acilan)) return yerlestir(k, { p: pid, x, y, r });
+    for (let r = 0; r < 4; r++) for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) if (sigarMi(k.gemi, k.parcalar, k.izgara, { p: pid, x, y, r }, acikKareler(k))) return yerlestir(k, { p: pid, x, y, r });
     return false;
 };
 /** Dövüş denetimlerinin gemisi: çekirdekte Lazer, Roket, iki Kalkan, iki Motor, iki Zırh. (4,0) iki silaha da değer; (4,4) ve (5,4) boş. */
@@ -183,15 +184,14 @@ const dt = 1 / D.TICK_HZ;
 // ---------------------------------------------------------------- beş parçalı gemi: kenetler, açılan kareler, Top
 {
     const kareler = (g: number) => { const l: string[] = []; for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) if ((GEMILER.find(q => q.id === g)!.maske[y]?.[x] ?? '.') !== '.') l.push(`${x},${y}`); return l; };
-    const hepsiAcik = (g: number) => { const l: string[] = []; for (let n = -1; n !== l.length;) { n = l.length; for (const q of acilabilirKareler(g, l)) l.push(q); } return l; };
-    for (const g of GEMILER) ok(kareler(g.id).length - kilitliKareler(g.id).length === 20 && hepsiAcik(g.id).length === kilitliKareler(g.id).length, `${g.ad}: 20 açık kare, kilitlilerin hepsine ulaşılır`);
+    for (const g of GEMILER) ok(kareler(g.id).length - kilitliKareler(g.id).length === 20, `${g.ad}: çekirdekte 20 açık kare`);
     ok(GEMILER.map(g => g.id).join() === '1,4,2,5' && [4, 2, 5].every(g => kilitliKareler(g).length === 30 && kareler(1).every(q => kareler(g).includes(q))), 'çekirdek her gövdede aynı karelerdedir, gövde 30 kare ekler');
-    ok([4, 2, 5].every(g => acilabilirKareler(g, []).join() === '1,3,8,3,4,7,5,7'), 'başta yalnız Bıçak, Top ve Gövde kenetleri açılır');
-    ok(acilabilirKareler(4, ['4,7', '3,7']).includes('1,7') && !acilabilirKareler(4, ['4,7']).includes('1,7'), 'kanat Gövde\'ye kenetlenir');
+    ok(bolumKareleri(1, ['kanat', 'bicak', 'top']).length === 0 && bolumKareleri(4, []).length === 10 && [4, 2, 5].every(g => bolumKareleri(g, BOLUM_SIRA).length === 30), 'gövdeyle on kare gelir, gövdesiz hiçbiri; bölümlerin hepsi 30 kareyi açar');
+    ok(BOLUM_SIRA.every(b => bolumKareleri(4, [b]).length === 10 + BOLUMLER[b].kare), 'her bölüm bütün kareleriyle bir kerede gelir');
     ok([4, 2, 5].every(g => kareler(g).filter(q => adaOf(...(q.split(',').map(Number) as [number, number])) === 'solKanat').every(q => { const [x, y] = q.split(',').map(Number); return kareler(g).includes(`${9 - x},${y}`); })), 'kanatlar aynadır');
 
     const kur = (gemi: number, parcalar: [TurId, number, number, number][]): Kayit => {
-        const k: Kayit = { ...yeniKayit(), gemi, seviye: 30, parcalar: [], izgara: [], acilan: kilitliKareler(gemi) };
+        const k: Kayit = { ...yeniKayit(), gemi, seviye: 30, parcalar: [], izgara: [], bolumler: [...BOLUM_SIRA] };
         for (const [t, x, y, r] of parcalar) ok(yerlestir(k, { p: parcaEkle(k, t, 0).id, x, y, r }), `${t} ${x},${y} sığar`);
         return k;
     };
@@ -200,11 +200,11 @@ const dt = 1 / D.TICK_HZ;
     ok(yapiOf(kur(4, [['guclu', 6, 2, 0], ['roket', 8, 1, 1]])).baglar.length === 0, 'kenet olmayan karede boşluk boşluktur');
     ok(hasar(kur(4, [['lazer', 8, 1, 0]])) === '546' && yapiOf(kur(4, [['lazer', 8, 1, 0]])).silahlar[0].dev === true, 'Top\'taki tek silah %40 sert vurur ve büyük çizilir');
     ok(hasar(kur(4, [['roket', 8, 1, 1], ['roket', 9, 1, 1]])) === '1500,1500', 'Top\'ta iki silah varsa hiçbiri güçlenmez');
-    ok(['lazer', 'roket', 'mayin', 'yildirim', 'dron'].every(t => { const k = kur(4, []); const p = parcaEkle(k, t as TurId, 2); for (let r = 0; r < 4; r++) for (let y = 1; y < 4; y++) for (let x = 8; x < 10; x++) if (sigarMi(4, k.parcalar, [], { p: p.id, x, y, r }, k.acilan)) return true; return false; }), 'Şok dışındaki beş silah Top\'a sığar');
+    ok(['lazer', 'roket', 'mayin', 'yildirim', 'dron'].every(t => { const k = kur(4, []); const p = parcaEkle(k, t as TurId, 2); for (let r = 0; r < 4; r++) for (let y = 1; y < 4; y++) for (let x = 8; x < 10; x++) if (sigarMi(4, k.parcalar, [], { p: p.id, x, y, r }, acikKareler(k))) return true; return false; }), 'Şok dışındaki beş silah Top\'a sığar');
 
-    // Gemide görünen parça: o adada açılmış en az bir kare varsa
-    const ada = (acilan: string[]) => yapiHesapla(4, [], [], acilan).adalar;
-    ok(ada([]) === 0 && ada(['8,3']) === ADA_BIT.top && ada(['1,3', '4,7']) === ADA_BIT.bicak && ada(['4,7', '3,7', '1,7']) === ADA_BIT.solKanat && ada(kilitliKareler(4)) === 15, 'kare açılınca parça gemide görünür');
+    // Gemide görünen parça: yaptırılmış bölüm
+    const ada = (...b: typeof BOLUM_SIRA) => yapiHesapla(4, [], [], bolumKareleri(4, b)).adalar;
+    ok(ada() === 0 && ada('kanat') === (ADA_BIT.solKanat | ADA_BIT.sagKanat) && ada('kanat', 'top') === (ADA_BIT.solKanat | ADA_BIT.sagKanat | ADA_BIT.top) && ada(...BOLUM_SIRA) === 15, 'yaptırılan bölüm gemide görünür');
 
     // Açılışın bütün parçaları ve ilk Yıldırım, rehberin gösterdiği yerlere aynı anda sığar
     const a = yeniKayit(), ek = (t: TurId, n: Nadirlik) => parcaEkle(a, t, n).id;
@@ -212,17 +212,22 @@ const dt = 1 / D.TICK_HZ;
     ok(yerlestir(a, { p: ek('yildirim', 1), x: 3, y: 2, r: 1 }) && a.izgara.length === 7, 'Bekçi\'nin Yıldırım\'ı da sığar, hiçbir parça sökülmez');
 }
 
-// ---------------------------------------------------------------- seviye: her seviye bir kare
+// ---------------------------------------------------------------- seviye: her seviye bir ikmal kapsülü
 {
     ok([1, 10, 20, 29].map(ihtiyac).join() === '70,228,844,2744', 'seviye bedelleri');
     ok(avPuani(10, 1, 1) === 10 && Math.abs(avPuani(10, 1, 5) - 7.62) < 0.01 && avPuani(10, 1, 30) === 0 && avPuani(10, 14, 30) === 10 && karsilasmaPuani(1) === 30, 'zayıf düşman az, denk düşman tam verir');
-    const k: Kayit = { ...yeniKayit(), gemi: 4 };
-    ok(bosKare(k) === 0 && !kareAc(k, 8, 3), '1. seviyede açılacak kare yok');
-    ok(tecrubeEkle(k, 70 + 80) === 2 && k.seviye === 3 && k.tecrube === 0 && bosKare(k) === 2, 'iki seviye, iki kare');
-    ok(!kareAc(k, 8, 1) && kareAc(k, 8, 3) && bosKare(k) === 1 && kareAc(k, 8, 2) && !kareAc(k, 1, 3) && k.acilan.join() === '8,3,8,2', 'yalnız değen kare açılır, puanı harcanır');
-    ok(acilabilirKareler(1, []).join() === '1,3,8,3' && !kareAc({ ...yeniKayit(), seviye: 5 }, 4, 7), 'gövdesiz kokpitte yalnız Bıçak ve Top açılır');
-    k.seviye = SEVIYE_TAVAN; k.tecrube = 0;
-    ok(tecrubeEkle(k, 1e6) === 0 && k.tecrube === 0 && k.seviye === 30, '30. seviyede birikmez, taşmaz');
+    const k = yeniKayit('Kap');
+    ok(tecrubeEkle(k, 70 + 80) === 2 && k.seviye === 3 && k.tecrube === 0 && k.kapsul.join() === '2,3', 'iki seviye, iki kapsül');
+    const ic = JSON.stringify(kapsulIcerigi('Kap', 2)), n = k.parcalar.length, ilk = kapsulIcerigi('Kap', 2);
+    ok(ic === JSON.stringify(kapsulIcerigi('Kap', 2)) && ic !== JSON.stringify(kapsulIcerigi('Başka', 2)), 'kapsülün içi yeniden bakınca değişmez, pilottan pilota değişir');
+    ok(!kapsulAc(k, 3) && !kapsulAc(k, -1) && k.kapsul.length === 2, 'olmayan parça seçilmez');
+    const al = kapsulAc(k, 1)!;
+    ok(al.tur === ilk[1].tur && al.n === ilk[1].n && k.parcalar.length === n + 1 && k.kapsul.join() === '3', 'seçilen parça ambara iner, kapsül gider');
+    kapsulAc(k, 0);
+    ok(!kapsulAc(k, 0), 'boş kuyruktan parça çıkmaz');
+    for (const sv of [2, 5, 14, 15, 30, 90]) { const l = kapsulIcerigi('Kap', sv); ok(l.length === 3 && new Set(l.map(q => q.tur)).size === 3 && TURLER[l[0].tur].sinif !== 'destek' && TURLER[l[1].tur].sinif === 'destek' && l.every(q => sv % 5 || q.n >= 1), `${sv}. seviye kapsülü: üç ayrı parça, biri destek`); }
+    k.seviye = 40; k.tecrube = 0;
+    ok(ihtiyac(40) === ihtiyac(30) && tecrubeEkle(k, ihtiyac(30) * 20) === 20 && k.kapsul.length === KAPSUL_TAVAN && k.kapsul[k.kapsul.length - 1] === 60, 'seviyenin sonu yok; bekleyen kapsül birikip taşmaz');
 
     // Kim vurduysa o öğrenir: uzakta bekleyen arkadaş taşınarak büyümez
     const e = evrenKur(5), p = giris(e, 'v', 'V', () => deneyimli('V')), t = giris(e, 't', 'T', () => deneyimli('T')), su = e.sistemler[p.sistem];
@@ -239,7 +244,7 @@ const dt = 1 / D.TICK_HZ;
 // ---------------------------------------------------------------- hanedanların ızgara kuralı
 {
     const kur = (h: HanedanId, parcalar: [TurId, number, number, number][]): Kayit => {
-        const gemi = HANEDANLAR[h].gemi, k: Kayit = { ...yeniKayit(), gemi, seviye: 30, parcalar: [], izgara: [], acilan: kilitliKareler(gemi) };
+        const gemi = HANEDANLAR[h].gemi, k: Kayit = { ...yeniKayit(), gemi, seviye: 30, parcalar: [], izgara: [], bolumler: [...BOLUM_SIRA] };
         for (const [t, x, y, r] of parcalar) ok(yerlestir(k, { p: parcaEkle(k, t, 0).id, x, y, r }), `${t} ${x},${y} sığar`);
         return k;
     };
@@ -264,23 +269,30 @@ const dt = 1 / D.TICK_HZ;
     evrenNiyet(e, 'z', { t: 'hanedanSec', h: 'yok' as HanedanId });
     evrenNiyet(e, 'z', { t: 'hanedanSec', h: 'ayaz' });
     ok(p.kayit.gemi === 2 && p.kayit.kredi === 0 && JSON.stringify(p.kayit.izgara) === once && e.sistemler[p.sistem].gemiler.z.gemiId === 2, 'ilk gövde bedava, çekirdekteki parçalar yerinde kalır');
-    p.kayit.seviye = 3;
-    evrenNiyet(e, 'z', { t: 'kareAc', x: 8, y: 3 }); evrenNiyet(e, 'z', { t: 'kareAc', x: 0, y: 0 }); evrenNiyet(e, 'z', { t: 'kareAc', x: 8, y: 2 }); evrenNiyet(e, 'z', { t: 'kareAc', x: 1, y: 3 });
-    ok(p.kayit.acilan.join() === '8,3,8,2', 'kareler sunucuda açılır, hak bitince durur');
+    // Bölümler sırayla ve bedeliyle
+    const bedel = (b: keyof typeof BOLUMLER) => { p.kayit.kredi = BOLUMLER[b].kredi; Object.assign(p.kayit.maden, BOLUMLER[b].maden); };
+    ok(bolumEngeli(p.kayit, 'top') === 'Önce Kanatlar' && bolumEngeli({ ...yeniKayit(), kredi: 1e6 }, 'kanat') === 'Önce Gövde' && bolumEngeli(p.kayit, 'kanat') === 'Kredi yetmiyor', 'gövde olmadan kanat, kanat olmadan bıçak ve top takılmaz');
+    bedel('top'); evrenNiyet(e, 'z', { t: 'bolumYap', b: 'top' });
+    ok(p.kayit.bolumler.length === 0 && p.kayit.kredi === BOLUMLER.top.kredi, 'sırası gelmeyen bölüm yaptırılmaz, bedeli alınmaz');
+    bedel('kanat'); p.kayit.maden.bakir = 0; evrenNiyet(e, 'z', { t: 'bolumYap', b: 'kanat' });
+    ok(p.kayit.bolumler.length === 0 && bolumEngeli(p.kayit, 'kanat') === 'Bakır yetmiyor', 'maden eksikse yaptırılmaz');
+    bedel('kanat'); evrenNiyet(e, 'z', { t: 'bolumYap', b: 'kanat' }); evrenNiyet(e, 'z', { t: 'bolumYap', b: 'kanat' });
+    ok(p.kayit.bolumler.join() === 'kanat' && p.kayit.kredi === 0 && p.kayit.maden.kukurt === 0 && acikKareler(p.kayit).length === 18 && e.sistemler[p.sistem].gemiler.z.yapi.adalar === 3, 'kanatlar bir kerede, bütün kareleriyle takılır');
+    ok(!bolumYap(yeniKayit(), 'bicak').tamam && beklenenBolumler(30).length === 3 && beklenenBolumler(3).length === 0, 'bölüm sırası her yerde aynı');
     evrenNiyet(e, 'z', { t: 'hanedanSec', h: 'surgun' });
     ok(p.kayit.gemi === 2 && p.kayit.kredi === 0, 'Kredi yetmezse hiçbir şey değişmez');
     p.kayit.kredi = 25_000;
     evrenNiyet(e, 'z', { t: 'hanedanSec', h: 'surgun' });
-    ok(p.kayit.gemi === 5 && p.kayit.kredi === 5_000 && p.kayit.seviye === 3 && p.kayit.acilan.join() === '8,3,8,2', 'gövde değişince açılan kareler ve seviye kalır');
+    ok(p.kayit.gemi === 5 && p.kayit.kredi === 5_000 && p.kayit.bolumler.join() === 'kanat' && acikKareler(p.kayit).length === 18, 'gövde değişince bölümler kalır');
 }
 
-// ---------------------------------------------------------------- kayıt surum 11: eski gemiler çekirdeğe taşınır
+// ---------------------------------------------------------------- kayıt surum 12: eski gemiler çekirdeğe taşınır, kareler bölüm olur
 {
     // Eski kayıt (surum 1) taşınır: parçalar kalır, başlangıç düzeni en iyi parçalarla kurulur.
     const eski = kayitDuzelt({ ad: 'x', kredi: 50, gemi: 1, sonrakiId: 9, parcalar: [
         { id: 'p1', tur: 'lazer', n: 0 }, { id: 'p2', tur: 'lazer', n: 2 }, { id: 'p3', tur: 'roket', n: 0 }, { id: 'p4', tur: 'coklu', n: 1 },
     ], izgara: [{ p: 'p1', x: 1, y: 0, r: 0 }, { p: 'p4', x: 2, y: 1, r: 0 }] });
-    ok(eski.surum === 11 && eski.parcalar.length === 4 && eski.kredi === 50, 'eski kayıt: parçalar ve Kredi kaldı');
+    ok(eski.surum === 12 && eski.parcalar.length === 4 && eski.kredi === 50, 'eski kayıt: parçalar ve Kredi kaldı');
     ok(eski.izgara.some(q => q.p === 'p2' && q.x === 5 && q.y === 2) && !eski.izgara.some(q => q.p === 'p1'), 'en iyi Lazer başlangıç yerine');
     ok(eski.cubuk[0] === 'p2' && eski.cubuk[1] === 'p3', 'eski kayıtta çubuk kuruldu');
     const v2 = kayitDuzelt({ surum: 2, ad: 'x', sonrakiId: 5, parcalar: [{ id: 'p1', tur: 'kalkan', n: 0 }, { id: 'p2', tur: 'lazer', n: 0 }],
@@ -294,20 +306,24 @@ const dt = 1 / D.TICK_HZ;
         halkalar: [{ id: 'h30', tur: 'kervan', dolu: 80 }, { id: 'h31', tur: 'derin', dolu: 40 }], takiliHalkalar: ['h30', 'h31'] };
     const yeni = kayitDuzelt(ham);
     ok(yeni.parcalar.length === 11 && yeni.tasindi === 1, 'plakalar dışında hiçbir parça kaybolmaz, taşındığı girişte söylenir');
-    ok(yeni.seviye === 1 + 14 + 3 + 2 && bosKare(yeni) === 19 && yeni.gemi === 4, 'açılmış kareler ve plakalar seviyeye döner; Burç Karkas olur');
+    ok(yeni.seviye === Math.min(20, 3 + adimNo('muhur') - adimNo('yagma') + 3 + 2) && yeni.bolumler.join() === 'kanat' && yeni.gemi === 4, 'eski geminin fazla kareleri kanat olur; Burç Karkas olur');
     ok(yeni.kredi === 900 + 3_500 + 7_500 + 2 * 500, `gemi ve şema bedeli geri verilir (${yeni.kredi})`);
     ok(yeni.halkalar.length === 2 && yeni.takiliHalkalar.join() === 'h30' && yeni.yakit === 80, 'ikinci Halka ambarda');
     ok(yeni.izgara.some(q => q.p === 'p1') && yeni.izgara.some(q => q.p === 'p3') && yeni.cubuk[0] === 'p1' && yapiOf(yeni).hiz > 0 && yapiOf(yeni).maxKalkan > 0, 'silah, Motor ve Kalkan yeniden dizilir');
     ok(JSON.stringify(kayitDuzelt(JSON.parse(JSON.stringify(yeni)))) === JSON.stringify(yeni), 'ikinci açılış hiçbir şeyi değiştirmez');
-    ok(kayitDuzelt({ ...ham, gemi: 1, acikGemiler: [1], semalar: {}, acilan: {}, parcalar: p10.slice(0, 11) }).seviye === 15, '34 açık kareli eski gemi 15. seviye olur');
+    ok(kayitDuzelt({ ...ham, hikaye: adimNo('yagma'), gemi: 1, acikGemiler: [1], semalar: {}, acilan: {}, parcalar: p10.slice(0, 11) }).seviye === 3, 'Otrar\'daki eski pilot 3. seviyeden başlar');
+    const v11 = (acilan: string[], seviye: number) => kayitDuzelt({ surum: 11, ad: 'x', kredi: 100, gemi: 4, seviye, hikaye: adimNo('sir'), acilan });
+    const az = v11(['8,3', '8,2'], 4), kanatli = v11(['4,7', '3,7', '1,7'], 5), cok = v11(kilitliKareler(4).slice(0, 16), 18);
+    ok(az.bolumler.length === 0 && az.kredi === 600 && az.kapsul.join() === '2,3,4' && acikKareler(az).length === 10, 'surum 11: gövdesiz takılmış Top sökülür, kareleri Krediye döner, geçmiş seviyeler kapsül olur');
+    ok(kanatli.bolumler.join() === 'kanat' && cok.bolumler.length === 3 && cok.kapsul.length === 5, 'surum 11: kanadı olanın kanatları, çoğu açık olanın bütün bölümleri kalır');
     const acilisDa = kayitDuzelt({ ...ham, hikaye: adimNo('taktik') });
     ok(acilisDa.hikaye === 0 && acilisDa.izgara.length === 4 && acilisDa.ad === 'Eski', 'açılışın ortasındaki eski pilot yeni gemiyle baştan başlar');
 
     // Bozuk kayıt onarılır.
-    const bozuk = kayitDuzelt({ surum: 11, ad: 'x', kredi: -5, hikaye: adimNo('sir'), gemi: 4, seviye: 3, tecrube: -4, acilan: ['8,1', '8,3', '3,3', 'yok', '8,2', '1,3'], parcalar: [{ id: 'p1', tur: 'yok', n: 9 }, { id: 'p2', tur: 'lazer', n: 9 }], izgara: [{ p: 'p2', x: 99, y: 0, r: 0 }], cubuk: ['p2', 5] });
+    const bozuk = kayitDuzelt({ surum: 12, ad: 'x', kredi: -5, hikaye: adimNo('sir'), gemi: 4, seviye: 3, tecrube: -4, bolumler: ['top', 'yok', 'top', 'kanat', 7], kapsul: ['x', 3, -1, 1], parcalar: [{ id: 'p1', tur: 'yok', n: 9 }, { id: 'p2', tur: 'lazer', n: 9 }], izgara: [{ p: 'p2', x: 99, y: 0, r: 0 }], cubuk: ['p2', 5] });
     ok(bozuk.kredi === 0 && bozuk.tecrube === 0 && bozuk.parcalar.length === 1 && bozuk.parcalar[0].n === 4 && bozuk.izgara.length === 0, 'kayitDuzelt onarır');
-    ok(acikKareler(bozuk).join() === '8,3,8,2' && bozuk.cubuk.every(x => x === null), 'ulaşılmayan ve seviyeyi aşan kareler, çubuk süzülür');
-    ok(kayitDuzelt({ surum: 11, ad: 'x', gemi: 3, seviye: 99, hikaye: adimNo('sir') }).seviye === 30, 'seviye tavanı aşılmaz');
+    ok(bozuk.bolumler.join() === 'kanat,top' && bozuk.kapsul.join() === '3' && bozuk.cubuk.every(x => x === null), 'uydurma bölüm, kapsül ve çubuk süzülür');
+    ok(kayitDuzelt({ surum: 12, ad: 'x', gemi: 4, hikaye: adimNo('sir'), bolumler: ['bicak'] }).bolumler.length === 0, 'kanatsız bıçak kayıttan da gelmez');
 }
 
 // ---------------------------------------------------------------- birleştirme
@@ -1379,11 +1395,11 @@ function don(w: Dunya, sn: number, her?: () => void): void {
         izgara: [{ p: 'p1', x: 2, y: 0, r: 0 }, { p: 'p2', x: 2, y: 5, r: 0 }],
         cubuk: ['p1', null, null, null, null],
     });
-    ok(v3.surum === 11 && v3.kredi === 4200 && v3.hikaye === adimNo('muhur') && v3.halkalar.length === 1 && Math.abs(v3.halkalar[0].dolu - 63.5) < 0.1 && v3.izgara.length === 2,
+    ok(v3.surum === 12 && v3.kredi === 4200 && v3.hikaye === adimNo('muhur') && v3.halkalar.length === 1 && Math.abs(v3.halkalar[0].dolu - 63.5) < 0.1 && v3.izgara.length === 2,
         'Kayit surum 3 → 11 kayıpsız göçer (yakıt Halka içine taşınır)');
 
     // 3) Kervansaray H Hangar (+%30 dron) + 2 Halka yuvası + kalıcı dron
-    const k5: Kayit = { ...yeniKayit('Kervansaray'), gemi: 5, seviye: 30, acilan: kilitliKareler(5) };
+    const k5: Kayit = { ...yeniKayit('Kervansaray'), gemi: 5, seviye: 30, bolumler: [...BOLUM_SIRA] };
     const dr5 = parcaEkle(k5, 'dron', 0);
     ok(yerlestir(k5, { p: dr5.id, x: 4, y: 7, r: 0 }), 'Dron Gövde\'nin hangarına konur');
     const yk5 = yapiOf(k5);
@@ -1506,7 +1522,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
 
     // yildirim_taci, kan_mayini, cokus_dronu
     {
-        const k: Kayit = { ...yeniKayit('UcEssiz'), gemi: 4, seviye: 30, acilan: kilitliKareler(4) };
+        const k: Kayit = { ...yeniKayit('UcEssiz'), gemi: 4, seviye: 30, bolumler: [...BOLUM_SIRA] };
         for (const q of [...k.izgara]) kaldir(k, q.p);
         const yt = parcaEkle(k, 'yildirim', 4, { essiz: 'yildirim_taci' });
         const km = parcaEkle(k, 'mayin', 4, { essiz: 'kan_mayini' });
@@ -1979,7 +1995,7 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     const ky = yeniKayit('E');
     ky.izgara = ky.izgara.slice(0, 3);   // oyuncunun kendi dizilimi, başlangıçtan farklı
     const e4 = kayitDuzelt({ ...ky, surum: 4, hikaye: 2, han: 'Alay Han' });
-    ok(e4.surum === 11 && ADIMLAR[e4.hikaye].kod === 'muhur' && e4.han === 'Alay Han' && e4.parcalar.length === 4, 'surum 4 kaydı aynı adımda, parçaları ve hanıyla');
+    ok(e4.surum === 12 && ADIMLAR[e4.hikaye].kod === 'muhur' && e4.han === 'Alay Han' && e4.parcalar.length === 4, 'surum 4 kaydı aynı adımda, parçaları ve hanıyla');
     ok(ADIMLAR[kayitDuzelt({ ...yeniKayit('E'), surum: 4, hikaye: 0 }).hikaye].kod === 'yagma', 'eski kayıt açılışa düşmez');
     ok(ADIMLAR[kayitDuzelt({ ...yeniKayit('E'), surum: 4, hikaye: 5 }).hikaye].kod === 'sir', 'perdeyi bitirmiş eski kayıt sonda kalır');
     ok(JSON.stringify(kayitDuzelt(JSON.parse(JSON.stringify(e4)))) === JSON.stringify(e4) && e4.izgara.length === 3, 'surum 5 kaydı ikinci okumada kaymaz, ızgarası sıfırlanmaz');
@@ -2136,7 +2152,7 @@ for (const tur of ['bekci', 'boss'] as const) {
 // ---------------------------------------------------------------- maden kesesi: kayıt göçü, yerden toplama
 {
     const e6 = kayitDuzelt({ ...yeniKayit('x'), surum: 5, hikaye: 5, maden: undefined, muhur: 3 });
-    ok(e6.surum === 11 && e6.maden.oniks === 30 && e6.maden.yakut === 0 && !('muhur' in e6), 'üç Aşırı Yük Çekirdeği 30 Oniks olur');
+    ok(e6.surum === 12 && e6.maden.oniks === 30 && e6.maden.yakut === 0 && !('muhur' in e6), 'üç Aşırı Yük Çekirdeği 30 Oniks olur');
     const bozuk = kayitDuzelt({ ...yeniKayit(), maden: { yakut: -5, elmas: 1.9, kobalt: 'x' } }).maden;
     ok(bozuk.elmas === 1 && bozuk.yakut === 0 && bozuk.kobalt === 0, 'bozuk kese oyunu bozmaz');
 
@@ -2633,7 +2649,7 @@ const Z0 = 1_797_000_000;
     const silahli = (silah: TurId | null): Kayit => {
         const k = donanimli();
         if (!silah) return k;
-        Object.assign(k, { gemi: 4, seviye: 30, acilan: kilitliKareler(4) });
+        Object.assign(k, { gemi: 4, seviye: 30, bolumler: [...BOLUM_SIRA] });
         const id = (t: TurId) => k.parcalar.find(p => p.tur === t)!.id, s = parcaEkle(k, silah, 0);
         kaldir(k, id('roket'));
         // Şok yalnız çekirdeğin ortasına sığar: Lazer Top'a geçer; öbürleri Top'a takılır
@@ -2816,7 +2832,7 @@ const Z0 = 1_797_000_000;
     // 6) Kendi gölgesi atışı yutmaz
     {
         const vur = (acik: boolean, kur: (k: Kayit) => void) => {
-            const k = Object.assign(donanimli(), { gemi: 4, seviye: 30, acilan: kilitliKareler(4) }); kur(k);
+            const k = Object.assign(donanimli(), { gemi: 4, seviye: 30, bolumler: [...BOLUM_SIRA] }); kur(k);
             const w = sistemKur({ tohum: 5, seviye: 1, tur: 'savas', bos: true, merkezX: 9000, merkezZ: 9000, yariCap: 3200 }), g = gemiEkle(w, 'a', 'A', yapiOf(k)), q = objDusmanDogur(w, 'elit', 9100, 9000);
             Object.assign(g, { x: 9000, z: 9000, acik, olumsuz: true }); Object.assign(q, { can: 1e6, maxCan: 1e6, hiz: 0 });
             if (acik) golgeEsitle(w);

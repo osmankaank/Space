@@ -74,6 +74,16 @@ export class SceneManager {
         this.setZoom(initial ?? this.targetZoom);
     }
 
+    get hedefZoom(): number { return this.targetZoom; }
+
+    /** En uzak sınır değişir (gemi büyüdü); en uzaktaysa kamera da yeni sınıra çekilir. */
+    enUzak(max: number): void {
+        if (max === this.maxZoom) return;
+        const uctaydi = this.targetZoom >= this.maxZoom - 1;
+        this.maxZoom = max;
+        this.setZoom(uctaydi ? max : this.targetZoom);
+    }
+
     /** Supercruise dynamic camera scale (1.0 in normal space, 1.4..2.4 in SC). Never alters user's 50-350 zoom. */
     setSupercruiseScale(mult: number): void {
         this.targetScScale = Math.max(1, Math.min(3.2, mult));

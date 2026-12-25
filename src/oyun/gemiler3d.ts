@@ -1,5 +1,5 @@
-// Oyuncunun gemisi: beş parça (modeller.ts gemi_*). Çekirdek hep var; gövde hanedandan alınınca, kanat, bıçak ve top ilk karesi
-// açılınca eklenir. Turuncu boya hanedanın rengidir. Sırttaki yuvada takılı Halka'nın ışığı durur: durgunken sönük, Öz akarken
+// Oyuncunun gemisi: beş parça (modeller.ts gemi_*). Çekirdek hep var; gövde hanedandan alınınca, kanat, bıçak ve top Tersane'de
+// yaptırılınca eklenir. Turuncu boya hanedanın rengidir. Sırttaki yuvada takılı Halka'nın ışığı durur: durgunken sönük, Öz akarken
 // (hızlı uçuş, sıçrama şarjı) parlar; Öz azaldıkça söner.
 
 import * as THREE from 'three';
@@ -25,6 +25,7 @@ export interface Gemi3DKaydi {
     gemiId: number;
     adalar: number;
     halkaTur: HalkaTur;
+    parcalar: Map<GemiParca, THREE.Group>;
 }
 
 export type GemiParca = 'cekirdek' | 'govde' | 'kanat_sag' | 'kanat_sol' | 'bicak' | 'top';
@@ -46,19 +47,40 @@ const HALKA_RENK: Record<HalkaTur, number> = { kervan: 0xffb03a, sessiz: 0x38e8a
 /** Gövdenin sırtındaki yuva (boy 1): Halka'nın ışığı burada yanar. */
 const YUVA = new THREE.Vector3(0, 0.0735, -0.180), YUVA_R = 0.030;
 
-/** Geminin yarıçapı (br), hangi yöne dönerse dönsün: adı ve can çubuğu bunun altında durur. */
+/**
+ * Dönüş merkezi, ondan kenarlara uzaklık (boy 1) ve kameranın en uzağı: gemi kokpitinden değil, motorlara yakın ağırlık merkezinden döner.
+ * Uzun bıçak ve top merkezi biraz öne çeker.
+ */
+const DURUS = {
+    cekirdek: { z: 0.02, on: 0.16, arka: 0.156, yan: 0.053, uzak: 450 }, govde: { z: -0.17, on: 0.351, arka: 0.283, yan: 0.191, uzak: 480 },
+    kanat: { z: -0.16, on: 0.341, arka: 0.293, yan: 0.339, uzak: 520 }, tam: { z: -0.10, on: 0.637, arka: 0.353, yan: 0.339, uzak: 580 },
+};
+const durus = (gemiId: number, adalar: number) => (!gemiTanim(gemiId).hanedan ? DURUS.cekirdek
+    : adalar & (ADA_BIT.bicak | ADA_BIT.top) ? DURUS.tam : adalar & (ADA_BIT.solKanat | ADA_BIT.sagKanat) ? DURUS.kanat : DURUS.govde);
+/** Gövdenin ekranda aşağıya (+z) uzandığı yer (br): ad ve can çubuğu hemen altında durur. */
+export function gemiAltKenar(gemiId: number, adalar: number, yon: number): number {
+    const d = durus(gemiId, adalar), c = Math.cos(yon);
+    return Math.hypot((c > 0 ? d.on : d.arka) * c, d.yan * Math.sin(yon)) * MODEL.gemi_govde.boy;
+}
+/** Kamera büyüyen gemiyle biraz daha uzağa çekilebilir. */
+export const enUzakKamera = (gemiId: number, adalar: number): number => durus(gemiId, adalar).uzak;
+/** Geminin yarıçapı (br): kırılan kalkanın büyüklüğü. */
 export const gemiYaricap = (gemiId: number, adalar: number): number => (adalar & (ADA_BIT.bicak | ADA_BIT.top) ? 80 : gemiTanim(gemiId).hanedan ? 66 : 28);
 
 export function buildGemi3D(gemiId: number, halkaTur: HalkaTur, adalar = 0): Gemi3DKaydi {
     const g = new THREE.Group(), model = new THREE.Group(), govde = new THREE.Group(), h = gemiTanim(gemiId).hanedan, boy = MODEL.gemi_govde.boy;
-    const soket: Soket = { motor: [], namlu: [] }, renkAlev = alevRengi(h);
+    const soket: Soket = { motor: [], namlu: [] }, renkAlev = alevRengi(h), parcalar = new Map<GemiParca, THREE.Group>();
     for (const ad of gemiParcalari(gemiId, adalar)) {
         const { g: p, soket: s } = modelKur(`gemi_${ad.replace(/_s..$/, '')}` as ModelAd, boy);
         if (ad === 'kanat_sol') { p.scale.x = -1; for (const v of s.namlu) v.x *= -1; }
         if (ad === 'cekirdek' || ad === 'govde') soket.motor = s.motor;   // gövde takılıysa onunkiler: çekirdeğin motoru içeride kalır
         soket.namlu.push(...s.namlu);
         govde.add(p);
+        parcalar.set(ad, p);
     }
+    const kay = -durus(gemiId, adalar).z * boy;
+    govde.position.z = kay;
+    for (const v of [...soket.motor, ...soket.namlu]) v.z += kay;
     const vurus = vurusEkle(govde, h && h !== 'demirkor' ? new THREE.Color(HANEDANLAR[h].renk) : undefined);
     let serit: THREE.MeshStandardMaterial | null = null;
     if (h) {
@@ -66,12 +88,12 @@ export function buildGemi3D(gemiId: number, halkaTur: HalkaTur, adalar = 0): Gem
         const halka = new THREE.Mesh(new THREE.TorusGeometry(YUVA_R * boy, 0.003 * boy, 6, 28), serit);
         halka.rotation.x = Math.PI / 2;
         halka.position.copy(YUVA).multiplyScalar(boy);
-        govde.add(halka);
+        parcalar.get('govde')!.add(halka);
     }
     const alev = new MotorAlevi(soket.motor, h ? 4.6 : 6, renkAlev);
     model.add(govde, alev.mesh);
     g.add(model);
-    return { g, model, serit, halkaAktif: 0, alev, alevRenk: renkAlev, soket, vurus, gemiId, adalar, halkaTur };
+    return { g, model, serit, halkaAktif: 0, alev, alevRenk: renkAlev, soket, vurus, gemiId, adalar, halkaTur, parcalar };
 }
 
 /** Şeridin parlaklığı: Öz akışı yalnız hızlı uçuş, sıçrama şarjı ve Öz Yakımı'nda. */

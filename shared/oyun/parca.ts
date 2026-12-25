@@ -377,7 +377,7 @@ export interface GemiTanim {
     donus: number;
     /**
      * '.' gemi dışı · 'X' düz kare · 'K' Kalkan yuvası · 'M' Motor yuvası · 'H' Hangar (Dron +%30, Kalkan/Motor eksi yuva adımı).
-     * Küçük harf: kilitli; seviye atladıkça açılır (seviye.ts).
+     * Küçük harf: kilitli; bölümü yaptırılınca açılır (bolum.ts).
      */
     maske: readonly string[];
 }
@@ -454,15 +454,6 @@ export function kilitliKareler(id: number, acilan: readonly string[] = []): stri
         if (kilitliHarf(c) && !acilan.includes(`${x},${y}`)) l.push(`${x},${y}`);
     }));
     return l;
-}
-
-/** Şimdi açılabilecek kareler: açık bir kareye kenarıyla ya da kenetle değen kilitliler. */
-export function acilabilirKareler(id: number, acilan: readonly string[] = []): string[] {
-    const acik = gemiHucreleri(id, acilan);
-    return kilitliKareler(id, acilan).filter(k => {
-        const [x, y] = k.split(',').map(Number);
-        return acik.has(KENET_UCU.get(k) ?? '') || KOMSU.some(([dx, dy]) => acik.has(`${x + dx},${y + dy}`));
-    });
 }
 
 export type Yuva = 'K' | 'M' | 'H';

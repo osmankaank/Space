@@ -18,7 +18,7 @@ import { GEZEGEN_BUYUTME } from './gezegenCizim';
 import type { Istemci, SuruG, YerdeParca } from './istemci';
 import type { Sahne } from './sahne';
 import { ses } from './ses';
-import { gemiYaricap } from './gemiler3d';
+import { gemiAltKenar } from './gemiler3d';
 
 const SAYI_HAVUZ = 48;
 const SAYI_OMUR = 0.9;
@@ -61,6 +61,7 @@ export class Yazilar {
     private gorulenParca = new Set<number>();
     /** Kendi adım ve çubuklarım (açılışın ilk anlarında yok). */
     benEtiketi = true;
+    private yon = { el: document.createElement('div'), ok: null as unknown as HTMLElement, yazi: null as unknown as HTMLElement, html: '', aci: 0, r: 128, gor: 0 };
 
     constructor() {
         this.kok = document.createElement('div');
@@ -76,6 +77,10 @@ export class Yazilar {
             e.stopPropagation();
             this.onTopla?.(Number(id));
         });
+        this.yon.el.className = 'yon-oku';
+        this.yon.el.innerHTML = '<svg viewBox="-16 -16 32 32" width="32" height="32"><path d="M13 0 -9 -10.5 -4.5 0 -9 10.5Z"/></svg><div></div>';
+        [this.yon.ok, this.yon.yazi] = [...this.yon.el.children] as HTMLElement[];
+        this.kok.appendChild(this.yon.el);
         document.body.appendChild(this.kok);
         for (let i = 0; i < SAYI_HAVUZ; i++) {
             const el = document.createElement('div');
@@ -160,7 +165,27 @@ export class Yazilar {
         }
     }
 
-    /** Ekran dışındaki yer: kenarda ok, ad ve mesafe. */
+    /** Geminin çevresindeki sabit halkada dönen tek ok. Hedef ekrana girince ok söner; dersin gösterdiği yerin üstünde işaret kalır. */
+    private yonOku(h: { ad: string; sx: number; sy: number; uzak: number; secili: boolean; ders: boolean } | null, r: number, kavga: boolean, dt: number): void {
+        const y = this.yon, cx = innerWidth / 2, cy = innerHeight / 2;
+        const ekranda = !!h && h.sx > 70 && h.sx < innerWidth - 70 && h.sy > 60 && h.sy < innerHeight - 150;
+        if (h && ekranda && h.ders) this.etiketKoy('yer', 'yer-isareti', `<div>${esc(h.ad)} · ${mesafeYaz(h.uzak)}</div><i></i>`, h.sx, h.sy - 46);
+        const gor = h && !ekranda ? (kavga ? 0.35 : 1) : 0;
+        y.gor += (gor - y.gor) * (1 - Math.exp(-9 * dt));
+        y.el.style.opacity = y.gor < 0.02 ? '0' : y.gor.toFixed(2);
+        if (!h || (ekranda && y.gor < 0.02)) return;
+        const aci = Math.atan2(h.sy - cy, h.sx - cx), fark = Math.atan2(Math.sin(aci - y.aci), Math.cos(aci - y.aci));
+        y.aci += y.gor < 0.05 ? fark : fark * (1 - Math.exp(-14 * dt));
+        y.r += (r - y.r) * (1 - Math.exp(-8 * dt));
+        const c = Math.cos(y.aci), s = Math.sin(y.aci), yazi = `<b>${esc(h.ad)}</b> ${mesafeYaz(h.uzak)}`;
+        y.el.classList.toggle('secili', h.secili);
+        y.ok.style.transform = `translate(${cx + c * y.r}px, ${cy + s * y.r}px) rotate(${y.aci}rad)`;
+        // Yazı okun dış yanında, ne tarafta olursa olsun oka aynı uzaklıkta
+        y.yazi.style.transform = `translate(${cx + c * (y.r + 24)}px, ${cy + s * (y.r + 24)}px) translate(${(c - 1) * 50}%, ${(s - 1) * 50}%)`;
+        if (y.html !== yazi) y.yazi.innerHTML = y.html = yazi;
+    }
+
+    /** Düşen arkadaş ve dikkat işareti: ekranın kenarında ok, ad ve mesafe. */
     private kenarOk(id: string, yer: { ad: string }, sx: number, sy: number, uzak: number): void {
         const dx = sx - innerWidth / 2, dy = sy - innerHeight / 2;
         const k = Math.min((innerWidth / 2 - 90) / Math.max(1, Math.abs(dx)), (innerHeight / 2 - (dy > 0 ? 200 : 110)) / Math.max(1, Math.abs(dy)));   // altta eylem çubuğu var
@@ -215,7 +240,7 @@ export class Yazilar {
             const ftlTag = g.v > SC.FTL_ESIK && g.id !== benId ? ' · FTL' : '';
             const partiMi = g.id !== benId && this.parti.has(g.id);
             const html = `<div>${esc(g.ad)}${g.ac ? ' <span style="color:#ff5a5a" title="Açık uçuyor">◇</span>' : ''}${ftlTag}</div>${dist < 10_000 ? cubuk('can', g.can / g.mc) + (g.mk > 0 ? cubuk('kalkan', g.kal / g.mk) : '') : ''}`;
-            yerlestir(`g${g.id}`, partiMi ? 'gemi-etiket parti' : 'gemi-etiket', html, p.x, p.z + gemiYaricap(g.gid, g.ada ?? 0), 8);   // ekranın aşağısı +z
+            yerlestir(`g${g.id}`, partiMi ? 'gemi-etiket parti' : 'gemi-etiket', html, p.x, p.z + gemiAltKenar(g.gid, g.ada ?? 0, sahne.gorunenYon(g.id)), 12);   // ekranın aşağısı +z
         }
 
         // Arkadaşların dikkat işaretleri
@@ -236,8 +261,6 @@ export class Yazilar {
             // Yakındaki karşılaşmanın yazısı aşağıda, durumuyla birlikte
             if (dist < 300 || (dist < KARSILASMA_YAKIN && d.obj?.some(o => o.id === p.kod))) continue;
             const [sx, sy, onde] = this.ekran(gokKam, p.x, p.z, ox, oz, 0);
-            // İstasyon ve hikâye yeri ekranın dışındaysa kenarda oku durur
-            if ((p.tur === 'han' || p.kod === this.gorevYeri) && p.kod !== hedefPoi) this.kenarOk(`k_${p.kod}`, p, sx, sy, dist);
             if (!onde) continue;
             const kilit = p.kod === hedefPoi;
             const mesafe = mesafeYaz(dist);
@@ -249,15 +272,12 @@ export class Yazilar {
             this.etiketKoy(`poi_${p.kod}`, kilit ? 'gemi-etiket kritik' : 'gemi-etiket pasif ufak', html, sx, sy + yari + 14);
         }
 
-        // Seçili hedef ekranın dışındaysa kenarda tek ok ve mesafe
-        const rota = hedefPoi ? d.poi.find(p => p.kod === hedefPoi) : undefined;
-        if (rota) {
-            const [sx, sy] = this.ekran(gokKam, rota.x, rota.z, ox, oz, 0);
-            this.kenarOk('rota', rota, sx, sy, Math.hypot(rota.x - ox, rota.z - oz));
-        } else if (this.isaret) {
-            const [sx, sy] = this.ekran(kamera, this.isaret.x, this.isaret.z, ox, oz);
-            this.kenarOk('rota', this.isaret, sx, sy, Math.hypot(this.isaret.x - ox, this.isaret.z - oz));
-        }
+        // Tek yön oku: seçili yer, yoksa dersin gösterdiği, yoksa görev yeri, yoksa istasyon
+        const yer = d.poi.find(p => p.kod === hedefPoi) ?? this.isaret ?? d.poi.find(p => p.kod === this.gorevYeri && p.kod !== d.w.yer) ?? d.poi.find(p => p.tur === 'han' && p.kod !== d.w.yer);
+        const [yx, yy] = yer ? this.ekran(yer === this.isaret ? kamera : gokKam, yer.x, yer.z, ox, oz) : [0, 0];
+        const olcek = (this.ekran(kamera, ox, oz + 100, ox, oz)[1] - innerHeight / 2) / 100;
+        this.yonOku(yer && me && !me.olu && d.gx.yd <= 0 ? { ad: yer.ad.split(' — ')[0], sx: yx, sy: yy, uzak: Math.hypot(yer.x - ox, yer.z - oz), secili: 'kod' in yer && yer.kod === hedefPoi, ders: yer === this.isaret } : null,
+            Math.max(128, gemiAltKenar(me?.gid ?? 1, me?.ada ?? 0, 0) * 1.7 * olcek + 44), !!me?.kv, dt);
 
         const huy = (b: number) => (b & (DUSMAN_BAYRAK.saldirgan | DUSMAN_BAYRAK.ofkeli) ? 'gemi-etiket dusman' : 'gemi-etiket pasif');
         for (const [id, tur, , , , can, maxCan, bayrak, n = 0, maske = 0, , denge = 0] of d.e) {

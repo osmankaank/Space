@@ -19,7 +19,10 @@ import {
     gemiTanim, parcaAdi, satisFiyati, type Nadirlik, type Parca, type SilahYapi, type TurId,
 } from '../../../shared/oyun/parca';
 import { HANEDANLAR, HANEDAN_SIRA, tersane, type HanedanId } from '../../../shared/oyun/hanedan';
-import { SEVIYE_TAVAN, bosKare, ihtiyac } from '../../../shared/oyun/seviye';
+import { ihtiyac } from '../../../shared/oyun/seviye';
+import type { Bolum } from '../../../shared/oyun/bolum';
+import { KapsulPaneli } from './kapsul';
+import { tersaneHtml } from './tersane';
 import { sistemMadeni } from '../../../shared/oyun/yildiz';
 import { DUSMAN_ADI, dusmanBasligi, yerAdi } from '../adlar';
 import { ekCoz } from '../../../shared/oyun/ekler';
@@ -126,7 +129,12 @@ export class Pencereler {
     /** Eylem çubuğunda basılan kutu: kaymazsa tıklama, kayarsa (yalnızca Q-R) başka kutuya taşınır. */
     private cubukBas: { i: number; x: number; y: number; hayalet: HTMLElement | null } | null = null;
     private hizBari = new HizBari();
+    private yolNereden = '';
+    private yolToplam = 0;
+    /** Her karede akan tek şey: hız ve sıçrama barı. */
+    kare(dt: number): void { this.hizBari.kare(dt); }
     private etk!: EtkilesimCubugu;
+    private kapsul!: KapsulPaneli;
     private serit!: OlaySeridi;
     /** Eylem panelinin tuş sırası. */
     private tuslar = document.createElement('div');
@@ -166,7 +174,7 @@ export class Pencereler {
         ekle('ekip', 'Parti', 'ekip', { sol: 12, ust: 8 }, false, { tus: KISAYOL.parti.toLowerCase(), genislik: 262, sabit: true });
         ekle('gemi', 'Gemi', 'gemi', { orta: -140, ust: 140 }, false, { tus: KISAYOL.gemi.toLowerCase() });
         ekle('harita', 'Harita', 'galaksi', {}, false, { tus: KISAYOL.harita.toLowerCase(), tam: true });
-        ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: KISAYOL.istasyon.toLowerCase(), genislik: 600 });
+        ekle('tuccar', 'İstasyon Merkezi', 'tuccar', { orta: 0, ust: 120 }, false, { durumsal: true, tus: KISAYOL.istasyon.toLowerCase(), genislik: 680 });
         ekle('ayarlar', 'Ayarlar', 'ayarlar', { orta: 0, ust: 160 }, false, { tus: KISAYOL.ayarlar.toLowerCase(), genislik: 300 });
         if (b.bag.god) ekle('god', 'GOD', 'god', { sol: 12, ust: 150 }, false, { tus: 'f2', genislik: 260, sinif: 'god-pen' });
 
@@ -192,6 +200,7 @@ export class Pencereler {
             galaksiVar: () => this.acik('galaksi'),
         });
         b.yon.kok.appendChild(this.varis.el);
+        this.kapsul = new KapsulPaneli(b.yon.kok, i => b.niyet({ t: 'kapsul', i }));
         this.takas = new TakasPenceresi({ kok: () => b.yon.kok, kayit: () => b.bag.ben?.kayit ?? null, niyet: n => b.niyet(n), katman: k => b.yon.katman(k) });
         this.lab = new Laboratuvar({
             niyet: n => b.niyet(n), bul: m => this.harita.madenAra(m),
@@ -225,6 +234,8 @@ export class Pencereler {
         return acikMi(o, ben.kayit, this.b.bag.d?.w.sis ?? '');
     }
     acilista(): boolean { return !this.acik('gorev'); }
+    /** Açılışta gelen kapsüller ilk istasyonda birden açılır. */
+    private kapsulAcik(k: BenPaketi['kayit']): boolean { return k.hikaye >= adimNo('yagma') || !!k.serbest; }
 
     /** GOD penceresi sunucunun izniyle sonradan eklenir (hos mesajı gelince). */
     godAc(): void {
@@ -322,7 +333,7 @@ export class Pencereler {
         if (ben) {
             this.b.yon.kisitla(pencereIzinleri(ben.kayit, d.w.sis));
         }
-        this.hizBari.el.hidden = !this.acik('hiz') && !d.gx.hd;
+        this.hizBari.el.hidden = !this.acik('hiz') && !d.gx.hd && d.gx.yd <= 0;
         this.p.hedef.el.classList.toggle('bos', (me?.k ?? null) === null);
         this.p.ganimet.el.classList.toggle('bos', !this.p.ganimet.govde.querySelector('.g-satir'));
         this.tuslar.style.opacity = ftl ? '0.28' : '';
@@ -341,6 +352,7 @@ export class Pencereler {
         this.sonGovde = govde;
         this.hikaye(ben);
         this.krediAkisi(me);
+        this.kapsul.guncelle(ben?.kayit, !!ben && this.kapsulAcik(ben.kayit) && !!me && !me.olu && !me.kv && !me.s && d.gx.yd <= 0 && !d.gx.hd && !this.harita.acik && !this.telsiz.dolu && !this.sinemaSuruyor && !this.gemiAcik() && !this.istasyonAcik());
         this.ganimetSoldur();
         this.harita.guncelle();
         this.varis.guncelle(sistemBul(d.w.sis), d.gx.yd > 0, !!me?.s || performance.now() - this.hasarZamani < 1500, () => varisSatirlari(sistemBul(d.w.sis)!, this.lab.eksik(), this.b.bag.saat(), this.b.bag.biten, this.acikGorevler().find(q => q.sistem === d.w.sis)?.ad ?? null));
@@ -359,19 +371,17 @@ export class Pencereler {
     private hizGuncelle(d: DurumPaketi, me: OyuncuSatiri | null, loc: ReturnType<Baglam['benimKonum']>): void {
         const kod = me?.hp ?? this.yerHedef, q = kod ? d.poi.find(p => p.kod === kod) : undefined, ben = this.b.bag.ben;
         const yol = this.harita.rota.gidilecek();
-        const sicramaSarj = d.gx.hd && me && !me.olu
-            ? {
-                oran: Math.max(0, Math.min(1, (SICRAMA_HAZIRLIK - me.sj) / SICRAMA_HAZIRLIK)),
-                kalan: Math.max(0, me.sj),
-                hedefAd: sistemBul(d.gx.hd)?.ad ?? d.gx.hd,
-            }
-            : null;
+        const tunel = d.gx.yd > 0;
+        if (!tunel) this.yolNereden = sistemBul(d.w.sis)?.ad ?? '';
+        this.yolToplam = tunel ? Math.max(this.yolToplam, d.gx.yd) : 0;
+        const yolculuk = tunel ? { kalan: d.gx.yd, toplam: this.yolToplam, nereden: this.yolNereden, nereye: sistemBul(d.w.sis)?.ad ?? d.w.sis, tunel }
+            : d.gx.hd && me && !me.olu ? { kalan: Math.max(0, me.sj), toplam: SICRAMA_HAZIRLIK, nereden: this.yolNereden, nereye: sistemBul(d.gx.hd)?.ad ?? d.gx.hd, tunel } : null;
         this.hizBari.guncelle({
             ...this.b.tavan(),
             hiz: loc?.hiz ?? me?.v ?? 0,
             hedef: q ? { ikon: poiIkonu(q, { gorevYeri: ben ? adimBul(ben.kayit.hikaye).yer || null : null, damarVar: k => this.b.bag.damarVar(k) }) ?? 'gezegen', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
             sicrama: yol.length ? { ad: yol[yol.length - 1].ad, kalan: yol.length } : null,
-            sicramaSarj,
+            yolculuk,
         });
     }
 
@@ -471,10 +481,11 @@ export class Pencereler {
         yaz(g.querySelector('[data-kredi]'), sayi(me?.kr ?? 0));
         const kayit = this.b.bag.ben?.kayit;
         if (kayit) {
-            const bos = bosKare(kayit);
-            this.p.gemi.haberVer(bos > 0);
-            yama(g.querySelector<HTMLElement>('[data-sv]')!, `${kayit.seviye}. seviye${bos > 0 && this.acik('gemi') ? ` <b title="Gemi (G) penceresinde açabileceğin kare">+${bos}</b>` : ''}`);
-            doldur(g.querySelector('[data-sv-c]'), kayit.seviye >= SEVIYE_TAVAN ? 1 : kayit.tecrube / ihtiyac(kayit.seviye));
+            const kap = this.kapsulAcik(kayit) ? kayit.kapsul.length : 0, sv = g.querySelector<HTMLElement>('[data-sv]')!;
+            yama(sv, `${kayit.seviye}. seviye${kap ? ` <button class="sv-kapsul" title="İkmal kapsülünü aç">${kap}</button>` : ''}`);
+            const kd = sv.querySelector<HTMLElement>('.sv-kapsul');
+            if (kd) kd.onclick = () => this.kapsul.ac();
+            doldur(g.querySelector('[data-sv-c]'), kayit.tecrube / ihtiyac(kayit.seviye));
         }
         const isiSat = g.querySelector<HTMLElement>('[data-isi-satir]');
         if (isiSat) {
@@ -887,19 +898,8 @@ export class Pencereler {
         } else {
             const u = tersane(d.w.sis) ?? 'demirkor';
             const secer = kayit.hikaye >= adimNo('yagma') || !!kayit.serbest;
-            govdeHtml = portreBaslik('Tersane Şefi', `${HANEDANLAR[u].ad} Tersanesi`, kayit.gemi === 1 ? 'Kokpitine bir gövde seç. İlki bedava.' : 'Gövdeni değiştirebilirsin. Parçaların ve açtığın kareler yerinde kalır.', 'tersane')
-                + `<div class="gp-tersane">${HANEDAN_SIRA.map(id => {
-                    const h = HANEDANLAR[id], gm = gemiTanim(h.gemi), aktifMi = kayit.gemi === h.gemi, bedel = kayit.gemi === 1 ? 0 : HANEDAN_DEGISIM;
-                    const btn = aktifMi ? '<button class="dugme kucuk-d" disabled>Takılı</button>'
-                        : `<button class="dugme kucuk-d" data-hanedan="${id}" ${!secer || kredi < bedel || (d.gx.ar ?? 0) > 0 ? 'disabled' : ''}>${bedel ? `Değiştir · ${sayi(bedel)} Kredi` : 'Bunu al'}</button>`;
-                    return `<div class="gp-gemi-kart${aktifMi ? ' aktif' : ''}">
-                        <div class="tersane-satir">${gemiSiluetSvg(h.gemi)}<div style="flex:1;min-width:0">
-                            <div class="satir">${hanedanRozeti(id)}<span class="kucuk soluk">${h.soz}</span><span class="ara"></span>${btn}</div>
-                            <div class="kucuk">${h.kural}</div>
-                            <div class="kucuk" style="color:#ffd878"><b>V · ${gm.aktifAd}:</b> ${gm.aktifAciklama}</div>
-                        </div></div>
-                    </div>`;
-                }).join('')}</div>`;
+            govdeHtml = portreBaslik('Tersane Şefi', `${HANEDANLAR[u].ad} Tersanesi`, 'Gemi sırayla büyür: gövde, kanatlar, sonra bıçak ve top.', 'tersane')
+                + tersaneHtml(kayit, kredi, secer && (d.gx.ar ?? 0) <= 0);
         }
 
         const ceza = (d.gx.ar ?? 0) > 0 && this.hanSekme === 'tuccar' ? '<div class="satir" style="margin-bottom:8px"><span class="aranan-rozet">ARANAN</span><span class="kucuk soluk">ceza ödenene kadar ikmal kapalı</span><span class="ara"></span><button class="dugme kucuk-d" data-kefaret>Cezayı öde</button></div>' : '';
@@ -931,6 +931,7 @@ export class Pencereler {
             g.querySelectorAll<HTMLElement>('[data-hanedan]').forEach(b => {
                 b.onclick = () => this.b.niyet({ t: 'hanedanSec', h: b.dataset.hanedan as HanedanId });
             });
+            g.querySelectorAll<HTMLElement>('[data-bolum]').forEach(b => { b.onclick = () => this.b.niyet({ t: 'bolumYap', b: b.dataset.bolum as Bolum }); });
         });
     }
 

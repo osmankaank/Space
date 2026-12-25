@@ -16,7 +16,7 @@ import { SuruCizim, Y_SURU, buyukIsik, buyukKur, kristalIsik, parlama, type Buyu
 import { fitTo } from './cizim';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
-import { modelKur } from './modeller';
+import { MODEL, modelKur } from './modeller';
 import { IsaretVfx } from './isaretVfx';
 import { KalkanVfx } from './kalkanVfx';
 import { generateSystem, sistemKonumlari, type Planet, type StarSystem } from '../../shared/oyun/sistem';
@@ -38,7 +38,7 @@ import { Donma, parlamaAz } from '../vfx/sarsinti';
 import { ses } from './ses';
 import { DekorCizim } from './dekorCizim';
 import { ObjektifCizim } from './objektifCizim';
-import { buildGemi3D, gemi3DGuncelle, gemiYaricap, type Gemi3DKaydi } from './gemiler3d';
+import { buildGemi3D, gemi3DGuncelle, gemiParcalari, gemiYaricap, type Gemi3DKaydi, type GemiParca } from './gemiler3d';
 import type { HalkaTur } from '../../shared/oyun/halka';
 import type { Istemci, SuruG } from './istemci';
 import type { TahminDurum } from './tahmin';
@@ -80,7 +80,20 @@ interface GemiCizim {
     /** Yalnız 3B modelin görsel dönüş açısı (fizik ve girdiyi hiç geciktirmez). */
     gorselYon: number;
     x: number; z: number;
+    /** Yeni takılan parçalar dışarıdan gelip kenetlenir. */
+    montaj?: { yeni: GemiParca[]; t: number; kenet: boolean };
 }
+
+/** Parçanın geldiği yön (boy 1), yolda duruşu ve kenedin yeri. */
+const MONTAJ: Record<GemiParca, { yol: [number, number, number]; don: [number, number, number]; kenet: [number, number, number] }> = {
+    cekirdek: { yol: [0, 0, 0], don: [0, 0, 0], kenet: [0, 0, 0] },
+    govde: { yol: [0, 0.15, -1.7], don: [-0.25, 0, 0.1], kenet: [0, 0.02, -0.1] },
+    kanat_sag: { yol: [-1.5, 0.3, -0.25], don: [0, -0.35, 0.7], kenet: [-0.09, 0.01, -0.12] },
+    kanat_sol: { yol: [1.5, 0.3, -0.25], don: [0, 0.35, -0.7], kenet: [0.09, 0.01, -0.12] },
+    bicak: { yol: [0.7, 0.35, 1.5], don: [0.3, 0.3, -0.5], kenet: [0.12, 0.01, 0.04] },
+    top: { yol: [-0.7, 0.35, 1.5], don: [0.3, -0.3, 0.5], kenet: [-0.11, 0.01, 0.05] },
+};
+const MONTAJ_BEKLE = 0.8, MONTAJ_GEL = 1.6;
 
 function doKlon(yol: string, boy: number): THREE.Group {
     const g = new THREE.Group();
@@ -507,10 +520,12 @@ export class Sahne {
         for (const s of d.g) {
             gorulen.add(s.id);
             const benim = s.id === benId;
-            let c = this.gemiler.get(s.id);
+            let c = this.gemiler.get(s.id), eskiParca: GemiParca[] | null = null;
             if (c && (c.rec.gemiId !== s.gid || c.rec.adalar !== (s.ada ?? 0) || c.rec.halkaTur !== s.ht)) {
                 this.sahne.remove(c.g);
                 for (const m of c.dronlar) this.sahne.remove(m);
+                // Hanedan değiştiyse gövde yeniden gelir
+                eskiParca = gemiParcalari(c.rec.gemiId, c.rec.adalar).filter(q => q !== 'govde' || c!.rec.gemiId === s.gid);
                 c = undefined;
             }
             let yeniKuruldu = false;
@@ -521,6 +536,11 @@ export class Sahne {
                 this.sahne.add(c.g);
                 this.gemiler.set(s.id, c);
                 yeniKuruldu = true;
+                const yeni = eskiParca ? gemiParcalari(s.gid, s.ada ?? 0).filter(q => !eskiParca!.includes(q)) : [];
+                if (yeni.length) {
+                    c.montaj = { yeni, t: 0, kenet: false };
+                    if (benim) this.onMontaj?.('basla', yeni, s.gid);
+                }
             }
             c.g.visible = true;
             if (s.olu) {
@@ -567,6 +587,7 @@ export class Sahne {
             const oran = s.can / Math.max(1, s.mc);
             if (benim && oran < 0.25 && c.canOran >= 0.25) ses.cal('can_kritik');
             c.canOran = oran;
+            if (c.montaj) this.montajAdim(c, dt, benim);
             if (benim) this.gorunenBen.set(c.x, 0, c.z);
             this.dronlar(c, s, t);
         }
@@ -577,6 +598,45 @@ export class Sahne {
             this.gemiler.delete(id);
         }
     }
+
+    /** Bir kez: yeni parça yola çıkınca ve yerine oturunca (main.ts kamerayı, sesi ve yazıyı kurar). */
+    onMontaj: ((an: 'basla' | 'kenet', yeni: readonly GemiParca[], gemi: number) => void) | null = null;
+
+    /** Parça süzülerek yaklaşır, son anda hızlanıp kenetlenir. */
+    private montajAdim(c: GemiCizim, dt: number, benim: boolean): void {
+        const m = c.montaj!, boy = MODEL.gemi_govde.boy;
+        m.t += dt;
+        const o = Math.max(0, Math.min(1, (m.t - MONTAJ_BEKLE) / MONTAJ_GEL)), y = Math.min(1, o / 0.82);
+        const k = o < 0.82 ? 1 + (0.1 - 1) * (1 - (1 - y) ** 2.2) : 0.1 * (1 - ((o - 0.82) / 0.18) ** 3);
+        for (const ad of m.yeni) {
+            const p = c.rec.parcalar.get(ad), { yol, don } = MONTAJ[ad];
+            if (!p) continue;
+            p.visible = o > 0;
+            p.position.set(yol[0] * k * boy, yol[1] * k * boy, yol[2] * k * boy);
+            p.rotation.set(don[0] * k, don[1] * k, don[2] * k);
+        }
+        if (!m.kenet && m.yeni.includes('govde')) c.rec.alev.mesh.visible = false;
+        if (o < 1) return;
+        if (!m.kenet) {
+            m.kenet = true;
+            const sn = Math.sin(c.gorselYon), cs = Math.cos(c.gorselYon), r = () => Math.random() - 0.5, kay = c.rec.parcalar.get('cekirdek')!.parent!.position.z;
+            for (const ad of m.yeni) {
+                const [kx, ky, kz] = MONTAJ[ad].kenet, x = kx * boy, z = kz * boy + kay;
+                this.havuz.sac(46, i => ({
+                    x: c.x + x * cs + z * sn + r() * 14, y: Y + ky * boy + 4, z: c.z - x * sn + z * cs + r() * 14,
+                    vx: r() * 260, vy: 30 + Math.random() * 90, vz: r() * 260, omur: 0.35 + Math.random() * 0.6, boy: 1.3 + Math.random(), uzama: 0.12, surtunme: 3.2,
+                    renk: i % 3 ? 0xffd9a0 : 0xffffff, guc: 1.6, tur: 0,
+                }));
+            }
+            if (benim) this.onMontaj?.('kenet', m.yeni, c.rec.gemiId);
+        }
+        const son = m.t - MONTAJ_BEKLE - MONTAJ_GEL;
+        c.rec.vurus.value = Math.max(c.rec.vurus.value, 0.8 - son * 1.6);
+        if (son > 0.6) c.montaj = undefined;
+    }
+
+    /** Geminin ekranda görünen yönü. */
+    gorunenYon(id: string): number { return this.gemiler.get(id)?.gorselYon ?? 0; }
 
     /** Motorlardan kısa iz. */
     private egzoz(c: GemiCizim, dt: number, gaz: number): void {
