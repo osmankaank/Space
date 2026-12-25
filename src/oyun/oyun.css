@@ -1691,3 +1691,30 @@ body.kuyuda #arayuz .pencere[data-id="gorev"] { display: none; }
 .perde-yazi p { font-size: 16px; color: #dbe5f3; }
 .perde-yazi.uzun { animation-duration: 8s; }
 @keyframes perde-yazi { 0% { opacity: 0; letter-spacing: 4px; } 12%, 76% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Hikâye kararı: düğmenin altında ne olacağı yazar */
+.etk.karar { flex-wrap: wrap; justify-content: center; max-width: min(860px, 94vw); padding: 14px 18px 16px; border-radius: 14px; }
+.etk.karar .etk-ad { flex-basis: 100%; text-align: center; font-size: 17px; }
+.etk.karar .etk-durum { display: none; }
+.etk.karar .etk-d { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 8px; width: 250px; margin: 0; padding: 12px 14px; text-align: left; background: rgba(120, 160, 220, .1); border: 1px solid rgba(150, 190, 240, .28); border-radius: 10px; font-size: 15px; font-weight: 600; }
+.etk.karar .etk-d:hover { background: rgba(255, 216, 138, .12); border-color: #ffd88a; }
+.etk.karar .etk-d::after { content: attr(data-soz); grid-column: 1 / -1; font-size: 13px; font-weight: 400; line-height: 1.4; color: #b9c8dc; }
+
+/* Yıldız ya da merkez çökerken */
+body.cokuyor::after { content: ''; position: fixed; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at center, transparent 38%, rgba(200, 40, 20, .34) 100%); animation: cokuyor 1.6s ease-in-out infinite alternate; }
+@keyframes cokuyor { from { opacity: .45; } to { opacity: 1; } }
+
+/* Kapanış ekranı */
+.kapanis { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; background: #04060b; color: #dbe5f3; animation: kapanis-ac 5s ease-out both; transition: opacity .6s; }
+.kapanis.gidiyor { opacity: 0; pointer-events: none; }
+.kapanis-ic { width: min(560px, 90vw); text-align: center; animation: kapanis-ic 2s 4s ease-out both; }
+.kapanis-soz { color: #9fb0c8; font-size: 16px; }
+.kapanis h1 { margin: 18px 0 4px; font-size: 64px; font-weight: 600; letter-spacing: 18px; text-indent: 18px; }
+.kapanis-ad { font-size: 20px; color: #ffd88a; }
+.kapanis dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; margin: 26px 0; }
+.kapanis dt { text-align: right; color: #8ea0ba; } .kapanis dd { margin: 0; text-align: left; font-weight: 600; }
+.kapanis-karar p { margin: 6px 0; }
+.kapanis button { margin-top: 26px; padding: 11px 26px; border: 1px solid rgba(150, 190, 240, .4); border-radius: 10px; background: rgba(120, 160, 220, .14); color: inherit; font: inherit; cursor: pointer; }
+.kapanis button:hover { border-color: #ffd88a; color: #ffd88a; }
+@keyframes kapanis-ac { 0% { background: #fff; } 25% { background: #eaf2ff; } 100% { background: #04060b; } }
+@keyframes kapanis-ic { from { opacity: 0; transform: translateY(14px); } }

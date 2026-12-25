@@ -18,7 +18,7 @@ import type { Kontrat } from './kontrat';
 import { MADEN_TURLERI } from './maden';
 import { objPaketle, type ObjPaket } from './objektif';
 import type { Parca, Yapi, Yerlesim } from './parca';
-import type { DekorTur } from './sahneler';
+import type { DekorTur, YerIsPaketi } from './sahneler';
 import type { ScPoi } from './supercruise';
 import type { TakasPaketi } from './takas';
 
@@ -171,6 +171,8 @@ export interface DurumPaketi {
     obj?: ObjPaket[];
     /** Hikâye sahnesinin dekoru: [id, tür, x, z, yön, ışık 1 titrer / 0 ölü]. */
     dk?: [number, DekorTur, number, number, number, 0 | 1][];
+    /** Hikâye yerinin süren işi: [iş, kalan sn, biten, gereken]. */
+    hk?: YerIsPaketi;
     /** Açılış savaş dersi durumu (geriye uyumlu). */
     sd?: [number, 0 | 1, 0 | 1];
     /** PoE 2 eğitim durumu: [durum ('aktif' | 'bekle'), alt bayraklar, kalan bekleme sn]. */
@@ -347,6 +349,7 @@ export function sistemDurumPaketi(
         dm: w?.damarlar.length ? damarPaketle(w.damarlar[0]) : undefined,
         obj: obj.length ? obj : undefined,
         dk: b?.sahne?.dekor.map(q => [q.id, q.tur, Math.round(q.x), Math.round(q.z), r2(q.yon), q.isik]),
+        hk: b?.sahne?.hk && [b.sahne.hk[0], Math.round(b.sahne.hk[1] * 10) / 10, b.sahne.hk[2], b.sahne.hk[3]],
         eg: p.egitim ? egitimPaketle(p.egitim) : undefined,
         ky: su.kuyu && kuyuPaketi(su.kuyu),
         ol,

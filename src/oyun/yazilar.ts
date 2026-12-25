@@ -284,8 +284,12 @@ export class Yazilar {
         // Kuyuda: yüklüysen kapın, değilsen en yakın boş külçe
         const ky = d.ky, kyBen = ky?.o.find(o => o[0] === benId), kyBos = ky?.k.filter(q => !q[3]).sort((a, b) => Math.hypot(a[1] - ox, a[2] - oz) - Math.hypot(b[1] - ox, b[2] - oz))[0];
         const kyYer = !ky || !kyBen ? undefined : kyBen[2] ? { ad: 'Kapın', x: ky.kp[kyBen[1]][0], z: ky.kp[kyBen[1]][1] } : kyBos ? { ad: 'Külçe', x: kyBos[1], z: kyBos[2] } : { ad: 'Kuyu', x: ky.x, z: ky.z };
-        const yer = ky ? kyYer : d.poi.find(p => p.kod === hedefPoi) ?? this.isaret ?? d.poi.find(p => p.kod === this.gorevYeri && p.kod !== d.w.yer) ?? d.poi.find(p => p.tur === 'han' && p.kod !== d.w.yer);
-        const [yx, yy] = yer ? this.ekran(yer === this.isaret || ky ? kamera : gokKam, yer.x, yer.z, ox, oz) : [0, 0];
+        // Hikâye yerinin içinde: sıradaki sonda, okunmamış gemi ya da Kapı; kaçarken merkezin tersi
+        const icte = d.w.yer === this.gorevYeri && d.w.f === 'savas' ? d.dk?.filter(q => ['kapi', 'sonda', 'kervan'].includes(q[1]) && (q[1] === 'kapi' || !q[5])) : undefined;
+        const icYer = d.hk?.[0] === 'kac' ? d.poi.filter(p => p.kod === d.w.yer).map(p => { const u = Math.hypot(ox - p.x, oz - p.z) || 1; return { ad: 'Dışarı', x: p.x + (ox - p.x) / u * 6_000, z: p.z + (oz - p.z) / u * 6_000 }; })[0]
+            : icte?.map(q => ({ ad: q[1] === 'kapi' ? 'Kapı' : q[1] === 'sonda' ? 'Sonda' : 'Gemi', x: q[2], z: q[3] })).sort((a, b) => Math.hypot(a.x - ox, a.z - oz) - Math.hypot(b.x - ox, b.z - oz))[0];
+        const yer = ky ? kyYer : icYer ?? d.poi.find(p => p.kod === hedefPoi) ?? this.isaret ?? d.poi.find(p => p.kod === this.gorevYeri && p.kod !== d.w.yer) ?? d.poi.find(p => p.tur === 'han' && p.kod !== d.w.yer);
+        const [yx, yy] = yer ? this.ekran(yer === this.isaret || yer === icYer || ky ? kamera : gokKam, yer.x, yer.z, ox, oz) : [0, 0];
         const olcek = (this.ekran(kamera, ox, oz + 100, ox, oz)[1] - innerHeight / 2) / 100;
         this.yonOku(yer && me && !me.olu && d.gx.yd <= 0 ? { ad: yer.ad.split(' — ')[0], sx: yx, sy: yy, uzak: Math.hypot(yer.x - ox, yer.z - oz), secili: 'kod' in yer && yer.kod === hedefPoi, ders: yer === this.isaret } : null,
             Math.max(128, gemiAltKenar(me?.gid ?? 1, me?.ada ?? 0, 0) * 1.7 * olcek + 44), !!me?.kv && !ky, dt);

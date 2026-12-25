@@ -2,15 +2,15 @@
 // Yerler balonun merkezine ve yönüne göre sabittir. Açılışta tüm adımlar `EgitimDurum` beklemesi
 // (`durum === 'bekle'`) bitmeden yeni düşman doğurmaz ve sıradaki adımı tetiklemez.
 
-import { D } from './denge';
-import { ALAN_KODU, SILAH_KODU, bossuCagir, objDusmanDogur, objGanimetBirak, type Dunya } from './dunya';
+import { D, seviyeHasar } from './denge';
+import { ALAN_KODU, SILAH_KODU, bossuCagir, gemiOldu, objDusmanDogur, objGanimetBirak, type Dunya, type Gemi } from './dunya';
 import { EG_BAYRAK, bolge1Noktasi, cekirdekNoktasi, kusakNoktasi, type EgitimDurum } from './egitim';
 import { TELSIZ, type Tetik } from './hikaye';
 import { SC } from './supercruise';
 
 export { bolge1Noktasi as acilisNoktasi, kusakNoktasi as damarNoktasi, cekirdekNoktasi as bekciNoktasi };
 
-export type DekorTur = 'kervan' | 'kargo' | 'parca';
+export type DekorTur = 'kervan' | 'kargo' | 'parca' | 'kapi' | 'sonda';
 
 export interface Dekor {
     id: number;
@@ -41,9 +41,15 @@ export interface SahneDurum {
     ganimetT?: number;
     sonBossX?: number;
     sonBossZ?: number;
+    /** Ortak hikâye yerinin o anki işi (yerAdim). */
+    is?: { kod: string; dalga: number; kacan: string[]; sayac: Record<string, number> };
+    /** Ekrandaki iş satırı: [iş, kalan sn, biten, gereken]. */
+    hk?: YerIsPaketi;
     /** Arkadan vuruş izi (isteğe bağlı bayrak; ilerlemeyi kilitlemez). */
     sonYon?: Record<number, { x: number; z: number; yon: number; tur: string }>;
 }
+
+export type YerIsPaketi = [Tetik, number, number, number];
 
 const aciFark = (a: number, b: number): number => {
     let f = b - a;
@@ -86,6 +92,13 @@ const DEKOR: Record<string, { gemiler: readonly DekorSatiri[]; cevre: readonly D
         ],
     },
     'VN-83-2/kervan': { gemiler: [['kervan', 560, -110, 2.5], ['kervan', 0, 0, 2.5], ['kervan', -560, 110, 2.5]], cevre: [] },
+    'TS-61-7/kapi': { gemiler: [['kapi', 0, 0, 0]], cevre: [['parca', 620, 300, 1.2], ['parca', -540, 420, 3.3], ['kargo', 480, -460, 0.6]] },
+    'RS-99-8/rakip': { gemiler: [['kervan', -300, 240, 1.1]], cevre: [['kargo', -180, 330, 2.0], ['parca', -420, 120, 4.4]] },
+    'PT-25-1/olcum': { gemiler: [['sonda', 1_100, 0, 0], ['sonda', -550, 950, 0], ['sonda', -550, -950, 0]], cevre: [] },
+    'NU-40-1/anzu': { gemiler: [['kervan', 520, 420, 0.7]], cevre: [['parca', 300, -380, 1.9], ['parca', -460, 260, 3.1], ['parca', -280, -420, 5.2], ['kargo', 610, 300, 2.2]] },
+    'JS-28-6/muvatal': { gemiler: [['kervan', 0, 0, 0.8]], cevre: [['kargo', 190, 120, 0.4], ['kargo', -160, 170, 2.6]] },
+    'Alara Han/arsiv': { gemiler: [['kapi', 0, 0, 0]], cevre: [['parca', 520, 330, 2.1]] },
+    'KL-90-5/labarna': { gemiler: [], cevre: [['parca', 760, 520, 0.9], ['parca', -820, 420, 2.7], ['parca', -640, -700, 4.2], ['parca', 700, -640, 5.4]] },
 };
 
 /** Balonun merkezinden `yon` doğrultusunda `ileri`, sağa `yan` br. */
@@ -107,6 +120,9 @@ function seyrekSuruYerlestir(w: Dunya, noktalar: readonly (readonly [number, num
 
 /** Açılıştan çıkan geminin (4. seviye, Roket Top'ta) gücüne göre: kaçan bot Namtar'ı 14 sn'de yener, Nergal'i 40 denemede 0-17 kez. Eski gemide 13 sn ve 4 kezdi. */
 const HIKAYE_BOSS_KAT = 1.2;
+
+/** Yuvasında uyuyan hikâye muhafızları ve can katları (tools/muhafiz.mts ile ölçülü). */
+const YUVA_CAN: Record<string, number> = { 'RS-99-8/rakip': 2.6, 'NU-40-1/anzu': 5, 'KL-90-5/labarna': 9 };
 
 export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
     const s = DEKOR[ad];
@@ -140,6 +156,10 @@ export function sahneKur(ad: string, w: Dunya, yon: number): SahneDurum | null {
         boss.can = boss.maxCan *= HIKAYE_BOSS_KAT;
     }
     if (ad === 'VN-83-2/kervan') w.bossKat = HIKAYE_BOSS_KAT;
+    if (YUVA_CAN[ad]) {
+        const boss = Object.assign(objDusmanDogur(w, 'boss', w.merkezX, w.merkezZ), { uyuyor: true, saldirgan: false });
+        boss.can = boss.maxCan *= YUVA_CAN[ad];
+    }
     return { ad, asama: 0, t: 0, dekor, soylenen: [], bekciIds };
 }
 
@@ -331,4 +351,90 @@ function kervanOku(s: SahneDurum, w: Dunya): void {
         if (TELSIZ[kod]) w.olaylar.push(['t', kod]);
         if (s.asama === gemiler.length && w.faz === 'savas') bossuCagir(w);
     }
+}
+
+// ---------------------------------------------------------------- 2-5. perdelerin ortak yerleri
+
+export const YER_ISI = {
+    /** Kapı: bu kadar yakında, bu kadar süre. */
+    KAPI_R: 900, KAPI_SN: 60, DALGA_SN: 13,
+    SONDA_R: 260, SONDA_SN: 3,
+    /** Kaçış: merkezden bu kadar uzaklaş. Çekim sn'de bu hızdan bu hıza çıkar. */
+    KAC_R: 3_300, CEKIM: [40, 125] as const, KAC_SN: { cokus: 45, kopus: 30 } as Record<string, number>,
+} as const;
+
+/** Pilota doğru bir dalga: seviyeyle kalabalıklaşır. */
+function dalga(w: Dunya, g: Gemi, n: number): void {
+    const a0 = w.zar() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+        const a = a0 + i * 0.5, tur = i === 0 && w.seviye >= 4 ? 'topcu' : i % 2 ? 'avci' : 'suru';
+        Object.assign(objDusmanDogur(w, tur, g.x + Math.sin(a) * 620, g.z + Math.cos(a) * 620, g.id), { inatci: true });
+    }
+}
+
+/** Ortak hikâye yerinde adımın işi. Dönen: adımı o an biten pilotlar. */
+export function yerAdim(s: SahneDurum, w: Dunya, adimKod: string, t: Tetik, dt: number, pilotlar: readonly string[]): string[] {
+    const hepsi = pilotlar.map(id => w.gemiler[id]).filter(g => !!g), gs = hepsi.filter(g => !g.olu);
+    if (s.is?.kod !== adimKod) { s.is = { kod: adimKod, dalga: 0, kacan: [], sayac: {} }; s.t = 0; s.hk = undefined; }
+    const is = s.is, soyle = (kod: string) => { if (TELSIZ[kod]) w.olaylar.push(['t', kod]); }, ilk = gs[0];
+
+    if (t === 'yen') {
+        const b = w.dusmanlar.find(d => d.tur === 'boss' && d.uyuyor && !d.olu);
+        if (b && YUVA_CAN[s.ad] && gs.some(g => hipot(g.x - b.x, g.z - b.z) < 950)) bossuCagir(w);
+        return [];
+    }
+    if (t === 'yaklas') return s.dekor[0] ? gs.filter(g => g.hiz <= D.FTL_ESIK && hipot(g.x - s.dekor[0].x, g.z - s.dekor[0].z) < 420).map(g => g.id) : [];
+
+    if (t === 'dayan') {
+        const m = s.dekor[0], yakin = gs.filter(g => hipot(g.x - m.x, g.z - m.z) < YER_ISI.KAPI_R);
+        if (yakin.length) {
+            if (!s.t) soyle(`${s.ad.split('/')[1]}_basladi`);
+            s.t += dt;
+            if (s.t >= is.dalga * YER_ISI.DALGA_SN + 2 && s.t < YER_ISI.KAPI_SN - 6) { is.dalga++; dalga(w, yakin[0], 3 + Math.floor(w.seviye / 3)); }
+        }
+        m.isik = s.t > 0 ? 1 : 0;
+        s.hk = [t, Math.max(0, YER_ISI.KAPI_SN - s.t), yakin.length ? 1 : 0, 1];
+        if (s.t < YER_ISI.KAPI_SN) return [];
+        soyle(`${s.ad.split('/')[1]}_yandi`);
+        return hepsi.map(g => g.id);
+    }
+
+    if (t === 'topla') {
+        const l = s.dekor.filter(q => q.tur === 'sonda');
+        for (const q of l) {
+            if (q.isik || !gs.some(g => g.hiz <= D.FTL_ESIK && hipot(g.x - q.x, g.z - q.z) < YER_ISI.SONDA_R)) continue;
+            is.sayac[q.id] = (is.sayac[q.id] ?? 0) + dt;
+            if (is.sayac[q.id] < YER_ISI.SONDA_SN) continue;
+            q.isik = 1;
+            soyle(`sonda_${++is.dalga}`);
+            if (ilk && is.dalga < l.length) dalga(w, ilk, 3 + Math.floor(w.seviye / 3));
+        }
+        const alinan = l.filter(q => q.isik).length, okunan = l.find(q => !q.isik && is.sayac[q.id]);
+        s.hk = [t, okunan ? Math.max(0, YER_ISI.SONDA_SN - is.sayac[okunan.id]) : 0, alinan, l.length];
+        return alinan >= l.length ? hepsi.map(g => g.id) : [];
+    }
+
+    if (t === 'kac') {
+        const sure = YER_ISI.KAC_SN[adimKod], cek = YER_ISI.CEKIM[0] + (YER_ISI.CEKIM[1] - YER_ISI.CEKIM[0]) * Math.min(1, s.t / sure), biten: string[] = [];
+        s.t += dt;
+        const vur = s.t >= is.dalga * 0.55;
+        if (vur) is.dalga++;
+        for (const g of gs) {
+            const u = hipot(g.x - w.merkezX, g.z - w.merkezZ) || 1;
+            // Kopuş'ta kaçış yok: süre dolunca herkes fırlatılır
+            if (adimKod !== 'kopus' && u >= YER_ISI.KAC_R) { biten.push(g.id); continue; }
+            g.x -= (g.x - w.merkezX) / u * cek * dt; g.z -= (g.z - w.merkezZ) / u * cek * dt;
+            if (vur) w.alanlar.push({
+                id: w.sonrakiId++, sekil: 0, x: Math.round(g.x + g.vx * 0.8 + (w.zar() - 0.5) * 520), z: Math.round(g.z + g.vz * 0.8 + (w.zar() - 0.5) * 520),
+                r: 130, r2: 0, x2: 0, z2: 0, kalan: 1.3, toplam: 1.3, hasar: D.BOSS.hasar * seviyeHasar(w.seviye) * 1.6,
+            });
+        }
+        s.hk = [t, Math.max(0, sure - s.t), 0, 1];
+        for (const g of hepsi) if (g.olu) biten.push(g.id);
+        if (s.t < sure) return biten;
+        // Süre doldu: içeride kalan düşer, hikâye yine ilerler
+        if (adimKod !== 'kopus') for (const g of gs) if (!biten.includes(g.id)) gemiOldu(w, g);
+        return hepsi.map(g => g.id);
+    }
+    return [];
 }

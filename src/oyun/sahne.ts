@@ -10,7 +10,7 @@ import { GokKatmani, type GokDunya } from './gok';
 import { ALAN, ALAN_RENK, AlanVfx, alanIstegi } from './alanVfx';
 import { YildizIsigi } from './isik';
 import { uzayPaleti } from './uzayArka';
-import { SuruCizim, Y_SURU, buyukIsik, buyukKur, kristalIsik, parlama, type BuyukGovde } from './dusmanCizim';
+import { SuruCizim, Y_SURU, buyukIsik, buyukKur, gemiGovdesi, muhafizGovdesi, kristalIsik, parlama, type BuyukGovde } from './dusmanCizim';
 import { fitTo } from './cizim';
 import { gemiTanim } from '../../shared/oyun/parca';
 import { MermiCizim, N_RENK, VurusParlamasi, type Gudumlu } from './mermiCizim';
@@ -118,7 +118,7 @@ export class Sahne {
     private yerdeki!: YerdekiCizim;
     private patlama!: PatlamaVfx;
     private gemiler = new Map<string, GemiCizim>();
-    private buyukler = new Map<number, { g: THREE.Group; govde: BuyukGovde; x: number; z: number; yon: number; boss: boolean; onAci: number; vurus: { value: number }; yari: number }>();
+    private buyukler = new Map<number, { g: THREE.Group; govde: BuyukGovde; x: number; z: number; yon: number; boss: boolean; onAci: number; vurus: { value: number }; yari: number; evre: number }>();
     private kalkan = new KalkanVfx();
     private enkazlar = new Map<string, { g: THREE.Group; wx: number; wz: number }>();
     private alan!: AlanVfx;
@@ -660,6 +660,9 @@ export class Sahne {
         return l.filter(q => Math.hypot(q.x - x, q.z - z) < 420).slice(0, 5);
     }
 
+    /** Hikâyede ışığı kesilen istasyonlar (main ayarlar). */
+    sonukIstasyon: ReadonlySet<string> = new Set();
+
     private buyuklerCiz(d: DurumPaketi, k: number, dt: number): void {
         const zincir = d.dm?.[2] ?? 0;
         if (this.sonZincir > 1 && !zincir) ses.cal('siyirma');   // zincir koptu
@@ -669,13 +672,15 @@ export class Sahne {
         for (const [id, tur, x, z, yon, can, maxCan, bayrak, n = 0, maske = 0, kabuk = 0] of d.e) {
             gorulen.add(id);
             let b = this.buyukler.get(id);
+            const evre = tur === 2 ? muhafizGovdesi(d.w.ba, can / Math.max(1, maxCan)) : 0;
+            if (b && b.evre !== evre) { this.patlama.dalga(b.x, b.z, 900, 0xff8a5a, 0.8); ses.cal('kenet', b); this.sahne.remove(b.g); this.buyukler.delete(id); b = undefined; }
             if (!b) {
-                const govde = buyukKur(tur, n), g = new THREE.Group(), { boy, onAci = 0 } = govde.tanim;
+                const govde = evre ? gemiGovdesi(evre) : buyukKur(tur, n), g = new THREE.Group(), { boy, onAci = 0 } = govde.tanim;
                 g.add(govde.g);
                 // Önden vuruşu kesen kalkan görünür
                 if (onAci) this.kalkan.yay(g, onAci, boy * 0.62, tur === 11 ? 0xfff0c4 : 0x4de8ff);
                 else if (tur === 2 && ['ninurta', 'labarna'].includes(muhafizKodu(d.w.ba))) this.kalkan.yay(g, 1.1, boy * 0.66, 0xffb060);
-                b = { g, govde, x, z, yon, boss: tur === 2, vurus: govde.vurus, yari: boy * 0.34, onAci };
+                b = { g, govde, x, z, yon, boss: tur === 2, vurus: govde.vurus, yari: boy * 0.34, onAci, evre };
                 this.sahne.add(g);
                 this.buyukler.set(id, b);
             }
@@ -823,6 +828,7 @@ export class Sahne {
             if (this.istasyon) this.sahne.remove(this.istasyon);
             const s = sistemBul(d.w.sis);
             this.istasyon = s && istasyonKur(s);
+            if (this.istasyon && this.sonukIstasyon.has(d.w.sis)) sondur(this.istasyon, 0.45);
             if (this.istasyon) this.sahne.add(this.istasyon);
         }
         if (this.istasyon) {

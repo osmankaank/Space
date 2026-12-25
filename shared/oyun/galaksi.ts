@@ -242,7 +242,7 @@ const KALMA = (() => {
     return Object.fromEntries(oran.map(([k, o]) => [k, o / en])) as Record<StarType, number>;
 })();
 /** Hikâyenin ve ara görevlerin yıldızları hep kalır. */
-const SABIT: ReadonlySet<string> = new Set([BASLANGIC, 'VN-83-2', 'VM-91-4', 'YL-39-6', 'VN-81-5', 'VM-78-3', 'VP-24-5']);
+const SABIT: ReadonlySet<string> = new Set([BASLANGIC, 'VN-83-2', 'VM-91-4', 'YL-39-6', 'VN-81-5', 'VM-78-3', 'VP-24-5', 'TS-32-9', 'TS-61-7', 'RS-99-8', 'PT-25-1', 'NU-40-1', 'KT-41-1', 'JS-28-6', 'KL-90-5']);
 
 /** Bir hücrenin sistemleri (cx, cz: 0-199). Aynı hücre her zaman aynı listeyi verir. `sonuk`: çıkarılanların yeri (x, y, z) buraya eklenir. */
 export function hucreSistemleri(cx: number, cz: number, sonuk?: number[]): Sistem[] {

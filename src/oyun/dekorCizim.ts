@@ -12,7 +12,7 @@ import type { IsaretVfx } from './isaretVfx';
 
 /** Kopmuş parçalar: konvoyun ve düşmüş gemilerin kendi parçaları. */
 const PARCALAR: readonly [ModelAd, number][] = [['gemi_kanat', 150], ['gemi_bicak', 130], ['kol', 150], ['gemi_top', 140]];
-const IKAZ = 0xff6a3a;
+const IKAZ = 0xff6a3a, KAPI_ISIK = 0x9fd8ff;
 
 /** Can çekişen ışık, 0..1: düzensiz yanar söner, saniyede üçten az çakar. */
 export function titrek(t: number, faz: number, sakin: boolean): number {
@@ -40,6 +40,14 @@ export class DekorCizim {
             n.g.position.set(x - ox, tur === 'kervan' ? y - 6 : y + Math.sin(id * 2.7) * 26, z - oz);
             if (tur === 'kervan') n.g.rotation.set(dagilmis ? Math.sin(id * 1.9) * 0.2 : 0, yon, dagilmis ? Math.cos(id * 2.3) * 0.34 : 0);
             else n.g.rotation.set(id + t * 0.05 * Math.sin(id), yon + t * 0.04, id * 2);
+            if (tur === 'kapi' || tur === 'sonda') {
+                // Kapı yatık halka, ağır döner; sonda dik durur, ışığı veriyi verince yanar
+                n.g.position.y = y - 40;
+                n.g.rotation.set(0, tur === 'kapi' ? t * (isik ? 0.12 : 0.02) : id, 0);
+                for (const m of n.malzeme) m.emissiveIntensity = isik ? 3.2 : 0.12;
+                if (isik) isaret.iz(x - ox, z - oz, tur === 'kapi' ? 2.4 : 1.2, KAPI_ISIK);
+                continue;
+            }
             if (tur !== 'kervan') continue;
             const guc = isik ? titrek(t, id * 1.7, parlamaAz()) : 0;
             for (const m of n.malzeme) m.emissiveIntensity = guc * (m.name === 'isik' ? 2.2 : 4);   // halka şeridi ve aralıklardaki kor
@@ -48,6 +56,25 @@ export class DekorCizim {
     }
 
     private kur(tur: DekorTur, id: number): Nesne {
+        if (tur === 'kapi' || tur === 'sonda') {
+            const k = new THREE.Group(), l: THREE.MeshStandardMaterial[] = [];
+            if (tur === 'sonda') k.add(modelKur('kule', 210).g);
+            else for (let i = 0; i < 10; i++) {
+                const a = i / 10 * Math.PI * 2, kol = modelKur(i % 5 ? 'kol' : 'depo', i % 5 ? 330 : 250).g;
+                kol.position.set(Math.cos(a) * 480, 0, Math.sin(a) * 480);
+                kol.rotation.y = -a;
+                k.add(kol);
+            }
+            k.traverse(o => {
+                const mesh = o as THREE.Mesh;
+                if (!mesh.isMesh) return;
+                const q = mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
+                q.color.multiplyScalar(0.7);
+                if (q.name === 'isik') { q.emissive.setHex(KAPI_ISIK); l.push(q); }
+            });
+            this.sahne.add(k);
+            return { g: k, tur, malzeme: l };
+        }
         const g = new THREE.Group(), malzeme: THREE.MeshStandardMaterial[] = [], [ad, boy] = tur === 'kervan' ? ['yukgemisi', 300] as const : tur === 'kargo' ? ['depo', 60] as const : PARCALAR[id % PARCALAR.length];
         const { g: m } = modelKur(ad, boy);
         if (tur === 'parca') new THREE.Box3().setFromObject(m).getCenter(m.position).negate();   // gemi parçası geminin merkezinden ölçülü

@@ -3,7 +3,10 @@
 
 import * as THREE from 'three';
 import { BOLGE_ADI, HANLAR, sistemBul, sistemUret, uzaklik, yildizKodu, type Bolge, type Sistem } from '../../shared/oyun/galaksi';
-import { TELSIZ } from '../../shared/oyun/hikaye';
+import { hikayeCubugu } from './arayuz/baglam';
+import { kapanisSatirlari, kararSonlari, sureYaz } from './arayuz/kapanis';
+import { muhafizGovdesi } from './dusmanCizim';
+import { ADIMLAR, TELSIZ } from '../../shared/oyun/hikaye';
 import { EG_BAYRAK } from '../../shared/oyun/egitim';
 import { yeniKayit } from '../../shared/oyun/kayit';
 import { MADEN_TURLERI, type MadenTur } from '../../shared/oyun/maden';
@@ -652,6 +655,15 @@ ok(yerAdi('YL-16-2/olay_arena') === 'YL-16-2 · Arena' && yerAdi('Sultanhanı') 
     const h = { x: 12, y: 500, w: 260, h: 92 }, dr = { x: 12, y: 560, w: 260, h: 148 }, gn = { x: 1048, y: 486, w: 220, h: 120 }, gr = { x: 972, y: 294, w: 296, h: 290 };
     ok(komsudanKac(h, dr, true, 720)[1] + h.h + 8 === dr.y && komsudanKac(gn, gr, false, 900)[1] === 592, 'Hedef Durum\'un üstüne, Ganimet Görevler\'in altına itilir');
     ok(komsudanKac(gn, gr, false, 640)[0] + gn.w + 8 === gr.x, 'altta yer yoksa Ganimet Görevler\'in soluna geçer');
+    {
+        const a = (kod: string) => ADIMLAR[adimNo(kod)], du = (o: object) => ({ w: { yer: 'x', sis: 'y' }, gx: { hn: 0 }, poi: [], ...o }) as unknown as Parameters<typeof hikayeCubugu>[0];
+        const t = hikayeCubugu(du({ w: { yer: 'Sarı Han', sis: 'Sarı Han' }, gx: { hn: 1 } }), a('taraf'), 0, 0)!;
+        ok(t.karar && t.eylemler.length === 3 && t.eylemler.every(q => (q.not ?? '').length > 20) && hikayeCubugu(du({}), a('taraf'), 0, 0) === null, 'karar yalnız yerinde sorulur, her seçenek sonucunu söyler');
+        const p = [{ kod: 'PT-25-1/olcum', x: 0, z: 0 }], kac = hikayeCubugu(du({ w: { yer: 'PT-25-1/olcum' }, hk: ['kac', 31.2, 0, 1], poi: p }), a('cokus'), 1_250, 0)!;
+        ok(kac.durum.startsWith('32 sn') && !kac.eylemler.length, 'kaçışta kalan süre yazar');
+        ok(kararSonlari({ karar: { taraf: 'ayaz', multeci: 'ver', yuk_kimin: 'muvatal' } }).length === 3 && kararSonlari({ karar: {} }).length === 0 && sureYaz(45_600) === '12 sa 40 dk' && sureYaz(5) === '1 dk', 'kapanış kararları ve süreyi yazar');
+        ok(kapanisSatirlari({ ...yeniKayit(), gemi: 4 }).length === 5 && [1, 0.5, 0.1].map(o => muhafizGovdesi('Labarna', o)).join() === '4,2,5' && muhafizGovdesi('Erra', 1) === 0, 'Labarna üç hanedanın gövdesinden geçer');
+    }
     ok(gorevSatirlari({ ...yeniKayit(), hikaye: adimNo('muhur'), gorev: { fener: 1 } }, 'Sultanhanı').map(q => q.tur).join() === 'gorev,ara', 'görevler: önce hikâye, sonra ara görev');
 }
 

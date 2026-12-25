@@ -1,6 +1,7 @@
 // Düşmanların gövdeleri: Çöküş ailesi, rol başına ayrı siluet (modeller.ts). Kadim Bekçi başka bir uygarlıktan.
 // Çatlaklardaki ışık ruh hâlini söyler: uyuyan sönük, öfkeli parlak, canı azalan düzensiz titrer.
 
+import { buildGemi3D } from './gemiler3d';
 import * as THREE from 'three';
 import { DUSMAN_BAYRAK } from '../../shared/oyun/ag';
 import { D } from '../../shared/oyun/denge';
@@ -145,4 +146,18 @@ export class SuruCizim {
     temizle(): void {
         for (const { im } of this.turler) im.count = 0;
     }
+}
+
+/** Gemiyle dövüşen muhafızların gövdesi (gemi kimliği); yaratıklarda 0. Labarna canı azaldıkça üç hanedanın gövdesinden geçer. */
+export const muhafizGovdesi = (ad: string | null, oran: number): number =>
+    (ad === 'Adapa' ? 5 : ad === 'Labarna' ? (oran > 0.66 ? 4 : oran > 0.33 ? 2 : 5) : 0);
+
+const HASIM = new THREE.Color(0x7a1420);
+/** Hasım gemi: bütün bölümleri takılı, kan kırmızısı boyalı, pilot gemisinden iki kat büyük. */
+export function gemiGovdesi(gemiId: number): BuyukGovde {
+    const k = buildGemi3D(gemiId, 'kervan', 0xff, HASIM), malzeme: THREE.MeshStandardMaterial[] = [], g = new THREE.Group();
+    k.g.scale.setScalar(2);
+    g.add(k.g);
+    g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.name === 'isik') { m.emissive.setHex(0xff3a2a); malzeme.push(m); } });
+    return { g, malzeme, isik: 3, vurus: k.vurus, tanim: { ...BUYUK[2], boy: 260 } };
 }

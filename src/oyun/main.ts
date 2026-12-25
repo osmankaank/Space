@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import type { DurumPaketi, Niyet, OyuncuSatiri } from '../../shared/oyun/ag';
 import { galaksiIlerlet, sistemBul } from '../../shared/oyun/galaksi';
-import { acilista, adimBul, adimNo } from '../../shared/oyun/hikaye';
+import { PERDELER, acilista, adimBak, adimBul, adimNo } from '../../shared/oyun/hikaye';
+import { kapanisAc } from './arayuz/kapanis';
 import { bolumEngeli } from '../../shared/oyun/bolum';
 import { enUzakKamera } from './gemiler3d';
 import { MontajSahnesi } from './montaj';
@@ -157,6 +158,7 @@ class Oyun {
         this.pen = new Pencereler({
             bag: this.bag, ist: this.ist, yon,
             niyet: (n) => this.niyet(n),
+            perde: (n, son) => this.perdeAc(n, son),
             bosluk: () => this.bosluk(),
             beceri: (i) => this.beceri(i),
             git: (x, z) => this.git(x, z, true),
@@ -206,7 +208,8 @@ class Oyun {
             }
             this.sonSeviye = b.kayit.seviye;
             this.tahmin.halka(ucusCarpani(b.kayit));
-            this.yazilar.gorevYeri = adimBul(b.kayit.hikaye).yer || null;
+            this.yazilar.gorevYeri = adimBak(b.kayit).yer || null;
+            this.sahne.sonukIstasyon = new Set(b.kayit.hikaye > adimNo('kararan') && b.kayit.hikaye < adimNo('karne') ? ['Zazadin Han'] : []);
             this.sinema.adim(adimBul(b.kayit.hikaye).kod);
             this.pen.benDegisti(b);
         };
@@ -353,6 +356,13 @@ class Oyun {
     }
 
     private sonFaz = '';
+    private cokusT = 0;
+    /** Yeni perde açıldı ya da hikâye bitti (Pencereler haber verir). */
+    perdeAc(perde: number, son: boolean): void {
+        if (son && this.bag.ben) { kapanisAc(this.bag.ben.kayit, () => {}); return; }
+        const p = PERDELER[perde];
+        if (p) { this.perdeYazisi(p.ad, `${p.soz} — ${p.kaynak}`, 'uzun'); ses.cal('kenet'); }
+    }
     /** Ortada kısa büyük yazı: muhafız uyandı, perde açıldı. Uçuşu durdurmaz. */
     perdeYazisi(baslik: string, alt: string, sinif = ''): void {
         document.querySelector('.perde-yazi')?.remove();
@@ -583,6 +593,9 @@ class Oyun {
             this.vfx.setFlare(this.sicrama.ortuyor ? [] : this.sahne.flare());
             this.montaj.guncelle();
             this.pen.kare(dt);
+            const kac = d.hk?.[0] === 'kac' && !d.gx.yd;
+            document.body.classList.toggle('cokuyor', kac);
+            if (kac && (this.cokusT -= dt) <= 0) { this.cokusT = 0.5; sceneManager.sarsinti.ekle(0.22 + 0.3 * (1 - Math.min(1, d.hk![1] / 40))); }
             if (d.w.f !== this.sonFaz) { if (d.w.f === 'boss' && this.sonFaz && d.w.ba) this.perdeYazisi(d.w.ba, MUHAFIZ_SOZ[muhafizKodu(d.w.ba)], 'muhafiz'); this.sonFaz = d.w.f; }
             document.body.classList.toggle('tunelde', yolda);
             if (me && !me.olu) sceneManager.enUzak(enUzakKamera(me.gid, me.ada ?? 0));

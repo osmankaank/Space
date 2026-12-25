@@ -6,7 +6,7 @@ import { DUSMAN_BAYRAK, type BenPaketi, type DurumPaketi, type Gx, type IncelePa
 import { BIYOM_ADI } from '../../../shared/oyun/biyom';
 import { SICRAMA_HAZIRLIK, seferBedeli, type Niyet } from '../../../shared/oyun/evren';
 import { GK, HANLAR, acikHan, rota, sistemBul, sistemKodu, uzaklik, yakitBedeli, type Sistem } from '../../../shared/oyun/galaksi';
-import { ESKI_ADIMLAR, adimBul, adimNo } from '../../../shared/oyun/hikaye';
+import { ADIMLAR, ESKI_ADIMLAR, adimBak, adimBul, adimNo } from '../../../shared/oyun/hikaye';
 import { HANEDAN_DEGISIM, ucluler, type Uclu } from '../../../shared/oyun/kayit';
 import { MAX_AKTIF_KONTRAT } from '../../../shared/oyun/kontrat';
 import { ASIRI_ONIKS, MADENLER, MADEN_TURLERI, type MadenKesesi } from '../../../shared/oyun/maden';
@@ -48,7 +48,7 @@ import { yildizRengi } from '../harita/galaksiKatman';
 import { tas } from '../harita/panel';
 import { GemiPenceresi, centik, gemiSiluetSvg, hanedanRozeti, izgaraOnizlemeSvg, parcaKarti, parcaSirala, scrollKoru, silahOzeti } from './gemi';
 import { HizBari } from './hizBari';
-import { EtkilesimCubugu, OlaySeridi, etkilesim, gorevSatirlari, olaySeridi } from './baglam';
+import { EtkilesimCubugu, OlaySeridi, etkilesim, hikayeCubugu, gorevSatirlari, olaySeridi } from './baglam';
 import { BECERI, BECERI_SIRA, KISAYOL, sema, semaYaz, tusListesi, type Sema } from '../kontroller';
 import { OZELLIK_ADI, acikMi, hikayeHedefCoz, pencereIzinleri, yeniAcilan, type Ozellik } from './kademe';
 import { pilotDegistir } from './pilotSec';
@@ -64,6 +64,8 @@ export interface Baglam {
     ist: Istemci;
     yon: PencereYoneticisi;
     niyet(n: Niyet): void;
+    /** Yeni perde açıldı ya da hikâye bitti. */
+    perde(n: number, son: boolean): void;
     /** Boşluk: saldırıyı aç/kes (hedef seçili kalır). */
     bosluk(): void;
     /** Q-R (1-4): o kutudaki silahı ateşle; ateşlemezse nedenini söyler. */
@@ -388,7 +390,7 @@ export class Pencereler {
         this.hizBari.guncelle({
             ...this.b.tavan(),
             hiz: loc?.hiz ?? me?.v ?? 0,
-            hedef: q ? { ikon: poiIkonu(q, { gorevYeri: ben ? adimBul(ben.kayit.hikaye).yer || null : null, damarVar: k => this.b.bag.damarVar(k) }) ?? 'gezegen', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
+            hedef: q ? { ikon: poiIkonu(q, { gorevYeri: ben ? adimBak(ben.kayit).yer || null : null, damarVar: k => this.b.bag.damarVar(k) }) ?? 'gezegen', ad: q.ad.split(' — ')[0], uzak: Math.hypot(q.x - (loc?.x ?? me?.x ?? 0), q.z - (loc?.z ?? me?.z ?? 0)) } : null,
             sicrama: yol.length ? { ad: yol[yol.length - 1].ad, kalan: yol.length } : null,
             yolculuk,
         });
@@ -643,7 +645,8 @@ export class Pencereler {
         }
 
         const loc = this.b.benimKonum();
-        this.etk.guncelle(me && gx.yd <= 0 && !d.ky ? etkilesim(d, me, loc?.x ?? me.x, loc?.z ?? me.z) : null);
+        const lx = loc?.x ?? me?.x ?? 0, lz = loc?.z ?? me?.z ?? 0, adim = this.b.bag.ben && adimBak(this.b.bag.ben.kayit);
+        this.etk.guncelle(me && gx.yd <= 0 && !d.ky ? (!me.olu && adim ? hikayeCubugu(d, adim, lx, lz) : null) ?? etkilesim(d, me, lx, lz) : null);
         const davetId = !this.p.ekip.acik ? d.gx.ist?.parti?.[0] : undefined;
         const davet = davetId ? { id: davetId, ad: this.b.bag.pilotlar.find(r => r[0] === davetId)?.[1] ?? davetId } : null;
         const sr = olaySeridi(d, me ?? undefined, kod => yerAdi(kod), davet);
@@ -764,7 +767,7 @@ export class Pencereler {
 
     /** Hikâye adımının hedefi (hana yanaş ya da hikâye yeri); bitti ise null. */
     private hikayeHedefi(): string | null {
-        const a = this.b.bag.ben ? adimBul(this.b.bag.ben.kayit.hikaye) : null;
+        const a = this.b.bag.ben ? adimBak(this.b.bag.ben.kayit) : null;
         return hikayeHedefCoz(a?.yer, sistemKodu(this.b.bag.yerKodu ?? ''), this.b.bag.d?.poi);
     }
 
@@ -778,9 +781,11 @@ export class Pencereler {
             localStorage.setItem(anahtar, a.kod);   // surum 5'ten önce burada adımın sırası yazılıydı
             return;
         }
+        const once = ADIMLAR.find(q => q.kod === yazili);
         this.telsiz.kirp();
         localStorage.setItem(anahtar, a.kod);
         this.hikayeAc();
+        if (once && (once.perde < a.perde || a.t === 'son')) this.b.perde(a.perde, a.t === 'son');
     }
 
     private sicramalar = new Map<string, number>();
@@ -793,7 +798,7 @@ export class Pencereler {
     hikayeAc(): void {
         const ben = this.b.bag.ben;
         if (!ben) return;
-        const { telsiz } = adimBul(ben.kayit.hikaye);
+        const { telsiz } = adimBak(ben.kayit);
         if (telsiz) this.telsiz.soyle(telsiz);
     }
 

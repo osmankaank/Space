@@ -3,6 +3,7 @@
 // sonrakiler ortak dünyada bir hana yanaşınca ya da hikâye yerinin boss'u yenilince geçilir.
 // Bütün anlatım oynarken telsizden akar (TELSIZ).
 
+import type { ObjTur } from './objektif';
 import type { Nadirlik, TurId } from './parca';
 
 export interface HikayeYeri {
@@ -10,7 +11,7 @@ export interface HikayeYeri {
     sistem: string;
     ad: string;
     /** Boss'un adı; parçası kesin düşer. */
-    boss: string;
+    boss?: string;
 }
 
 /** Hikâye yerleri: kod `SİSTEM/ad`. Yıldız haritasında yalnız sırası gelince görünür. */
@@ -18,7 +19,19 @@ export const HIKAYE_YERLERI: Record<string, HikayeYeri> = {
     'Sultanhanı/yagma': { sistem: 'Sultanhanı', ad: 'Vurulan konvoy', boss: 'Namtar' },
     // Ağzıkara ile Alay arasında, yoldan ~2.000 ışık yılı (tehlike 1,7, seviye 5, ganimet ●●).
     'VN-83-2/kervan': { sistem: 'VN-83-2', ad: 'Karanlık konvoy', boss: 'Nergal' },
+    'TS-61-7/kapi': { sistem: 'TS-61-7', ad: 'Ölü Kapı' },
+    'RS-99-8/rakip': { sistem: 'RS-99-8', ad: 'Adapa\'nın saklandığı yer', boss: 'Adapa' },
+    'PT-25-1/olcum': { sistem: 'PT-25-1', ad: 'Ölçüm sondaları' },
+    'NU-40-1/anzu': { sistem: 'NU-40-1', ad: 'Anzu\'nun yuvası', boss: 'Anzu' },
+    'JS-28-6/muvatal': { sistem: 'JS-28-6', ad: 'Muvatal\'ın gemisi' },
+    'Alara Han/arsiv': { sistem: 'Alara Han', ad: 'Eridu Kapısı' },
+    'KL-90-5/labarna': { sistem: 'KL-90-5', ad: 'Kalp', boss: 'Labarna' },
 };
+
+/** Çöküş'e düşmüş altı istasyon, dıştan içe (galaksi.ts HANLAR'ın sonu). */
+export const DUSMUS_ISTASYON = ['Tuzhisar Han', 'Kesikköprü Han', 'Hekim Han', 'Ezinepazar Han', 'Cemel Han', 'Alara Han'] as const;
+/** 5. perdede yeniden yakılması gereken istasyon sayısı. */
+export const ISIK_GEREK = 3;
 
 /** Telsizde tek satır. */
 export interface Satir {
@@ -29,7 +42,12 @@ export interface Satir {
 }
 
 /** Adımı bitiren olay. */
-export type Tetik = 'uzaklas' | 'ders' | 'yaklas' | 'bagla' | 'temizle' | 'varis' | 'yanas' | 'yen' | 'son';
+export type Tetik = 'uzaklas' | 'ders' | 'yaklas' | 'bagla' | 'temizle' | 'varis' | 'yanas' | 'yen' | 'son'
+    /** Karar ver · karşılaşmayı ya da zinciri bitir · süre dolana dek kal · süre dolmadan uzaklaş · hepsini topla · düşmüş istasyonları yak. */
+    | 'sec' | 'obj' | 'dayan' | 'kac' | 'topla' | 'yak';
+
+/** Bir kararın seçeneği: `soz` ne olacağını söyler. */
+export interface Secenek { kod: string; ad: string; soz: string }
 
 export interface Adim {
     /** Kalıcı ad: araya adım girse de değişmez. */
@@ -45,7 +63,23 @@ export interface Adim {
     telsiz?: string;
     /** Adım geçilince verilen parçalar: [tür, nadirlik] listesi. */
     oduller?: readonly (readonly [TurId, Nadirlik])[];
+    secenek?: readonly Secenek[];
+    /** 'obj': bitirilecek karşılaşma ya da kırılacak zincirin boyu. */
+    obj?: ObjTur;
+    zincir?: number;
+    /** Daha önceki bir kararın (adım kodu) değiştirdikleri: telsiz `<telsiz>_<seçim>` olur, görev ve karşılaşma buradan gelir. */
+    karar?: string;
+    kararla?: Record<string, { hedef: string; obj: ObjTur }>;
 }
+
+/** Perdenin adı ve başlarken okunan kayıt. */
+export const PERDELER: Record<number, { ad: string; soz: string; kaynak: string }> = {
+    1: { ad: 'Son Konvoy', soz: 'Öz bitince düzen bir günde çökmez. Önce ışıklar söner, sonra kapılar kapanır, en son insanlar susar.', kaynak: 'Otrar kayıtları' },
+    2: { ad: 'Üç Hanedan', soz: 'Borç defteri üç kopyaydı. Üçünde de alacaklının adı farklıydı.', kaynak: 'Balasagun kayıtları' },
+    3: { ad: 'Sönen Yıldız', soz: 'O yıl gökten bir yıldız eksildi. Haritayı düzelttik, nedenini yazmadık.', kaynak: 'Zalpa rasathanesi' },
+    4: { ad: 'Kıtlık', soz: 'Karne günü kimse kavga etmedi. Herkes payını evine taşıdı ve kapısını kilitledi.', kaynak: 'Samosat kayıtları' },
+    5: { ad: 'Abzu', soz: 'Işığı yakan bizdik. Yakıtın nereden geldiğini sormadık.', kaynak: 'Labarna\'nın kaydı' },
+};
 
 
 /** surum 5-6 adım sırası. */
@@ -85,7 +119,64 @@ export const ADIMLAR: Adim[] = [
     { kod: 'muhur', perde: 1, baslik: 'Sevkiyat Kaydı', hedef: 'Suyab\'a yanaş · Harita (H)', t: 'yanas', yer: 'Ağzıkara Han', telsiz: 'muhur' },
     { kod: 'iz', perde: 1, baslik: 'Muvatal\'ın Rotası', hedef: 'VN-83-2\'deki konvoyu bul, Nergal\'i yen', t: 'yen', yer: 'VN-83-2/kervan', telsiz: 'iz' },
     { kod: 'yuk', perde: 1, baslik: 'Kayıt Dışı Yük', hedef: 'Seyir kaydını Sarkel\'e götür', t: 'yanas', yer: 'Alay Han', telsiz: 'yuk' },
-    { kod: 'sir', perde: 1, baslik: 'Yükün Kaynağı', hedef: '1. perde bitti. Muvatal\'ın izi içeriye, merkeze gidiyor · 2. perde yazılıyor', t: 'son', yer: '', telsiz: 'sir' },
+    // --- 2. Perde "Üç Hanedan" ---
+    { kod: 'sir', perde: 2, baslik: 'Üç Elçi', hedef: 'Balasagun\'a yanaş · Harita (H)', t: 'yanas', yer: 'Sarı Han', telsiz: 'sir' },
+    {
+        kod: 'taraf', perde: 2, baslik: 'Taraf', hedef: 'Balasagun\'da bir hanedan seç', t: 'sec', yer: 'Sarı Han', telsiz: 'taraf',
+        secenek: [
+            { kod: 'demirkor', ad: 'Karkas', soz: 'Karkas gövdesi bedava takılır. İstasyonlarında yakıt %10 ucuz, Zemheri\'ninkilerde %10 pahalı' },
+            { kod: 'ayaz', ad: 'Zemheri', soz: 'Zemheri gövdesi bedava takılır. İstasyonlarında yakıt %10 ucuz, Karkas\'ınkilerde %10 pahalı' },
+            { kod: 'surgun', ad: 'Sürgün', soz: 'Sürgün gövdesi bedava takılır. İstasyonları yok, yakıt her yerde aynı' },
+        ],
+    },
+    {
+        kod: 'emir', perde: 2, baslik: 'İlk Emir', hedef: 'TS-32-9\'daki işi bitir', t: 'obj', yer: 'TS-32-9', telsiz: 'emir', karar: 'taraf',
+        kararla: {
+            demirkor: { hedef: 'TS-32-9\'daki konvoyu koru', obj: 'kervan' },
+            ayaz: { hedef: 'TS-32-9\'daki sinyal kulesini ayakta tut', obj: 'kule' },
+            surgun: { hedef: 'TS-32-9\'daki kruvazörün çekirdeğini patlat', obj: 'kruvazor' },
+        },
+    },
+    { kod: 'kapi', perde: 2, baslik: 'Ölü Kapı', hedef: 'TS-61-7\'deki Kapı\'yı tara, 60 sn yanında kal', t: 'dayan', yer: 'TS-61-7/kapi', telsiz: 'kapi' },
+    { kod: 'rakip', perde: 2, baslik: 'Adapa', hedef: 'RS-99-8\'de Adapa\'yı yen', t: 'yen', yer: 'RS-99-8/rakip', telsiz: 'rakip' },
+    { kod: 'kararan', perde: 2, baslik: 'Kesilen Hat', hedef: 'Kaneş\'e yanaş', t: 'yanas', yer: 'Zazadin Han', telsiz: 'kararan' },
+    // --- 3. Perde "Sönen Yıldız" ---
+    { kod: 'olcum', perde: 3, baslik: 'Rasathane', hedef: 'Zalpa\'ya yanaş', t: 'yanas', yer: 'Obruk Han', telsiz: 'olcum' },
+    { kod: 'noktalar', perde: 3, baslik: 'Üç Sonda', hedef: 'PT-25-1\'deki üç sondanın verisini al', t: 'topla', yer: 'PT-25-1/olcum', telsiz: 'noktalar' },
+    { kod: 'cokus', perde: 3, baslik: 'Çöken Yıldız', hedef: 'Süre dolmadan merkezden uzaklaş', t: 'kac', yer: 'PT-25-1/olcum', telsiz: 'cokus' },
+    { kod: 'kurtulan', perde: 3, baslik: 'Kurtulanlar', hedef: 'Arpad\'a yanaş', t: 'yanas', yer: 'Kadın Han', telsiz: 'kurtulan' },
+    { kod: 'anzu', perde: 3, baslik: 'Anzu', hedef: 'NU-40-1\'de Anzu\'yu yen', t: 'yen', yer: 'NU-40-1/anzu', telsiz: 'anzu' },
+    { kod: 'rapor', perde: 3, baslik: 'Rapor', hedef: 'Bulduklarını Terka\'ya götür', t: 'yanas', yer: 'Evdir Han', telsiz: 'rapor' },
+    // --- 4. Perde "Kıtlık" ---
+    { kod: 'karne', perde: 4, baslik: 'Karne', hedef: 'Samosat\'a yanaş', t: 'yanas', yer: 'Kırkgöz Han', telsiz: 'karne' },
+    { kod: 'kendi', perde: 4, baslik: 'Kendi Öz\'ün', hedef: 'KT-41-1 kuşağında yedi kristali zincirle kır', t: 'obj', yer: 'KT-41-1', telsiz: 'kendi', zincir: 7 },
+    {
+        kod: 'multeci', perde: 4, baslik: 'Mülteci Konvoyu', hedef: 'Amida\'ya yanaş ve karar ver', t: 'sec', yer: 'Susuz Han', telsiz: 'multeci',
+        secenek: [
+            { kod: 'ver', ad: 'Öz ver', soz: 'Deponun yarısını onlara verirsin, konvoy yola çıkar' },
+            { kod: 'al', ad: 'Yüklerini satın al', soz: 'Yükü ucuza alıp satarsın, Kredi kazanırsın; konvoy Amida\'da kalır' },
+        ],
+    },
+    { kod: 'muvatal', perde: 4, baslik: 'Muvatal', hedef: 'JS-28-6\'da Muvatal\'ın gemisini bul', t: 'yaklas', yer: 'JS-28-6/muvatal', telsiz: 'muvatal', karar: 'multeci' },
+    {
+        kod: 'yuk_kimin', perde: 4, baslik: 'Yük Kimin', hedef: 'Muvatal\'ın yüküne karar ver', t: 'sec', yer: 'JS-28-6/muvatal', telsiz: 'yuk_kimin',
+        secenek: [
+            { kod: 'muvatal', ad: 'Muvatal\'a bırak', soz: 'Yükü merkeze götürür' },
+            { kod: 'hanedan', ad: 'Hanedanına ver', soz: 'Hanedanın Kredi öder, yük dış kola gider' },
+        ],
+    },
+    { kod: 'ekbatan', perde: 4, baslik: 'Son Işık', hedef: 'Ekbatan\'a yanaş', t: 'yanas', yer: 'Ertokuş Han', telsiz: 'ekbatan', karar: 'yuk_kimin' },
+    // --- 5. Perde "Abzu" ---
+    { kod: 'hatra', perde: 5, baslik: 'Son Açık İstasyon', hedef: 'Hatra\'ya yanaş', t: 'yanas', yer: 'Hatun Han', telsiz: 'hatra' },
+    { kod: 'isiklar', perde: 5, baslik: 'Üç Işık', hedef: 'Düşmüş üç istasyonun muhafızını yen', t: 'yak', yer: DUSMUS_ISTASYON[0], telsiz: 'isiklar' },
+    { kod: 'arsiv', perde: 5, baslik: 'Eridu Kapısı', hedef: 'Eridu\'daki Kapı\'ya yaklaş', t: 'yaklas', yer: 'Alara Han/arsiv', telsiz: 'arsiv' },
+    {
+        kod: 'abzu', perde: 5, baslik: 'Kapıdan Geçiş', hedef: 'Hazır olunca Kapı\'dan geç', t: 'sec', yer: 'Alara Han/arsiv', telsiz: 'abzu',
+        secenek: [{ kod: 'gec', ad: 'Kapı\'dan geç', soz: 'Abzu\'ya varırsın. Yenilirsen son istasyonunda uyanırsın, Kapı açık kalır' }],
+    },
+    { kod: 'labarna', perde: 5, baslik: 'Labarna', hedef: 'Labarna\'yı yen', t: 'yen', yer: 'KL-90-5/labarna', telsiz: 'labarna' },
+    { kod: 'kopus', perde: 5, baslik: 'Kopuş', hedef: 'Merkez çöküyor, uzaklaş', t: 'kac', yer: 'KL-90-5/labarna', telsiz: 'kopus', karar: 'yuk_kimin' },
+    { kod: 'son', perde: 5, baslik: 'Son', hedef: 'Hikâye bitti. Galaksi açık', t: 'son', yer: '', telsiz: 'son' },
 ];
 
 /**
@@ -139,6 +230,100 @@ export const TELSIZ: Record<string, Satir[]> = {
     sir: [
         { kim: 'Argiş', soz: 'Bütün istasyonların Öz\'ü tek yerden geliyormuş: Abzu\'dan. Bize yıllarca başka şey söylediler.', yuz: 'selime' },
         { kim: 'Argiş', soz: 'Muvatal yükü geri götürüyor. Merkeze, Çöküş\'ün içine.', yuz: 'selime' },
+        { kim: 'Argiş', soz: 'Üç hanedan da bu kaydı istiyor. Elçileri Balasagun\'da, önce onlarla konuş.', yuz: 'selime' },
+    ],
+    taraf: [
+        { kim: 'İdrimi, Karkas elçisi', soz: 'Dış istasyonların Öz borcunu biz tutuyoruz. Yanımızda dur, ağır gövdemizle uç.' },
+        { kim: 'Puduhepa, Zemheri elçisi', soz: 'Haritaları ve kapıları biz biliriz. Kaydı bize getir, hızlı gövdemizle uç.' },
+        { kim: 'Zimri, Sürgün sözcüsü', soz: 'Bizim istasyonumuz yok, herkesin enkazı bizim. Bizimle gelirsen dronların olur.' },
+    ],
+    emir_demirkor: [{ kim: 'İdrimi', soz: 'TS-32-9\'da bir konvoyumuz yolda kaldı. Yanına git, varana kadar koru.' }],
+    emir_ayaz: [{ kim: 'Puduhepa', soz: 'TS-32-9\'daki sinyal kulemize saldırıyorlar. Bir dakika ayakta tutman yeter.' }],
+    emir_surgun: [{ kim: 'Zimri', soz: 'TS-32-9\'da terk edilmiş bir Karkas kruvazörü var. Çekirdeğini patlat, enkazı bize kalsın.' }],
+    kapi: [
+        { kim: 'Argiş', soz: 'Kayıtta ikinci bir adres var: TS-61-7. Orada yüz yıldır kapalı duran bir Kapı olmalı.', yuz: 'selime' },
+        { kim: 'Kavis', soz: 'Kapı, gemileri merkeze tek adımda taşıyan bir halkaymış. Taraması bir dakika sürer, yanından ayrılma.' },
+    ],
+    kapi_basladi: [{ kim: 'Kavis', soz: 'Tarama başladı. Yayını duyan geliyor.' }],
+    kapi_yandi: [{ kim: 'Kavis', soz: 'Kapı bir an yandı. Öbür ucu Eridu\'yu gösterdi, sonra kapandı.' }],
+    rakip: [
+        { kim: 'Kavis', soz: 'Kapı yanınca bir gemi daha geldi: Adapa. Aynı kaydın peşinde, RS-99-8\'e çekildi.' },
+        { kim: 'Adapa', soz: 'Kaydı bana bırak ve dön. Üç avcım seni çoktan gördü.' },
+    ],
+    kararan: [
+        { kim: 'Kavis', soz: 'Adapa\'nın günlüğünde son satır şu: Kaneş\'in Öz hattı bu gece kesiliyor.' },
+        { kim: 'Kavis', soz: 'Kaneş yakın. Hat kesilmeden varabiliriz.' },
+    ],
+    olcum: [
+        { kim: 'Kaneş komutanı', soz: 'Hat kesildi, ışıkları kapattık. Yedekle üç gün dayanırız.' },
+        { kim: 'Puduhepa', soz: 'Bu yalnız Kaneş\'in derdi değil. Zalpa\'ya gel, sana bir yıldızın ölçümünü göstereceğim.' },
+    ],
+    noktalar: [
+        { kim: 'Puduhepa', soz: 'PT-25-1 bir yılda yarı yarıya söndü. Yaşlı değil, Öz\'ü çekiliyor.' },
+        { kim: 'Puduhepa', soz: 'Çevresinde üç sondamız var. Verileri yalnız yanına gelen gemiye verirler.' },
+    ],
+    sonda_1: [{ kim: 'Kavis', soz: 'İlk sonda: çekirdek sıcaklığı düşüyor.' }],
+    sonda_2: [{ kim: 'Kavis', soz: 'İkinci sonda: düşüş her saat hızlanıyor.' }],
+    cokus: [{ kim: 'Kavis', soz: 'Son sonda: yıldız içine çöküyor. Kırk beş saniyemiz var, merkezden uzaklaş.' }],
+    kurtulan: [
+        { kim: 'Kavis', soz: 'PT-25-1 artık haritada yok.' },
+        { kim: 'Puduhepa', soz: 'Çevredeki yerleşimler Arpad\'a kaçtı. Oraya geç, ne gördüklerini öğren.' },
+    ],
+    anzu: [
+        { kim: 'Arpad komutanı', soz: 'Bir gecede iki bin kişi geldi. Çoğu aynı şeyi anlattı: çöküşün içinden bir yaratık çıkmış.' },
+        { kim: 'Zimri', soz: 'Adına Anzu diyoruz, sönen yıldızların Öz\'üyle besleniyor. NU-40-1\'deki kara delikte.' },
+    ],
+    rapor: [
+        { kim: 'Kavis', soz: 'Anzu\'nun içinden altı ayrı yıldızın Öz\'ü çıktı.' },
+        { kim: 'Puduhepa', soz: 'Altısının da yerini biliyorum. Terka\'ya gel, haritayı birlikte çizelim.' },
+    ],
+    karne: [
+        { kim: 'Puduhepa', soz: 'Sönen yıldızlar tek bir çizgi üzerinde. Çizgi Abzu\'dan başlıyor, dışarı ilerliyor.' },
+        { kim: 'Puduhepa', soz: 'Merkez kuruyor ve yıldızlardan çekiyor. Samosat\'a haber ver, Öz\'ü sınırlasınlar.' },
+    ],
+    kendi: [
+        { kim: 'Samosat komutanı', soz: 'Bugünden sonra içerideki istasyonlar gemi başına altmış Öz verir. Fazlası yok.' },
+        { kim: 'Samosat komutanı', soz: 'Kalanını kendin çıkaracaksın. KT-41-1\'in kuşağında temiz damar var.' },
+    ],
+    multeci: [{ kim: 'Mülteci kaptanı', soz: 'Amida\'dayız, on dört gemi. Depolarımız boş, kimse Öz vermiyor.' }],
+    muvatal_ver: [
+        { kim: 'Mülteci kaptanı', soz: 'Yola çıkıyoruz. Aradığın adamı gördük: Muvatal, JS-28-6\'da motorunu onarıyor.' },
+    ],
+    muvatal_al: [
+        { kim: 'Kavis', soz: 'Konvoy Amida\'da kaldı. Yük listesinde bir ad geçiyor: Muvatal, son görüldüğü yer JS-28-6.' },
+    ],
+    yuk_kimin: [
+        { kim: 'Muvatal', soz: 'Beni bulduysan kaydı okudun. Bu Öz Abzu\'dan çekildi, geri götürüyorum.', yuz: 'defter' },
+        { kim: 'Muvatal', soz: 'Kalp onsuz kuruyor. Hanedanın isterse dış kol bir yıl ışık görür, sonra herkes söner.', yuz: 'defter' },
+    ],
+    ekbatan_muvatal: [{ kim: 'Muvatal', soz: 'Önden gidiyorum. Ekbatan\'a uğra, yaptığını duymuşlardır.', yuz: 'defter' }],
+    ekbatan_hanedan: [{ kim: 'Kavis', soz: 'Yük dış kola gidiyor. Muvatal karşı koymadı, boş gemiyle merkeze döndü.' }],
+    hatra: [
+        { kim: 'Ekbatan komutanı', soz: 'Yükün haberi senden önce geldi. Burada kimse sana kızmıyor, herkes yolunu soruyor.' },
+        { kim: 'Ekbatan komutanı', soz: 'Merkeze giden yolda açık tek istasyon kaldı: Hatra.' },
+    ],
+    isiklar: [
+        { kim: 'Hatra komutanı', soz: 'Bundan sonrası karanlık. İçerideki altı istasyonu yaratıklar tutuyor.' },
+        { kim: 'Hatra komutanı', soz: 'Muhafızını yendiğin istasyonun ışıkları yanar ve deponu doldurur. Üçünü yakarsan Eridu\'ya varırsın.' },
+        { kim: 'Hatra komutanı', soz: 'Araları uzun, yüz Öz\'lük depo yetmez. Yola çıkmadan Derin Keşif Halkası tak.' },
+    ],
+    isik_yandi: [{ kim: 'Kavis', soz: 'Işıklar yandı. İstasyonun yedek Öz\'ünü depoya aldım.' }],
+    arsiv: [{ kim: 'Kavis', soz: 'Üç istasyon yanıyor. Eridu\'daki Kapı da uyandı, içinden bir yayın geliyor.' }],
+    abzu: [
+        { kim: 'Labarna\'nın kaydı', soz: 'Ben Labarna, Abzu\'nun bekçisiyim. Kalp kırk yıldır kuruyor. Size söylemedim, çünkü çaresi yoktu.' },
+        { kim: 'Kavis', soz: 'Kapı açık. Öbür ucu Abzu. Hazır olunca geç.' },
+    ],
+    labarna: [
+        { kim: 'Labarna', soz: 'Üç hanedanın gövdesini de ben çizdim. Kalbe hiçbirini yaklaştırmam.' },
+        { kim: 'Kavis', soz: 'Canı azaldıkça gövde değiştirecek. Önce Karkas, sonra Zemheri, sonra Sürgün.' },
+    ],
+    kopus_muvatal: [
+        { kim: 'Muvatal', soz: 'Yükü kalbe bıraktım. Yetmedi, ama size zaman kazandırdı. Uzaklaş.', yuz: 'defter' },
+    ],
+    kopus_hanedan: [{ kim: 'Kavis', soz: 'Kalpte Öz kalmamış. Merkez kendini taşıyamıyor. Uzaklaş.' }],
+    son: [
+        { kim: 'Kavis', soz: 'Hatra\'dayız. Merkez yok. Dış koldaki yıldızlar sönmeyi bıraktı.' },
+        { kim: 'Sencar', soz: 'Otrar\'ın ışıkları yanıyor. Kimliğini kayda geçirdim, artık bir adın var.', yuz: 'pervin' },
     ],
     g_fener: [{ kim: 'Sencar', soz: 'VM-91-4\'teki sinyal kulemiz üç aydır yayın yapmıyor. Yolunun üstünde, bir bak.', yuz: 'pervin' }],
     g_fener_son: [{ kim: 'Sencar', soz: 'Kule yeniden yayında. O hattı artık görebiliyorum.', yuz: 'pervin' }],
@@ -157,6 +342,19 @@ export const hikayeYeri = (kod: string): HikayeYeri | null =>
 
 /** Kayıttaki sayının adımı (tablonun dışındaysa en yakın uç). */
 export const adimBul = (i: number): Adim => ADIMLAR[Math.max(0, Math.min(ADIMLAR.length - 1, Math.floor(i) || 0))];
+
+/** Pilotun adımı, verdiği kararlara göre: görev satırı, yer, karşılaşma ve telsiz. */
+export function adimBak(k: { hikaye: number; karar?: Record<string, string> }): Adim {
+    const a = adimBul(k.hikaye), s = a.karar ? k.karar?.[a.karar] : undefined, isik = isiklar(k);
+    if (a.t === 'yak') return { ...a, hedef: `${a.hedef} · ${isik.length}/${ISIK_GEREK}`, yer: DUSMUS_ISTASYON.find(q => !isik.includes(q)) ?? a.yer };
+    if (!a.karar) return a;
+    const varsayilan = Object.keys(a.kararla ?? {})[0] ?? Object.keys(TELSIZ).find(q => q.startsWith(`${a.telsiz}_`))!.slice(a.telsiz!.length + 1);
+    const son = s && TELSIZ[`${a.telsiz}_${s}`] ? s : varsayilan;
+    return { ...a, ...a.kararla?.[son], telsiz: `${a.telsiz}_${son}` };
+}
+
+/** Pilotun yeniden yaktığı düşmüş istasyonlar. */
+export const isiklar = (k: { karar?: Record<string, string> }): string[] => (k.karar?.isiklar ?? '').split(',').filter(Boolean);
 
 /** Adımın sırası; bilinmeyen kod yazım hatasıdır. */
 export function adimNo(kod: string): number {

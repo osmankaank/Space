@@ -6,8 +6,10 @@ import { adTemizle, DUSMAN_BAYRAK, dusmanBayragi, suruCoz, suruKodla, sistemDuru
 import { biyomKur, gazIcindeMi, golgedeMi, isikKesildiMi, iyonIcindeMi } from './biyom';
 import { D, kalabalik, seviyeKredi } from './denge';
 import { HALKALAR, halkaOzellikleri } from './halka';
-import { ADIMLAR, HIKAYE_YERLERI, TELSIZ, adimNo, hikayeYeri } from './hikaye';
-import { BASLANGIC, GERCEK_PAY, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sonukYildizlar, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
+import { ADIMLAR, DUSMUS_ISTASYON, HIKAYE_YERLERI, PERDELER, TELSIZ, adimBak, adimNo, hikayeYeri, isiklar } from './hikaye';
+import { KARNE_OZ, karsilasmaBitti, tarafKati, type Pilot } from './evren';
+import { YER_ISI } from './sahneler';
+import { BASLANGIC, DUSMUS_ILK, GERCEK_PAY, GK, HANLAR, HUCRE_SAYISI, acikHan, durakSec, galaksi, galaksiIlerlet, hikayeKonumu, hucreSistemleri, komsular, rota, rotaYakiti, sistemBul, sonukYildizlar, sistemKodu, sistemUret, sistemYerleri, tehlike, uzaklik, yakitBedeli, yerCoz, yogunluk, yolMesafesi, zenginlik, type Sistem } from './galaksi';
 import { SICRAMA_HAZIRLIK, SICRAMA_YOLU, YER_OMRU, pusuVar, seferBedeli, bedelAl, cekmeBedeli, darbe, karsilasmaAcik, ozelMi, pilotPoiListesi, varisNoktasi, aktifBolge, bitenMi, bitenYaz, bitenler, cikis, evrenAdim, evrenKur, evrenNiyet, galaksiDurumu, giris, hanAvPoi, odaPoiListesi, pilotListesi, sistemAc, tehlikeSeviyesi, type Evren, type Niyet, type SistemOdasi } from './evren';
 import { ALAN_KODU, adim, beceri, bossuCagir, dronSayisi, dunyaKaydir, dusmanaHasar, enCokYara, gemiEkle, gemiHareket, gemiOlustur, gemiyeHasar, git, gorunur, hepsiniOldur, kilitle, madenBirak, objDusmanDogur, saldir, sistemKur, suruYagdir, type Dunya, type Dusman, type DusmanTur, type Gemi } from './dunya';
 import { kapsulAc, acikKareler, birlestir, cubukDegistir, dahiliYenile, donustur, halkaAktar, halkaEkle, halkaTak, hepsiniBirlestir, kaldir, kalibreEt, kayitDuzelt, kopya, lazerSec, muhurle, parcaEkle, pilotOzeti, sekilTasi, sok, verimle, yakitAyarla, yeniKayit, yerlestir, ucluler, yukselt, type Kayit } from './kayit';
@@ -484,6 +486,82 @@ const dt = 1 / D.TICK_HZ;
     ok(on < arka * 0.25, `Ninurta'nın önü hasarı yutar, arkası yutmaz (${on.toFixed(0)} / ${arka.toFixed(0)})`);
     d.sersem = 2; ok(vur(900, 0) > on * 3, 'sersemleyen Ninurta\'nın kalkanı düşer');
     ok(muhafizCani('Ninurta', 1) === 1 && muhafizCani('Ninurta', 10) > 5 && muhafizCani('Namtar', 10) === 1 && Object.values(MUHAFIZ_SOZ).every(s => s.length > 10 && s.length < 90), 'içeride muhafızın canı artar; her birinin nasıl yenildiği tek cümle');
+}
+
+// ---------------------------------------------------------------- 2-5. perdeler baştan sona
+{
+    ok(DUSMUS_ISTASYON.join() === HANLAR.slice(DUSMUS_ILK).map(h => h.kod).join(), 'düşmüş istasyon listesi galaksiyle aynı');
+    ok(['TS-32-9', 'TS-61-7', 'RS-99-8', 'PT-25-1', 'NU-40-1', 'KT-41-1', 'JS-28-6', 'KL-90-5'].every(q => sistemBul(q)) && [1, 2, 3, 4, 5].every(n => PERDELER[n] && ADIMLAR.some(a => a.perde === n)), 'perdelerin yıldızları galakside');
+    const oyna = (taraf: string, multeci: string, yuk: string): { p: Pilot; dolum: number } => {
+        const e = evrenKur(77), id = 'h', p = giris(e, id, 'H', () => Object.assign(deneyimli('H'), { hikaye: adimNo('sir'), seviye: 10 }));
+        const kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) { for (const su of Object.values(e.sistemler)) for (const b of su.bolgeler.values()) b.dunya.olaylar.length = 0; const g = e.sistemler[p.oda]?.gemiler[id]; if (g) g.olumsuz = true; evrenAdim(e, dt); } };
+        const su = () => e.sistemler[p.oda], g = () => su().gemiler[id], w = () => aktifBolge(su(), p)!.dunya, n = (q: Niyet) => evrenNiyet(e, id, q);
+        const git = (kod: string) => { if (p.sistem !== kod) { n({ t: 'god', k: 'git', a: [kod] }); kos(SICRAMA_YOLU + 0.3); } };
+        const yer = (kod: string) => { const q = pilotPoiListesi(su(), p).find(r => r.kod === kod)!; Object.assign(g(), { x: q.x + 700, z: q.z, hiz: 0, vx: 0, vz: 0, hedef: null, scGaz: 0 }); kos(0.2); };
+        const yanas = (kod: string) => { git(kod); Object.assign(g(), { x: su().sys.hanPos!.x, z: su().sys.hanPos!.z + 500, hiz: 0, vx: 0, vz: 0 }); kos(0.2); };
+        const kod = () => ADIMLAR[p.kayit.hikaye].kod, bek = (k: string, m = k) => { if (kod() !== k) ok(false, `${taraf}: ${m} beklenirken ${kod()}`); };
+        const yen = () => { bossuCagir(w()); for (let i = 0; i < 100 && w().faz !== 'boss'; i++) kos(0.05); hepsiniOldur(w()); w().dusenler.length = 0; kos(0.1); for (const b of su().bolgeler.values()) b.dunya.dusenler.length = 0; kos(0.2); };
+        yanas('Sarı Han'); bek('taraf');
+        n({ t: 'sec', kod: 'yok' }); bek('taraf', 'uydurma seçenek geçmez');
+        n({ t: 'sec', kod: taraf }); bek('emir');
+        if (p.kayit.gemi !== HANEDANLAR[taraf as HanedanId].gemi || p.kayit.karar.taraf !== taraf) ok(false, 'yemin gövdeyi verir');
+        git('TS-32-9');
+        const o = su().objektifler.find(q => q.tur === adimBak(p.kayit).obj)!;
+        if (!o) ok(false, `${taraf}: ilk emrin karşılaşması yıldızda`);
+        Object.assign(g(), { x: o.x + 400, z: o.z }); kos(0.1); karsilasmaBitti(su(), o); bek('kapi');
+        git('TS-61-7'); yer('TS-61-7/kapi'); kos(30); bek('kapi', '30 sn yetmez'); kos(31); bek('rakip');
+        git('RS-99-8'); yer('RS-99-8/rakip'); kos(0.5);
+        if (w().faz !== 'boss') ok(false, 'Adapa yaklaşınca uyanır');
+        yen(); bek('kararan');
+        yanas('Zazadin Han'); bek('olcum'); yanas('Obruk Han'); bek('noktalar');
+        git('PT-25-1'); yer('PT-25-1/olcum');
+        for (const q of aktifBolge(su(), p)!.sahne!.dekor) { Object.assign(g(), { x: q.x + 80, z: q.z, hiz: 0, vx: 0, vz: 0 }); kos(3.3); }
+        bek('cokus'); const m = aktifBolge(su(), p)!.tanim, q = pilotPoiListesi(su(), p).find(r => r.kod === m.kod)!;
+        Object.assign(g(), { x: q.x + 3_400, z: q.z }); kos(0.2); bek('kurtulan');
+        yanas('Kadın Han'); bek('anzu'); git('NU-40-1'); yer('NU-40-1/anzu'); yen(); bek('rapor');
+        yanas('Evdir Han'); bek('karne'); yanas('Kırkgöz Han'); bek('kendi');
+        git('KT-41-1'); const kusak = pilotPoiListesi(su(), p).find(r => r.tur === 'kusak')!; yer(kusak.kod);
+        Object.assign(w().damarlar[0], { zincir: 7, sayilan: 6 }); kos(0.1); bek('multeci');
+        yanas('Susuz Han'); n({ t: 'god', k: 'yakit', a: ['80'] }); const kr = p.kayit.kredi; n({ t: 'sec', kod: multeci }); bek('muvatal');
+        if (multeci === 'ver' ? p.kayit.yakit > 41 : p.kayit.kredi <= kr) ok(false, 'mülteci kararının bedeli o an');
+        git('JS-28-6'); yer('JS-28-6/muvatal'); const mv = aktifBolge(su(), p)!.sahne!.dekor[0]; Object.assign(g(), { x: mv.x + 200, z: mv.z, hiz: 0 }); kos(0.2); bek('yuk_kimin');
+        n({ t: 'sec', kod: yuk }); bek('ekbatan'); yanas('Ertokuş Han'); bek('hatra'); yanas('Hatun Han'); bek('isiklar');
+        let dolum = 0;
+        for (const h of DUSMUS_ISTASYON.slice(0, 3)) { git(h); yer(h); n({ t: 'god', k: 'yakit', a: ['5'] }); yen(); if (p.kayit.yakit > 60) dolum++; }
+        bek('arsiv'); git('Alara Han'); yer('Alara Han/arsiv'); Object.assign(g(), { x: g().x - 500, hiz: 0 }); kos(0.2); bek('abzu');
+        n({ t: 'sec', kod: 'gec' }); bek('labarna'); kos(SICRAMA_YOLU + 0.3);
+        if (p.sistem !== 'KL-90-5') ok(false, 'Kapı Abzu\'ya götürür');
+        n({ t: 'god', k: 'kaybet' }); kos(D.DOGUS_SURESI + 0.3); bek('abzu', 'Abzu\'da düşen Kapı\'ya döner');
+        git('Alara Han'); yer('Alara Han/arsiv'); n({ t: 'sec', kod: 'gec' }); kos(SICRAMA_YOLU + 0.3);
+        yer('KL-90-5/labarna'); yen(); bek('kopus'); kos(YER_ISI.KAC_SN.kopus + 0.3); bek('son'); kos(SICRAMA_YOLU + 0.3);
+        if (p.sistem !== 'Hatun Han' || !p.hanIcinde) ok(false, 'fırlatılan Hatra\'da uyanır');
+        return { p, dolum };
+    };
+    const l = [oyna('demirkor', 'ver', 'muvatal'), oyna('ayaz', 'al', 'hanedan'), oyna('surgun', 'ver', 'hanedan'), oyna('demirkor', 'al', 'muvatal')];
+    ok(l.every(q => ADIMLAR[q.p.kayit.hikaye].kod === 'son'), 'hikâye üç hanedanla ve kararların dört birleşimiyle de biter');
+    ok(l.every(q => q.dolum === 3 && isiklar(q.p.kayit).length === 3), 'yakılan her istasyon depoyu doldurur');
+    const geri = kayitDuzelt(JSON.parse(JSON.stringify(l[0].p.kayit)));
+    ok(geri.hikaye === adimNo('son') && geri.karar.taraf === 'demirkor' && geri.karar.yuk_kimin === 'muvatal', 'kararlar kayıtta durur');
+    ok(kayitDuzelt({ surum: 12, ad: 'x', hikaye: adimNo('sir'), gemi: 4 }).karar.taraf === undefined, 'kararı olmayan eski kayıt açılır');
+    ok(tarafKati({ kayit: { ...yeniKayit(), karar: { taraf: 'demirkor' } } }, HANLAR[0]) === 0.9 && tarafKati({ kayit: { ...yeniKayit(), karar: { taraf: 'demirkor' } } }, HANLAR[2]) === 1.1 && tarafKati({ kayit: yeniKayit() }, HANLAR[0]) === 1, 'yemin yakıt fiyatını değiştirir');
+    // Yol: Hatra'dan Eridu'ya, düşmüş istasyonlar yanarken bir depo her adıma yeter
+    const adimlar = HANLAR.slice(DUSMUS_ILK - 1).map((h, i, a) => i ? yakitBedeli(uzaklik(a[i - 1], h)) : 0);
+    ok(Math.max(...adimlar) <= HALKALAR.derin.kap && Math.max(...adimlar) > GK.DEPO && adimlar.reduce((a, b) => a + b, 0) > HALKALAR.derin.kap + KARNE_OZ, `düşmüş istasyonlar yakılmadan Eridu'ya varılmaz (adımlar ${adimlar.slice(1).join(' ')})`);
+}
+{
+    // Kaçış: başlangıç motoru yetişir, duran gemi düşer; hikâye ikisinde de ilerler
+    const kac = (kacan: boolean): { olu: boolean; adim: string; sn: number } => {
+        const e = evrenKur(79), p = giris(e, 'h', 'H', () => Object.assign(deneyimli('H'), { hikaye: adimNo('noktalar'), seviye: 10 }));
+        const n = (q: Niyet) => evrenNiyet(e, 'h', q), kos = (sn: number) => { for (let i = 0; i < sn * D.TICK_HZ; i++) evrenAdim(e, dt); };
+        n({ t: 'god', k: 'git', a: ['PT-25-1'] }); kos(SICRAMA_YOLU + 0.3);
+        const su = e.sistemler[p.oda], g = su.gemiler.h, q = pilotPoiListesi(su, p).find(r => r.kod === 'PT-25-1/olcum')!;
+        Object.assign(g, { x: q.x + 1_100, z: q.z, hiz: 0, scGaz: 0 }); kos(0.2); p.kayit.hikaye = adimNo('cokus');
+        const olum = g.yapi.maxCan; let sn = 0, olu = false;
+        for (; sn < 60 && p.kayit.hikaye === adimNo('cokus'); sn += 0.2) { if (kacan) g.hedef = { x: q.x + 9_000, z: q.z }; g.can = olum; g.kalkan = g.yapi.maxKalkan; kos(0.2); olu ||= g.olu; }
+        return { olu, adim: ADIMLAR[p.kayit.hikaye].kod, sn };
+    };
+    const a = kac(true), b = kac(false);
+    ok(!a.olu && a.sn > 8 && a.sn < 40 && b.olu && a.adim === 'kurtulan' && b.adim === 'kurtulan', `çöken yıldızdan kaçılır, duran düşer (${a.sn.toFixed(0)} / ${b.sn.toFixed(0)} sn)`);
 }
 
 // ---------------------------------------------------------------- kayıt surum 12: eski gemiler çekirdeğe taşınır, kareler bölüm olur
@@ -1321,7 +1399,7 @@ function don(w: Dunya, sn: number, her?: () => void): void {
 
     // Hikâye (H3-H4): 1. perde hikâye yeri tek sistem haritasında canlı POI balonu olarak açılır.
     ok(Object.keys(HIKAYE_YERLERI).every(k => yerCoz(k)?.yer.tur === 'hikaye' && sistemKodu(k) === HIKAYE_YERLERI[k].sistem)
-        && ADIMLAR.every(a => a.t === 'yen' ? !!hikayeYeri(a.yer) : a.t === 'yanas' || a.t === 'varis' ? acikHan(sistemBul(a.yer)) && sistemBul(a.yer)!.kod === a.yer : a.t === 'ders' ? ['kamera', 'izgara', 'hiz_bari', 'damar', 'ikinci_silah'].includes(a.yer) : ['', 'kervan', 'kusak', 'cekirdek'].includes(a.yer))
+        && ADIMLAR.every(a => a.t === 'sec' || a.t === 'yak' || a.t === 'obj' ? !!sistemBul(a.yer.split('/')[0]) : ['yen', 'dayan', 'topla', 'kac'].includes(a.t) || a.yer.includes('/') ? !!hikayeYeri(a.yer) : a.t === 'yanas' || a.t === 'varis' ? acikHan(sistemBul(a.yer)) && sistemBul(a.yer)!.kod === a.yer : a.t === 'ders' ? ['kamera', 'izgara', 'hiz_bari', 'damar', 'ikinci_silah'].includes(a.yer) : ['', 'kervan', 'kusak', 'cekirdek'].includes(a.yer))
         && ADIMLAR[ADIMLAR.length - 1].t === 'son', 'hikâye tablosu tutarlı');
     {
         const eh = evrenKur(33);
@@ -2202,7 +2280,8 @@ for (const [tur, silah, kalan] of [['topcu', 'roket', 0], ['topcu', 'lazer', 1],
     ok(JSON.stringify(kayitDuzelt(JSON.parse(JSON.stringify(e4)))) === JSON.stringify(e4) && e4.izgara.length === 3, 'surum 5 kaydı ikinci okumada kaymaz, ızgarası sıfırlanmaz');
     ok(ADIMLAR[yeniKayit().hikaye].kod === 'uyanis', 'yeni pilot açılışta');
     ok(['yagma', 'yuk', 'sir'].every(k => ADIMLAR[adimNo(k)].telsiz), 'üç büyük an telsizden söylenir');
-    ok(ADIMLAR.every(a => !a.telsiz || TELSIZ[a.telsiz]?.length > 0), 'telsiz kodu olan her adımın metni var');
+    ok(ADIMLAR.every((a, i) => !a.telsiz || TELSIZ[adimBak({ hikaye: i }).telsiz!]?.length > 0), 'telsiz kodu olan her adımın metni var');
+    ok(Object.values(TELSIZ).flat().every(q => q.kim && q.soz.length <= 130 && !/[!]/.test(q.soz) && !/ br\b/.test(q.soz)), 'telsiz sözü kısa, ünlemsiz ve oyun birimi içermez');
     let hata = false;
     try { adimNo('yok'); } catch { hata = true; }
     ok(hata, 'bilinmeyen adım kodu hemen hata verir');

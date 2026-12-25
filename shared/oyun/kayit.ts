@@ -66,6 +66,8 @@ export interface Kayit {
     aranan: number;
     /** Hikâye adımı (H3): ADIMLAR'daki sıra. Ölünce geri gitmez. */
     hikaye: number;
+    /** Verilen hikâye kararları: adım kodu → seçenek. `isiklar`: yeniden yakılan istasyonlar (virgüllü). */
+    karar: Record<string, string>;
     maden: MadenKesesi;
     /** Ara görevler (gorev.ts): 1 açık, 2 bitti. Ölünce geri gitmez. */
     gorev: Record<string, 1 | 2>;
@@ -78,7 +80,7 @@ export interface Kayit {
     /** Toplam yıldızlar arası sıçrama sayacı (3 sıçramada istasyon stoğunun 1/3'ü yenilenir). */
     sicramaSayaci?: number;
     sonrakiId: number;
-    istatistik: { kesilen: number; /** Kör Kuyu maçı ve galibiyeti. */ kuyu?: number; kuyuGalip?: number };
+    istatistik: { kesilen: number; /** Kör Kuyu maçı ve galibiyeti. */ kuyu?: number; kuyuGalip?: number; /** Uçuş süresi (sn) ve düşme sayısı. */ sure?: number; dusme?: number };
     /** Sahibinin tarayıcı anahtarının SHA-256 özeti; istemciye gitmez. Yoksa pilot sahipsiz. */
     anahtar?: string;
 }
@@ -134,7 +136,7 @@ export function yakitAyarla(k: Kayit, miktar: number): number {
 
 export function yeniKayit(ad = 'Pilot'): Kayit {
     const k: Kayit = {
-        surum: 12, ad, kredi: 0, gemi: 1, seviye: 1, tecrube: 0, bolumler: [], kapsul: [],
+        surum: 12, karar: {}, ad, kredi: 0, gemi: 1, seviye: 1, tecrube: 0, bolumler: [], kapsul: [],
         parcalar: [], izgara: [], cubuk: [],
         halkalar: [{ id: 'h1', tur: 'kervan', dolu: HALKALAR.kervan.kap }],
         takiliHalkalar: ['h1'],
@@ -313,6 +315,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
         yakit: ondalikSayi(h.yakit, GK.DEPO, 0, 200),
         aranan: sayi(h.aranan, 0, 0, 3600),
         hikaye,
+        karar: Object.fromEntries(Object.entries(h.karar ?? {}).filter(([a, v]) => a.length < 20 && typeof v === 'string' && v.length < 120)),
         maden: keseOku(h.maden),
         gorev: Object.fromEntries(Object.entries(h.gorev ?? {}).filter(([kod, v]) => GOREVLER.some(q => q.kod === kod) && (v === 1 || v === 2))),
         atlas: [...new Set(Array.isArray(h.atlas) ? h.atlas : [])].filter(q => YILDIZLAR.some(y => y.kind === q)),
@@ -323,7 +326,7 @@ export function kayitDuzelt(ham: unknown, ad = 'Pilot'): Kayit {
                 .map(c => { const s = c.hedefTur === 'boss' ? sistemBul(c.sistem) : null; return s ? { ...c, ...bossKaydi(s.tohum) } : c; })
             : [],
         sonrakiId: sayi(h.sonrakiId, 1, 1, 1e9),
-        istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12), ...(h.istatistik?.kuyu ? { kuyu: sayi(h.istatistik.kuyu, 0, 0, 1e6), kuyuGalip: sayi(h.istatistik.kuyuGalip, 0, 0, 1e6) } : {}) },
+        istatistik: { kesilen: sayi(h.istatistik?.kesilen, 0, 0, 1e12), sure: Math.round(ondalikSayi(h.istatistik?.sure, 0, 0, 1e9)), dusme: sayi(h.istatistik?.dusme, 0, 0, 1e6), ...(h.istatistik?.kuyu ? { kuyu: sayi(h.istatistik.kuyu, 0, 0, 1e6), kuyuGalip: sayi(h.istatistik.kuyuGalip, 0, 0, 1e6) } : {}) },
     };
     if ((h.surum ?? 1) < 6) k.maden.oniks += sayi(h.muhur, 0, 0, 999) * ASIRI_ONIKS;
     if (typeof h.anahtar === 'string' && /^[0-9a-f]{64}$/.test(h.anahtar)) k.anahtar = h.anahtar;

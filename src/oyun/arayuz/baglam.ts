@@ -8,18 +8,34 @@ import type { DurumPaketi, OyuncuSatiri } from '../../../shared/oyun/ag';
 import { D } from '../../../shared/oyun/denge';
 import { type Niyet } from '../../../shared/oyun/evren';
 import { GOREVLER } from '../../../shared/oyun/gorev';
-import { adimBul } from '../../../shared/oyun/hikaye';
+import { adimBak, type Adim } from '../../../shared/oyun/hikaye';
+import { YER_ISI } from '../../../shared/oyun/sahneler';
 import type { Kayit } from '../../../shared/oyun/kayit';
 import { DUGUM_YAKIN } from '../../../shared/oyun/objektif';
 import { mesafeYaz } from '../../../shared/oyun/supercruise';
 import { olumSatiri } from '../adlar';
 
 export interface Eylem { ad: string; n: Niyet; kapali?: boolean; not?: string }
-export interface Etkilesim { baslik: string; durum: string; eylemler: Eylem[] }
+/** `karar`: düğmelerin altında ne olacakları da yazar. */
+export interface Etkilesim { baslik: string; durum: string; eylemler: Eylem[]; karar?: true }
 
 const sayi = (v: number) => Math.round(v).toLocaleString('tr-TR');
 /** Karşılaşmanın düğmeleri bu kadar yakında çıkar. */
 const YAKIN = 1_600;
+
+/** Hikâye yerinin süren işi ya da bekleyen karar. Yoksa null. */
+export function hikayeCubugu(d: Pick<DurumPaketi, 'hk' | 'w' | 'gx' | 'poi'>, a: Adim, x: number, z: number): Etkilesim | null {
+    if (a.t === 'sec' && (a.yer.includes('/') ? d.w.yer === a.yer : d.gx.hn === 1 && d.w.sis === a.yer)) {
+        return { baslik: a.baslik, durum: '', karar: true, eylemler: a.secenek!.map(s => ({ ad: s.ad, not: s.soz, n: { t: 'sec', kod: s.kod } })) };
+    }
+    if (!d.hk || d.w.yer !== a.yer) return null;
+    const [is, kalan, biten, gerek] = d.hk, sn = `${Math.ceil(kalan)} sn`, m = d.poi.find(p => p.kod === d.w.yer);
+    if (is === 'dayan') return { baslik: a.baslik, durum: biten ? `Tarama · ${sn}` : `Tarama durdu: Kapı'ya yaklaş · ${sn}`, eylemler: [] };
+    if (is === 'topla') return { baslik: a.baslik, durum: kalan ? `Veri alınıyor · ${sn}` : `${biten}/${gerek} · sondanın yanında dur`, eylemler: [] };
+    if (is !== 'kac') return null;
+    const uzak = m ? Math.hypot(m.x - x, m.z - z) : 0;
+    return { baslik: a.baslik, durum: a.kod === 'kopus' ? `Dayan · ${sn}` : `${sn} · merkeze ${mesafeYaz(uzak)}, ${mesafeYaz(YER_ISI.KAC_R)} olunca kurtulursun`, eylemler: [] };
+}
 
 /** Yakındaki karşılaşma: başlık, durum ve en çok üç düğme. Yoksa ya da söyleyecek bir şey yoksa null. */
 export function etkilesim(d: Pick<DurumPaketi, 'obj'> & Partial<Pick<DurumPaketi, 'g'>>, ben: Pick<OyuncuSatiri, 'id' | 'kr' | 'olu'>, x: number, z: number): Etkilesim | null {
@@ -95,7 +111,7 @@ export interface GorevSatiri { tur: 'gorev' | 'ara' | 'olay'; baslik: string; al
 
 /** Görevler penceresi: önce hikâye adımı, sonra açık ara görevler, sonra Sinyal Kayıtları. */
 export function gorevSatirlari(k: Kayit, sis: string): GorevSatiri[] {
-    const a = adimBul(k.hikaye), l: GorevSatiri[] = [];
+    const a = adimBak(k), l: GorevSatiri[] = [];
     if (a.t !== 'son') l.push({ tur: 'gorev', baslik: a.baslik, alt: a.hedef.split(' · ')[0], yer: a.yer || null, biten: false });
     for (const g of GOREVLER) if (k.gorev[g.kod] === 1) l.push({ tur: 'ara', baslik: g.ad, alt: g.sistem === sis ? g.hedef : g.sistem, yer: g.is.tur === 'obj' ? `${g.sistem}/olay_${g.is.obj}` : g.sistem, biten: false });
     for (const c of k.kontratlar ?? []) l.push({ tur: 'olay', baslik: c.baslik, alt: `${c.ilerleme}/${c.gerek}${c.durum === 'tamam' ? ' · istasyonda teslim et' : ''}`, yer: c.sistem, biten: c.durum === 'tamam' });
@@ -126,6 +142,7 @@ export class EtkilesimCubugu {
         this.el.hidden = !e;
         this.eylemler = e?.eylemler ?? [];
         if (!e) return;
+        this.el.classList.toggle('karar', !!e.karar);
         yaz(this.el.querySelector('.etk-ad'), e.baslik);
         yaz(this.el.querySelector('.etk-durum'), e.durum);
         this.el.querySelectorAll<HTMLButtonElement>('.etk-d').forEach((b, i) => {
@@ -135,6 +152,7 @@ export class EtkilesimCubugu {
             yaz(b.lastElementChild, q.ad);
             b.disabled = !!q.kapali;
             if (b.title !== (q.not ?? '')) b.title = q.not ?? '';
+            if (e.karar && b.dataset.soz !== q.not) b.dataset.soz = q.not;
         });
     }
 }

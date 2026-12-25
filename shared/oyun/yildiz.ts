@@ -44,10 +44,13 @@ export function sistemMadeni(s: Sistem): { tur: MadenTur; zengin: 1 | 2 | 3 } {
 
 /** Ara görevin istediği karşılaşma o yıldızda hep bulunur (gorev.ts). */
 export const GOREV_KARSILASMA: Readonly<Record<string, ObjTur>> = { 'VM-91-4': 'kule', 'VN-81-5': 'kruvazor', 'VP-24-5': 'iz_surme' };
+/** Üç karşılaşması da belli yıldız: 2. perdenin ilk emri hanedana göre değişir. */
+const SABIT_UCLU: Readonly<Record<string, readonly ObjTur[]>> = { 'TS-32-9': ['kervan', 'kule', 'kruvazor'] };
 
 /** Sistemde bulunan karşılaşmalar: sınıfın dördünden üçü, seyrek bir de Kara Borsa. */
 export function sistemKarsilasmalari(s: Sistem): ObjTur[] {
     const l: ObjTur[] = [...KIMLIK[s.yildiz].karsilasma], out: ObjTur[] = [], sabit = GOREV_KARSILASMA[s.kod];
+    if (SABIT_UCLU[s.kod]) return [...SABIT_UCLU[s.kod]];
     if (sabit) { out.push(sabit); if (l.includes(sabit)) l.splice(l.indexOf(sabit), 1); }
     for (let i = out.length; i < 3; i++) out.push(l.splice(karis(s.tohum, i, 0x0b1e) % l.length, 1)[0]);
     if (pay(s, 9, 0x0b1e) < (s.yildiz === 'karadelik' ? 0.4 : 0.08)) out.push('karaborsa');
