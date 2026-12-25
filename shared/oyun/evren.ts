@@ -2465,20 +2465,20 @@ export function evrenNiyet(e: Evren, id: string, n: Niyet): void {
                 if (b) {
                     for (const d of b.dunya.dusmanlar) if (!d.olu && d.ofke === g.id && d.tur !== 'boss') d.uzak = 0;
                 }
-                mesajSistem(su, `${p.ad}: Ani Atılma`);
+                if (!p.bot) mesajSistem(su, `${p.ad}: Ani Atılma`);
             } else if (g.gemiId === 4) {
                 // Burç — Siper Çapası (Aç/Kapa: sabitlen, 220 br %60 hasar emen Altın Kubbe)
                 if (!g.vAktif && (g.hiz > SC.FTL_ESIK || g.scGaz > 0.05)) { mesajSistem(su, `${p.ad}: hızlı uçuşta Çapa açılamaz`); return; }
                 g.vAktif = !g.vAktif;
                 g.vCd = 1.5;
                 if (g.vAktif) { g.hedef = null; g.scGaz = 0; g.hiz = 0; }
-                mesajSistem(su, `${p.ad}: Çapa ${g.vAktif ? 'AÇIK' : 'KAPALI'}`);
+                if (!p.bot) mesajSistem(su, `${p.ad}: Çapa ${g.vAktif ? 'açık' : 'kapalı'}`);
             } else if (g.gemiId === 5) {
                 // Kervansaray — Filo Emri (0 Saldırı → 1 Onarım → 2 Toplama)
                 g.vDurus = ((g.vDurus + 1) % 3) as 0 | 1 | 2;
                 g.vCd = 0.5;
                 const ad = g.vDurus === 0 ? 'Saldırı' : g.vDurus === 1 ? 'Onarım' : 'Toplama';
-                mesajSistem(su, `${p.ad}: Filo Emri → ${ad}`);
+                if (!p.bot) mesajSistem(su, `${p.ad}: Filo Emri → ${ad}`);
             }
             return;
         }

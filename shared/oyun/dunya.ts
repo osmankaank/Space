@@ -1175,7 +1175,7 @@ export function gemiOldu(w: Dunya, g: Gemi): void {
     g.surus = null;
     w.olaylar.push(['o', -1, Math.round(g.x), Math.round(g.z), OLUM_KODU.gemi]);
     // Yedek gemi yok: evren pilotu son yanaştığı handa doğurur.
-    w.olaylar.push(['s', `${g.ad} düştü`]);
+    if (!g.sonVuran) w.olaylar.push(['s', `${g.ad} düştü`]);   // pilot düşürdüyse kimin düşürdüğü yazılır
 }
 
 // ---------------------------------------------------------------- silahlar (§3: hepsi beceri)

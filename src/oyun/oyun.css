@@ -1691,6 +1691,8 @@ body.montaj #arayuz, body.montaj :is(.rehber, .rehber-isik, #sahne-yazi) { opaci
 .ky-son td:first-child { border-left: 3px solid var(--c); font-weight: 600; }
 .ky-son p { margin-top: 10px; font-size: 12.5px; color: var(--soluk); }
 body.kuyuda #arayuz .pencere[data-id="gorev"] { display: none; }
+body.kuyuda .telsiz { top: 96px; }
+body.kuyuda .olay-serit { top: 96px; }
 
 /* Kısa büyük yazı: muhafız uyandı, perde açıldı */
 .perde-yazi { position: fixed; left: 50%; top: 24vh; z-index: 58; width: min(760px, 90vw); transform: translateX(-50%); text-align: center; pointer-events: none; text-shadow: 0 2px 18px #000, 0 0 3px #000; animation: perde-yazi 4.6s cubic-bezier(.2, .9, .3, 1) both; }
@@ -1761,3 +1763,5 @@ body:is(.tunelde, .montaj, .sinema) .seri, body:has(.etk.karar:not([hidden])) .s
 .ts-hb .satir { flex-wrap: wrap; }
 .ts-hb .satir > .soluk { order: 3; flex-basis: 100%; }
 .ts-hb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+
+.kuyu-son tr.sen td, tr.sen td { color: #ffd88a; }

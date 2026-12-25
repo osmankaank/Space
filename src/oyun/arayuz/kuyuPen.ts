@@ -41,15 +41,15 @@ export class KuyuPaneli {
         const ben = k.o.find(o => o[0] === benId), takim = ben?.[1] ?? -1;
         const satir = HANEDAN_SIRA.map((h, i) => `<div class="ky-takim${i === takim ? ' benim' : ''}" style="--c:${hex(HANEDANLAR[h].renk)}"><b>${k.p[i]}</b><span>${HANEDANLAR[h].ad}</span><i style="width:${Math.min(100, k.p[i] / KUYU.HEDEF * 100)}%"></i></div>`).join('');
         const orta = k.f === 'geri' ? `<div class="ky-orta"><small>${takim >= 0 ? HANEDANLAR[HANEDAN_SIRA[takim]].ad.toLocaleUpperCase('tr') : ''}</small><strong>${k.t}</strong><p>Külçeyi al, kapına götür</p></div>`
-            : k.f === 'bitti' ? this.son(d, k, takim) : '';
+            : k.f === 'bitti' ? this.son(d, k, takim, benId) : '';
         const html = `<div class="ky-ust">${satir}<div class="ky-sure">${k.f === 'mac' ? sure(k.t) : '–'}</div><button class="ky-cik" data-ky-cik title="Maçtan ayrıl">Ayrıl</button></div>
             ${ben?.[2] ? `<div class="ky-yuk">${'<i></i>'.repeat(ben[2])}<span>${ben[2] === KUYU.TASI ? 'Dolusun: kapına götür' : 'Kapına götür'}</span></div>` : ''}${orta}`;
         if (html !== this.html) this.el.innerHTML = this.html = html;
     }
 
-    private son(d: DurumPaketi, k: NonNullable<DurumPaketi['ky']>, takim: number): string {
-        const l = [...k.o].sort((a, b) => b[3] * 2 + b[4] - a[3] * 2 - a[4]).slice(0, 6), ad = (id: string) => d.g.find(g => g.id === id)?.ad ?? id.replace(/^k:/, '');
+    private son(d: DurumPaketi, k: NonNullable<DurumPaketi['ky']>, takim: number, benId: string | null): string {
+        const sirali = [...k.o].sort((a, b) => b[3] * 2 + b[4] - a[3] * 2 - a[4]), sen = sirali.findIndex(o => o[0] === benId), l = sen > 5 ? [...sirali.slice(0, 5), sirali[sen]] : sirali.slice(0, 6), ad = (id: string) => d.g.find(g => g.id === id)?.ad ?? id.replace(/^k:/, '');
         return `<div class="ky-orta ky-son"><small>${k.w === -1 ? 'BERABERE' : `${HANEDANLAR[HANEDAN_SIRA[k.w!]].ad.toLocaleUpperCase('tr')} KAZANDI`}</small><strong>${k.w === takim ? 'Kuyu sizin' : k.w === -1 ? 'Kuyu kimsenin' : 'Bu sefer olmadı'}</strong>
-            <table>${l.map(o => `<tr style="--c:${hex(HANEDANLAR[HANEDAN_SIRA[o[1]]].renk)}"><td>${ad(o[0]).replace(/[&<>"]/g, '')}</td><td>${o[3]} külçe</td><td>${o[4]} düşürme</td></tr>`).join('')}</table><p>İstasyona dönüş ${k.t} sn</p></div>`;
+            <table>${l.map(o => `<tr${o[0] === benId ? ' class="sen"' : ''} style="--c:${hex(HANEDANLAR[HANEDAN_SIRA[o[1]]].renk)}"><td>${ad(o[0]).replace(/[&<>"]/g, '')}</td><td>${o[3]} külçe</td><td>${o[4]} düşürme</td></tr>`).join('')}</table><p>İstasyona dönüş ${k.t} sn</p></div>`;
     }
 }

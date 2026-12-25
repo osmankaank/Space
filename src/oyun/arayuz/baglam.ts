@@ -99,6 +99,7 @@ export function olaySeridi(d: DurumPaketi, ben: OyuncuSatiri | undefined, _ad: (
         return { metin: gx.du.g ? `Düello: ${r} · ${gx.du.g}` : `Düello: ${r} · ${gx.du.s} sn`, oran: null, eylem: null };
     }
     if (ben?.olu && ben.kt) return { metin: 'Arkadaşın kaldırıyor', oran: ben.kt, eylem: null };
+    if (ben?.olu && d.ky) return { metin: `${gx.ol ? olumSatiri(gx.ol) : 'Gemin düştü'} · kapında doğuyorsun: ${Math.max(0, Math.ceil(gx.dg))}`, oran: null, eylem: null };
     if (ben?.olu) {
         return {
             metin: `${gx.ol ? olumSatiri(gx.ol) : 'Gemin düştü'}${gx.bd ? ` · çekme ücreti ${sayi(gx.bd)} Kredi` : ''}${gx.dg > 0 ? ` · ${Math.ceil(gx.dg)}` : ''}${gx.dg > D.DOGUS_SURESI ? ' · arkadaşın kaldırabilir' : ''}`,

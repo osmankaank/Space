@@ -541,12 +541,14 @@ class Oyun {
         });
     }
 
-    /** Hedef yokken en yakın düşmanı, düşman yoksa maden kayasını seçer (pilot seçilmez). */
+    /** Hedef yokken en yakın düşmanı, düşman yoksa maden kayasını seçer (pilot yalnız Kör Kuyu'da seçilir). */
     private yakiniSec(): boolean {
         const uzak = (q: { x: number; z: number }) => Math.hypot(q.x - this.sahne.ox, q.z - this.sahne.oz);
         const e = this.bag.d!.e.map(q => ({ id: q[0], kaya: q[1] === 12, parlak: (q[7] & DUSMAN_BAYRAK.parlak) !== 0, x: q[2], z: q[3] }));
         const enYakin = (l: { id: number; x: number; z: number }[], r: number) => l.filter(q => uzak(q) < r).sort((a, b) => uzak(a) - uzak(b))[0]?.id;
-        const yakin = enYakin([...this.ist.suru.values(), ...e.filter(q => !q.kaya)], OTO_HEDEF) ?? enYakin(e.filter(q => q.parlak), OTO_HEDEF * 2) ?? enYakin(e.filter(q => q.kaya), OTO_HEDEF * 2);
+        // Kuyu'da hedef yalnız öbür hanedanların pilotları
+        const rakip = this.bag.d!.ky ? this.bag.d!.g.filter(q => q.gh && !q.olu && q.id !== this.bag.id).map(q => ({ id: q.gh!, x: q.x, z: q.z })) : [];
+        const yakin = enYakin(rakip, OTO_HEDEF) ?? enYakin([...this.ist.suru.values(), ...e.filter(q => !q.kaya)], OTO_HEDEF) ?? enYakin(e.filter(q => q.parlak), OTO_HEDEF * 2) ?? enYakin(e.filter(q => q.kaya), OTO_HEDEF * 2);
         if (yakin === undefined) return false;
         this.niyet({ t: 'kilit', id: yakin });
         ses.cal('kilit');
