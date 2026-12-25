@@ -9,8 +9,8 @@ import { HANLAR, acikHan, komsular, rota, sistemBul, tehlikeSeviyesi, uzaklik, y
 import { HALKALAR, halkaOzellikleri } from '../shared/oyun/halka';
 import type { HanedanId } from '../shared/oyun/hanedan';
 import { ADIMLAR, adimBak, adimNo, isiklar } from '../shared/oyun/hikaye';
-import { KAPTANLAR, beyinKur, dovus, kalanOran, tehlikede, type KaptanCevre } from '../shared/oyun/kaptan';
-import { acikKareler, yenidenDiz, yeniKayit, type Kayit } from '../shared/oyun/kayit';
+import { KAPTANLAR, kaptanKaydi, beyinKur, dovus, kalanOran, tehlikede, type KaptanCevre } from '../shared/oyun/kaptan';
+import { acikKareler, halkaEkle, halkaTak, yenidenDiz, yeniKayit, type Kayit } from '../shared/oyun/kayit';
 import { MADEN_TURLERI } from '../shared/oyun/maden';
 import { TURLER, saniyelikHasar, yapiHesapla, yerlesimHucreleri } from '../shared/oyun/parca';
 import { YER_ISI } from '../shared/oyun/sahneler';
@@ -22,7 +22,10 @@ const TARAF = (process.argv[2] ?? 'demirkor') as HanedanId, SON = process.argv[3
 /** Bir adımda bu kadar saat geçerse bot takılmış sayılır. */
 const TAKILMA = 8 * 3_600;
 
-const e = evrenKur(TOHUM, false, 1_000), p: Pilot = giris(e, 'b', 'Bot', () => yeniKayit('Bot')), zar = zarci(TOHUM);
+const e = evrenKur(TOHUM, false, 1_000), zar = zarci(TOHUM);
+// Yalnız hata ararken: ADIM=<kod> SV=<seviye> ile o adımdan, o seviyenin kaptan gemisiyle başlar
+const p: Pilot = giris(e, 'b', 'Bot', () => (process.env.ADIM ? Object.assign(kaptanKaydi(KAPTANLAR.find(q => q.hanedan === TARAF)!, Number(process.env.SV ?? 10)), { ad: 'Bot', hikaye: adimNo(process.env.ADIM), kredi: 4_000, han: process.env.HAN ?? 'Sultanhanı', karar: { taraf: TARAF }, serbest: undefined }) : yeniKayit('Bot')));
+if (process.env.ADIM) { halkaEkle(p.kayit, 'derin'); halkaTak(p.kayit, p.kayit.halkalar.find(h => h.tur === 'derin')!.id); }
 const beyin = beyinKur(KAPTANLAR[0], zar), k = (): Kayit => p.kayit;
 const say = { dusme: 0, cekme: 0, av: 0, karsilasma: 0 };
 const mesajlar: string[] = [];
@@ -292,14 +295,20 @@ function avlan(sure: number): void {
     }
 }
 function kaz(sure: number, zincir: number): boolean {
-    return yasa(sure, () => { const d = w()?.damarlar[0]; return !d || d.zincir >= zincir || d.sayilan >= zincir || d.kristal.every(x => !x); }, () => {
+    is = `kazı ${zincir}`;
+    let en = 0;
+    const bitti = yasa(sure, () => { const d = w()?.damarlar[0]; return !d || d.zincir >= zincir || d.sayilan >= zincir || d.kristal.every(x => !x); }, () => {
         const q = g()!, d = w()!, dm = d.damarlar[0], kr = kirinti();
         const l = dm.kristal.filter(x => x).map(id => d.dusmanlar.find(x => x.id === id)!).filter(x => x && !x.olu);
         const parlak = l.filter(x => (x as Dusman & { parlak?: number }).parlak).sort((a, b) => uz(a, q) - uz(b, q))[0];
+        if (kalanOran(q) < 0.35 && tehdit()) { vur(tehdit()!); return; }
         const hedef = parlak ?? l.sort((a, b) => uz(a, q) - uz(b, q))[0];
         if (kr && !dm.zincir) { if (tikNo % 6 === 0) n({ t: 'git', x: kr.x, z: kr.z }); return; }
+        en = Math.max(en, dm.zincir);
         if (hedef) vur(hedef);
-    });
+    }, false);
+    if (process.env.IZ) console.log(`  kazı: en uzun zincir ${en}/${zincir}, kalan ${w()?.damarlar[0]?.kristal.filter(x => x).length ?? '-'}, can %${g() ? (kalanOran(g()!) * 100).toFixed(0) : '-'}`);
+    return bitti;
 }
 /** Bir karşılaşmayı bitirir; olduysa true. */
 function karsilasma(tur: string): boolean {

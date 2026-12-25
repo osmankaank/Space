@@ -1816,7 +1816,11 @@ export function evrenAdim(e: Evren, dt: number): void {
                     if (d.zincir >= 5 && d.sayilan < 5) kontratIlerleSistem(su, 'damar', undefined);
                     d.sayilan = d.zincir;
                     gorevIlerle(su, 'damar', d.zincir);
-                    for (const id of Object.keys(b.dunya.gemiler)) { const p = su.katilimcilar[id]; if (p && d.zincir >= (ADIMLAR[p.kayit.hikaye].zincir ?? 99)) { hikayeIlerle(p, 'obj', su.kod); yakitDegistir(p.kayit, 20); } }
+                }
+                // Hikâye: zinciri kuran ya da kuşağı bitiren geçer; boş kuşak yarım saat dolmadığı için kimse beklemez
+                for (const id of Object.keys(b.dunya.gemiler)) {
+                    const p = su.katilimcilar[id], z = p && !p.bot ? ADIMLAR[p.kayit.hikaye].zincir : undefined;
+                    if (z && (d.zincir >= z || maske === DAMAR_BITTI)) { hikayeIlerle(p, 'obj', su.kod); yakitDegistir(p.kayit, 20); }
                 }
                 if (d.bol && su.sinyal?.tur === 'damar' && (d.zincir >= 7 || maske === DAMAR_BITTI)) {
                     if (d.zincir >= 7) for (const id of Object.keys(b.dunya.gemiler)) if (su.katilimcilar[id]) yakitDegistir(su.katilimcilar[id].kayit, 10);

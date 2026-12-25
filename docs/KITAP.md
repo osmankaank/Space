@@ -78,7 +78,7 @@ Muhafızlar: Namtar ve Nergal (1. perde), Anzu (3. perde), Labarna (5. perde). B
 
 | Adım | Yer | Ne olur |
 |---|---|---|
-| Karne, Kendi Öz'ün | Samosat, KT-41-1 | Yedi kristallik zinciri kır |
+| Karne, Kendi Öz'ün | Samosat, KT-41-1 | Kuşağın kayalarını kır; beşlik zincir hemen bitirir |
 | **Mülteci Konvoyu** | Amida | Deponun yarısını ver ya da yüklerini ucuza al |
 | Muvatal, **Yük Kimin** | JS-28-6 | Yükü ona bırak ya da hanedanına ver |
 | Son Işık | Ekbatan | Haberin senden önce gelmiş |

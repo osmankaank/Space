@@ -66,6 +66,7 @@ export interface Adim {
     secenek?: readonly Secenek[];
     /** 'obj': bitirilecek karşılaşma ya da kırılacak zincirin boyu. */
     obj?: ObjTur;
+    /** Zincirin boyu; kuşağı bitirmek de yeter. */
     zincir?: number;
     /** Daha önceki bir kararın (adım kodu) değiştirdikleri: telsiz `<telsiz>_<seçim>` olur, görev ve karşılaşma buradan gelir. */
     karar?: string;
@@ -149,7 +150,7 @@ export const ADIMLAR: Adim[] = [
     { kod: 'rapor', perde: 3, baslik: 'Rapor', hedef: 'Bulduklarını Terka\'ya götür', t: 'yanas', yer: 'Evdir Han', telsiz: 'rapor' },
     // --- 4. Perde "Kıtlık" ---
     { kod: 'karne', perde: 4, baslik: 'Karne', hedef: 'Samosat\'a yanaş', t: 'yanas', yer: 'Kırkgöz Han', telsiz: 'karne' },
-    { kod: 'kendi', perde: 4, baslik: 'Kendi Öz\'ün', hedef: 'KT-41-1 kuşağında yedi kristali zincirle kır', t: 'obj', yer: 'KT-41-1', telsiz: 'kendi', zincir: 7 },
+    { kod: 'kendi', perde: 4, baslik: 'Kendi Öz\'ün', hedef: 'KT-41-1 kuşağındaki kayaları kır', t: 'obj', yer: 'KT-41-1', telsiz: 'kendi', zincir: 5 },
     {
         kod: 'multeci', perde: 4, baslik: 'Mülteci Konvoyu', hedef: 'Amida\'ya yanaş ve karar ver', t: 'sec', yer: 'Susuz Han', telsiz: 'multeci',
         secenek: [

@@ -525,7 +525,7 @@ const dt = 1 / D.TICK_HZ;
         yanas('Kadın Han'); bek('anzu'); git('NU-40-1'); yer('NU-40-1/anzu'); yen(); bek('rapor');
         yanas('Evdir Han'); bek('karne'); yanas('Kırkgöz Han'); bek('kendi');
         git('KT-41-1'); const kusak = pilotPoiListesi(su(), p).find(r => r.tur === 'kusak')!; yer(kusak.kod);
-        Object.assign(w().damarlar[0], { zincir: 7, sayilan: 6 }); kos(0.1); bek('multeci');
+        if (yuk === 'muvatal') w().damarlar[0].zincir = 5; else for (const id of w().damarlar[0].kristal) { const d = w().dusmanlar.find(q => q.id === id); if (d) dusmanaHasar(w(), d, 1e9, null, null); } kos(0.1); bek('multeci');
         yanas('Susuz Han'); n({ t: 'god', k: 'yakit', a: ['80'] }); const kr = p.kayit.kredi; n({ t: 'sec', kod: multeci }); bek('muvatal');
         if (multeci === 'ver' ? p.kayit.yakit > 41 : p.kayit.kredi <= kr) ok(false, 'mülteci kararının bedeli o an');
         git('JS-28-6'); yer('JS-28-6/muvatal'); const mv = aktifBolge(su(), p)!.sahne!.dekor[0]; Object.assign(g(), { x: mv.x + 200, z: mv.z, hiz: 0 }); kos(0.2); bek('yuk_kimin');
